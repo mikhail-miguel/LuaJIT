@@ -913,6 +913,8 @@ static uint32_t jit_cpudetect(void)
 
   /* Detect V/P? */
   /* V have no hardware available, P not ratified yet. */
+#elif LJ_TARGET_S390X
+  /* No optional CPU features to detect (for now). */
 #endif
 
 #else

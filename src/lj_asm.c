@@ -1722,6 +1722,13 @@ static void asm_loop(ASMState *as)
 #include "lj_asm_mips.h"
 #elif LJ_TARGET_RISCV64
 #include "lj_asm_riscv64.h"
+#elif LJ_TARGET_S390X
+/* There is no compiler backend for s390x (LJ_ARCH_NOJIT): this branch is
+** unreachable while the architecture is interpreter-only, and it fails the
+** build with a clear error if someone ever turns the JIT on for it without
+** writing the backend.
+*/
+#include "lj_asm_s390x.h"
 #else
 #error "Missing assembler for target CPU"
 #endif
