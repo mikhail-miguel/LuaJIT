@@ -17,3 +17,4 @@ Regra (ADR-015): a release só sai depois de
 | release | etapa | tag | commit | notas |
 |---------|-------|-----|--------|-------|
 | `2.1-compat.3b` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
+| `2.1-compat.4` | 0 a 4 | `compat-4` | `fc16688` | [`compat-4.md`](compat-4.md) |
