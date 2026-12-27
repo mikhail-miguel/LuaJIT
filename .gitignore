@@ -19,3 +19,4 @@ src/lj_libdef.h
 src/buildvm
 src/minilua
 src/jit/*.lua.gen
+*.so
