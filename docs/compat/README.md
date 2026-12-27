@@ -12,6 +12,7 @@ externas.
 | [`03-state.md`](03-state.md) | estado atual: etapas concluídas, testes, números do binário |
 | [`04-decisions.md`](04-decisions.md) | decisões de arquitetura (ADRs) e o raciocínio por trás delas |
 | [`05-pending.md`](05-pending.md) | pendências, riscos abertos e próximos passos |
+| [`06-style.md`](06-style.md) | diretrizes de documentação e estilo de código, com a tabela de onde já foram aplicadas e onde ainda faltam |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
 
@@ -20,6 +21,7 @@ externas.
 ```sh
 make test          # suíte de regressão + conformidade (JIT ligado e desligado)
 make inventory     # regenera matrix.md e baseline.txt
+make bench         # micro-benchmarks; roda antes e depois de cada etapa que toca a VM
 make compat        # = test + inventory
 ```
 
@@ -36,6 +38,11 @@ aumenta esse número e a diferença fica registrada em `baseline.txt`.
 3. **Desempenho é requisito.** O caminho rápido do LuaJIT (interpreter + trace
    compiler) não pode regredir por causa de compatibilidade; quando a mudança
    toca a VM, a etapa inclui medição antes/depois.
-4. **Desvio documentado é melhor que desvio silencioso.** Se uma
+4. **Nada de versão antiga é removido sem conflito concreto.** O objetivo é
+   ser compatível com *todas* as versões do Lua ao mesmo tempo: `math.mod` e
+   `math.fmod`, `package.loaders` e `package.searchers`, `setfenv` e `load`
+   com ambiente convivem. A regra é executável em
+   `test/cases/legacy_surface.lua` (ADR-012).
+5. **Desvio documentado é melhor que desvio silencioso.** Se uma
    funcionalidade não pode ser emulada fielmente (por exemplo o subtipo
    `integer` de 64 bits), ela é marcada `PARTIAL` na matriz e explicada.
