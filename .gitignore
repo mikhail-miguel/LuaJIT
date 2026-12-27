@@ -1,3 +1,6 @@
 # Prebuilt release artifacts (see docs/releases/README.md). They are produced by
 # .github/workflows/release.yml and by the packaging step, never committed.
 dist/
+
+# Prebuilt tarballs kept next to the tree for download, never committed.
+release-artifacts/

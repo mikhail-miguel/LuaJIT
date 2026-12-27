@@ -6,8 +6,22 @@ isoladas da 5.3 (`utf8`, `string.pack`, `math.random` inteiro), mais a
 preservação explícita da superfície da 5.1.
 
 Binário: `luajit-2.1-compat-3b-linux-x86_64.tar.gz` (Linux x86-64, com
-`luajit`, `libluajit.a` e cabeçalhos).
-Código-fonte: `luajit-2.1-compat-3b-src.tar.gz` (árvore do commit da tag).
+`luajit`, `libluajit.a` e cabeçalhos, compilado com `make` puro a partir da tag).
+Código-fonte: `luajit-2.1-compat-3b-src.tar.gz` (árvore do commit da tag) — o
+GitHub também anexa automaticamente os arquivos `Source code` da tag.
+
+> **Artefatos.** Os tarballs foram gerados e verificados nesta release, mas o
+> ambiente que publicou não consegue enviar arquivos para
+> `uploads.github.com`, então os anexos aparecem depois, pela ação
+> [`.github/workflows/release.yml`](../../.github/workflows/release.yml) (ou por
+> `gh release upload compat-3b <arquivo>`). Enquanto isso, o binário se
+> reproduz em qualquer máquina Linux x86-64 com `make && make test`.
+> Checksums dos tarballs gerados a partir da tag:
+>
+> ```
+> 11e07266f12d90a66977a16fd63c8f8e1862532737f111b06ed5b050911496bb  luajit-2.1-compat-3b-linux-x86_64.tar.gz
+> d5f7da339dbd0fe5c73cdc7c172b0eb7727deefb7f432dd4a6bbbf20f55cd701  luajit-2.1-compat-3b-src.tar.gz
+> ```
 
 ## O que ficou compatível
 
