@@ -1,12 +1,3 @@
-*.[oa]
-*.so
-*.obj
-*.lib
-*.exp
-*.pdb
-*.dll
-*.exe
-*.manifest
-*.dmp
-*.swp
-.tags
+# Prebuilt release artifacts (see docs/releases/README.md). They are produced by
+# .github/workflows/release.yml and by the packaging step, never committed.
+dist/

@@ -1,0 +1,72 @@
+# Builds a release for a validated compatibility stage and attaches the binary
+# and source tarballs to the GitHub release of the corresponding tag.
+#
+#   - on push of a `compat-*` tag: builds that tag and attaches the artifacts;
+#   - manually (workflow_dispatch): builds the tag passed as input, so a release
+#     whose artifacts could not be uploaded at publish time can be completed.
+#
+# The build is intentionally the plain `make` of the tree: no extra flags, so
+# the binary in the release is exactly what a user gets by compiling the tag.
+name: release
+
+on:
+  push:
+    tags:
+      - "compat-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing compat-* tag to build and attach to its release"
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Run the suite (JIT on and off)
+        run: make test
+
+      - name: Regenerate the inventory and fail if it is stale
+        run: |
+          make inventory
+          if ! git diff --quiet -- docs/compat/matrix.md docs/compat/baseline.txt; then
+            echo "::error::docs/compat/matrix.md is stale; run 'make inventory' and commit it"
+            git diff --stat
+            exit 1
+          fi
+
+      - name: Package binary, library and headers
+        run: |
+          set -eu
+          package="luajit-2.1-${TAG}-linux-x86_64"
+          mkdir -p "dist/${package}/include"
+          cp src/luajit src/libluajit.a "dist/${package}/"
+          cp src/lua.h src/luaconf.h src/lualib.h src/lauxlib.h src/luajit.h src/lua.hpp src/lj_arch.h "dist/${package}/include/"
+          strip "dist/${package}/luajit"
+          cp README.md "dist/${package}/README.md"
+          tar -C dist -czf "dist/${package}.tar.gz" "${package}"
+          git archive --format=tar.gz --prefix="luajit-2.1-${TAG}/" -o "dist/luajit-2.1-${TAG}-src.tar.gz" HEAD
+          ( cd dist && sha256sum ./*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt )
+
+      - name: Attach the artifacts to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" dist/*.tar.gz dist/SHA256SUMS.txt --clobber
+
+      - name: Keep the artifacts as workflow files too
+        uses: actions/upload-artifact@v4
+        with:
+          name: luajit-2.1-${{ env.TAG }}
+          path: dist/*.tar.gz
