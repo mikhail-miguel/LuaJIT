@@ -2868,6 +2868,10 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arithfp fdiv
     break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    |  ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
+    |  ins_arithfallback b   // floor division: always the metamethod path
+    break;
   case BC_MODVN: case BC_MODNV: case BC_MODVV:
     |  ins_arithdn ins_arithmodi, ins_arithmod
     break;

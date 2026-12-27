@@ -4069,6 +4069,9 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_DIVVN:
     |  ins_arith div, div.d, __divdf3, ->BC_DIVVN_Z
     break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    |  ins_arithpre ->vmeta_arith   // floor division: metamethod path only
+    break;
   case BC_DIVNV: case BC_DIVVV:
     |  ins_arithpre ->BC_DIVVN_Z
     break;

@@ -223,7 +223,15 @@ TValue *lj_meta_arith(lua_State *L, TValue *ra, cTValue *rb, cTValue *rc,
   cTValue *b, *c;
   if ((b = str2num(rb, &tempb)) != NULL &&
       (c = str2num(rc, &tempc)) != NULL) {  /* Try coercion first. */
-    setnumV(ra, lj_vm_foldarith(numV(b), numV(c), (int)mm-MM_add));
+    /* Floor division (MM_idiv) lives outside the ORDER ARITH run, so it does
+    ** not fit the IR-ordered table lj_vm_foldarith() indexes; it gets its own
+    ** call. Everything else stays on the table path.
+    */
+    if (mm == MM_idiv) {
+      setnumV(ra, lj_vm_idiv(numV(b), numV(c)));
+    } else {
+      setnumV(ra, lj_vm_foldarith(numV(b), numV(c), (int)mm-MM_add));
+    }
     return NULL;
   } else {
     cTValue *mo = lj_meta_lookup(L, rb, mm);

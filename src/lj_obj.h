@@ -561,7 +561,12 @@ enum {
   /* The following must be in ORDER ARITH. */ \
   _(add) _(sub) _(mul) _(div) _(mod) _(pow) _(unm) \
   /* The following are used in the standard libraries. */ \
-  _(metatable) _(tostring) MMDEF_FFI(_) MMDEF_PAIRS(_)
+  _(metatable) _(tostring) MMDEF_FFI(_) MMDEF_PAIRS(_) \
+  /* Lua 5.3 floor division. Deliberately kept out of the ORDER ARITH run
+  ** above, so that (MM - MM_add) still maps 1:1 onto the IR arithmetic
+  ** opcodes; lj_meta_arith() handles this one explicitly.
+  */ \
+  _(idiv)
 
 typedef enum {
 #define MMENUM(name)	MM_##name,

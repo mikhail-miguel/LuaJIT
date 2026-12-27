@@ -2487,6 +2487,28 @@ void lj_record_ins(jit_State *J)
     break;
     }
 
+  case BC_IDIVNV:
+    /* Same operand swap as the other NV forms. */
+    ix.tab = rc; ix.key = rc = rb; rb = ix.tab;
+    copyTV(J->L, rav, rbv);
+    copyTV(J->L, rbv, rcv);
+    copyTV(J->L, rcv, rav);
+    /* fallthrough */
+  case BC_IDIVVN: case BC_IDIVVV: {
+    /* Floor division is floor(a/b) here (no integer subtype, ADR-002), which
+    ** is precisely the Lua 5.3 float semantics. Recording it as DIV followed
+    ** by FLOOR keeps the existing IR and fold rules: no new IR opcode, no
+    ** second implementation of the arithmetic in the compiler.
+    */
+    if (tref_isnumber_str(rb) && tref_isnumber_str(rc)) {
+      rc = lj_opt_narrow_arith(J, rb, rc, rbv, rcv, IR_DIV);
+      rc = emitir(IRTN(IR_FPMATH), rc, IRFPM_FLOOR);
+    } else {
+      rc = rec_mm_arith(J, &ix, MM_idiv);
+    }
+    break;
+    }
+
   case BC_MODVN: case BC_MODVV:
   recmod:
     if (tref_isnumber_str(rb) && tref_isnumber_str(rc))

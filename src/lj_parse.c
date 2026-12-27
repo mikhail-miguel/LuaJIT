@@ -19,6 +19,7 @@
 #include "lj_func.h"
 #include "lj_state.h"
 #include "lj_bc.h"
+#include "lj_ir.h"
 #if LJ_HASFFI
 #include "lj_ctype.h"
 #endif
@@ -165,7 +166,7 @@ typedef struct FuncState {
 
 /* Binary and unary operators. ORDER OPR */
 typedef enum BinOpr {
-  OPR_ADD, OPR_SUB, OPR_MUL, OPR_DIV, OPR_MOD, OPR_POW,  /* ORDER ARITH */
+  OPR_ADD, OPR_SUB, OPR_MUL, OPR_DIV, OPR_IDIV, OPR_MOD, OPR_POW, /* ARITH */
   OPR_BAND, OPR_BOR, OPR_BXOR, OPR_BSHL, OPR_BSHR, OPR_BSAR, /* ORDER BIT */
   OPR_CONCAT,
   OPR_NE, OPR_EQ,
@@ -800,13 +801,40 @@ static void bcemit_branch_f(FuncState *fs, ExpDesc *e)
 
 /* -- Bytecode emitter for operators -------------------------------------- */
 
+/* Map a parser operator onto the index lj_vm_foldarith() expects.
+**
+** That helper is indexed by the IR arithmetic opcodes (IR_ADD..IR_POW, in
+** order), which stopped matching the parser's OPR order when OPR_IDIV was
+** inserted between DIV and MOD to keep the OPR -> BC arithmetic mapping
+** linear. The mapping is therefore explicit; OPR_IDIV has its own helper and
+** never reaches this function.
+*/
+static int foldarith_index(BinOpr opr)
+{
+  switch (opr) {
+  case OPR_ADD: return IR_ADD - IR_ADD;
+  case OPR_SUB: return IR_SUB - IR_ADD;
+  case OPR_MUL: return IR_MUL - IR_ADD;
+  case OPR_DIV: return IR_DIV - IR_ADD;
+  case OPR_MOD: return IR_MOD - IR_ADD;
+  case OPR_POW: return IR_POW - IR_ADD;
+  default: break;  /* Unreachable: callers only pass OPR_ADD..OPR_POW. */
+  }
+  return 0;
+}
+
 /* Try constant-folding of arithmetic operators. */
 static int foldarith(BinOpr opr, ExpDesc *e1, ExpDesc *e2)
 {
   TValue o;
   lua_Number n;
   if (!expr_isnumk_nojump(e1) || !expr_isnumk_nojump(e2)) return 0;
-  n = lj_vm_foldarith(expr_numberV(e1), expr_numberV(e2), (int)opr-OPR_ADD);
+  if (opr == OPR_IDIV) {
+    n = lj_vm_idiv(expr_numberV(e1), expr_numberV(e2));
+  } else {
+    n = lj_vm_foldarith(expr_numberV(e1), expr_numberV(e2),
+			foldarith_index(opr));
+  }
   setnumV(&o, n);
   if (tvisnan(&o) || tvismzero(&o)) return 0;  /* Avoid NaN and -0 as consts. */
   if (LJ_DUALNUM) {
@@ -2287,6 +2315,7 @@ static BinOpr token2binop(LexToken tok)
   case '-':	return OPR_SUB;
   case '*':	return OPR_MUL;
   case '/':	return OPR_DIV;
+  case TK_idiv:	return OPR_IDIV;
   case '%':	return OPR_MOD;
   case '^':	return OPR_POW;
   case '&':	return OPR_BAND;
@@ -2314,7 +2343,7 @@ static const struct {
   uint8_t left;		/* Left priority. */
   uint8_t right;	/* Right priority. */
 } priority[] = {
-  {10,10}, {10,10}, {11,11}, {11,11}, {11,11},	/* ADD SUB MUL DIV MOD */
+  {10,10}, {10,10}, {11,11}, {11,11}, {11,11}, {11,11},	/* ADD SUB MUL DIV IDIV MOD */
   {14,13},				/* POW (right associative) */
   {6,6}, {4,4}, {5,5},			/* BAND BOR BXOR */
   {7,7}, {7,7}, {7,7},			/* BSHL BSHR BSAR */

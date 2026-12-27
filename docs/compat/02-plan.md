@@ -95,7 +95,7 @@ protocolos binários).
 suíte oficial do Lua adaptados para `test/cases/53_utf8.lua` e
 `test/cases/53_pack.lua`. Erros e mensagens equivalentes ao original.
 
-## Etapa 4 — Aritmética 5.3 (uso 5, risco 4)
+## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **concluída**
 
 **Escopo.** Operador `//`, metamétodo `__idiv`, `math.type`,
 `math.tointeger`, `math.ult`, `math.maxinteger`/`mininteger`
@@ -113,6 +113,20 @@ sete `vm_*.dasc`. Mitigação: implementar primeiro no interpretador, validar
 com a suíte inteira, e só então habilitar a gravação de IR; arquiteturas sem
 hardware de teste recebem o mesmo padrão dos outros opcodes aritméticos e são
 marcadas como "não verificadas em hardware" em `05-pending.md`.
+
+**Como foi entregue.** Opcode real `BC_IDIVVN/NV/VV` no cluster aritmético (a
+ordem interna preserva o mapeamento linear `OPR -> BC`), `MM_idiv` fora do
+bloco `ORDER ARITH` para não deslocar o índice `(MM - MM_add)` usado pelas IR,
+`lj_vm_idiv` (uma única definição de `floor(x/y)`) usada pelo fold de
+constantes e pelo metamétodo, e gravação no JIT como `IR_DIV` + `IR_FPMATH`
+`FLOOR` — nenhum opcode de IR novo. No interpretador o `//` sempre passa por
+`lj_meta_arith`; custo medido no `make bench`: `//` 1,41 ms contra `/` 1,40 ms,
+ou seja, o laço quente continua compilado (ADR-016).
+
+`math.maxinteger`/`math.mininteger` **não** entraram: anunciar `2^53-1` como
+inteiro máximo seria mentira útil pela metade (a referência usa `2^63-1`) e
+qualquer código que compare com esses valores passaria a tomar decisões
+erradas. Ficou registrado em `05-pending.md` com o motivo.
 
 ## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2)
 

@@ -157,6 +157,23 @@ run("math.random(1,100) loop", function()
   if s < 0 then os.exit(1) end
 end, 1e6)
 
+--------------------------------------------------------------------------
+-- 12. Floor division ("//", Lua 5.3). Compared against plain division in the
+--     same run: if the trace compiler handles the new bytecode the two are in
+--     the same ballpark; if it bailed out, this is an order of magnitude slower.
+--------------------------------------------------------------------------
+run("integer division //", function()
+  local s = 0
+  for i = 1, 1e6 do s = s + i // 3 end
+  if s < 0 then os.exit(1) end
+end, 1e6)
+
+run("plain division /", function()
+  local s = 0
+  for i = 1, 1e6 do s = s + i / 3 end
+  if s < 0 then os.exit(1) end
+end, 1e6)
+
 if as_json then
   io.write("{\n")
   for i, r in ipairs(results) do

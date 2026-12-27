@@ -18,12 +18,12 @@ executável durante a implementação.
 |--------|-----------|---------|---------|-------|
 | 5.1 (superfície legada) | 4 | 0 | 0 | 4 |
 | 5.2 | 30 | 2 | 13 | 45 |
-| 5.3 | 7 | 2 | 10 | 19 |
+| 5.3 | 10 | 3 | 8 | 21 |
 | 5.4 | 1 | 0 | 12 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **42** | **4** | **42** | **87** |
+| **total** | **48** | **6** | **37** | **91** |
 
-(Atualizado após a Etapa 3b. O baseline original, em `b82d612`, era 34/1/52 de
+(Atualizado após a Etapa 4. O baseline original, em `b82d612`, era 34/1/52 de
 87 — antes de o inventário ganhar a seção 5.1, era 25/1/52 de 78.
 Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
@@ -127,6 +127,20 @@ resolve:
 5. Cadeia de `__call` quebra em 7 níveis neste build (5.5 documenta 15).
 6. `coroutine.wrap` sobre corrotina morta só erra na *segunda* chamada
    posterior à morte.
+
+## Etapa 4 — linguagem e números da 5.3
+
+O que entrou e o que ficou de fora, com o motivo:
+
+| item | situação | observação |
+|------|----------|------------|
+| `//` (divisão inteira) | **OK** | novo bytecode `BC_IDIV*`, metamétodo `__idiv`, gravado pelo JIT como `DIV`+`FLOOR` (ADR-016) |
+| `__idiv` | **OK** | entra na lista `MMDEF`; cdata **não** tem `//` (ver pendências) |
+| `math.type` | **PARTIAL** | número inteiro dentro da faixa de 64 bits → `"integer"`; não existe subtipo inteiro, então `2^60` também é `"integer"` (a referência diz `"float"`) |
+| `math.tointeger` | **OK** | aceita strings numéricas, devolve `nil` para fração/infinito/fora de 64 bits |
+| `math.ult` | **OK** | comparação sem sinal de 64 bits, com o erro da referência para operando sem representação inteira |
+| `//` com zero | **PARTIAL** | só a forma float é alcançável: `1 // 0` dá `inf`; a referência levanta `attempt to perform 'n//0'` |
+| `ipairs` honrando `__index` | **ausente** | tentado nesta etapa e revertido: o handler em assembly da VM não consegue distinguir nil real de valor vindo de `__index`, e a rota pelo fallback em C corrompe o frame (ver `05-pending.md`) |
 
 ## Superfície legada (5.1) — regra permanente
 

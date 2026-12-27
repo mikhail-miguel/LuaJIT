@@ -6,12 +6,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2; 3 — `utf8`; 3b — `string.pack` e `math.random` inteiro |
-| etapa em andamento | 4 — aritmética 5.3 (`//`, `__idiv`, `math.type`) |
-| conformidade total (matriz) | 42/87 OK, 4 partial, 42 absent |
-| testes da suíte | 338 casos (JIT ligado + desligado) |
+| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2; 3 — `utf8`; 3b — `string.pack` e `math.random` inteiro; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult` |
+| etapa em andamento | 5 — biblioteca 5.4 |
+| conformidade total (matriz) | 48/91 OK, 6 partial, 37 absent |
+| testes da suíte | 372 casos (JIT ligado + desligado) |
 | suíte verde? | sim |
-| próximo passo | Etapa 4 (ver [`05-pending.md`](05-pending.md)) |
+| próximo passo | Etapa 5 (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -211,6 +211,52 @@ desligado.
 no Lua 5.1 (valor distinto de `math.fmod`, mesma função de `gmatch`, erro
 obsoleto). `test/cases/legacy_surface.lua` (9 testes) é a trava permanente: se
 uma etapa derrubar um nome antigo, a suíte fica vermelha.
+
+## Etapa 4 — divisão inteira e números 5.3 (concluída)
+
+### `//` como opcode de verdade (ADR-016)
+
+`a // b` compila para `BC_IDIVVN/NV/VV`, no mesmo cluster aritmético de
+`+ - * / %`. Três decisões sustentam isso:
+
+1. **Ordem dos enums.** `OPR_IDIV` entra entre `OPR_DIV` e `OPR_MOD`, e o
+   mesmo acontece no grupo de bytecodes, então o mapeamento linear
+   `BC_ADDVV + (opr - OPR_ADD)` continua valendo. Como isso quebrou a
+   correspondência com a ordem das IR (que `lj_vm_foldarith` usa como índice),
+   o fold de constantes passou a ter um mapa explícito (`foldarith_index`).
+2. **Semântica.** Sem subtipo inteiro, `//` é `floor(a/b)` — que é exatamente o
+   que a referência faz para floats, então a operação é fiel; a única forma
+   inalcançável é o erro de divisão inteira por zero (`1 // 0` dá `inf`).
+3. **Metamétodo.** `MM_idiv` foi anexado ao fim de `MMDEF`, fora do bloco
+   `ORDER ARITH`, para não deslocar `(MM - MM_add)`; `lj_meta_arith` trata o
+   caso numericamente por `lj_vm_idiv` e o resto por `__idiv`.
+
+O interpretador sempre executa o caminho lento (`lj_meta_arith`) nos sete
+backends — implementar `divsd` + piso em assembly x86/ARM/MIPS/PPC dobraria a
+lógica do metamétodo em cada um sem ganho relevante, já que o JIT cobre os
+laços quentes. O gravador grava `IR_DIV` seguido de `IR_FPMATH` `FLOOR`, sem
+opcode de IR novo: `make bench` mede `//` em laço de 1M em **1,41 ms** contra
+**1,40 ms** da divisão normal, isto é, o laço está compilado.
+
+### `math.type`, `math.tointeger`, `math.ult` (ADR-017)
+
+* `math.tointeger` aceita número e string numérica, devolve `nil` para fração,
+  `inf`, `NaN` ou valor fora da faixa de 64 bits;
+* `math.type` responde `"integer"` para inteiro da faixa e `"float"` para o
+  resto, `nil` para não-números (não converte strings, como na referência);
+* `math.ult` compara como `uint64_t`, então negativos ficam acima dos
+  positivos, e usa a mensagem de erro da referência para operando fracionário.
+
+### O que foi tentado e revertido: `ipairs` honrando `__index`
+
+`ipairs_aux` é uma fast function em assembly nos sete backends, que faz a busca
+crua e devolve nil sem consultar metatabela. A tentativa foi mandar para o
+fallback em C quando a tabela tem metatabela; o resultado foram falhas
+reproduzíveis (segfault) no caminho do `__index`, sem conseguir isolar a causa
+com o ferramental disponível aqui (sem gdb). **Revertido**: o código voltou ao
+original e o item continua pendente, agora com o diagnóstico registrado em
+`05-pending.md`. Preferir um build verde e um desvio declarado a um
+`ipairs` que às vezes derruba o processo é a política do projeto.
 
 ## Medições
 

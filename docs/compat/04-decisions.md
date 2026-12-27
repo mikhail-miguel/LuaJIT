@@ -155,6 +155,59 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-016 — `//` é um opcode real, com semântica de float
+
+**Contexto.** A Etapa 4 precisava do operador de divisão inteira da 5.3. Havia
+três caminhos: desugar para `math.floor(a/b)` no parser, criar um opcode e
+implementar `floor` em assembly nos sete backends, ou criar o opcode e delegar a
+operação ao caminho de metamétodo em C.
+
+**Decisão.**
+
+* **Opcode real** (`BC_IDIVVN/NV/VV`). Desugar para chamada de função quebraria
+  o trace compiler exatamente no código que mais usa `//`, e não honraria
+  `__idiv` (a referência chama o metamétodo, não `math.floor`).
+* **Semântica = `floor(a/b)`.** Sem subtipo inteiro (ADR-002), esta é
+  literalmente a definição da referência para floats. A única diferença
+  inalcançável é o erro `attempt to perform 'n//0'`, que a referência só produz
+  quando os dois operandos são inteiros.
+* **Um só lugar para a conta.** `lj_vm_idiv` é usada pelo fold de constantes do
+  parser e por `lj_meta_arith`; o gravador de traços grava `IR_DIV` +
+  `IR_FPMATH` `FLOOR`, reusando as regras de fold existentes em vez de criar um
+  opcode de IR novo.
+* **Interpretador pelo caminho lento.** Os sete backends mandam `BC_IDIV*`
+  para o metamétodo em C em vez de duplicarem `divsd`+piso. O custo aparece só
+  em código interpretado; o JIT cobre os laços quentes.
+
+**Consequências.** Mudança em muitos arquivos (bytecode, metamétodos, parser,
+gravador, sete backends), com o risco concentrado na ordem dos enums — que é
+justamente o que os `LJ_STATIC_ASSERT` de `lj_parse.c` protegem. Custo medido:
+nenhum (`//` 1,41 ms contra `/` 1,40 ms em laço de 1M). Os handlers dos backends
+que não são x86-64 **não foram verificados em hardware** nesta etapa; estão
+registrados em `05-pending.md`.
+
+---
+
+## ADR-017 — `math.type` classifica por valor, não por representação
+
+**Contexto.** Sem subtipo inteiro, `math.type(3)` e `math.type(3.0)` não podem
+ser distinguidos: são o mesmo `double`. A referência responde `"integer"` e
+`"float"` justamente com base nessa distinção.
+
+**Decisão.** A classificação é **por valor**: inteiro dentro da faixa de 64 bits
+→ `"integer"`; qualquer outro número → `"float"`; não-número → `nil`. A mesma
+regra vale para `math.tointeger` (devolve o valor ou `nil`) e para `math.ult`
+(compara como `uint64_t` depois de exigir representação inteira).
+
+**Consequências.** Código 5.3 que testa `math.type(x) == "integer"` funciona;
+código que espera `"float"` para um valor inteiro escrito como `3.0` não. É
+declarado como PARTIAL na matriz e fixado em `test/cases/53_math_type.lua`, que
+roda nos dois interpretadores e separa explicitamente o caso divergente.
+`math.maxinteger`/`mininteger` ficam **fora**: anunciar `2^53-1` como máximo
+seria um valor errado para quem compara com a referência.
+
+---
+
 ## ADR-015 — Cada etapa validada vira uma release com binário e notas
 
 **Contexto.** O projeto precisa ser consumível: quem quer testar a

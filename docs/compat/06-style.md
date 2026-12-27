@@ -67,6 +67,20 @@ destruiria a revisão por diff e arriscaria o desempenho. O que vale é
 | `src/vm_*.dasc` (sete back-ends) | mesma regra | idem, e cada arquivo é gerado por macro-assembler onde comentário errado custa caro |
 | `src/lib_*.c` não tocados (base, io, os, package, debug, bit, ffi, jit, buffer) | documentação no padrão novo | entram quando a etapa correspondente os tocar (Etapas 4 a 9) |
 | testes anteriores à Etapa 3b (`test/cases/regression/*`, `52_*.lua`) | cabeçalhos mais completos | foram escritos antes da diretriz; revisão oportunista |
+
+### Etapa 4 — o que foi tocado e como
+
+| arquivo / símbolo | como a diretriz foi aplicada |
+|-------------------|------------------------------|
+| `src/lj_vmmath.c` — `lj_vm_idiv` | função curta com cabeçalho dizendo entradas, saída e por que o piso é feito com `floor(x/y)` e não com ajuste de sinal |
+| `src/lj_vmmath.c` — `foldarith_index` | comentário explicando o motivo de existir (a ordem dos `OPR_*` deixou de coincidir com a das IR) e o que aconteceria sem ele |
+| `src/lj_lex.c`, `src/lj_lex.h` — token `TK_idiv`, `IDIV_TOKEN_TEXT` | o texto do token vive em macro própria porque `//` dentro de argumento de macro em C vira comentário |
+| `src/lj_parse.c` — `bcemit_arith`/`BC_IDIV*`, `LJ_STATIC_ASSERT` | asserts estáticos vizinhos documentam qual invariante de ordem eles protegem |
+| `src/lj_meta.c` — `MM_idiv` em `lj_meta_arith` | comentário na ramificação numérica dizendo que ela é a única forma alcançável sem subtipo inteiro |
+| `src/lj_record.c` — gravação de `BC_IDIV*` | comentário explicando por que a gravação é `IR_DIV`+`FPMATH FLOOR` em vez de um `IR_` novo |
+| `src/lib_math.c` — `math_type`, `math_tointeger`, `math_ult` | padrão completo: cabeçalho de função com entradas/saídas, comentário no trecho da faixa de 64 bits |
+| `src/lib_base.c` — `ipairs_aux` | **alteração revertida**; o comentário final é o do upstream. A tentativa documentou o contrato de resultados de fast function, que fica registrado em `05-pending.md` |
+| `test/cases/53_idiv.lua`, `53_math_type.lua`, `test/tools/inventory.lua`, `test/tools/bench.lua` | cabeçalhos no padrão dos testes da 3b, com o motivo de cada caso e a separação explícita dos desvios |
 | `doc/` (manuais HTML) | seção dizendo o que é compatibilidade e o que é extensão (ADR-012) | depende da Etapa 9 (C API), quando a superfície estabiliza |
 
 ## 4. Como isso é verificado

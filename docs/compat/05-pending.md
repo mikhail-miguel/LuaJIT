@@ -46,8 +46,38 @@ Nenhum.
       compilava `math.random(0)` como `math.random(1)`.
 - [x] Superfície legada restaurada: `math.mod`, `string.gfind`, `table.setn`
       (ADR-012) + `test/cases/legacy_surface.lua` como trava.
-- [ ] Reabilitar `ipairs` honrando `__index` (herdado da Etapa 2) — entra junto
-      com a Etapa 4, que já mexe em `lib_base.c` e nos `vm_*.dasc`.
+## Etapa 4 — pendências registradas
+
+- [ ] **`ipairs` honrando `__index`** (herdado da Etapa 2, tentado na 4 e
+      revertido). Diagnóstico para quem pegar: `ipairs_aux` é uma fast function
+      em assembly (`|.ffunc_2 ipairs_aux` em cada backend) e atualmente devolve
+      nil direto quando a busca crua falha. A tentativa foi, com a tabela tendo
+      metatabela, desviar para o fallback em C (`LJLIB_ASM` body) e resolver
+      `__index` ali com `lua_gettable`. Resultado: segfault reproduzível em
+      qualquer tabela com metatabela, inclusive uma metatabela vazia, e o
+      corpo em C nunca era alcançado nas execuções observadas — sinal de que o
+      frame de fast function não estava sendo passado como o corpo esperava
+      (`->fff_res` coloca os resultados abaixo da área de argumentos). Um
+      caminho mais seguro, para a próxima tentativa: implementar o desvio no
+      próprio assembly (checar `metatable` e chamar o corpo C) mantendo o
+      contrato de resultados, e manter `LJLIB_ASM` (o `FF_NUM_ASMFUNC` de
+      `lj_dispatch.h` precisa acompanhar qualquer mudança de ASM para C).
+- [ ] **Handlers de `BC_IDIV*` não verificados em hardware** fora de x86-64. Nos
+      cinco backends restantes o handler é um salto para o caminho de
+      metamétodo já existente (`ins_arithfallback` em ARM/ARM64, `->vmeta_arith`
+      em MIPS, `->vmeta_arith_*` em PPC); o padrão é o mesmo usado por `BC_POW`
+      e `BC_MOD`, mas só x64 foi compilado e testado aqui.
+- [ ] **`//` em cdata** (`7LL // 2LL`): hoje levanta
+      `attempt to perform arithmetic on a cdata value`, porque o `__idiv` do
+      FFI não existe. Implementar exige um `CCHARITH` novo em `lj_carith.c`
+      (divisão inteira com sinal e sem sinal, 64 bits).
+- [ ] **`math.maxinteger`/`math.mininteger`**: deliberadamente ausentes (ADR-017);
+      anunciar `2^53-1` como máximo quebraria comparações feitas contra a
+      referência.
+- [ ] **Caminho rápido de `//` no interpretador**: hoje todo `BC_IDIV*` passa
+      por `lj_meta_arith`. Se aparecer carga interpretada com `//` em laço
+      quente, o padrão a copiar é `ins_arith divsd` + piso (`roundsd` em SSE4.1,
+      `vm_floor` nos demais backends).
 
 ### Etapa 3 original (referência)
 

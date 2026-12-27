@@ -3453,6 +3453,28 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  ins_next
     |.endmacro
     |
+    |// Floor division ("//", Lua 5.3) has no specialised machine code path:
+    |// it decodes the operands and hands the whole operation to
+    |// lj_meta_arith(), which computes floor(x/y) for numbers and looks up
+    |// __idiv for everything else. Converting this into a fast path means
+    |// duplicating the metamethod logic in every backend, which is not worth
+    |// it while the JIT compiles the hot loops anyway.
+    |.macro ins_idiv
+    |  ins_ABC
+    ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
+    ||switch (vk) {
+    ||case 0:
+    |   jmp ->vmeta_arith_vn
+    ||  break;
+    ||case 1:
+    |   jmp ->vmeta_arith_nv
+    ||  break;
+    ||default:
+    |   jmp ->vmeta_arith_vv
+    ||  break;
+    ||}
+    |.endmacro
+    |
     |.macro ins_arith, intins, sseins
     |.if DUALNUM
     |  ins_arithdn intins
@@ -3473,6 +3495,9 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     break;
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arith divsd
+    break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    |  ins_idiv
     break;
   case BC_MODVN:
     |  ins_arithpre movsd, xmm1

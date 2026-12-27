@@ -14,6 +14,8 @@
 
 #include "lj_obj.h"
 #include "lj_err.h"
+#include "lj_str.h"
+#include "lj_strscan.h"
 #include "lj_lib.h"
 #include "lj_vm.h"
 #include "lj_prng.h"
@@ -260,6 +262,99 @@ LJLIB_CF(math_randomseed)
 }
 
 /* ------------------------------------------------------------------------ */
+
+/* Largest double below 2^63, i.e. the magnitude limit shared by math.type,
+** math.tointeger and math.ult. Values are stored as doubles (ADR-002), so
+** "integer" here means "whole number that a 64-bit integer could hold".
+*/
+#define MATH_INT_LIMIT 9223372036854775808.0  /* 2^63 */
+
+/* Convert an argument to a whole number, the way Lua 5.3 does for its integer
+** subtype. Inputs: L and the stack slot number. Outputs: *out receives the
+** value; the function returns 1 on success and 0 when the argument is not a
+** number, is fractional, or does not fit in 64 bits. Numeric strings are
+** accepted, like every other arithmetic operand.
+*/
+static int math_tointeger_value(lua_State *L, int n, lua_Number *out)
+{
+  cTValue *o = lj_lib_checkany(L, n);
+  lua_Number value;
+  if (tvisnum(o)) {
+    value = numV(o);
+  } else if (tvisstr(o)) {
+    TValue converted;
+    /* lj_strscan_num returns non-zero on success, like lj_strscan_numberobj. */
+    if (!lj_strscan_num(strV(o), &converted)) return 0;
+    value = numV(&converted);
+  } else {
+    return 0;
+  }
+  /* floor(value) == value rejects fractions, NaN and infinities at once. */
+  if (!(lj_vm_floor(value) == value) ||
+      value < -MATH_INT_LIMIT || value >= MATH_INT_LIMIT)
+    return 0;
+  *out = value;
+  return 1;
+}
+
+/* Push one of the two type names, used by math.type. */
+static void math_pushtypename(lua_State *L, const char *name)
+{
+  setstrV(L, L->top++, lj_str_newz(L, name));
+}
+
+/* math.type(x) -> "integer" | "float" | nil (Lua 5.3).
+**
+** Deviation, declared in docs/compat/05-pending.md: there is no integer
+** subtype here, so the split is by value — whole numbers inside the 64-bit
+** range report "integer" and everything else "float". That is the answer Lua
+** 5.3 code tests for; the one thing it cannot reproduce is 3.0 versus 3,
+** which are the same value in this runtime.
+*/
+LJLIB_CF(math_type)
+{
+  cTValue *o = lj_lib_checkany(L, 1);
+  lua_Number ignored;
+  /* Only numbers have a type: unlike math.tointeger, this function does not
+  ** convert strings, and the reference returns nil for them.
+  */
+  if (!tvisnum(o)) {
+    setnilV(L->top++);
+    return 1;
+  }
+  math_pushtypename(L, math_tointeger_value(L, 1, &ignored) ?
+		       "integer" : "float");
+  return 1;
+}
+
+/* math.tointeger(x) -> integer, or nil when x has no integer representation.
+** Accepts numbers and numeric strings; fractional, infinite and NaN values
+** return nil instead of raising, exactly as in Lua 5.3.
+*/
+LJLIB_CF(math_tointeger)
+{
+  lua_Number value;
+  TValue *o = L->base;
+  if (math_tointeger_value(L, 1, &value))
+    setnumV(o, value);
+  else
+    setnilV(o);
+  L->top = o + 1;
+  return 1;
+}
+
+/* math.ult(a, b) -> boolean: compare two values as unsigned 64-bit integers,
+** which is how Lua 5.3 orders the negatives above the positives. Operands
+** without an integer representation raise the reference error message.
+*/
+LJLIB_CF(math_ult)
+{
+  lua_Number a, b;
+  if (!math_tointeger_value(L, 1, &a)) lj_err_arg(L, 1, LJ_ERR_NOINT);
+  if (!math_tointeger_value(L, 2, &b)) lj_err_arg(L, 2, LJ_ERR_NOINT);
+  setboolV(L->top++, (uint64_t)lj_num2i64(a) < (uint64_t)lj_num2i64(b));
+  return 1;
+}
 
 #include "lj_libdef.h"
 
