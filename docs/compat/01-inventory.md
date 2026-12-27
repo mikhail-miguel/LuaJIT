@@ -16,13 +16,13 @@ executável durante a implementação.
 
 | versão | conformes | parcial | ausente | total |
 |--------|-----------|---------|---------|-------|
-| 5.2 | 29 | 2 | 12 | 43 |
-| 5.3 | 4 | 0 | 14 | 18 |
+| 5.2 | 30 | 2 | 13 | 45 |
+| 5.3 | 5 | 1 | 13 | 19 |
 | 5.4 | 1 | 0 | 12 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **35** | **2** | **44** | **81** |
+| **total** | **36** | **3** | **43** | **82** |
 
-(Estado após a Etapa 2. O baseline original, em `b82d612`, era 25/1/52 de 78.
+(Estado após a Etapa 3. O baseline original, em `b82d612`, era 25/1/52 de 78.
 Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
 ## O que o fork já tem (não precisa ser feito)

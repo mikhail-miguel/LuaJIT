@@ -35,7 +35,14 @@ Nenhum.
 - [ ] `__gc` para tabelas (5.2) — risco alto no GC do LuaJIT; ver ADR-010.
 - [x] `make bench` criado (`test/tools/bench.lua`) com números no `03-state.md`.
 
-### Etapa 3 — bibliotecas 5.3 (em andamento)
+### Etapa 3b — resto das bibliotecas 5.3 (em andamento)
+
+- [x] `utf8` completa (porte do 5.4.9), com `lax`.
+- [ ] `string.pack` / `string.unpack` / `string.packsize`.
+- [ ] `math.random` com semântica inteira da 5.3 (`math.random(0)`).
+- [ ] Reabilitar `ipairs` honrando `__index` (herdado da Etapa 2).
+
+### Etapa 3 original (referência)
 
 - [ ] `src/lib_utf8.c` portado de `lutf8lib.c` (5.4.9).
 - [ ] `string.pack/unpack/packsize` portados de `lstrlib.c` (5.4.9).
@@ -69,6 +76,9 @@ Ver [`02-plan.md`](02-plan.md). Resumo: biblioteca 5.4, linguagem 5.4
 
 ## Pendências descobertas nas etapas 1 e 2
 
+0. `utf8.charpattern` não casa byte NUL (motor de padrões 5.1): usar `utf8.len`
+   ou `utf8.codepoint` para dados binários; corrigir exigiria tornar o motor de
+   padrões "length aware" (5.2), fora do escopo desta fase.
 1. `#cdata` falha neste snapshot, inclusive para VLAs (`ffi.new("int[?]", 4)`),
    embora o upstream suporte VLA. Pré-existente, registrado como
    `PENDING-CDATA-LEN`. `lj_meta_lookup` não encontra o `__len` do cdata.

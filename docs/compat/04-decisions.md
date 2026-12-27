@@ -155,6 +155,24 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-011 — Bibliotecas novas são portes fiéis da referência, não reescritas
+
+**Contexto.** `utf8`, `string.pack` e afins existem no Lua de referência como
+código pequeno, autocontido e com semântica já especificada, incluindo
+mensagens de erro. Reescrever "no estilo LuaJIT" multiplicaria as chances de
+divergência silenciosa.
+
+**Decisão.** Portar `lutf8lib.c` (5.4.9) quase literalmente, mudando só o que a
+API 5.1 obriga (`luaL_register`, `lua_pushnil`, codificação inline no lugar de
+`%U`). As expectativas de teste são validadas **contra um binário 5.4 real**
+antes de entrarem na suíte: `test/cases/53_utf8.lua` roda nos dois.
+
+**Consequências.** Cada função nova chega com contrato verificado por um oráculo
+externo, não pela minha memória da especificação. Desvios ficam explícitos
+quando a infraestrutura do LuaJIT impede o porte (caso do `charpattern`).
+
+---
+
 ## ADR-007 — Erros e mensagens acompanham o Lua de referência
 
 **Contexto.** Bibliotecas testam mensagens de erro (`pcall` + `match`) e código

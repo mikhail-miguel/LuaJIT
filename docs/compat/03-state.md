@@ -6,12 +6,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2 |
-| etapa em andamento | 3 — bibliotecas 5.3 isoladas |
-| conformidade total (matriz) | 35/81 OK, 2 partial, 44 absent |
-| testes da suíte | 228 casos (JIT ligado + desligado) |
+| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2; 3 — biblioteca `utf8` |
+| etapa em andamento | 3b — `string.pack`/`unpack`/`packsize` e `math.random` inteiro |
+| conformidade total (matriz) | 36/82 OK, 3 partial, 43 absent |
+| testes da suíte | 268 casos (JIT ligado + desligado) |
 | suíte verde? | sim |
-| próximo passo | Etapa 3 (ver [`05-pending.md`](05-pending.md)) |
+| próximo passo | Etapa 3b (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -116,6 +116,32 @@ de desempenho.**
   ADR-010 e pendências).
 * `#cdata` (VLA incluído) já falhava antes desta etapa; registrado como
   pendência `PENDING-CDATA-LEN`, não como regressão.
+
+## Etapa 3 — biblioteca `utf8` (5.3, concluída)
+
+**Escopo entregue.** `src/lib_utf8.c` com `utf8.char`, `codepoint`, `len`,
+`offset`, `codes` e `charpattern`, registrada em `lib_init.c`, `lualib.h`,
+`LUA_UTFLIBNAME`, `Makefile` (`LJLIB_O`) e `Makefile.dep`.
+
+**Fidelidade à referência.** O arquivo é um porte de `lutf8lib.c` do Lua 5.4.9,
+portanto cobre 5.3 **e** 5.4 (argumento `lax`), incluindo checagem estrita de
+sequências sobrelongas e surrogates. As adaptações são só de API 5.1:
+`luaL_register`, `lua_pushnil` no lugar de `luaL_pushfail`, codificação UTF-8
+inline no lugar do formato `%U` de `lua_pushfstring`.
+
+**Teste diferencial.** `test/cases/53_utf8.lua` (20 testes) foi escrito para
+rodar tanto no LuaJIT quanto no Lua 5.4 de referência
+(`lua5.4 test/run.lua test/cases/53_utf8.lua`), e as expectativas foram
+corrigidas até ficarem **verdes nos dois** — inclusive as esquisitices da
+referência, como `utf8.codepoint(s, i, j)` ter `j = i` por padrão e
+`utf8.len(s, #s + 1)` valer `0` em vez de erro.
+
+**Desvio conhecido.** `utf8.charpattern` é `"[\1-\127\194-\253][\128-\191]*"`
+em vez do `"[\0-..."` da referência, porque o motor de padrões herdado da 5.1
+percorre o padrão como string C e não consegue expressar NUL dentro de um
+conjunto. Consequência: `gmatch(utf8.charpattern)` não casa bytes NUL; as
+funções da biblioteca (`len`, `codepoint`, `codes`) usam comprimento e tratam
+NUL corretamente. Registrado como `LUA53-UTF8-CHARPTN` = PARTIAL.
 
 ## Medições
 

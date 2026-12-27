@@ -283,6 +283,16 @@ add("5.3", "utf8", "med", "LUA53-UTF8", "utf8 library (char, codes, codepoint, l
   return present(utf8, "char") and present(utf8, "codes") and present(utf8, "codepoint") and
          present(utf8, "len") and present(utf8, "offset")
 end)
+add("5.3", "utf8", "low", "LUA53-UTF8-CHARPTN",
+    "utf8.charpattern matches every character, NUL included", function()
+  if not present(utf8, "charpattern") then return false end
+  local pat = utf8.charpattern
+  local n = 0
+  for _ in ("a\0b"):gmatch(pat) do n = n + 1 end
+  -- LuaJIT's 5.1 pattern engine is NUL terminated, so a NUL byte cannot be
+  -- described by a set and charpattern skips it: 2 matches instead of 3.
+  return n == 3 or "partial"
+end)
 add("5.3", "base", "low", "LUA53-IPARIS-INDEX", "ipairs() honours __index", function()
   local t = setmetatable({}, {__index = function(_, i) if i < 3 then return i end end})
   local n = 0
