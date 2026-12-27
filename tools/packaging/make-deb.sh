@@ -38,6 +38,12 @@ tag=${1:-$(git -C "$repo_root" describe --tags --abbrev=0 --match 'compat-*')}
 out=${OUT:-$repo_root/dist}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 
+# The staging directory must be absolute: LuaJIT's install rules `cd src` and
+# then write to $(DESTDIR)$(PREFIX)..., so a relative DESTDIR would silently
+# point inside src/ and the install step would fail with a missing directory.
+mkdir -p "$out"
+out=$(CDPATH= cd -- "$out" && pwd)
+
 # `compat-4` becomes `4`, `compat-3b` becomes `3b`. The Debian version keeps a
 # leading digit and sorts above the plain upstream version, which is what a
 # user expects from `dpkg -i` over a distro package.

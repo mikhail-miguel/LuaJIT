@@ -68,7 +68,13 @@ jobs:
           cp src/luajit src/libluajit.a "dist/${package}/"
           cp src/lua.h src/luaconf.h src/lualib.h src/lauxlib.h src/luajit.h src/lua.hpp src/lj_arch.h "dist/${package}/include/"
           strip "dist/${package}/luajit"
-          cp README.md "dist/${package}/README.md"
+          # Upstream ships `README` (no extension); the release notes are the
+          # better front page for a compatibility stage, so both go in and the
+          # notes are named so nobody has to guess which file to open.
+          cp README "dist/${package}/README"
+          if [ -f "docs/releases/${TAG}.md" ]; then
+            cp "docs/releases/${TAG}.md" "dist/${package}/RELEASE.md"
+          fi
           tar -C dist -czf "dist/${package}.tar.gz" "${package}"
           git archive --format=tar.gz --prefix="luajit-2.1-${TAG}/" -o "dist/luajit-2.1-${TAG}-src.tar.gz" HEAD
 
@@ -84,7 +90,9 @@ jobs:
           else
             echo "tools/packaging/make-deb.sh missing in $TAG; using the inline fallback"
             stage="${TAG#compat-}"
-            root="dist/deb-root"
+            # Absolute on purpose: `make install` changes into src/ before
+            # writing, so a relative DESTDIR would land in src/dist/.
+            root="$PWD/dist/deb-root"
             make install DESTDIR="$root" PREFIX=/usr >/dev/null
             mkdir -p "$root/DEBIAN" "$root/usr/share/doc/luajit"
             cp COPYRIGHT "$root/usr/share/doc/luajit/copyright"
