@@ -16,13 +16,15 @@ executável durante a implementação.
 
 | versão | conformes | parcial | ausente | total |
 |--------|-----------|---------|---------|-------|
+| 5.1 (superfície legada) | 4 | 0 | 0 | 4 |
 | 5.2 | 30 | 2 | 13 | 45 |
-| 5.3 | 5 | 1 | 13 | 19 |
+| 5.3 | 7 | 2 | 10 | 19 |
 | 5.4 | 1 | 0 | 12 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **36** | **3** | **43** | **82** |
+| **total** | **42** | **4** | **42** | **87** |
 
-(Estado após a Etapa 3. O baseline original, em `b82d612`, era 25/1/52 de 78.
+(Atualizado após a Etapa 3b. O baseline original, em `b82d612`, era 34/1/52 de
+87 — antes de o inventário ganhar a seção 5.1, era 25/1/52 de 78.
 Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
 ## O que o fork já tem (não precisa ser feito)
@@ -125,6 +127,28 @@ resolve:
 5. Cadeia de `__call` quebra em 7 níveis neste build (5.5 documenta 15).
 6. `coroutine.wrap` sobre corrotina morta só erra na *segunda* chamada
    posterior à morte.
+
+## Superfície legada (5.1) — regra permanente
+
+**Diretriz do projeto:** nenhum recurso de versões antigas é removido, a menos
+que crie incompatibilidade concreta com uma versão nova. Quando nome antigo e
+nome novo coexistem sem conflito, **os dois ficam** (ADR-012). O inventário
+passou a ter uma seção própria para isso, com quatro sondas `LEGACY-51-*`, e o
+teste `test/cases/legacy_surface.lua` é a versão executável da regra: ele falha
+no instante em que uma etapa derrubar um nome antigo.
+
+Estado atual (tudo conforme):
+
+| item | situação |
+|------|----------|
+| `math.mod` | restaurado na Etapa 3b; valor de função distinto de `math.fmod`, como em 5.1 |
+| `string.gfind` | restaurado na Etapa 3b; **mesma** função de `string.gmatch`, como em 5.1 |
+| `table.setn` | restaurado na Etapa 3b; só levanta `'setn' is obsolete`, como em 5.1 |
+| `math.atan2/log10/pow/ldexp/frexp/cosh/sinh/tanh`, `table.getn/foreach/foreachi/maxn`, `string.len`, `loadstring`, `unpack`, `setfenv/getfenv`, `debug.get/setfenv`, `newproxy`, `module`, `bit`, `jit` | já existiam e continuam existindo |
+
+Conflitos reais encontrados até agora: **nenhum**. O caso de `package.searchers`
+(5.2) e `package.loaders` (5.1) é o exemplo de coexistência sem conflito: são a
+mesma tabela, então código antigo e novo concordam.
 
 ## O que não será feito (e por quê)
 

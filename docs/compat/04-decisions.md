@@ -155,6 +155,88 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-012 — Nenhum recurso antigo é removido sem conflito concreto
+
+**Contexto.** Cada versão nova do Lua removeu nomes antigos (`math.mod`,
+`string.gfind`, `table.setn`, `table.getn`, `setfenv`, `newproxy`,
+`loadstring`, `module`, `math.atan2`/`log10`/`pow`/...). O objetivo deste fork
+não é imitar a versão mais nova, é ser **o mais compatível possível com todas
+elas**: um programa de 5.1 e um de 5.4 devem rodar no mesmo binário.
+
+**Decisão.** Nada é removido por estar obsoleto. Regra prática:
+
+1. Nome antigo e nome novo coexistem sempre que não conflitam — é o caso de
+   `package.loaders`/`package.searchers` (a mesma tabela),
+   `math.mod`/`math.fmod` (duas funções, mesmo cálculo) e
+   `string.gfind`/`string.gmatch` (a mesma função, como em 5.1).
+2. Quando a assinatura muda (por exemplo `coroutine.running` devolvendo dois
+   valores), a mudança é aditiva e documentada, com teste de fixação.
+3. Só existe remoção quando há **conflito real e irresolúvel**, e nesse caso o
+   recurso, o conflito, a decisão e o teste que prova a incompatibilidade vão
+   para o Linear e para `05-pending.md`.
+4. A regra é executável: `test/cases/legacy_surface.lua` e as quatro sondas
+   `LEGACY-51-*` do inventário falham se um nome antigo sumir.
+
+**Estado.** Conflitos reais encontrados até agora: **nenhum**. Na Etapa 3b,
+`math.mod`, `string.gfind` e `table.setn` foram **restaurados**.
+
+**Consequências.** O binário fica maior e a documentação precisa distinguir
+"existe por compatibilidade" de "é a forma recomendada". O manual em `doc/`
+deve ganhar essa marcação quando a Etapa 9 (C API) for concluída.
+
+---
+
+## ADR-013 — `string.pack` fala inteiros de 64 bits, mas recusa fração
+
+**Contexto.** O formato `string.pack` da 5.3 define tamanhos e semântica de
+inteiros de 64 bits; LuaJIT guarda todo número em `double` (ADR-002), então há
+duas escolhas: emular 64 bits com perda, ou aceitar apenas o que cabe.
+
+**Decisão.**
+
+* `j`/`J` têm 8 bytes em qualquer plataforma, para o formato ser portátil entre
+  builds de 32 e 64 bits (o Lua de referência também usa 64 bits em ambas).
+* Um argumento fracionário é **erro** (`number has no integer representation`),
+  não truncamento: `string.pack("i4", 1.5)` gravaria `1` e corromperia o dado
+  em silêncio. É a única forma de manter o contrato de serialização.
+* O valor é exigido dentro do intervalo do tamanho pedido, com `integer
+  overflow` / `unsigned overflow` como na referência; valores negativos em
+  formato sem sinal são escritos em complemento de dois (é o que a referência
+  faz ao converter para `lua_Unsigned`).
+* Acima de `2^53` a leitura arredonda para o `double` mais próximo. Isso é
+  registrado como PARTIAL (`LUA53-STRING-PACK`) e testado comparando **bytes**,
+  porque a comparação numérica não detecta a perda.
+
+**Consequências.** Dados serializados por um Lua de 64 bits com inteiros acima
+de `2^53` não são reproduzidos exatamente; até `2^53` — o intervalo inteiro que
+um `double` representa — o *round-trip* é exato. `string.format("%d")` continua
+truncando, porque ali o contrato é o da 5.1 e mudá-lo quebraria código
+existente.
+
+---
+
+## ADR-014 — Guardas no gravador de traços em vez de semântica duplicada
+
+**Contexto.** A Etapa 3b deu semântica 5.3 a `math.random` (recusa de fração,
+intervalo vazio, `random(0)` = todos os bits). O gravador de traços,
+`recff_math_random`, emitia IR para as formas antigas. Resultado medido: em laço
+compilado, `math.random(0)` devolvia **1** para sempre, enquanto o
+interpretador devolvia um valor aleatório — divergência JIT × interpretador, o
+pior tipo de bug porque só aparece sob carga.
+
+**Decisão.** O gravador passou a emitir guardas das pré-condições
+(`floor(m) == m` via `m <= floor(m)`, `m >= 1`, `m <= n`), com avaliação em
+tempo de gravação quando os argumentos são constantes. Guarda falsa = saída da
+trace; o interpretador então faz o certo. Nada de reimplementar a semântica em
+IR.
+
+**Consequências.** Custo medido: nenhum (`math.random(1,100)` em laço, 3,90 ms
+contra 3,94 ms da base, `make bench`). A regra vale para toda etapa futura:
+**toda mudança de semântica de fast function precisa de guarda no gravador**,
+senão o JIT fica com a semântica antiga.
+
+---
+
 ## ADR-011 — Bibliotecas novas são portes fiéis da referência, não reescritas
 
 **Contexto.** `utf8`, `string.pack` e afins existem no Lua de referência como

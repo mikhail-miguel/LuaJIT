@@ -729,6 +729,71 @@ static void LJ_FASTCALL recff_math_minmax(jit_State *J, RecordFFData *rd)
   J->base[0] = tr;
 }
 
+/* Read the numeric value of an IR reference when it is a constant.
+**
+** Returns 0 for anything that is not a numeric constant, in which case the
+** caller has to emit a runtime guard instead. Constants have to be handled at
+** record time because a guard whose operands are both constant folds away,
+** and a statically false guard has no meaning in a trace.
+*/
+static int recff_math_randomconst(jit_State *J, TRef tr, lua_Number *value)
+{
+  IRIns *ir;
+  if (!tref_isk(tr) || !tref_isnumber(tr)) return 0;
+  ir = IR(tref_ref(tr));
+  if (ir->o == IR_KNUM) {
+    *value = numV(ir_knum(ir));
+    return 1;
+  }
+  if (ir->o == IR_KINT) {
+    *value = (lua_Number)ir->i;
+    return 1;
+  }
+  return 0;
+}
+
+/* Guard that "tr" holds a whole number.
+**
+** Lua 5.3 refuses a fractional bound of math.random, and the interpreter
+** raises. Without this guard a trace would compute a value instead, so the
+** two engines would disagree. The comparison used is "m <= floor(m)", which
+** is true exactly for whole numbers and false for NaN, so a failed guard
+** leaves the value to the interpreter.
+*/
+static void recff_math_randomwhole(jit_State *J, RecordFFData *rd, TRef tr)
+{
+  lua_Number constant;
+  if (recff_math_randomconst(J, tr, &constant)) {
+    if (constant != lj_vm_floor(constant)) recff_nyi(J, rd);
+    return;
+  }
+  emitir(IRTG(IR_LE, IRT_NUM), tr, emitir(IRTN(IR_FPMATH), tr, IRFPM_FLOOR));
+}
+
+/* Guard a numeric relation, or reject the recording when both sides are
+** constant and the relation does not hold: the interpreter raises in that
+** case, so the trace must not exist at all.
+*/
+static void recff_math_randomorder(jit_State *J, RecordFFData *rd, IROp op,
+                                   TRef first, TRef second)
+{
+  lua_Number firstvalue, secondvalue;
+  if (recff_math_randomconst(J, first, &firstvalue) &&
+      recff_math_randomconst(J, second, &secondvalue)) {
+    if (!lj_ir_numcmp(firstvalue, secondvalue, op)) recff_nyi(J, rd);
+    return;
+  }
+  emitir(IRTG(op, IRT_NUM), first, second);
+}
+
+/* Record math.random.
+**
+** The formulas follow the interpreter: d in [0,1) becomes floor(d*r1)+1 for
+** the one-argument form and floor(d*(r2-r1+1))+r1 for the two-argument form.
+** The Lua 5.3 preconditions (whole numbers, non-empty interval, and "0 means
+** all bits random") are guarded first, so a trace either computes the same
+** value as the interpreter or exits and lets it raise the reference error.
+*/
 static void LJ_FASTCALL recff_math_random(jit_State *J, RecordFFData *rd)
 {
   GCudata *ud = udataV(&J->fn->c.upvalue[0]);
@@ -741,19 +806,23 @@ static void LJ_FASTCALL recff_math_random(jit_State *J, RecordFFData *rd)
     TRef tr1 = lj_ir_tonum(J, J->base[0]);
     if (J->base[1]) {  /* d = floor(d*(r2-r1+1.0)) + r1 */
       TRef tr2 = lj_ir_tonum(J, J->base[1]);
+      recff_math_randomwhole(J, rd, tr1);
+      recff_math_randomwhole(J, rd, tr2);
+      recff_math_randomorder(J, rd, IR_LE, tr1, tr2);
       tr2 = emitir(IRTN(IR_SUB), tr2, tr1);
       tr2 = emitir(IRTN(IR_ADD), tr2, one);
       tr = emitir(IRTN(IR_MUL), tr, tr2);
       tr = emitir(IRTN(IR_FPMATH), tr, IRFPM_FLOOR);
       tr = emitir(IRTN(IR_ADD), tr, tr1);
-    } else {  /* d = floor(d*r1) + 1.0 */
+    } else {  /* d = floor(d*r1) + 1.0, and m == 0 is a different operation */
+      recff_math_randomwhole(J, rd, tr1);
+      recff_math_randomorder(J, rd, IR_GE, tr1, one);
       tr = emitir(IRTN(IR_MUL), tr, tr1);
       tr = emitir(IRTN(IR_FPMATH), tr, IRFPM_FLOOR);
       tr = emitir(IRTN(IR_ADD), tr, one);
     }
   }
   J->base[0] = tr;
-  UNUSED(rd);
 }
 
 /* -- Bit library fast functions ------------------------------------------ */

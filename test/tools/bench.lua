@@ -145,6 +145,18 @@ run("rawlen on table", function()
   if s < 0 then os.exit(1) end
 end, 1e6)
 
+--------------------------------------------------------------------------
+-- 11. math.random with an integer range: the recorder emits guards for the
+--     5.3 preconditions since stage 3b, so this workload proves that the
+--     addition did not cost the compiled path.
+--------------------------------------------------------------------------
+run("math.random(1,100) loop", function()
+  math.randomseed(1)
+  local s = 0
+  for i = 1, 1e6 do s = s + math.random(1, 100) end
+  if s < 0 then os.exit(1) end
+end, 1e6)
+
 if as_json then
   io.write("{\n")
   for i, r in ipairs(results) do

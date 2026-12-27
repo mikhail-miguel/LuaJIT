@@ -199,6 +199,16 @@ ERRDEF(BUFFER_EOB,	"unexpected end of buffer")
 ERRDEF(BUFFER_LEFTOV,	"left-over data in buffer")
 #endif
 
+/* Argument checks for the Lua 5.3+ library surface.
+**
+** Lua 5.3 requires whole numbers where earlier versions accepted any number,
+** and both 5.3 and 5.4 refuse to draw from an empty interval. The texts are
+** the reference ones so that programs and test suites written for those
+** versions keep their expectations (ADR-007).
+*/
+ERRDEF(NOINT,	"number has no integer representation")
+ERRDEF(INTVL,	"interval is empty")
+
 #undef ERRDEF
 
 /* Detecting unused error messages:

@@ -311,11 +311,27 @@ static int luaopen_table_clear(lua_State *L)
 
 /* ------------------------------------------------------------------------ */
 
+/* table.setn(t, n) -- the Lua 5.1 stub that only reports the name as obsolete.
+**
+** Lua 5.1 kept this function so that code written for 5.0 failed loudly
+** instead of silently doing nothing; 5.2 deleted it. Preserved here (ADR-012)
+** because a program that probes `if table.setn then ...` or that calls it to
+** provoke the 5.1 error keeps seeing 5.1 behaviour. It never resizes a table.
+**
+** Inputs: ignored. Output: none, always raises. Effect: raises the 5.1 error.
+*/
+LJLIB_CF(table_setn)
+{
+  lj_err_callermsg(L, "'setn' is obsolete");
+  return 0;  /* not reached: lj_err_callermsg never returns */
+}
+
 #include "lj_libdef.h"
 
 LUALIB_API int luaopen_table(lua_State *L)
 {
   LJ_LIB_REG(L, LUA_TABLIBNAME, table);
+  /* Legacy name kept from 5.1 (ADR-012); the current name is table.getn. */
 #if LJ_52LIB
   lua_getglobal(L, "unpack");
   lua_setfield(L, -2, "unpack");

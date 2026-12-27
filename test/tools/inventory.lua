@@ -267,10 +267,41 @@ add("5.3", "lang", "low", "LUA53-TOSTRING-INT", "tostring(3) has no '.0', tostri
   return tostring(3) == "3" and tostring(3.0) == "3.0"
 end)
 add("5.3", "string", "med", "LUA53-STRING-PACK", "string.pack/unpack/packsize", function()
-  return present(string, "pack") and present(string, "unpack") and present(string, "packsize")
+  if not (present(string, "pack") and present(string, "unpack") and present(string, "packsize")) then
+    return false
+  end
+  -- Byte layout must match the reference for every fixed-size option.
+  if string.pack(">i4", 1) ~= "\0\0\0\1" then return false end
+  if string.pack("s1", "hi") ~= "\2hi" then return false end
+  if string.packsize("i4i8") ~= 12 then return false end
+  if (string.unpack("<i4", "\254\255\255\255")) ~= -2 then return false end
+  -- 64-bit integers round-trip exactly only up to 2^53 in a double runtime.
+  if (string.unpack("j", string.pack("j", 2^53))) ~= 2^53 then return false end
+  -- A value above 2^53 that a double cannot hold: unpacking rounds it, so
+  -- repacking produces different bytes. That is the documented PARTIAL; note
+  -- that comparing numbers cannot detect it, because "2^53 + 1 == 2^53" is
+  -- already true for doubles.
+  local wide = "\1\0\0\0\0\0\32\0"  -- 2^53 + 1, little endian
+  if string.pack("j", string.unpack("j", wide)) ~= wide then return "partial" end
+  return true
 end)
 add("5.3", "table", "low", "LUA53-TABLE-MOVE", "table.move()", function()
   return present(table, "move")
+end)
+add("5.3", "math", "med", "LUA53-MATH-RANDOM", "math.random with the 5.3 integer semantics", function()
+  -- Whole-number arguments, an empty interval refused and math.random(0)
+  -- drawing all bits. The 64-bit width of random(0) is limited by the double
+  -- representation, hence the partial verdict for that form.
+  if type(math.random) ~= "function" then return false end
+  local ok = pcall(math.random, 5, 1)
+  if ok then return false end
+  if pcall(math.random, 1.5) then return false end
+  local value = math.random(3)
+  if math.floor(value) ~= value or value < 1 or value > 3 then return false end
+  local allbits = math.random(0)
+  if math.floor(allbits) ~= allbits then return false end
+  if allbits == 1 then return "partial" end
+  return true
 end)
 add("5.3", "math", "high", "LUA53-MATH-TYPE", "math.type / math.tointeger / math.ult", function()
   return present(math, "type") and present(math, "tointeger") and present(math, "ult")
@@ -374,6 +405,37 @@ add("5.5", "table", "low", "LUA55-TABLE-CREATE", "table.create()", function()
 end)
 add("5.5", "base", "low", "LUA55-GC-PARAM", "collectgarbage('param') (5.5 parameter API)", function()
   return pcall(collectgarbage, "param", "minormul")
+end)
+
+------------------------------------------------------ Legacy 5.1 surface
+-- Standing rule (ADR-012): names that older versions offered are kept unless
+-- they conflict with a newer one. These probes fail if a stage drops one.
+
+add("5.1", "legacy", "low", "LEGACY-51-MATH", "deprecated 5.1 math names (math.mod)", function()
+  return present(math, "mod") and present(math, "fmod") and
+         math.mod(7, 3) == math.fmod(7, 3) and math.mod(-7, 3) == -1
+end)
+add("5.1", "legacy", "low", "LEGACY-51-STRING", "string.gfind alias of string.gmatch", function()
+  return present(string, "gfind") and present(string, "gmatch") and
+         string.gfind == string.gmatch and present(string, "len")
+end)
+add("5.1", "legacy", "low", "LEGACY-51-TABLE", "table.getn/foreach/foreachi/maxn/setn", function()
+  if not (present(table, "getn") and present(table, "foreach") and present(table, "foreachi") and
+          present(table, "maxn") and present(table, "setn")) then
+    return false
+  end
+  if table.getn({1, 2, 3}) ~= 3 or table.maxn({[3] = 1}) ~= 3 then return false end
+  local ok, err = pcall(table.setn, {}, 1)  -- must keep the 5.1 obsolete error
+  if ok or not tostring(err):find("obsolete") then return false end
+  return true
+end)
+add("5.1", "legacy", "low", "LEGACY-51-ENV", "setfenv/getfenv/loadstring/unpack/newproxy/module", function()
+  for _, name in ipairs{"setfenv", "getfenv", "loadstring", "unpack", "newproxy", "module"} do
+    if type(rawget(_G, name)) ~= "function" then return false end
+  end
+  local function reader() return value end
+  setfenv(reader, {value = 1})
+  return reader() == 1 and (loadstring("return 7"))() == 7
 end)
 
 ------------------------------------------------------------------ C API (5.2+)

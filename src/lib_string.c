@@ -26,6 +26,7 @@
 #include "lj_char.h"
 #include "lj_strfmt.h"
 #include "lj_lib.h"
+#include "lib_strpack.h"
 
 /* ------------------------------------------------------------------------ */
 
@@ -676,6 +677,21 @@ LUALIB_API int luaopen_string(lua_State *L)
   GCtab *mt;
   global_State *g;
   LJ_LIB_REG(L, LUA_STRLIBNAME, string);
+  /* string.gfind is the Lua 5.1 name of string.gmatch, dropped by 5.2.
+  ** 5.1 registered both names with the very same C function, so the alias is
+  ** copied by value here: string.gfind == string.gmatch holds, as it did then
+  ** (ADR-012). */
+  lua_getfield(L, -1, "gmatch");
+  lua_setfield(L, -2, "gfind");
+  /* string.pack/unpack/packsize come from lib_strpack.c (Lua 5.3). They are
+  ** registered as plain C functions: format parsing is never hot, and this
+  ** keeps them out of the fast-function table of the string module. */
+  lua_pushcfunction(L, lj_str_pack);
+  lua_setfield(L, -2, "pack");
+  lua_pushcfunction(L, lj_str_packsize);
+  lua_setfield(L, -2, "packsize");
+  lua_pushcfunction(L, lj_str_unpack);
+  lua_setfield(L, -2, "unpack");
   mt = lj_tab_new(L, 0, 1);
   /* NOBARRIER: basemt is a GC root. */
   g = G(L);

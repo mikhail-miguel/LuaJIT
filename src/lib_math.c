@@ -77,6 +77,24 @@ LJLIB_ASM(math_atan2)		LJLIB_REC(.)
 LJLIB_ASM_(math_pow)		LJLIB_REC(.)
 LJLIB_ASM_(math_fmod)
 
+/* math.mod(x, y) -- the Lua 5.1 name of math.fmod.
+**
+** History: 5.1 shipped math.mod behind LUA_COMPAT_MOD, deprecated but on by
+** default; 5.2 removed the name. Removing a name breaks old programs that
+** call it, and there is no conflict in keeping both, so it stays (ADR-012).
+** It is a separate function value, exactly as in 5.1, and computes the same
+** truncated remainder as math.fmod: fmod(7, 3) = 1, fmod(-7, 3) = -1.
+**
+** Inputs: two numbers (either may be a numeric string, like every other math
+** function). Output: the C fmod of the two. Effect: none beyond the result.
+*/
+LJLIB_CF(math_mod)
+{
+  double x = lj_lib_checknum(L, 1), y = lj_lib_checknum(L, 2);
+  lua_pushnumber(L, fmod(x, y));
+  return 1;
+}
+
 LJLIB_ASM(math_ldexp)		LJLIB_REC(.)
 {
   lj_lib_checknum(L, 1);
@@ -129,6 +147,30 @@ static void random_seed(PRNGState *rs, double d)
 
 /* PRNG extract function. */
 LJLIB_PUSH(top-2)  /* Upvalue holds userdata with PRNGState. */
+/* Validate one argument of the integer forms of math.random.
+**
+** Lua 5.3 requires whole numbers here and rejects anything else instead of
+** silently rounding; the message is the reference one so that programs and
+** test suites written for 5.3 keep their expectations. LuaJIT stores every
+** number as a double, so "whole number" means an exact integral value in the
+** int64 range (ADR-002), not a separate integer subtype.
+*/
+static void math_randomcheckintegral(lua_State *L, int argument, double value)
+{
+  if (value != lj_vm_floor(value) ||
+      value <= -9223372036854775808.0 || value >= 9223372036854775808.0)
+    lj_err_arg(L, argument, LJ_ERR_NOINT);
+}
+
+/* math.random([m [, n]]) -- float in [0,1), integer in [1,m], integer in [m,n]
+** or, with m == 0 and a single argument, an integer with all bits random.
+**
+** Inputs: optional whole numbers (a fractional argument is an error, as in
+** 5.3). Output: one number. Effects: advances the PRNG state of this state.
+** An empty interval (m < 1, or m > n) raises "interval is empty", which LuaJIT
+** used to answer with a bogus value; the reference behaviour is reproduced
+** here (see docs/compat/03-state.md, stage 3b).
+*/
 LJLIB_CF(math_random)		LJLIB_REC(.)
 {
   int n = (int)(L->top - L->base);
@@ -151,7 +193,17 @@ LJLIB_CF(math_random)		LJLIB_REC(.)
 #else
     double r1 = lj_lib_checknum(L, 1);
 #endif
+    math_randomcheckintegral(L, 1, r1);
     if (n == 1) {
+      if (r1 == 0) {
+	/* math.random(0): an integer with all bits random (5.3; kept in 5.4 as
+	** deprecated). Only the 53 significant bits of a double can survive,
+	** which is recorded as PARTIAL in the inventory.
+	*/
+	setnumV(L->top++, (lua_Number)(int64_t)lj_prng_u64(rs));
+	return 1;
+      }
+      if (r1 < 1) lj_err_arg(L, 1, LJ_ERR_INTVL);
       d = lj_vm_floor(d*r1) + 1.0;  /* d is an int in range [1, r1] */
     } else {
 #if LJ_DUALNUM
@@ -166,10 +218,16 @@ LJLIB_CF(math_random)		LJLIB_REC(.)
 #else
       double r2 = lj_lib_checknum(L, 2);
 #endif
+      math_randomcheckintegral(L, 2, r2);
+      if (r1 > r2) lj_err_arg(L, 1, LJ_ERR_INTVL);
       d = lj_vm_floor(d*(r2-r1+1.0)) + r1;  /* d is an int in range [r1, r2] */
     }
 #if LJ_DUALNUM
-    if (isint) {
+    /* Keep the integer TValue on dual-number builds, but only while the
+    ** result still fits: lj_num2int truncates, and a range above 2^31 would
+    ** silently wrap without this guard.
+    */
+    if (isint && d >= -2147483648.0 && d <= 2147483647.0) {
       setintV(L->top-1, lj_num2int(d));
       return 1;
     }
@@ -184,10 +242,20 @@ LJLIB_PUSH(top-2)  /* Upvalue holds userdata with PRNGState. */
 LJLIB_CF(math_randomseed)
 {
   PRNGState *rs = (PRNGState *)(uddata(udataV(lj_lib_upvalue(L, 1))));
-  if (L->base != L->top)
-    random_seed(rs, lj_lib_checknum(L, 1));
-  else if (!lj_prng_seed_secure(rs))
+  if (L->base != L->top) {
+    double seed = lj_lib_checknum(L, 1);
+    if (L->base + 2 <= L->top) {
+      /* Lua 5.4 accepts a second seed component. Both are folded into the
+      ** single 64-bit seed this generator takes, so the sequence is ours
+      ** either way; what matters is that accepting two numbers does not
+      ** raise, and that the same pair always reproduces the same sequence.
+      */
+      seed += lj_lib_checknum(L, 2) * 4294967296.0;
+    }
+    random_seed(rs, seed);
+  } else if (!lj_prng_seed_secure(rs)) {
     lj_err_caller(L, LJ_ERR_PRNGSD);
+  }
   return 0;
 }
 

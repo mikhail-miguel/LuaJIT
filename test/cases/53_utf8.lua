@@ -16,9 +16,13 @@ H.test("53: utf8 library is present with the reference surface", function()
     H.ok(H.has_fn(utf8, name), "utf8." .. name)
   end
   H.eq("string", type(utf8.charpattern))
-  -- Deviation from the reference text: LuaJIT's 5.1 pattern engine cannot
-  -- express a NUL inside a set, so the set starts at 0x01 (05-pending.md).
-  H.eq("[\1-\127\194-\253][\128-\191]*", utf8.charpattern)
+  -- Two known-good texts: the reference one, and the variant used here, whose
+  -- set starts at 0x01 because LuaJIT's 5.1 pattern engine cannot express a
+  -- NUL inside a set (05-pending.md, LUA53-UTF8-CHARPTN = PARTIAL).
+  local reference_text = "[\0-\127\194-\253][\128-\191]*"
+  local nullless_text = "[\1-\127\194-\253][\128-\191]*"
+  H.ok(utf8.charpattern == reference_text or utf8.charpattern == nullless_text,
+       "charpattern is one of the two documented texts")
 end)
 
 H.test("53: utf8.char encodes single code points", function()

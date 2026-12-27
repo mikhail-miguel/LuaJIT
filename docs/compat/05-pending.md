@@ -35,12 +35,19 @@ Nenhum.
 - [ ] `__gc` para tabelas (5.2) — risco alto no GC do LuaJIT; ver ADR-010.
 - [x] `make bench` criado (`test/tools/bench.lua`) com números no `03-state.md`.
 
-### Etapa 3b — resto das bibliotecas 5.3 (em andamento)
+### Etapa 3b — concluída
 
 - [x] `utf8` completa (porte do 5.4.9), com `lax`.
-- [ ] `string.pack` / `string.unpack` / `string.packsize`.
-- [ ] `math.random` com semântica inteira da 5.3 (`math.random(0)`).
-- [ ] Reabilitar `ipairs` honrando `__index` (herdado da Etapa 2).
+- [x] `string.pack` / `string.unpack` / `string.packsize` (`src/lib_strpack.c`),
+      validados byte a byte contra o 5.4.9; PARTIAL só acima de `2^53`.
+- [x] `math.random` com semântica inteira da 5.3: `random(0)`, intervalo vazio,
+      argumento fracionário, `randomseed(x, y)`.
+- [x] Corrigido o gravador de traços de `math.random` (ADR-014): o JIT
+      compilava `math.random(0)` como `math.random(1)`.
+- [x] Superfície legada restaurada: `math.mod`, `string.gfind`, `table.setn`
+      (ADR-012) + `test/cases/legacy_surface.lua` como trava.
+- [ ] Reabilitar `ipairs` honrando `__index` (herdado da Etapa 2) — entra junto
+      com a Etapa 4, que já mexe em `lib_base.c` e nos `vm_*.dasc`.
 
 ### Etapa 3 original (referência)
 
@@ -74,8 +81,27 @@ Ver [`02-plan.md`](02-plan.md). Resumo: biblioteca 5.4, linguagem 5.4
 | `__gc` para tabelas pode custar GC | latência em cargas com muitas tabelas | medir antes de aceitar; alternativa é manter desvio |
 | suíte é nova e pode ter pontos cegos | regressão escapar | cresce a cada etapa; roda em JIT on/off |
 
-## Pendências descobertas nas etapas 1 e 2
+## Pendências de estilo e documentação (diretriz permanente)
 
+* [x] `docs/compat/06-style.md` criado, com as diretrizes e **onde já foram
+      aplicadas** e **onde ainda faltam** (`lj_*.c` do núcleo, `vm_*.dasc`,
+      bibliotecas não tocadas, testes antigos, `doc/`).
+* [ ] Normalizar cada arquivo do núcleo **ao tocá-lo** (Etapas 4 a 9).
+* [ ] Perfil de formatação automatizado (`astyle`/`clang-format` no padrão
+      K&R do LuaJIT) — pendente porque o upstream não mantém um e inventar
+      agora reformataria a árvore inteira de uma vez.
+* [ ] Revisão oportunista dos testes escritos antes da diretriz
+      (`test/cases/regression/*`, `52_*.lua`): cabeçalhos mais completos.
+
+## Pendências descobertas nas etapas 1, 2 e 3b
+
+0b. Argumentos de `math.random` fora do contrato em código **compilado**: as
+   guardas da Etapa 3b cobrem fração, intervalo vazio e `m == 0`. Se uma etapa
+   futura mudar de novo a semântica de uma fast function, a guarda
+   correspondente no gravador entra junto — senão o JIT fica com a semântica
+   antiga (ADR-014).
+0c. `string.packsize`/`string.pack` de `i16`/`I16` acima de `2^63` só é exato
+   até `2^53`, como todo inteiro neste runtime (ADR-013).
 0. `utf8.charpattern` não casa byte NUL (motor de padrões 5.1): usar `utf8.len`
    ou `utf8.codepoint` para dados binários; corrigir exigiria tornar o motor de
    padrões "length aware" (5.2), fora do escopo desta fase.

@@ -6,12 +6,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2; 3 — biblioteca `utf8` |
-| etapa em andamento | 3b — `string.pack`/`unpack`/`packsize` e `math.random` inteiro |
-| conformidade total (matriz) | 36/82 OK, 3 partial, 43 absent |
-| testes da suíte | 268 casos (JIT ligado + desligado) |
+| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2; 3 — `utf8`; 3b — `string.pack` e `math.random` inteiro |
+| etapa em andamento | 4 — aritmética 5.3 (`//`, `__idiv`, `math.type`) |
+| conformidade total (matriz) | 42/87 OK, 4 partial, 42 absent |
+| testes da suíte | 338 casos (JIT ligado + desligado) |
 | suíte verde? | sim |
-| próximo passo | Etapa 3b (ver [`05-pending.md`](05-pending.md)) |
+| próximo passo | Etapa 4 (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -142,6 +142,75 @@ percorre o padrão como string C e não consegue expressar NUL dentro de um
 conjunto. Consequência: `gmatch(utf8.charpattern)` não casa bytes NUL; as
 funções da biblioteca (`len`, `codepoint`, `codes`) usam comprimento e tratam
 NUL corretamente. Registrado como `LUA53-UTF8-CHARPTN` = PARTIAL.
+
+## Etapa 3b — `string.pack`, `math.random` e superfície legada (concluída)
+
+### `string.pack` / `string.unpack` / `string.packsize`
+
+Implementados em `src/lib_strpack.c` (+ `lib_strpack.h`), registrados como
+funções C comuns a partir de `luaopen_string`. Motivo de ficarem em arquivo
+próprio e fora da tabela de fast functions: são um interpretador de formato de
+algumas centenas de linhas, nunca quente, e mantê-los separados deixa
+`lib_string.c` (find/gsub/format) intocado.
+
+Fidelidade verificada **byte a byte** contra o Lua 5.4.9 de referência: 34
+testes em `test/cases/53_strpack.lua`, todos comparando o resultado em
+hexadecimal, rodando nos dois interpretadores. Cobrem tamanho e endianness de
+cada opção (`b B h H l L j J T i[n] I[n] f d n c[n] s[n] z x X`), alinhamento
+(`!`, `X`), *overflow* com sinal e sem sinal, inteiros de 16 bytes com extensão
+de sinal, posições de `unpack` (inclusive negativas) e todas as mensagens de
+erro.
+
+**Modelo de inteiros (ADR-013).** O formato fala inteiros de 64 bits de
+complemento de dois, o que faz os bytes serem idênticos aos de um Lua de 64
+bits; do lado LuaJIT o número é `double`. Consequências, explícitas:
+
+* `j`/`J` têm **8 bytes em qualquer plataforma** (não depende do ponteiro);
+* argumento fracionário é **erro**, não truncamento — truncar corromperia dado
+  serializado em silêncio;
+* valores até `2^53` (todo o intervalo realista de um `double`) fazem
+  *round-trip* exato; acima disso o valor é arredondado, e é por isso que
+  `LUA53-STRING-PACK` é **PARTIAL** na matriz. Curiosidade registrada no
+  inventário: comparar números não detecta a perda (`2^53 + 1 == 2^53` já é
+  verdade em `double`), então a sonda compara **bytes**.
+
+### `math.random` com semântica inteira
+
+* `math.random(0)` → inteiro com todos os bits aleatórios (5.3, mantido na 5.4
+  como obsoleto). Antes devolvia sempre `1`.
+* Intervalo vazio (`math.random(5,1)`, `math.random(-3)`) → erro
+  `interval is empty`. Antes devolvia um valor qualquer.
+* Argumento fracionário → erro `number has no integer representation` (5.3).
+  Antes era arredondado.
+* `math.randomseed(x, y)` (forma da 5.4) aceito; a dupla é dobrada na semente
+  única deste gerador.
+
+### Bug real encontrado no gravador de traços
+
+`recff_math_random` (o gravador de `lj_ffrecord.c`) só conhecia as formas
+`[0,1)`, `[1,m]` e `[m,n]`. Com `m == 0` ele emitia `floor(d*0)+1`, que é
+**sempre 1** — o teste o pegou como divergência entre JIT ligado (50 valores
+distintos → 11, com 40 cópias de `1`) e desligado. Antes da 3b isso passava
+despercebido porque o interpretador também devolvia 1.
+
+Correção (ADR-014): o gravador agora emite *guardas* para as pré-condições da
+5.3 (`m` inteiro, `m >= 1` na forma de um argumento, `m <= n` na de dois,
+inteireza de `n`). Quando a guarda falha a trace sai e o interpretador faz o
+certo: levanta o erro da referência ou desenha todos os bits. Quando os
+argumentos são constantes, a validação acontece em tempo de gravação e nenhuma
+guarda é emitida.
+
+Verificado: `math.random(1, n)` em laço quente continua compilado e na mesma
+velocidade de antes (`make bench`, 3,90 ms contra 3,94 ms da base); intervalo
+vazio e `random(0)` dentro de laço agora se comportam igual com JIT ligado e
+desligado.
+
+### Superfície legada restaurada (ADR-012)
+
+`math.mod`, `string.gfind` e `table.setn` voltaram, com a mesma forma que têm
+no Lua 5.1 (valor distinto de `math.fmod`, mesma função de `gmatch`, erro
+obsoleto). `test/cases/legacy_surface.lua` (9 testes) é a trava permanente: se
+uma etapa derrubar um nome antigo, a suíte fica vermelha.
 
 ## Medições
 
