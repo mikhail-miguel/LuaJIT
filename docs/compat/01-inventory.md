@@ -16,13 +16,13 @@ executável durante a implementação.
 
 | versão | conformes | parcial | ausente | total |
 |--------|-----------|---------|---------|-------|
-| 5.2 | 27 | 2 | 14 | 43 |
+| 5.2 | 29 | 2 | 12 | 43 |
 | 5.3 | 4 | 0 | 14 | 18 |
 | 5.4 | 1 | 0 | 12 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **33** | **2** | **46** | **81** |
+| **total** | **35** | **2** | **44** | **81** |
 
-(Estado após a Etapa 1. O baseline original, em `b82d612`, era 25/1/52 de 78.
+(Estado após a Etapa 2. O baseline original, em `b82d612`, era 25/1/52 de 78.
 Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
 ## O que o fork já tem (não precisa ser feito)
@@ -63,8 +63,8 @@ prontas e só precisam de **teste de fixação**.
 | bit a bit de 64 bits | 5.3 | médio | alto | hoje trunca em 32 bits, silenciosamente |
 | metamétodos bit a bit (`__band`…) | 5.3 | baixo | baixo | aditivo, mas mexe na tabela de metamétodos |
 | erro em float não-integral em bit a bit | 5.3 | baixo | baixo | hoje trunca em vez de errar |
-| `__len` para tabelas | 5.2 | médio (OO) | médio | hoje ignorado; mexe em `lj_meta` e no caminho `#` |
-| `__pairs` / `__ipairs` | 5.2 | baixo | baixo | `pairs`/`ipairs` precisam consultar a metatabela |
+| `__len` para tabelas | 5.2 | médio (OO) | médio | **feito na Etapa 2** (`LJ_52META`), com o flag `nomm` preservando o caminho rápido |
+| `__pairs` / `__ipairs` | 5.2 | baixo | baixo | **feito na Etapa 2** |
 | `__gc` para tabelas | 5.2 | baixo | alto | LuaJIT só finaliza `userdata`/`cdata` |
 | `__name` no `tostring` | 5.4 | baixo | baixo | hoje só aparece em mensagens de erro |
 | `tostring(3.0)` → `"3.0"` | 5.3 | médio (serialização) | alto (depende do subtipo) | só faz sentido com `math.type` |

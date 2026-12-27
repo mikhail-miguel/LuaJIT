@@ -737,9 +737,12 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 **   LJ_52LIB    additive library surface: rawlen, table.pack/unpack,
 **               package.searchers, coroutine.running's second result,
 **               debug.get/setuservalue. Cannot break Lua 5.1 code.
-**   LJ_52       metatable and behaviour changes (__len/__pairs on tables,
-**               relaxed __lt/__le lookup, os.execute() results, ...).
-**               Still opt-in, see docs/compat/02-plan.md.
+**   LJ_52META   metatable semantics for tables: __len and __pairs/__ipairs
+**               are honoured, as Lua 5.2 does. Changes the meaning of a 5.1
+**               program only if that program attaches such a metamethod to a
+**               table and relies on it being ignored (ADR-009).
+**   LJ_52       the remaining behaviour changes (relaxed __lt/__le lookup,
+**               os.execute() results, ...). Still opt-in.
 */
 #ifdef LUAJIT_ENABLE_LUA52COMPAT
 #define LJ_52			1
@@ -751,6 +754,12 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_52LIB		1
 #else
 #define LJ_52LIB		0
+#endif
+
+#if LJ_52 || !defined(LUAJIT_DISABLE_LUA52META)
+#define LJ_52META		1
+#else
+#define LJ_52META		0
 #endif
 
 /* -- VM security --------------------------------------------------------- */

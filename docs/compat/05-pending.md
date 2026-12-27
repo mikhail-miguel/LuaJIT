@@ -28,17 +28,14 @@ Nenhum.
       Honrar o metamétodo tira o laço interno do trace compiler; decisão
       registrada como `PARTIAL` na matriz.
 
-### Etapa 2 — metatabela da 5.2 (próxima)
+### Pós-Etapa 2 (ficou de fora de propósito)
 
-- [ ] `__len` para tabelas (caminho sem metatabela não pode ficar mais lento).
-- [ ] `__pairs`/`__ipairs`.
-- [ ] `ipairs` honrando `__index`.
-- [ ] `__gc` para tabelas: **só** se `make bench` não regredir; senão virar
-      desvio documentado.
-- [ ] Criar `make bench` (loop numérico, acesso a tabela, chamada de função,
-      concatenação) com números no `03-state.md`.
+- [ ] `ipairs` honrando `__index` (5.3) — exige editar o fast function do
+      iterador nos 7 back-ends; hoje o iterador lê a parte array direto.
+- [ ] `__gc` para tabelas (5.2) — risco alto no GC do LuaJIT; ver ADR-010.
+- [x] `make bench` criado (`test/tools/bench.lua`) com números no `03-state.md`.
 
-### Etapa 3 — bibliotecas 5.3
+### Etapa 3 — bibliotecas 5.3 (em andamento)
 
 - [ ] `src/lib_utf8.c` portado de `lutf8lib.c` (5.4.9).
 - [ ] `string.pack/unpack/packsize` portados de `lstrlib.c` (5.4.9).
@@ -69,6 +66,16 @@ Ver [`02-plan.md`](02-plan.md). Resumo: biblioteca 5.4, linguagem 5.4
 | `math.type` é aproximação (ADR-002) | código que distingue `3` de `3.0` se confunde | desvio documentado e testado (`PARTIAL` na matriz) |
 | `__gc` para tabelas pode custar GC | latência em cargas com muitas tabelas | medir antes de aceitar; alternativa é manter desvio |
 | suíte é nova e pode ter pontos cegos | regressão escapar | cresce a cada etapa; roda em JIT on/off |
+
+## Pendências descobertas nas etapas 1 e 2
+
+1. `#cdata` falha neste snapshot, inclusive para VLAs (`ffi.new("int[?]", 4)`),
+   embora o upstream suporte VLA. Pré-existente, registrado como
+   `PENDING-CDATA-LEN`. `lj_meta_lookup` não encontra o `__len` do cdata.
+2. `debug.getlocal(level, -n)` (varargs) não implementado.
+3. `table.unpack` não honra `__index` (alias da `unpack` 5.1, raw).
+4. `debug.setuservalue` aceita apenas tabela (armazena o ambiente).
+5. `__call` em cadeia quebra em 7 níveis neste build.
 
 ## Dívidas técnicas conhecidas no snapshot base
 

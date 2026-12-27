@@ -6,12 +6,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2 |
-| etapa em andamento | 2 — metatabela da 5.2 |
-| conformidade total (matriz) | 33/81 OK, 2 partial, 46 absent |
-| testes da suíte | 198 casos (JIT ligado + desligado) |
+| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2 |
+| etapa em andamento | 3 — bibliotecas 5.3 isoladas |
+| conformidade total (matriz) | 35/81 OK, 2 partial, 44 absent |
+| testes da suíte | 228 casos (JIT ligado + desligado) |
 | suíte verde? | sim |
-| próximo passo | Etapa 2 (ver [`05-pending.md`](05-pending.md)) |
+| próximo passo | Etapa 3 (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -73,6 +73,49 @@ binário estritamente 5.1.
 
 **Matriz.** 25 → **33 OK** (81 checks). Suíte 146 → **198 testes**, verde com
 JIT ligado e desligado.
+
+## Etapa 2 — metatabela da 5.2 (concluída)
+
+**Escopo entregue.**
+* `__len` para tabelas: `#t` chama o metamétodo quando existe; `rawlen` continua
+  cru; `#` em string não muda.
+* `__pairs` e `__ipairs`: `pairs()`/`ipairs()` passam pela metatabela quando ela
+  está presente.
+* Novo flag `LJ_52META` (ligado por padrão, `LUAJIT_DISABLE_LUA52META` desliga),
+  separado do `LJ_52` de mudanças de comportamento (ADR-009).
+
+**Como foi feito.** O código já existia no fork, atrás de `#if LJ_52`, incluindo
+o caminho de VM em **todos os sete back-ends** (`vm_*.dasc`). O trabalho foi
+classificar os 43 sites `#if LJ_52` no `dynasm` (todos eram BC_LEN, `pairs` ou
+`ipairs`) e trocá-los por `LJ_52META`, mais os sites em `lj_meta.c`,
+`lj_record.c`, `lj_ffrecord.c`, `lj_obj.h` e `lib_base.c`.
+
+**Desempenho.** O caminho rápido foi preservado: o teste de VM é
+`metatable != NULL` seguido do flag `nomm` ("sem `__len`") na metatabela, que o
+próprio `lj_meta_len` popula depois da primeira falha de lookup. Medido com
+`make bench`, melhor de 5 execuções, JIT ligado:
+
+| workload | base `b82d612` | após Etapa 2 |
+|----------|----------------|--------------|
+| loop numérico (5M) | 14,33 ms | 14,40 ms |
+| `#t` tabela simples (1M) | 0,69 ms | 0,70 ms |
+| `#t` com metatabela sem `__len` (1M) | 0,69 ms | 0,71 ms |
+| `#s` string (1M) | 0,69 ms | 0,70 ms |
+| `pairs` tabela simples (200k) | 3,72 ms | 3,16 ms |
+| chamadas de função (2M) | 1,40 ms | 1,41 ms |
+| `string.format("%d")` (200k) | 19,96 ms | 20,17 ms |
+| `rawlen` (1M) | 0,70 ms | 0,70 ms |
+
+Tudo dentro do ruído (< 3%), e `pairs` ficou mais rápido. **Nenhuma regressão
+de desempenho.**
+
+**Desvios que permanecem** (matriz `PARTIAL`/`ABSENT`):
+* `ipairs()` não honra `__index` (é item da 5.3 e exige mexer no fast function
+  do iterador em 7 back-ends).
+* `__gc` para tabelas continua não suportado (item de risco alto; ver
+  ADR-010 e pendências).
+* `#cdata` (VLA incluído) já falhava antes desta etapa; registrado como
+  pendência `PENDING-CDATA-LEN`, não como regressão.
 
 ## Medições
 

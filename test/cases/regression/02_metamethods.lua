@@ -80,14 +80,16 @@ H.test("__eq, __lt, __le semantics", function()
   H.eq(false, setmetatable({v = 1}, mt) == setmetatable({v = 1}, mt_cmp), "different mt")
 end)
 
-H.test("__call works, __len on tables is still 5.1-only", function()
+H.test("__call works and __len is honoured for tables (5.2)", function()
   local c = setmetatable({}, {__call = function(self, x) return x * 2 end})
   H.eq(10, c(5))
-  -- BEHAVIOUR-PIN(5.2): LuaJIT 2.1 ignores __len for tables, as Lua 5.1 does.
-  -- Honouring it is tracked as LUA52-__len in docs/compat/01-inventory.md.
+  -- Since stage 2 (LJ_52META) __len is honoured for tables, as in Lua 5.2.
+  -- Tables whose metatable has no __len keep the fast #t path.
   local s = setmetatable({}, {__len = function() return 42 end})
-  H.eq(0, #s)
+  H.eq(42, #s)
   H.eq(3, #"abc")
+  H.eq(3, #{1, 2, 3})
+  H.eq(3, #setmetatable({1, 2, 3}, {}))
 end)
 
 H.test("__tostring and __metatable", function()
@@ -130,11 +132,14 @@ H.test("error messages for bad operand types", function()
   H.err(function() local t = nil; t.x = 1 end, "index")
 end)
 
-H.test("__pairs-free iteration stays 5.1 compatible", function()
-  -- LuaJIT does not honour __pairs (5.2+ feature); Lua 5.1 code must keep
-  -- seeing the raw table. Documented deviation, pinned as regression.
+H.test("__pairs is honoured and plain iteration is unaffected", function()
+  -- Since stage 2 (LJ_52META) __pairs works as in Lua 5.2. Tables without
+  -- the metamethod keep the raw fast path.
   local t = setmetatable({1, 2}, {__pairs = function() return function() end, nil, nil end})
   local n = 0
   for _ in pairs(t) do n = n + 1 end
-  H.eq(2, n)
+  H.eq(0, n)
+  local raw = 0
+  for _ in pairs(setmetatable({1, 2}, {})) do raw = raw + 1 end
+  H.eq(2, raw)
 end)

@@ -20,8 +20,8 @@ correspondentes de `03-state.md` e `05-pending.md`.
 |---|-------|--------|-----|-------|--------|--------|
 | 0 | fundação | — | 5 | 1 | suíte de testes, inventário executável, documentação | concluída |
 | 1 | aditivos da 5.2 | 5.2 | 5 | 1 | `rawlen`, `table.pack/unpack`, `package.searchers`, `coroutine.running`, `debug.getuservalue`, `%q` numérico | **concluída** |
-| 2 | metatabela da 5.2 | 5.2 | 4 | 3 | `__len` em tabelas, `__pairs`/`__ipairs`, `ipairs` honrando `__index` | em andamento |
-| 3 | bibliotecas 5.3 isoladas | 5.3 | 5 | 2 | `utf8` completa, `string.pack/unpack/packsize`, `math.random` inteiro | pendente |
+| 2 | metatabela da 5.2 | 5.2 | 4 | 3 | `__len` em tabelas, `__pairs`/`__ipairs` | **concluída** (parcial: `ipairs`/`__index` e `__gc` ficaram para depois) |
+| 3 | bibliotecas 5.3 isoladas | 5.3 | 5 | 2 | `utf8` completa, `string.pack/unpack/packsize`, `math.random` inteiro | em andamento |
 | 4 | aritmética 5.3 | 5.3 | 5 | 4 | `//`, `__idiv`, `math.type/tointeger/ult/maxinteger/mininteger`, bit a bit sem truncar em silêncio | pendente |
 | 5 | biblioteca 5.4 | 5.4 | 3 | 2 | `warn`, `coroutine.close`, `debug.setcstacklimit`, `error(nil)→string`, opções de `collectgarbage`, `__name` no `tostring` | pendente |
 | 6 | linguagem 5.4 | 5.4 | 3 | 5 | `<const>`, `<close>` + `__close`, variável de controle de `for` read-only | pendente |
@@ -67,7 +67,7 @@ valores. Código que faz `if coroutine.running() then` continua funcionando; o
 antes recebia `nil` e agora recebe `true`. Documentado como mudança de
 comportamento intencional em `04-decisions.md`.
 
-## Etapa 2 — Metatabela da 5.2 (uso 4, risco 3)
+## Etapa 2 — Metatabela da 5.2 (uso 4, risco 3) — concluída
 
 **Escopo.** `__len` para tabelas, `__pairs`/`__ipairs`, `ipairs` honrando
 `__index`, `__gc` para tabelas (se o custo no GC for aceitável).

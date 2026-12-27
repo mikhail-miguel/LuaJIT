@@ -176,6 +176,9 @@ test: $(INSTALL_DEP)
 	@echo "==== Running the compatibility test suite ===="
 	$(LUAJIT_TEST) test/run.lua
 
+bench: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/bench.lua
+
 inventory: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/inventory.lua
 
@@ -185,6 +188,6 @@ compat: test inventory
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory compat
+.PHONY: all install amalg clean test inventory bench compat
 
 ##############################################################################
