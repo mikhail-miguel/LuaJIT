@@ -17,4 +17,21 @@ Regra (ADR-015): a release só sai depois de
 | release | etapa | tag | commit | notas |
 |---------|-------|-----|--------|-------|
 | `2.1-compat.3b` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
-| `2.1-compat.4` | 0 a 4 | `compat-4` | `fc16688` | [`compat-4.md`](compat-4.md) |
+| `2.1-compat.4` | 0 a 4 | `compat-4` | `3cf3697` | [`compat-4.md`](compat-4.md) |
+
+### Estado da publicação (compat-4)
+
+Publicada em https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-4
+com as notas completas. Os três anexos (binário, fonte e `SHA256SUMS.txt`)
+**não subiram**: `uploads.github.com` responde `EOF` a partir do ambiente que
+publicou, o mesmo bloqueio da `compat-3b`. Os tarballs verificados estão em
+`release-artifacts/` (fora do git) e no artefato de CI; para anexá-los:
+
+```sh
+make clean && make && make test
+gh release upload compat-4 luajit-2.1-compat-4-linux-x86_64.tar.gz \
+                          luajit-2.1-compat-4-src.tar.gz SHA256SUMS.txt
+```
+
+Ou disparar [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
+com a tag `compat-4` — ele reconstrói, roda a suíte e anexa os tarballs.
