@@ -182,12 +182,19 @@ bench: $(INSTALL_DEP)
 inventory: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/inventory.lua
 
+# Debian package for a validated release. The version, the file layout and the
+# self-check of the resulting archive live in tools/packaging/make-deb.sh; here
+# only the tag is passed through (`make deb TAG=compat-5`), defaulting to the
+# most recent compat-* tag.
+deb: $(INSTALL_DEP)
+	tools/packaging/make-deb.sh $(TAG)
+
 # Full gate: behaviour must be correct *and* the matrix must be up to date.
 compat: test inventory
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory bench compat
+.PHONY: all install amalg clean test inventory bench compat deb
 
 ##############################################################################

@@ -1,9 +1,12 @@
 # Builds a release for a validated compatibility stage and attaches the binary
-# and source tarballs to the GitHub release of the corresponding tag.
+# tarball, the source tarball, the Debian package and the checksums file to the
+# GitHub release of the corresponding tag.
 #
 #   - on push of a `compat-*` tag: builds that tag and attaches the artifacts;
 #   - manually (workflow_dispatch): builds the tag passed as input, so a release
 #     whose artifacts could not be uploaded at publish time can be completed.
+#     Use `--ref` to pick which revision of *this file* runs (the build itself
+#     always uses the tag that was passed in).
 #
 # The build is intentionally the plain `make` of the tree: no extra flags, so
 # the binary in the release is exactly what a user gets by compiling the tag.
@@ -38,14 +41,24 @@ jobs:
       - name: Run the suite (JIT on and off)
         run: make test
 
+      # The inventory is generated from the running binary. Older revisions
+      # stamped the build version into matrix.md, and that stamp follows the
+      # commit time, so regenerating it on the CI machine always produced a
+      # different line — this check failed on every run until the stamp was
+      # removed from the generator (test/tools/inventory.lua). The `Binary:`
+      # filter is kept so that old tags, whose generator still emits the stamp,
+      # can be published too: what matters is that the *checks* are unchanged.
       - name: Regenerate the inventory and fail if it is stale
         run: |
           make inventory
-          if ! git diff --quiet -- docs/compat/matrix.md docs/compat/baseline.txt; then
+          diff_lines=$(git diff -U0 -- docs/compat/matrix.md docs/compat/baseline.txt |
+            grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' | grep -v 'Binary: ' || true)
+          if [ -n "$diff_lines" ]; then
             echo "::error::docs/compat/matrix.md is stale; run 'make inventory' and commit it"
-            git diff --stat
+            printf '%s\n' "$diff_lines"
             exit 1
           fi
+          echo "inventory matches what the tree generates"
 
       - name: Package binary, library and headers
         run: |
@@ -58,15 +71,63 @@ jobs:
           cp README.md "dist/${package}/README.md"
           tar -C dist -czf "dist/${package}.tar.gz" "${package}"
           git archive --format=tar.gz --prefix="luajit-2.1-${TAG}/" -o "dist/luajit-2.1-${TAG}-src.tar.gz" HEAD
-          ( cd dist && sha256sum ./*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt )
+
+      # A .deb makes the release installable on Debian/Ubuntu. The script is
+      # part of the tree from compat-5 on; tags published before it existed
+      # (compat-3b, compat-4) get the same package from the inline fallback,
+      # which performs the same `make install` + `dpkg-deb` steps.
+      - name: Package the Debian package
+        run: |
+          set -eu
+          if [ -x tools/packaging/make-deb.sh ]; then
+            OUT=dist JOBS="$(nproc)" tools/packaging/make-deb.sh "$TAG"
+          else
+            echo "tools/packaging/make-deb.sh missing in $TAG; using the inline fallback"
+            stage="${TAG#compat-}"
+            root="dist/deb-root"
+            make install DESTDIR="$root" PREFIX=/usr >/dev/null
+            mkdir -p "$root/DEBIAN" "$root/usr/share/doc/luajit"
+            cp COPYRIGHT "$root/usr/share/doc/luajit/copyright"
+            installed_size=$(du -sk "$root" | cut -f1)
+            cat >"$root/DEBIAN/control" <<EOF
+          Package: luajit
+          Version: 2.1.compat${stage}-1
+          Architecture: $(dpkg --print-architecture)
+          Maintainer: LuaJIT compat maintainers <noreply@example.invalid>
+          Installed-Size: ${installed_size}
+          Depends: libc6, libgcc-s1 | libgcc1
+          Section: interpreters
+          Priority: optional
+          Conflicts: luajit
+          Replaces: luajit
+          Provides: luajit, libluajit-5.1-2
+          Homepage: https://github.com/mikhail-miguel/LuaJIT
+          Description: LuaJIT 2.1 with Lua 5.1-5.5 compatibility work (${TAG})
+           Compatibility build of LuaJIT; see the release notes for the stage.
+          EOF
+            ( cd "$root" && find . -path ./DEBIAN -prune -o -type f -print | sed 's|^\./||' |
+              while read -r file; do printf '%s  %s\n' "$(md5sum "$file" | cut -d' ' -f1)" "$file"; done ) \
+              >"$root/DEBIAN/md5sums"
+            dpkg-deb --root-owner-group -Zxz --build "$root" \
+              "dist/luajit_2.1.compat${stage}-1_$(dpkg --print-architecture).deb"
+            rm -rf "$root"
+          fi
+          ls -l dist/*.deb
+
+      - name: Write the checksums
+        run: |
+          set -eu
+          ( cd dist && sha256sum ./*.tar.gz ./*.deb > SHA256SUMS.txt && cat SHA256SUMS.txt )
 
       - name: Attach the artifacts to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$TAG" dist/*.tar.gz dist/SHA256SUMS.txt --clobber
+        run: gh release upload "$TAG" dist/*.tar.gz dist/*.deb dist/SHA256SUMS.txt --clobber
 
       - name: Keep the artifacts as workflow files too
         uses: actions/upload-artifact@v4
         with:
           name: luajit-2.1-${{ env.TAG }}
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
