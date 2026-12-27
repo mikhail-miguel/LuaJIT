@@ -132,6 +132,34 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" dist/*.tar.gz dist/*.deb dist/SHA256SUMS.txt --clobber
 
+      # Verification runs against what was *published*, not against dist/: the
+      # point is to prove the files a user downloads are the ones that were
+      # built here. Downloading is only possible on a runner — the release CDN
+      # (release-assets.githubusercontent.com) is outside the network allowlist
+      # of the environment that publishes these releases by hand.
+      - name: Verify the published artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          verify="$RUNNER_TEMP/verify"
+          rm -rf "$verify"; mkdir -p "$verify"
+          gh release download "$TAG" -D "$verify" --clobber
+          ls -l "$verify"
+          ( cd "$verify" && sha256sum -c SHA256SUMS.txt )
+
+          # The published source tarball must build and pass the suite on its
+          # own: a release whose source does not compile is not a release.
+          src="luajit-2.1-${TAG}-src.tar.gz"
+          tar -C "$verify" -xzf "$verify/$src"
+          make -C "$verify/luajit-2.1-${TAG}" -j"$(nproc)" >/dev/null
+          make -C "$verify/luajit-2.1-${TAG}" test | tail -2
+
+          # And the .deb must install from the downloaded file and run.
+          sudo dpkg -i "$verify"/*.deb
+          printf 'installed: '; luajit -v
+          luajit -e 'assert(7 // 2 == 3, "7//2 in the installed package") print("deb ok", jit.version)'
+
       - name: Keep the artifacts as workflow files too
         uses: actions/upload-artifact@v4
         with:
