@@ -15,6 +15,7 @@ externas.
 | [`06-style.md`](06-style.md) | diretrizes de documentação e estilo de código, com a tabela de onde já foram aplicadas e onde ainda faltam |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
+| [`../releases/`](../releases/README.md) | índice das releases publicadas e as notas que foram para o GitHub |
 
 ## Como medir progresso
 

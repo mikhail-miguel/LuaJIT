@@ -155,6 +155,28 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-015 — Cada etapa validada vira uma release com binário e notas
+
+**Contexto.** O projeto precisa ser consumível: quem quer testar a
+compatibilidade não deveria ter que compilar o fork para saber o que ganhou.
+
+**Decisão.** Toda etapa concluída e validada gera uma tag `compat-<etapa>` e uma
+release no GitHub com: binário Linux x86-64 (`luajit` + `libluajit.a` +
+cabeçalhos), tarball do código-fonte da tag, e notas com **compatibilidades
+adicionadas, testes executados, pendências e desvios declarados**. As mesmas
+notas ficam versionadas em `docs/releases/`, e a release é registrada no Linear
+no issue da etapa.
+
+A release só é publicada depois de: `make test` verde com JIT ligado e
+desligado, `make inventory` regerado e commitado, `make bench` sem regressão
+quando a etapa toca a VM, e documentação atualizada no mesmo commit.
+
+**Consequências.** O histórico de compatibilidade fica auditável por tag, sem
+depender da interface do GitHub. O custo é um passo de empacotamento por etapa —
+deliberadamente manual, para não publicar artefato de árvore suja.
+
+---
+
 ## ADR-012 — Nenhum recurso antigo é removido sem conflito concreto
 
 **Contexto.** Cada versão nova do Lua removeu nomes antigos (`math.mod`,
