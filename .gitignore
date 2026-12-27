@@ -4,3 +4,18 @@ dist/
 
 # Prebuilt tarballs kept next to the tree for download, never committed.
 release-artifacts/
+
+# Object files and generated build output (never committed).
+*.o
+*.a
+src/luajit
+src/host/*.o
+src/lj_vm.S
+src/lj_ffdef.h
+src/lj_folddef.h
+src/lj_bcdef.h
+src/lj_recdef.h
+src/lj_libdef.h
+src/buildvm
+src/minilua
+src/jit/*.lua.gen
