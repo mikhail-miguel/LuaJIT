@@ -1,0 +1,41 @@
+# Compatibilidade Lua 5.2 → 5.5 no LuaJIT
+
+Este diretório é a memória do projeto: o que falta, o que foi feito, por que
+cada decisão foi tomada e o que vem a seguir. Tudo aqui é versionado junto com
+o código, para que o estado do fork seja auditável sem depender de ferramentas
+externas.
+
+| documento | conteúdo |
+|-----------|----------|
+| [`01-inventory.md`](01-inventory.md) | inventário completo do que falta para 5.2, 5.3, 5.4 e 5.5, com uso e risco estimados |
+| [`02-plan.md`](02-plan.md) | plano por etapas, ordenado por uso × risco, com critérios de aceite |
+| [`03-state.md`](03-state.md) | estado atual: etapas concluídas, testes, números do binário |
+| [`04-decisions.md`](04-decisions.md) | decisões de arquitetura (ADRs) e o raciocínio por trás delas |
+| [`05-pending.md`](05-pending.md) | pendências, riscos abertos e próximos passos |
+| [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
+| [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
+
+## Como medir progresso
+
+```sh
+make test          # suíte de regressão + conformidade (JIT ligado e desligado)
+make inventory     # regenera matrix.md e baseline.txt
+make compat        # = test + inventory
+```
+
+`make inventory` imprime o total de checks conformes. Cada etapa concluída
+aumenta esse número e a diferença fica registrada em `baseline.txt`.
+
+## Princípios
+
+1. **Lua 5.1 nunca quebra.** Toda funcionalidade nova é aditiva. O que muda de
+   comportamento em versões posteriores (por exemplo `select(-1)`) fica atrás de
+   um ponto de decisão explícito, documentado em `04-decisions.md`.
+2. **Nada entra sem teste.** Cada compatibilidade nova traz um caso em
+   `test/cases/`, que roda com JIT ligado e desligado.
+3. **Desempenho é requisito.** O caminho rápido do LuaJIT (interpreter + trace
+   compiler) não pode regredir por causa de compatibilidade; quando a mudança
+   toca a VM, a etapa inclui medição antes/depois.
+4. **Desvio documentado é melhor que desvio silencioso.** Se uma
+   funcionalidade não pode ser emulada fielmente (por exemplo o subtipo
+   `integer` de 64 bits), ela é marcada `PARTIAL` na matriz e explicada.

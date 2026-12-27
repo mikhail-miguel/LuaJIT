@@ -167,9 +167,24 @@ amalg:
 	$(MAKE) -C src amalg
 	@echo "==== Successfully built LuaJIT $(MMVERSION) (amalgamation) ===="
 
+##############################################################################
+# Compatibility suite and tooling.
+
+LUAJIT_TEST= src/luajit
+
+test: $(INSTALL_DEP)
+	@echo "==== Running the compatibility test suite ===="
+	$(LUAJIT_TEST) test/run.lua
+
+inventory: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/inventory.lua
+
+# Full gate: behaviour must be correct *and* the matrix must be up to date.
+compat: test inventory
+
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean
+.PHONY: all install amalg clean test inventory compat
 
 ##############################################################################

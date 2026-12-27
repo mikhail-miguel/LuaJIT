@@ -1,0 +1,134 @@
+# 01 — Inventário de compatibilidade
+
+Inventário do que o LuaJIT 2.1 (este fork, base `b82d612`) já oferece e do que
+falta para cada versão de referência do Lua. A matriz detalhada, item por item,
+é **gerada** por `test/tools/inventory.lua` em [`matrix.md`](matrix.md); este
+documento é a leitura crítica dela: o que importa, quanto custa e o que pode
+quebrar.
+
+Referências usadas para decidir "o que é correto": código-fonte oficial do Lua
+5.4.9 e 5.5.1 (`lstrlib.c`, `ltablib.c`, `lutf8lib.c`, `lbaselib.c`,
+`lcorolib.c`, `liolib.c`, `ldblib.c`) e os manuais correspondentes, além da
+suíte de testes oficial do Lua (`testes/`), que foi usada como especificação
+executável durante a implementação.
+
+## Números do baseline
+
+| versão | conformes | parcial | ausente | total |
+|--------|-----------|---------|---------|-------|
+| 5.2 | 20 | 1 | 21 | 42 |
+| 5.3 | 4 | 0 | 14 | 18 |
+| 5.4 | 1 | 0 | 12 | 13 |
+| 5.5 | 0 | 0 | 5 | 5 |
+| **total** | **25** | **1** | **52** | **78** |
+
+(Estado em `b82d612`, antes da Etapa 1. Regerado por `make inventory`.)
+
+## O que o fork já tem (não precisa ser feito)
+
+O snapshot base já é bem mais compatível do que o LuaJIT 2.1 de 2017, e isso
+muda o plano: várias coisas que normalmente encabeçariam a lista já estão
+prontas e só precisam de **teste de fixação**.
+
+* `goto`/labels, `\z`, `\xXX`, literais hexadecimais com expoente (`0x1p4`).
+* `load` com a assinatura 5.2 completa: chunk em string, `chunkname`, `mode`
+  (`"t"`/`"b"`) e `env`.
+* `xpcall` com argumentos extras, `assert` devolvendo todos os argumentos,
+  `debug.getinfo` com `nparams`/`isvararg`, `debug.upvalueid`,
+  `debug.upvaluejoin`, `coroutine.isyieldable`.
+* `string.rep` com separador, `'%s'` respeitando `__tostring`,
+  `package.searchpath`, `table.move`, `\u{XXX}`.
+* Operadores bit a bit `& | ~ << >>` no parser e na VM (implementação prévia do
+  fork, **32 bits**, sem metamétodos — ver "desvios" abaixo).
+* `os.exit(true/false)`, `io.read("L")`, `io.lines` com formatos,
+  `collectgarbage("isrunning")`.
+* Aliases 5.1 preservados: `unpack`, `loadstring`, `math.pow`, `math.atan2`,
+  `math.ldexp`, `setfenv`/`getfenv`, `module`.
+
+## Lacunas por área
+
+### Linguagem / parser
+
+| item | versão | uso | risco | observação |
+|------|--------|-----|-------|------------|
+| `//` e `__idiv` | 5.3 | **altíssimo** — todo código 5.3+ usa | médio | exige opcode novo ou desugaring; toca parser, meta, fold e JIT |
+| `<const>`, `<close>`, `__close` | 5.4 | alto (resource safety) | alto | `__close` precisa de estado por escopo na VM |
+| `_ENV` léxico | 5.2 | médio | **altíssimo** | o LuaJIT usa modelo de upvalues 5.1; incompatível sem reescrever o frontend |
+| `global` (declarações) | 5.5 | baixo hoje | alto | reserva de palavra + semântica de escopo global |
+| subtipo `integer` 64 bits | 5.3 | altíssimo (semântica) | inviável | números são `double`; mudar isso reescreve a VM e o GC |
+| bit a bit de 64 bits | 5.3 | médio | alto | hoje trunca em 32 bits, silenciosamente |
+| metamétodos bit a bit (`__band`…) | 5.3 | baixo | baixo | aditivo, mas mexe na tabela de metamétodos |
+| erro em float não-integral em bit a bit | 5.3 | baixo | baixo | hoje trunca em vez de errar |
+| `__len` para tabelas | 5.2 | médio (OO) | médio | hoje ignorado; mexe em `lj_meta` e no caminho `#` |
+| `__pairs` / `__ipairs` | 5.2 | baixo | baixo | `pairs`/`ipairs` precisam consultar a metatabela |
+| `__gc` para tabelas | 5.2 | baixo | alto | LuaJIT só finaliza `userdata`/`cdata` |
+| `__name` no `tostring` | 5.4 | baixo | baixo | hoje só aparece em mensagens de erro |
+| `tostring(3.0)` → `"3.0"` | 5.3 | médio (serialização) | alto (depende do subtipo) | só faz sentido com `math.type` |
+| `select(-1)` rejeitado | 5.2 | baixo | **nenhum** | mudança de comportamento 5.1 → precisa decisão |
+| `error(nil)` virar string | 5.4 | baixo | baixo | aditivo e seguro |
+| variável de controle de `for` read-only | 5.4 | baixo | baixo | só no parser |
+
+### Biblioteca padrão
+
+| item | versão | uso | risco | observação |
+|------|--------|-----|-------|------------|
+| `table.pack`, `table.unpack` | 5.2 | **altíssimo** | nenhum | puramente aditivo |
+| `rawlen` | 5.2 | alto | nenhum | `#` para string/tabela sem metamétodo |
+| `package.searchers` (alias) | 5.2 | médio | nenhum | espelhar `package.loaders` |
+| `coroutine.running()` → `(co, ismain)` | 5.2 | alto | nenhum | devolver 2º valor booleano |
+| `debug.getuservalue/setuservalue` | 5.2 | médio (C API) | baixo | precisa de `lua_getuservalue` no core |
+| `debug.getlocal` com índice negativo | 5.2 | baixo | baixo | varargs |
+| `string.format('%q', inf/nan)` | 5.2 | médio | baixo | hoje gera `"inf"` (string), não round-trip numérico |
+| `string.pack/unpack/packsize` | 5.3 | **alto** (binário) | médio | porte direto de `lstrlib.c`, isolado em lib |
+| `utf8` (6 funções) | 5.3 | **alto** (i18n) | baixo | biblioteca nova, isolada |
+| `math.type/tointeger/ult/maxinteger` | 5.3 | alto | alto | sem subtipo inteiro, é emulação |
+| `math.random` inteiro e `randomseed` com 2 sementes | 5.4 | alto | baixo | aditivo |
+| `table.create` | 5.5 | baixo | nenhum | no-op com pré-alocação |
+| `warn` | 5.4 | médio | baixo | precisa de registro de mensagens |
+| `coroutine.close` | 5.4 | médio | médio | fechar pilha de corrotina suspensa |
+| `debug.setcstacklimit` | 5.4 | baixo | baixo | pode ser stub documentado |
+| `collectgarbage("generational")` | 5.4 | baixo | alto | LuaJIT tem GC próprio; só alias semântico |
+| `collectgarbage("param")` | 5.5 | baixo | baixo | mapear para opções existentes |
+
+### C API
+
+A C API do LuaJIT cobre parte do que a 5.2 introduziu (`luaL_newlib`,
+`luaL_setfuncs`, `luaL_testudata`, `luaL_traceback`, `luaL_loadbufferx`,
+`lua_copy`). Faltam, e são baratos: `lua_rawlen`, `lua_compare`, `lua_rotate`,
+`lua_absindex`, `lua_pushglobaltable`, `luaL_requiref`, `luaL_tolstring`,
+`luaL_len`, `luaL_getsubtable`. Mais caros e dependentes do subtipo inteiro:
+`lua_geti/seti`, `lua_isinteger`, `lua_newuserdatauv`.
+
+O uso disso é diferente do uso da biblioteca padrão: quem embute LuaJIT em C
+sofre com a ausência; quem escreve Lua puro, não. Por isso a C API vem depois
+da biblioteca padrão no plano.
+
+## Desvios encontrados durante o inventário
+
+São comportamentos que **parecem** certos mas não são, e que ficaram
+registrados na suíte de regressão como `BEHAVIOUR-PIN` até a etapa que os
+resolve:
+
+1. `string.format("%q", 1/0)` produz `"inf"` (literal de *string*). Recarregar
+   o resultado devolve uma string, não o infinito. O Lua 5.3+ emite `1e9999`.
+2. `select(-1, "a", "b")` devolve `"b"` em vez de erro (5.1 permite, 5.2+
+   rejeita).
+3. `#t` ignora `__len` em tabelas; `__gc` de tabela nunca roda; `pairs` ignora
+   `__pairs` — três heranças 5.1 que a 5.2 corrigiu.
+4. Operadores bit a bit truncam em 32 bits e silenciosamente aceitam floats com
+   parte fracionária (`3 & 1.5` = `2`, onde 5.3 erra).
+5. Cadeia de `__call` quebra em 7 níveis neste build (5.5 documenta 15).
+6. `coroutine.wrap` sobre corrotina morta só erra na *segunda* chamada
+   posterior à morte.
+
+## O que não será feito (e por quê)
+
+* **Subtipo `integer` de 64 bits com aritmética inteira nativa.** Isso é a
+  mudança central da 5.3 e exigiria trocar a representação de `TValue`,
+  reescrever o trace compiler inteiro e invalidar todo o ecossistema FFI do
+  LuaJIT. Custo/benefício não fecha para um fork que precisa manter 5.1 e
+  desempenho. Alternativa adotada: emulação em `double` (53 bits exatos) com
+  `math.maxinteger = 2^53 - 1`, documentada como `PARTIAL`.
+* **`_ENV` léxico.** Idem: o modelo de upvalues do LuaJIT é o da 5.1 e é o que
+  permite o FFI e o `setfenv` barato. `load(..., env)` (que já existe) cobre o
+  caso de uso real.

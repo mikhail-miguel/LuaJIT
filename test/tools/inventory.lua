@@ -1,0 +1,476 @@
+-- Compatibility inventory: probes the running LuaJIT binary and emits a
+-- feature matrix in Markdown.
+--
+--   luajit test/tools/inventory.lua               write docs/compat/matrix.md
+--   luajit test/tools/inventory.lua --stdout      print it instead
+--   luajit test/tools/inventory.lua --diff FILE   compare against a snapshot
+--
+-- Each check answers one question: "does this Lua 5.2/5.3/5.4/5.5 feature
+-- behave the way the reference implementation does?". The result is one of:
+--
+--   OK        present and conformant for the behaviour tested here
+--   PARTIAL   present, but with a documented deviation (see `detail`)
+--   ABSENT    not implemented
+--
+-- The list is the single source of truth behind docs/compat/01-inventory.md;
+-- re-running it after every stage is how the project tracks progress.
+
+local out_stdout, diff_file = false, nil
+for i = 1, #arg do
+  local a = arg[i]
+  if a == "--stdout" then out_stdout = true
+  elseif a:match("^%-%-diff=") then diff_file = a:match("^%-%-diff=(.*)$")
+  end
+end
+
+local script = arg[0]:gsub("\\", "/")
+local rootdir = script:match("^(.*)/test/tools/[^/]*$") or "."
+
+--------------------------------------------------------------------------
+-- Probe helpers
+--------------------------------------------------------------------------
+
+local function compiles(code)
+  return (loadstring or load)(code) ~= nil
+end
+
+local function run(code)
+  local f = (loadstring or load)("return " .. code)
+  if not f then return nil, "compile error" end
+  local ok, v = pcall(f)
+  if not ok then return nil, tostring(v) end
+  return v
+end
+
+-- Each check returns true (OK), "partial" (PARTIAL) or false (ABSENT).
+local function present(t, k)
+  return type(t) == "table" and type(rawget(t, k)) == "function"
+end
+
+--------------------------------------------------------------------------
+-- The inventory
+--------------------------------------------------------------------------
+
+-- ver: first Lua release that introduced the behaviour
+-- area: library or subsystem
+-- risk: implementation risk if this fork were to provide it (low/med/high)
+local C = {}
+local function add(ver, area, risk, id, title, check)
+  C[#C+1] = {ver = ver, area = area, risk = risk, id = id, title = title, check = check}
+end
+
+------------------------------------------------------------------ Lua 5.2
+add("5.2", "lang", "high", "LUA52-ENV", "_ENV variable / lexical environments", function()
+  -- Assigning a free name must go through _ENV, not through the globals table.
+  local f = (loadstring or load)([[
+    local function probe()
+      local _ENV = {}
+      x = 42
+      return rawget(_ENV, "x")
+    end
+    return probe()
+  ]])
+  if not f then return false end
+  return f() == 42
+end)
+add("5.2", "lang", "low", "LUA52-GOTO", "goto / labels", function()
+  return run("(function() goto l ::l:: return true end)()")
+end)
+add("5.2", "lang", "low", "LUA52-ESC-Z", "\\z escape (skip whitespace)", function()
+  return run('#"a\\z   b"') == 2
+end)
+add("5.2", "lang", "low", "LUA52-ESC-HEX", "\\xXX escape", function()
+  return run('"\\x41"') == "A"
+end)
+add("5.2", "lang", "low", "LUA52-HEXFLOAT", "hex float literals (0x1p4)", function()
+  return run("0x1p4") == 16
+end)
+add("5.2", "lang", "med", "LUA52-LEN-TABLE", "__len for tables", function()
+  return run("#setmetatable({}, {__len = function() return 7 end})") == 7
+end)
+add("5.2", "lang", "med", "LUA52-GC-TABLE", "__gc for tables", function()
+  local hit = false
+  do local t = setmetatable({}, {__gc = function() hit = true end}) end
+  collectgarbage() collectgarbage()
+  return hit
+end)
+add("5.2", "lang", "low", "LUA52-PAIRS", "__pairs metamethod honoured by pairs()", function()
+  local n = 0
+  local t = setmetatable({10, 20}, {__pairs = function() return function() end, nil, nil end})
+  for _ in pairs(t) do n = n + 1 end
+  return n == 0
+end)
+add("5.2", "base", "low", "LUA52-RAWLEN", "rawlen()", function() return present(_G, "rawlen") end)
+add("5.2", "base", "low", "LUA52-LOAD-STR", "load() accepts a string chunk", function()
+  if type(load) ~= "function" then return false end
+  local f = load("return 1")
+  if not f then return false end
+  return f() == 1
+end)
+add("5.2", "base", "low", "LUA52-LOAD-MODE", "load() mode argument (text/binary)", function()
+  local f = load and load("return 1", "c1", "t")
+  return f ~= nil and f() == 1
+end)
+add("5.2", "base", "low", "LUA52-LOAD-ENV", "load() env argument", function()
+  local f = load and load("return x", "c2", "t", {x = 5})
+  return f ~= nil and f() == 5
+end)
+add("5.2", "base", "low", "LUA52-SELECT-NEG", "select() rejects out-of-range index", function()
+  -- Lua 5.1 accepts a negative index (counts from the end); 5.2+ rejects it.
+  return not pcall(select, -1, 1, 2)
+end)
+add("5.2", "base", "low", "LUA52-XPCALL-ARGS", "xpcall() passes extra arguments", function()
+  local ok, v = xpcall(function(a) return a * 2 end, function(e) return e end, 21)
+  return ok and v == 42
+end)
+add("5.2", "base", "low", "LUA52-ASSERT-EXTRA", "assert() returns all its arguments", function()
+  return select("#", assert(1, 2, 3)) == 3
+end)
+add("5.2", "table", "low", "LUA52-TABLE-PACK", "table.pack()", function()
+  return present(table, "pack")
+end)
+add("5.2", "table", "low", "LUA52-TABLE-UNPACK", "table.unpack()", function()
+  return present(table, "unpack")
+end)
+add("5.2", "string", "low", "LUA52-REP-SEP", "string.rep() separator argument", function()
+  return run("string.rep('a', 3, '-')") == "a-a-a"
+end)
+add("5.2", "string", "low", "LUA52-FMT-Q-INF", "string.format('%q') for inf/nan round-trips as a number", function()
+  local s = string.format("%q", 1/0)
+  local f = (loadstring or load)("return " .. s)
+  if not f then return false end
+  local v = f()
+  -- 5.3+ emits 1e9999, which reloads as inf. LuaJIT emits "inf" (a string).
+  if type(v) ~= "number" then return "partial" end
+  return v == 1/0
+end)
+add("5.2", "string", "low", "LUA52-FMT-S-MT", "'%s' honours __tostring", function()
+  return run("string.format('%s', setmetatable({}, {__tostring = function() return 'X' end}))") == "X"
+end)
+add("5.2", "package", "low", "LUA52-SEARCHERS", "package.searchers", function()
+  return present(package, "searchers")
+end)
+add("5.2", "package", "low", "LUA52-SEARCHPATH", "package.searchpath()", function()
+  return present(package, "searchpath")
+end)
+add("5.2", "coroutine", "low", "LUA52-RUNNING", "coroutine.running() returns (co, ismain)", function()
+  local co, ismain = coroutine.running()
+  return co == nil and ismain == true or (co ~= nil and ismain == false)
+end)
+add("5.2", "coroutine", "low", "LUA52-ISYIELDABLE", "coroutine.isyieldable()", function()
+  return present(coroutine, "isyieldable")
+end)
+add("5.2", "debug", "low", "LUA52-GETUSERVALUE", "debug.getuservalue/setuservalue", function()
+  return present(debug, "getuservalue") and present(debug, "setuservalue")
+end)
+add("5.2", "debug", "low", "LUA52-UPVALUEID", "debug.upvalueid/upvaluejoin", function()
+  return present(debug, "upvalueid") and present(debug, "upvaluejoin")
+end)
+add("5.2", "debug", "low", "LUA52-GETINFO-FIELDS", "debug.getinfo() exposes nparams/isvararg", function()
+  local i = debug.getinfo(function(a) end, "u")
+  return i.nparams == 1 and i.isvararg == false
+end)
+add("5.2", "debug", "low", "LUA52-GETLOCAL-VARARG", "debug.getlocal() with negative index (varargs)", function()
+  local function f(...)
+    local name, v = debug.getlocal(1, -1)
+    return name, v
+  end
+  local n, v = f("x", "y")
+  return n ~= nil and v == "y"
+end)
+add("5.2", "io", "low", "LUA52-IO-READ-L", "io.read('L')/file:read('L') keeps newline", function()
+  local path = os.tmpname()
+  local f = assert(io.open(path, "w")) f:write("a\nb\n") f:close()
+  local g = assert(io.open(path, "r"))
+  local l = g:read("L")
+  g:close() os.remove(path)
+  return l == "a\n"
+end)
+add("5.2", "io", "low", "LUA52-IO-LINES-FMT", "io.lines() accepts read formats", function()
+  local path = os.tmpname()
+  local f = assert(io.open(path, "w")) f:write("1 2 3") f:close()
+  local nums = 0
+  for n in io.lines(path, "*n") do nums = nums + 1 end
+  os.remove(path)
+  return nums == 3
+end)
+add("5.2", "os", "low", "LUA52-OS-EXIT-BOOL", "os.exit(true/false) exits with success/failure", function()
+  -- Must run in a subprocess: verify that os.exit(true) exits with status 0
+  -- and os.exit(false) with a non-zero status.
+  local exe = arg and arg[-1] or "luajit"
+  local function status(code)
+    local r = os.execute(string.format("'%s' -e '%s' 2>/dev/null", exe, code))
+    if type(r) == "number" then return r end
+    return r and 0 or 1
+  end
+  return status("os.exit(true)") == 0 and status("os.exit(false)") ~= 0
+end)
+add("5.2", "base", "med", "LUA52-COLLECTGC-OPTS", "collectgarbage('isrunning'/'generational')", function()
+  local ok, v = pcall(collectgarbage, "isrunning")
+  return ok and type(v) == "boolean"
+end)
+
+------------------------------------------------------------------ Lua 5.3
+add("5.3", "lang", "high", "LUA53-INT-SUBTYPE", "integer subtype, 64-bit integers", function()
+  return run("math.maxinteger") ~= nil
+end)
+add("5.3", "lang", "med", "LUA53-IDIV", "floor division operator //", function()
+  return compiles("return 7 // 2")
+end)
+add("5.3", "lang", "med", "LUA53-IDIV-MM", "__idiv metamethod", function()
+  if not compiles("return 1 // 1") then return false end
+  return run("setmetatable({}, {__idiv = function() return 'D' end}) // 2") == "D"
+end)
+add("5.3", "lang", "med", "LUA53-BITOPS", "bitwise operators (& | ~ << >>)", function()
+  return run("7 & 3") == 3 and run("1 << 4") == 16
+end)
+add("5.3", "lang", "high", "LUA53-BITOPS-64", "bitwise operators work on 64-bit integers", function()
+  return run("0xffffffff & 0xffffffff") == 4294967295
+end)
+add("5.3", "lang", "med", "LUA53-BITOPS-MM", "bitwise metamethods (__band etc.)", function()
+  return compiles("return setmetatable({}, {__band = function() return 'B' end}) & 1") and
+         run("setmetatable({}, {__band = function() return 'B' end}) & 1") == "B"
+end)
+add("5.3", "lang", "med", "LUA53-BITOPS-ERR", "bitwise ops reject non-integral floats", function()
+  local ok = pcall(function() return 1.5 & 1 end)
+  return not ok
+end)
+add("5.3", "lang", "low", "LUA53-ESC-U", "\\u{XXX} escape", function()
+  return run('"\\u{41}"') == "A"
+end)
+add("5.3", "lang", "low", "LUA53-TOSTRING-INT", "tostring(3) has no '.0', tostring(3.0) does", function()
+  return tostring(3) == "3" and tostring(3.0) == "3.0"
+end)
+add("5.3", "string", "med", "LUA53-STRING-PACK", "string.pack/unpack/packsize", function()
+  return present(string, "pack") and present(string, "unpack") and present(string, "packsize")
+end)
+add("5.3", "table", "low", "LUA53-TABLE-MOVE", "table.move()", function()
+  return present(table, "move")
+end)
+add("5.3", "math", "high", "LUA53-MATH-TYPE", "math.type / math.tointeger / math.ult", function()
+  return present(math, "type") and present(math, "tointeger") and present(math, "ult")
+end)
+add("5.3", "math", "med", "LUA53-MATH-FLOOR-INT", "math.floor/ceil return the integer subtype", function()
+  if not math.type then return false end
+  return math.type(math.floor(3.7)) == "integer" and math.type(math.ceil(3.2)) == "integer"
+end)
+add("5.3", "utf8", "med", "LUA53-UTF8", "utf8 library (char, codes, codepoint, len, offset)", function()
+  return present(utf8, "char") and present(utf8, "codes") and present(utf8, "codepoint") and
+         present(utf8, "len") and present(utf8, "offset")
+end)
+add("5.3", "base", "low", "LUA53-IPARIS-INDEX", "ipairs() honours __index", function()
+  local t = setmetatable({}, {__index = function(_, i) if i < 3 then return i end end})
+  local n = 0
+  for _ in ipairs(t) do n = n + 1 end
+  return n == 2
+end)
+add("5.3", "base", "low", "LUA53-REMOVED-ALIASES", "deprecated 5.1 aliases still available (compat)", function()
+  return type(math.pow) == "function" and type(math.atan2) == "function" and
+         type(loadstring) == "function" and type(unpack) == "function"
+end)
+
+------------------------------------------------------------------ Lua 5.4
+add("5.4", "lang", "high", "LUA54-CLOSE", "<close> attribute and __close metamethod", function()
+  return compiles("local x <close> = nil return true")
+end)
+add("5.4", "lang", "high", "LUA54-CONST", "<const> attribute", function()
+  return compiles("local x <const> = 1 return x")
+end)
+add("5.4", "lang", "low", "LUA54-FOR-READONLY", "for-loop control variable is read only", function()
+  return not compiles("for i = 1, 1 do i = 2 end return true")
+end)
+add("5.4", "lang", "med", "LUA54-NIL-ERROR", "error(nil) is turned into a string message", function()
+  local ok, e = pcall(function() error(nil) end)
+  return not ok and type(e) == "string"
+end)
+add("5.4", "base", "low", "LUA54-WARN", "warn() function", function()
+  return present(_G, "warn")
+end)
+add("5.4", "coroutine", "low", "LUA54-CORO-CLOSE", "coroutine.close()", function()
+  return present(coroutine, "close")
+end)
+add("5.4", "math", "med", "LUA54-RANDOM-INT", "math.random(m,n) returns integers", function()
+  local v = math.random(1, 10)
+  return math.type and math.type(v) == "integer" or false
+end)
+add("5.4", "debug", "low", "LUA54-CSTACKLIMIT", "debug.setcstacklimit()", function()
+  return present(debug, "setcstacklimit")
+end)
+add("5.4", "debug", "low", "LUA54-ISTAILCALL", "debug.getinfo().istailcall", function()
+  local function f() return debug.getinfo(1, "t").istailcall end
+  return f() == false
+end)
+add("5.4", "lang", "med", "LUA54-NAME-TOSTRING", "__name used by tostring()", function()
+  return run("tostring(setmetatable({}, {__name = 'X'}))") == "X"
+end)
+add("5.4", "io", "low", "LUA54-IO-READ-N", "io.read(n) returns nil at EOF, '' only for zero", function()
+  local path = os.tmpname()
+  local f = assert(io.open(path, "w")) f:write("ab") f:close()
+  local g = assert(io.open(path, "r"))
+  g:read("*a")
+  local r = g:read(1)
+  g:close() os.remove(path)
+  return r == nil
+end)
+add("5.4", "base", "low", "LUA54-GC-GENERATIONAL", "collectgarbage('generational')", function()
+  local ok = pcall(collectgarbage, "generational")
+  if ok then pcall(collectgarbage, "incremental") end
+  return ok
+end)
+
+------------------------------------------------------------------ Lua 5.5
+add("5.5", "lang", "high", "LUA55-GLOBAL-KW", "`global` declarations", function()
+  return compiles("global x = 1 return x")
+end)
+add("5.5", "lang", "low", "LUA55-GLOBAL-RESERVED", "`global` is a reserved word", function()
+  return not compiles("local global = 1 return global")
+end)
+add("5.5", "lang", "med", "LUA55-CALL-CHAIN", "__call chain of 15 callable objects", function()
+  -- A chain where each __call target is itself a callable table. Lua 5.5
+  -- documents a limit of 15; this build aborts earlier.
+  local f = function() return "end" end
+  local cur = f
+  for _ = 1, 15 do cur = setmetatable({}, {__call = cur}) end
+  local ok, v = pcall(cur)
+  return ok and v == "end"
+end)
+add("5.5", "table", "low", "LUA55-TABLE-CREATE", "table.create()", function()
+  return present(table, "create")
+end)
+add("5.5", "base", "low", "LUA55-GC-PARAM", "collectgarbage('param') (5.5 parameter API)", function()
+  return pcall(collectgarbage, "param", "minormul")
+end)
+
+------------------------------------------------------------------ C API (5.2+)
+local capi = {
+  {"LUA52API-RAWLEN", "lua_rawlen", "med"},
+  {"LUA52API-COMPARE", "lua_compare", "low"},
+  {"LUA52API-ROTATE", "lua_rotate", "low"},
+  {"LUA52API-ABSINDEX", "lua_absindex", "low"},
+  {"LUA52API-GLOBALTABLE", "lua_pushglobaltable", "low"},
+  {"LUA52API-COPY", "lua_copy", "low"},
+  {"LUA52API-REQUIREF", "luaL_requiref", "low"},
+  {"LUA52API-TOLSTRING", "luaL_tolstring", "low"},
+  {"LUA52API-LEN", "luaL_len", "low"},
+  {"LUA52API-GETSUB", "luaL_getsubtable", "low"},
+  {"LUA53API-GETI", "lua_geti/lua_seti", "med"},
+  {"LUA53API-ISINTEGER", "lua_isinteger", "high"},
+  {"LUA54API-UDUV", "lua_newuserdatauv", "med"},
+}
+for _, capi_item in ipairs(capi) do
+  local name, symbol, risk = capi_item[1], capi_item[2], capi_item[3]
+  add(name:match("^LUA(%d%d)") == "52" and "5.2" or (name:match("^LUA53") and "5.3" or "5.4"),
+      "api", risk, name, symbol, function()
+    -- Ask the installed headers, which is what embedders compile against.
+    local hdr = io.open(rootdir .. "/src/lua.h", "r")
+    local aux = io.open(rootdir .. "/src/lauxlib.h", "r")
+    if not hdr then return "partial" end
+    local text = hdr:read("*a") .. (aux and aux:read("*a") or "")
+    hdr:close() if aux then aux:close() end
+    local base = symbol:match("([%w_]+)$")
+    if text:find(base, 1, true) then return true end
+    return false
+  end)
+end
+
+--------------------------------------------------------------------------
+-- Evaluation
+--------------------------------------------------------------------------
+
+local status_of = {}
+for _, c in ipairs(C) do
+  local ok, res = pcall(c.check)
+  if not ok then
+    c.status, c.detail = "ABSENT", "probe error: " .. tostring(res)
+  elseif res == true then
+    c.status = "OK"
+  elseif res == "partial" then
+    c.status = "PARTIAL"
+  else
+    c.status = "ABSENT"
+  end
+end
+
+--------------------------------------------------------------------------
+-- Report
+--------------------------------------------------------------------------
+
+local by_ver, ver_order = {}, {}
+local counts = {OK = 0, PARTIAL = 0, ABSENT = 0}
+for _, c in ipairs(C) do
+  if not by_ver[c.ver] then by_ver[c.ver] = {} ver_order[#ver_order+1] = c.ver end
+  table.insert(by_ver[c.ver], c)
+  counts[c.status] = counts[c.status] + 1
+end
+table.sort(ver_order)
+
+local lines = {}
+local function w(s) lines[#lines+1] = s or "" end
+
+w("# Compatibility matrix (generated)")
+w()
+w("Generated by `luajit test/tools/inventory.lua`. Do not edit by hand:")
+w("re-run it after each stage instead.")
+w()
+w(string.format("Binary: `%s`  ", jit and jit.version or "no JIT"))
+w(string.format("Totals: **%d OK**, **%d partial**, **%d absent** (%d checks)",
+  counts.OK, counts.PARTIAL, counts.ABSENT, #C))
+w()
+for _, ver in ipairs(ver_order) do
+  local list = by_ver[ver]
+  local ok, part = 0, 0
+  for _, c in ipairs(list) do
+    if c.status == "OK" then ok = ok + 1 elseif c.status == "PARTIAL" then part = part + 1 end
+  end
+  w(string.format("## Lua %s -- %d/%d conformant (%d partial)", ver, ok, #list, part))
+  w()
+  w("| status | id | area | risk | feature |")
+  w("|--------|----|------|------|---------|")
+  for _, c in ipairs(list) do
+    local mark = c.status == "OK" and "OK" or (c.status == "PARTIAL" and "PARTIAL" or "ABSENT")
+    w(string.format("| %s | `%s` | %s | %s | %s |", mark, c.id, c.area, c.risk, c.title))
+  end
+  w()
+end
+
+local text = table.concat(lines, "\n") .. "\n"
+
+if diff_file then
+  local snap = {}
+  local f = io.open(diff_file, "r")
+  if f then
+    for line in f:lines() do
+      local id, st = line:match("^(%S+)%s+(%S+)")
+      if id then snap[id] = st end
+    end
+    f:close()
+  end
+  local changed = 0
+  for _, c in ipairs(C) do
+    local old = snap[c.id]
+    if old and old ~= c.status then
+      io.write(string.format("%-22s %s -> %s\n", c.id, old, c.status))
+      changed = changed + 1
+    end
+  end
+  io.write(string.format("%d status changes\n", changed))
+  os.exit(0)
+end
+
+if out_stdout then
+  io.write(text)
+else
+  local path = rootdir .. "/docs/compat/matrix.md"
+  local f = assert(io.open(path, "w"))
+  f:write(text)
+  f:close()
+  io.write(string.format("wrote %s (%d checks: %d OK, %d partial, %d absent)\n",
+    path, #C, counts.OK, counts.PARTIAL, counts.ABSENT))
+end
+
+-- Also emit a machine-readable snapshot so stages can be diffed.
+if not out_stdout and not diff_file then
+  local f = assert(io.open(rootdir .. "/docs/compat/baseline.txt", "w"))
+  for _, c in ipairs(C) do f:write(string.format("%-22s %s\n", c.id, c.status)) end
+  f:close()
+end

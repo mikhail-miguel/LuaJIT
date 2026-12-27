@@ -1,0 +1,38 @@
+# Test suite
+
+LuaJIT distributes no tests of its own, so this fork carries a suite that both
+pins existing behaviour and measures progress towards Lua 5.2-5.5 compatibility.
+
+```sh
+make test        # everything, with the JIT enabled and disabled
+make inventory   # regenerate docs/compat/matrix.md
+make compat      # test + inventory (the gate for every stage)
+```
+
+## Layout
+
+| path | purpose |
+|------|---------|
+| `harness.lua` | assertions and test registration (no dependencies) |
+| `run.lua` | runner: discovery, both JIT modes, TAP-like output |
+| `cases/regression/` | behaviour that must never change (Lua 5.1 contract) |
+| `cases/52_*.lua`, `53_*`, `54_*`, `55_*` | one file per compatibility stage |
+| `tools/inventory.lua` | probes the binary, writes the compatibility matrix |
+
+## Conventions
+
+* A case file is plain Lua: `local H = require "harness"` then `H.test(name, fn)`.
+* Every assertion runs twice: `jit.on()` and `jit.off()`.
+* Behaviour that intentionally deviates from a newer Lua is pinned with a
+  `BEHAVIOUR-PIN(<version>)` comment naming the deviation and the document that
+  tracks it (`docs/compat/01-inventory.md`).
+* Compatibility tests are named after the behaviour, not the implementation, so
+  they keep working if the implementation is replaced.
+
+## Useful invocations
+
+```sh
+src/luajit test/run.lua --filter=coroutine    # run a subset
+src/luajit test/run.lua --list                # list test ids
+src/luajit test/run.lua --jit-only -v         # verbose, JIT only
+```
