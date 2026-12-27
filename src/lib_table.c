@@ -267,7 +267,7 @@ LJLIB_CF(table_sort)
   return 0;
 }
 
-#if LJ_52
+#if LJ_52LIB
 LJLIB_PUSH("n")
 LJLIB_CF(table_pack)
 {
@@ -316,7 +316,7 @@ static int luaopen_table_clear(lua_State *L)
 LUALIB_API int luaopen_table(lua_State *L)
 {
   LJ_LIB_REG(L, LUA_TABLIBNAME, table);
-#if LJ_52
+#if LJ_52LIB
   lua_getglobal(L, "unpack");
   lua_setfield(L, -2, "unpack");
 #endif

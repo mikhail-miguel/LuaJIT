@@ -89,9 +89,19 @@ local function list_lua_files(dir, out)
   return out
 end
 
+local function file_exists(path)
+  local f = io.open(path, "r")
+  if f then f:close() return true end
+  return false
+end
+
 local files = {}
 for _, spec in ipairs(opts.dofiles) do
-  local full = spec:match("^/") and spec or (testdir .. "/" .. spec)
+  -- Accept paths relative to the working directory as well as to test/.
+  local full = spec
+  if not (is_dir(full) or file_exists(full)) then
+    full = testdir .. "/" .. spec
+  end
   if is_dir(full) then
     list_lua_files(full, files)
   else

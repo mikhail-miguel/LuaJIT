@@ -72,11 +72,14 @@ H.test("yield across xpcall and metamethods", function()
 end)
 
 H.test("coroutine.running and isyieldable", function()
-  -- BEHAVIOUR-PIN(5.2): main thread returns nil as the running coroutine.
-  -- Lua 5.2+ returns the main thread plus a second, boolean result.
-  H.eq(nil, coroutine.running())
+  -- Lua 5.2 form: the main thread reports itself plus a boolean.
+  local mainco, ismain = coroutine.running()
+  H.eq(true, ismain)
+  H.eq("thread", type(mainco))
   local co = coroutine.create(function()
-    H.eq(co, coroutine.running())
+    local running, ismain2 = coroutine.running()
+    H.eq(co, running)
+    H.eq(false, ismain2)
     H.eq(true, coroutine.isyieldable())
   end)
   coroutine.resume(co)

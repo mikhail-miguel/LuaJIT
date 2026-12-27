@@ -59,6 +59,11 @@ end
 -- Assertions
 --------------------------------------------------------------------------
 
+local function msgof(msg)
+  if msg == nil then return "" end
+  return " -- " .. tostring(msg)
+end
+
 local function fmt(v)
   local t = type(v)
   if t == "string" then
@@ -88,8 +93,7 @@ end
 function H.eq(expect, actual, msg)
   if expect ~= actual or type(expect) ~= type(actual) then
     H.fail(string.format("expected %s (%s), got %s (%s)%s",
-      fmt(expect), type(expect), fmt(actual), type(actual),
-      msg and (" -- " .. msg) or ""), 2)
+      fmt(expect), type(expect), fmt(actual), type(actual), msgof(msg)), 2)
   end
   return actual
 end
@@ -97,7 +101,7 @@ end
 function H.neq(expect, actual, msg)
   if expect == actual and type(expect) == type(actual) then
     H.fail(string.format("expected a value different from %s%s",
-      fmt(expect), msg and (" -- " .. msg) or ""), 2)
+      fmt(expect), msgof(msg)), 2)
   end
   return actual
 end
@@ -106,7 +110,7 @@ function H.near(expect, actual, eps, msg)
   eps = eps or 1e-12
   if type(actual) ~= "number" or math.abs(expect - actual) > eps then
     H.fail(string.format("expected ~%s, got %s%s", fmt(expect), fmt(actual),
-      msg and (" -- " .. msg) or ""), 2)
+      msgof(msg)), 2)
   end
   return actual
 end
@@ -118,13 +122,13 @@ function H.err(fn, pattern, msg, ...)
   local ok, err = pcall(fn, unpack(args, 1, args.n))
   if ok then
     H.fail(string.format("expected an error matching %s, but call succeeded%s",
-      fmt(pattern), msg and (" -- " .. msg) or ""), 2)
+      fmt(pattern), msgof(msg)), 2)
   end
   if pattern then
     local s = tostring(err)
     if not s:find(pattern) then
       H.fail(string.format("error %s does not match %s%s", fmt(s), fmt(pattern),
-        msg and (" -- " .. msg) or ""), 2)
+        msgof(msg)), 2)
     end
   end
   return err
@@ -139,7 +143,7 @@ function H.noerr(fn, msg, ...)
   end)
   if not ok then
     H.fail(string.format("unexpected error: %s%s", tostring(err),
-      msg and (" -- " .. msg) or ""), 2)
+      msgof(msg)), 2)
   end
 end
 

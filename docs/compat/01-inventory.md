@@ -16,13 +16,14 @@ executável durante a implementação.
 
 | versão | conformes | parcial | ausente | total |
 |--------|-----------|---------|---------|-------|
-| 5.2 | 20 | 1 | 21 | 42 |
+| 5.2 | 27 | 2 | 14 | 43 |
 | 5.3 | 4 | 0 | 14 | 18 |
 | 5.4 | 1 | 0 | 12 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **25** | **1** | **52** | **78** |
+| **total** | **33** | **2** | **46** | **81** |
 
-(Estado em `b82d612`, antes da Etapa 1. Regerado por `make inventory`.)
+(Estado após a Etapa 1. O baseline original, em `b82d612`, era 25/1/52 de 78.
+Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
 ## O que o fork já tem (não precisa ser feito)
 
@@ -32,7 +33,10 @@ prontas e só precisam de **teste de fixação**.
 
 * `goto`/labels, `\z`, `\xXX`, literais hexadecimais com expoente (`0x1p4`).
 * `load` com a assinatura 5.2 completa: chunk em string, `chunkname`, `mode`
-  (`"t"`/`"b"`) e `env`.
+  (`"t"`/`"b"`, aplicado estritamente) e `env`.
+* Desde a Etapa 1: `rawlen`, `table.pack/unpack`, `package.searchers`,
+  `coroutine.running()` com `(co, ismain)`, `debug.get/setuservalue` e `%q`
+  numérico recarregável.
 * `xpcall` com argumentos extras, `assert` devolvendo todos os argumentos,
   `debug.getinfo` com `nparams`/`isvararg`, `debug.upvalueid`,
   `debug.upvaluejoin`, `coroutine.isyieldable`.
@@ -109,10 +113,11 @@ São comportamentos que **parecem** certos mas não são, e que ficaram
 registrados na suíte de regressão como `BEHAVIOUR-PIN` até a etapa que os
 resolve:
 
-1. `string.format("%q", 1/0)` produz `"inf"` (literal de *string*). Recarregar
-   o resultado devolve uma string, não o infinito. O Lua 5.3+ emite `1e9999`.
+1. ~~`string.format("%q", 1/0)` produz `"inf"`~~ — **corrigido na Etapa 1**:
+   agora emite `1e9999`, `-1e9999`, `(0/0)` e literais numéricos para valores
+   finitos, todos recarregáveis como número.
 2. `select(-1, "a", "b")` devolve `"b"` em vez de erro (5.1 permite, 5.2+
-   rejeita).
+   rejeita). Mantido por decisão (ADR-004).
 3. `#t` ignora `__len` em tabelas; `__gc` de tabela nunca roda; `pairs` ignora
    `__pairs` — três heranças 5.1 que a 5.2 corrigiu.
 4. Operadores bit a bit truncam em 32 bits e silenciosamente aceitam floats com

@@ -256,7 +256,7 @@ LJLIB_CF(debug_upvaluejoin)
   return 0;
 }
 
-#if LJ_52
+#if LJ_52LIB
 LJLIB_CF(debug_getuservalue)
 {
   TValue *o = L->base;

@@ -44,7 +44,9 @@ end
 
 -- Each check returns true (OK), "partial" (PARTIAL) or false (ABSENT).
 local function present(t, k)
-  return type(t) == "table" and type(rawget(t, k)) == "function"
+  -- Existence of a library entry: functions, tables (package.searchers) and
+  -- even numbers (math.maxinteger) all count.
+  return type(t) == "table" and rawget(t, k) ~= nil
 end
 
 --------------------------------------------------------------------------
@@ -107,7 +109,7 @@ add("5.2", "base", "low", "LUA52-LOAD-STR", "load() accepts a string chunk", fun
   if not f then return false end
   return f() == 1
 end)
-add("5.2", "base", "low", "LUA52-LOAD-MODE", "load() mode argument (text/binary)", function()
+add("5.2", "base", "low", "LUA52-LOAD-ENV-OK", "load() mode argument (text/binary)", function()
   local f = load and load("return 1", "c1", "t")
   return f ~= nil and f() == 1
 end)
@@ -147,6 +149,25 @@ end)
 add("5.2", "string", "low", "LUA52-FMT-S-MT", "'%s' honours __tostring", function()
   return run("string.format('%s', setmetatable({}, {__tostring = function() return 'X' end}))") == "X"
 end)
+add("5.2", "table", "low", "LUA52-UNPACK-INDEX", "table.unpack honours __index", function()
+  -- The 5.1 unpack (which table.unpack aliases) reads raw values only. Going
+  -- through __index would move unpack's inner loop off the trace compiler.
+  local t = setmetatable({}, {__index = function(_, i) return i end})
+  local v = table.unpack(t, 1, 1)
+  if v == 1 then return true end
+  return "partial"
+end)
+add("5.2", "base", "low", "LUA52-LOAD-MODE", "load() rejects a text chunk in mode 'b'", function()
+  local f = load and load("return 1", "c", "b")
+  if f == nil then return true end
+  return "partial"  -- mode is advisory in this build
+end)
+add("5.2", "debug", "low", "LUA52-USERVALUE-ANY", "debug.setuservalue accepts any value", function()
+  local u = io.tmpfile()
+  local ok = pcall(debug.setuservalue, u, 42)
+  if not ok then return "partial" end  -- LuaJIT stores the environment table
+  return debug.getuservalue(u) == 42
+end)
 add("5.2", "package", "low", "LUA52-SEARCHERS", "package.searchers", function()
   return present(package, "searchers")
 end)
@@ -155,7 +176,11 @@ add("5.2", "package", "low", "LUA52-SEARCHPATH", "package.searchpath()", functio
 end)
 add("5.2", "coroutine", "low", "LUA52-RUNNING", "coroutine.running() returns (co, ismain)", function()
   local co, ismain = coroutine.running()
-  return co == nil and ismain == true or (co ~= nil and ismain == false)
+  if not (co ~= nil and ismain == true) then return false end
+  local inside
+  local th = coroutine.create(function() inside = {coroutine.running()} end)
+  coroutine.resume(th)
+  return inside[1] == th and inside[2] == false
 end)
 add("5.2", "coroutine", "low", "LUA52-ISYIELDABLE", "coroutine.isyieldable()", function()
   return present(coroutine, "isyieldable")

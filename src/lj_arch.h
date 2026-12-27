@@ -726,11 +726,31 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_UNWIND_JIT		0
 #endif
 
-/* Compatibility with Lua 5.1 vs. 5.2. */
+/* Compatibility with Lua 5.1 vs. newer Lua versions.
+**
+** The historical LUAJIT_ENABLE_LUA52COMPAT switch is all-or-nothing: it
+** bundles purely additive library surface together with behaviour changes
+** (os.execute() results, __len on tables, ...). This fork splits it so that
+** additive features can be on by default without ever changing the meaning of
+** a valid Lua 5.1 program.
+**
+**   LJ_52LIB    additive library surface: rawlen, table.pack/unpack,
+**               package.searchers, coroutine.running's second result,
+**               debug.get/setuservalue. Cannot break Lua 5.1 code.
+**   LJ_52       metatable and behaviour changes (__len/__pairs on tables,
+**               relaxed __lt/__le lookup, os.execute() results, ...).
+**               Still opt-in, see docs/compat/02-plan.md.
+*/
 #ifdef LUAJIT_ENABLE_LUA52COMPAT
 #define LJ_52			1
 #else
 #define LJ_52			0
+#endif
+
+#if LJ_52 || !defined(LUAJIT_DISABLE_LUA52LIB)
+#define LJ_52LIB		1
+#else
+#define LJ_52LIB		0
 #endif
 
 /* -- VM security --------------------------------------------------------- */

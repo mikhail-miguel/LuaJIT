@@ -426,6 +426,7 @@ int lj_strfmt_putarg(lua_State *L, SBuf *sb, int arg, int retry)
 	MSize len;
 	const char *s;
 	cTValue *mo;
+	int quoted_literal = 0;  /* Non-finite %q numbers are emitted verbatim. */
 	if (LJ_UNLIKELY(!tvisstr(o) && !tvisbuf(o)) && retry >= 0 &&
 	    !tvisnil(mo = lj_meta_lookup(L, o, MM_tostring))) {
 	  /* Call __tostring metamethod once. */
@@ -451,14 +452,38 @@ int lj_strfmt_putarg(lua_State *L, SBuf *sb, int arg, int retry)
 	  s = sbx->r;
 #endif
 	} else {
-	  GCstr *str = lj_strfmt_obj(L, o);
-	  len = str->len;
-	  s = strdata(str);
+	  if ((sf & STRFMT_T_QUOTED) && tvisnum(o)) {
+	    /* Lua 5.2+: %q of a number must produce a *number* literal, not the
+	    ** quoted strings that tostring() would give ("inf", "3", ...), so
+	    ** that string.format("%q", x) always loads back as the same value.
+	    ** Non-finite values need explicit literals; tostring() would print
+	    ** "inf"/"nan", which are not valid Lua.
+	    */
+	    double n = numV(o);
+	    if (n != n) {  /* NaN. */
+	      s = "(0/0)"; len = 5;
+	    } else if (n != 0 && n == n * 2) {  /* IEEE infinity. */
+	      if (n > 0) { s = "1e9999"; len = 6; } else { s = "-1e9999"; len = 7; }
+	    } else {
+	      GCstr *str = lj_strfmt_obj(L, o);
+	      len = str->len;
+	      s = strdata(str);
+	    }
+	    quoted_literal = 1;
+	  } else {
+	    GCstr *str = lj_strfmt_obj(L, o);
+	    len = str->len;
+	    s = strdata(str);
+	  }
 	}
-	if ((sf & STRFMT_T_QUOTED))
-	  strfmt_putquotedlen(sb, s, len);  /* No formatting. */
-	else
+	if ((sf & STRFMT_T_QUOTED)) {
+	  if (quoted_literal)
+	    lj_buf_putmem(sb, s, len);  /* Emit the numeric literal verbatim. */
+	  else
+	    strfmt_putquotedlen(sb, s, len);  /* No formatting. */
+	} else {
 	  strfmt_putfstrlen(sb, sf, s, len);
+	}
 	break;
 	}
       case STRFMT_CHAR:

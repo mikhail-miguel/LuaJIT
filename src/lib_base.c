@@ -210,7 +210,7 @@ LJLIB_CF(rawequal)		LJLIB_REC(.)
   return 1;
 }
 
-#if LJ_52
+#if LJ_52LIB
 LJLIB_CF(rawlen)		LJLIB_REC(.)
 {
   cTValue *o = L->base;
@@ -583,7 +583,11 @@ LJLIB_CF(coroutine_status)
 
 LJLIB_CF(coroutine_running)
 {
-#if LJ_52
+#if LJ_52LIB
+  /* Lua 5.2+: return the running coroutine and whether it is the main one.
+  ** The main thread is reported as itself instead of nil; code that only
+  ** tests the first result keeps working.
+  */
   int ismain = lua_pushthread(L);
   setboolV(L->top++, ismain);
   return 2;

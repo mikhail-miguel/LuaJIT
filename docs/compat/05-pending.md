@@ -7,19 +7,28 @@ destrava. Ordem = ordem de execução.
 
 Nenhum.
 
+## Concluído na Etapa 1
+
+- [x] `rawlen(v)` e gravação de IR (`recff_rawlen`)
+- [x] `table.pack(...)` (com `n`) e `table.unpack`
+- [x] `package.searchers` como alias da mesma tabela
+- [x] `coroutine.running()` devolvendo `(co, ismain)`
+- [x] `debug.getuservalue` / `debug.setuservalue`
+- [x] `string.format("%q", x)` numérico recarregável (`1e9999`, `(0/0)`, `3`)
+- [x] Flag `LJ_52LIB` separado do `LJ_52` (ver ADR-008)
+
 ## Fila de trabalho
 
-### Etapa 1 — aditivos da 5.2 (próxima)
+### Pendências herdadas da Etapa 1
 
-- [ ] `rawlen(v)` em `lib_base.c`, delegando a `#` sem metamétodo.
-- [ ] `table.pack(...)` (com `n`) e `table.unpack` (alias de `unpack`).
-- [ ] `package.searchers` como **alias** de `package.loaders` (mesma tabela).
-- [ ] `coroutine.running()` devolvendo `(co, ismain)`.
-- [ ] `debug.getlocal(level, -n)` para varargs.
-- [ ] `string.format("%q", inf/nan)` produzindo `1e9999` / `(0/0)`.
-- [ ] Testes `test/cases/52_*.lua`, atualizar matriz e `03-state.md`.
+- [ ] `debug.getlocal(level, -n)` para varargs (5.2) — o `lua_getlocal` deste
+      build não trata índice negativo; exige entender o layout do frame
+      (`debug_localname`). Adiado: baixo uso, risco desproporcional agora.
+- [ ] `table.unpack` honrar `__index` — hoje é alias da `unpack` 5.1 (raw).
+      Honrar o metamétodo tira o laço interno do trace compiler; decisão
+      registrada como `PARTIAL` na matriz.
 
-### Etapa 2 — metatabela da 5.2
+### Etapa 2 — metatabela da 5.2 (próxima)
 
 - [ ] `__len` para tabelas (caminho sem metatabela não pode ficar mais lento).
 - [ ] `__pairs`/`__ipairs`.

@@ -604,7 +604,8 @@ LUALIB_API int luaopen_package(lua_State *L)
     lj_lib_pushcf(L, package_loaders[i], 1);
     lua_rawseti(L, -2, i+1);
   }
-#if LJ_52
+#if LJ_52LIB
+  /* Alias of the very same table, so patching either name keeps working. */
   lua_pushvalue(L, -1);
   lua_setfield(L, -3, "searchers");
 #endif

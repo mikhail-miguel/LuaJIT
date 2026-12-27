@@ -19,8 +19,8 @@ correspondentes de `03-state.md` e `05-pending.md`.
 | # | etapa | versão | uso | risco | escopo | estado |
 |---|-------|--------|-----|-------|--------|--------|
 | 0 | fundação | — | 5 | 1 | suíte de testes, inventário executável, documentação | concluída |
-| 1 | aditivos da 5.2 | 5.2 | 5 | 1 | `rawlen`, `table.pack/unpack`, `package.searchers`, `coroutine.running`, `debug.getlocal(-n)`, `%q` para inf/nan | pendente |
-| 2 | metatabela da 5.2 | 5.2 | 4 | 3 | `__len` em tabelas, `__pairs`/`__ipairs`, `ipairs` honrando `__index` | pendente |
+| 1 | aditivos da 5.2 | 5.2 | 5 | 1 | `rawlen`, `table.pack/unpack`, `package.searchers`, `coroutine.running`, `debug.getuservalue`, `%q` numérico | **concluída** |
+| 2 | metatabela da 5.2 | 5.2 | 4 | 3 | `__len` em tabelas, `__pairs`/`__ipairs`, `ipairs` honrando `__index` | em andamento |
 | 3 | bibliotecas 5.3 isoladas | 5.3 | 5 | 2 | `utf8` completa, `string.pack/unpack/packsize`, `math.random` inteiro | pendente |
 | 4 | aritmética 5.3 | 5.3 | 5 | 4 | `//`, `__idiv`, `math.type/tointeger/ult/maxinteger/mininteger`, bit a bit sem truncar em silêncio | pendente |
 | 5 | biblioteca 5.4 | 5.4 | 3 | 2 | `warn`, `coroutine.close`, `debug.setcstacklimit`, `error(nil)→string`, opções de `collectgarbage`, `__name` no `tostring` | pendente |
@@ -47,7 +47,7 @@ caminhos.
 **Aceite.** `make test` verde no commit base, cobrindo núcleo, metatabelas,
 corrotinas, erros, biblioteca padrão, JIT e lexer/parser.
 
-## Etapa 1 — Aditivos da 5.2 (uso 5, risco 1)
+## Etapa 1 — Aditivos da 5.2 (uso 5, risco 1) — concluída
 
 **Escopo.**
 * `rawlen(v)` — `#` sem metamétodo, aceitando string e tabela.
