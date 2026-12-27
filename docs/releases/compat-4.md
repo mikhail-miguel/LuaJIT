@@ -18,7 +18,8 @@ GitHub também anexa automaticamente os arquivos `Source code` da tag.
 > Checksums dos tarballs gerados a partir da tag:
 >
 > ```
-> (preenchidos no fim da publicação — ver docs/releases/README.md)
+> 4c3d4882c91988e7dc1a82d6fbec96233b9b63a605b875c8394fd662103032e6  luajit-2.1-compat-4-linux-x86_64.tar.gz
+> f7154fe327363a9322ed46d6d78a7822c7dfd02b3b184ce2c5d317cedd97c769  luajit-2.1-compat-4-src.tar.gz
 > ```
 
 ## O que ficou compatível
