@@ -48,22 +48,25 @@ jobs:
           exit "$status"
 
   qemu:
+    # Debian ships the 32-bit powerpc cross compiler, which Ubuntu dropped, and
+    # the i686 cross compiler gives the 32-bit host `buildvm` that the ppc and
+    # arm targets need without asking for gcc-multilib: that package conflicts
+    # with every hard-float arm cross compiler in the archive.
     runs-on: ubuntu-22.04
+    container: debian:bookworm
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: arm
-            packages: gcc-arm-linux-gnueabihf gcc-multilib
+            packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
             cc: arm-linux-gnueabihf-gcc
-            host_cc: gcc -m32
             sysroot: /usr/arm-linux-gnueabihf
             emulator: qemu-arm-static
           - arch: ppc
-            packages: gcc-powerpc-linux-gnu gcc-multilib
+            packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
-            host_cc: gcc -m32
             sysroot: /usr/powerpc-linux-gnu
             emulator: qemu-ppc-static
     steps:
@@ -74,13 +77,14 @@ jobs:
         run: |
           status=0
           {
-            sudo apt-get update
-            sudo apt-get install --yes --no-install-recommends \
-              ${{ matrix.packages }} qemu-user-static
+            apt-get update
+            apt-get install --yes --no-install-recommends \
+              build-essential ca-certificates git qemu-user-static \
+              gcc-i686-linux-gnu libc6-dev-i386-cross ${{ matrix.packages }}
           } > apt.out 2>&1 || status=$?
           cat apt.out
           if [ "$status" -ne 0 ]; then
-            tail -n 10 apt.out | sed 's/^/::error::/'
+            printf '::error::%s\n' "$(tail -n 20 apt.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
           fi
           exit "$status"
 
@@ -88,8 +92,9 @@ jobs:
         run: |
           make -j"$(nproc)" \
             CC="${{ matrix.cc }}" \
-            HOST_CC="${{ matrix.host_cc }}" \
-            TARGET_SYS=Linux
+            HOST_CC=i686-linux-gnu-gcc \
+            TARGET_SYS=Linux \
+            TARGET_STRIP=:
 
       - name: Run the suite (JIT on and off)
         run: |
