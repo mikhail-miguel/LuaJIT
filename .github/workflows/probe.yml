@@ -95,3 +95,38 @@ jobs:
               break
             fi
           done 2>&1 | cut -c1-4000 | sed 's/^/::error::/'
+
+  arm64-semantics:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)" 2>&1 | tail -3
+
+      - name: Numbers and formatting, JIT and interpreter
+        run: |
+          cat > probe.lua <<'LUA'
+          print("math.type(3)", math.type(3), "math.type(3.0)", math.type(3.0))
+          print("type", type(3), type(3.0), "eq", 3 == 3.0)
+          print("q-int", string.format("%q", 3), "q-float", string.format("%q", 0.5))
+          print("tointeger", math.tointeger(3), pcall(math.ult, 1, 2))
+          print("idiv-const", pcall(function() return 7 // 2 end))
+          print("idiv-vars", pcall(function() local a, b = 7, 2 return a // b end))
+          print("idiv-neg", pcall(function() local a, b = -7, 2 return a // b end))
+          print("mod", 7 % 2, -7 % 2)
+          print("tostring", tostring(3), tostring(0.5))
+          LUA
+          for mode in "" "-joff"; do
+            echo "=== mode '${mode:-jit}'"
+            src/luajit $mode probe.lua 2>&1 || echo "exit=$?"
+          done 2>&1 | sed 's/^/::error::/' | head -40
+
+      - name: Where the crashing case files stop
+        run: |
+          for mode in "" "-joff"; do
+            for f in 53_idiv 54_tbc; do
+              echo "=== ${f} mode '${mode:-jit}': $(src/luajit $mode test/run.lua --verbose test/cases/$f.lua 2>&1 | tail -2 | tr '\n' ' ')"
+            done
+          done 2>&1 | sed 's/^/::error::/' | head -20
