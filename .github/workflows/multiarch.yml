@@ -1,0 +1,77 @@
+# Builds and runs the compatibility suite on the architectures whose VM
+# assembly cannot be checked on the x86-64 machine that runs the other
+# workflows: arm64 on a native ARM runner, arm and ppc under qemu-user.
+#
+# The interpreter itself is assembly generated from src/vm_<arch>.dasc by
+# DynASM, so a handler that is never assembled for an architecture is a handler
+# nobody has compiled — MIK-82 was exactly that, three architectures with a
+# DynASM input line that had been broken since the release that introduced the
+# closure handlers, unnoticed because nothing built them.
+#
+# The ppc and arm builds need a 32-bit host `buildvm` (the generator refuses to
+# run when its pointer size differs from the target's), hence gcc-multilib and
+# HOST_CC="gcc -m32" for the two 32-bit entries.
+name: multiarch
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: multiarch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm64-native:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Run the suite (JIT on and off)
+        run: make test
+
+  qemu:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm
+            packages: gcc-arm-linux-gnueabihf gcc-multilib
+            cc: arm-linux-gnueabihf-gcc
+            host_cc: gcc -m32
+            sysroot: /usr/arm-linux-gnueabihf
+            emulator: qemu-arm-static
+          - arch: ppc
+            packages: gcc-powerpc-linux-gnu gcc-multilib
+            cc: powerpc-linux-gnu-gcc
+            host_cc: gcc -m32
+            sysroot: /usr/powerpc-linux-gnu
+            emulator: qemu-ppc-static
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install the cross compiler and the emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            ${{ matrix.packages }} qemu-user-static
+
+      - name: Build
+        run: |
+          make -j"$(nproc)" \
+            CC="${{ matrix.cc }}" \
+            HOST_CC="${{ matrix.host_cc }}" \
+            TARGET_SYS=Linux
+
+      - name: Run the suite (JIT on and off)
+        run: |
+          make test LUAJIT_TEST="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
