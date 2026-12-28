@@ -97,6 +97,37 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # TEMPORARY (DEBT-045 proof, removed in the next commit): downloads the
+      # artifact just uploaded and compares it with the file on the runner, so
+      # the run itself shows the artifact is the whole log and not a copy of the
+      # annotation.
+      - name: PROBE download the log artifact back
+        if: failure()
+        uses: actions/download-artifact@v4
+        with:
+          name: x86-64-logs
+          path: probe-download
+
+      - name: PROBE compare the artifact with the log it came from
+        if: failure()
+        run: |
+          set -eu
+          ls -l probe-download
+          bytes=$(wc -c < probe-download/compat.out)
+          local_bytes=$(wc -c < compat.out)
+          cmp compat.out probe-download/compat.out
+          first=$(grep -m 1 '^not ok' probe-download/compat.out)
+          last=$(tail -n 1 probe-download/compat.out)
+          echo "artifact compat.out: ${bytes} bytes (local: ${local_bytes}), byte-identical"
+          echo "first failure: ${first}"
+          echo "last line: ${last}"
+          {
+            echo "### DEBT-045 probe"
+            echo
+            echo "- artifact round-trip: \`compat.out\` ${bytes} bytes, \`cmp\` identical to the log the job wrote (${local_bytes} bytes)"
+            echo "- first failure read back from the artifact: \`${first}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   flags:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
