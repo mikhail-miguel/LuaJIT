@@ -20,6 +20,7 @@ make compat      # test + inventory + docscheck + debtcheck + runnertest
 | `cases/regression/` | behaviour that must never change (Lua 5.1 contract) |
 | `cases/52_*.lua`, `53_*`, `54_*`, `55_*` | one file per compatibility stage |
 | `tools/inventory.lua` | probes the binary, writes the compatibility matrix (probe forms: file header) |
+| `tools/refprobe/` | probes that must be a C program: compiled against a reference Lua and against this tree, the outputs are diffed (`resetthread.c`) |
 
 ## What happens when a case aborts
 
