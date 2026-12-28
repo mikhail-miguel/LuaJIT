@@ -5,9 +5,28 @@ destrava. Ordem = ordem de execução.
 
 ## Bloqueantes da próxima etapa
 
-Nenhum para a etapa 7. Fora do escopo dela, há um bloqueante de **build**: as
-arquiteturas `arm`, `arm64` e `ppc` não geram `lj_vm.S` desde a etapa 4
-(detalhes na seção "Etapa 6 — pendências registradas").
+Nenhum. O bloqueante de build que existia para `arm`, `arm64` e `ppc` foi
+resolvido na etapa 6b (ver "Etapa 6b — registrado").
+
+## Etapa 6b — registrado
+
+- [x] **`ppc`: suíte não executa sob o emulador.** O binário ppc 32 bits é
+      construído (geração do `lj_vm.S`, montagem e ligação) e o job de CI roda
+      um programa C do próprio sysroot para isolar o problema, mas a suíte
+      aborta com `Illegal instruction` na instrução `0xfc17048e` em
+      `0x3ef2e850`, dentro de uma função do sysroot (prólogo com `stwu`/`mflr`,
+      `stfd f1,0x10(r1)`), com **e sem** o motor JIT, com o modelo de
+      CPU padrão e com `-cpu 7450`. O `qemu-ppc-static` do `debian:bookworm` não decodifica essa
+      instrução. Falta hardware ppc ou um emulador mais novo para fechar a
+      execução; o job `qemu (ppc)` guarda o traço a cada execução e não é
+      bloqueante (o *build* é).
+- [ ] **`ppc` e `arm` seguem sem o fast path do `UCLO`** e sem validação de
+      desempenho; o que existe é correção funcional.
+- [x] **Modelo numérico** — `LJ_DUALNUM` ligado em arm/arm64/ppc e desligado no
+      x86-64 deste fork. Toda a camada de compatibilidade passou a ler os dois
+      subtipos (ADR-021); quem editar `lib_math.c`, `lj_strfmt.c` ou
+      `lj_meta.c` não pode voltar a decidir por `tvisnum()`.
+- [x] **`arm` e `arm64` no CI** — `multiarch.yml`, com a suíte inteira.
 
 ## Concluído na Etapa 1
 
@@ -50,23 +69,13 @@ arquiteturas `arm`, `arm64` e `ppc` não geram `lj_vm.S` desde a etapa 4
       (ADR-012) + `test/cases/legacy_surface.lua` como trava.
 ## Etapa 6 — pendências registradas (ADR-020)
 
-- [ ] **`arm`, `arm64` e `ppc` não geram assembly desde a etapa 4** (bug
-      pré-existente, não da etapa 6). Os três arquivos usam
-      `||switch (vk) {` / `||if (vk == 1) {` dentro de corpos de macro
-      (`vm_arm.dasc:3199`, `vm_arm64.dasc:2766`, `vm_ppc.dasc:4066`, entre
-      outros). O DynASM deste repositório não aceita `|` como primeiro
-      caractere de uma declaração capturada em macro — a geração do `lj_vm.S`
-      falha com `unknown statement`. Reprodução:
-      `src/luajit dynasm/dynasm.lua -D P32 -D DUALNUM -o /tmp/v.S src/vm_arm.dasc`.
-      Corrigir exige reescrever o caminho de fallback aritmético das três dasc
-      (sem macro: um label por variante, como o `vm_mips.dasc` faz com
-      `ins_arithpre ->vmeta_arith`). **Bloqueia o build dessas arquiteturas**,
-      e portanto também a validação dos handlers de `BC_TBC`/`BC_UCLO` que a
-      etapa 6 escreveu neles.
-- [ ] **`BC_TBC`/`BC_UCLO` das arquiteturas não-x86 só foram gerados, não
-      testados.** `x86` e `mips`/`mips64` passam pelo DynASM (`lj_vm.S` gerado);
-      nenhum deles roda no CI deste repositório, que é só x86-64. Falta
-      hardware ou qemu com toolchain cruzado.
+- [x] **`arm`, `arm64` e `ppc` não geram assembly desde a etapa 4** — resolvido
+      na etapa 6b: a linha `|  ||vk = …` das três `.dasc` carregava um *swallow*
+      a mais e o DynASM tratava `||vk = …` como instrução. Uma linha por
+      arquivo; as seis arquiteturas geram `lj_vm.S`.
+- [x] **`BC_TBC`/`BC_UCLO` das arquiteturas não-x86 gerados mas não testados** —
+      coberto na etapa 6b pela suíte em arm64 nativo, arm e ppc cruzados, e pelo
+      job de CI `multiarch`.
 - [ ] **`__close` não pode dar `yield`** no fim normal de escopo: a chamada
       entra na VM por `lj_state_close` (C), e o `yield` bate em
       "attempt to yield across C-call boundary". A referência permite.

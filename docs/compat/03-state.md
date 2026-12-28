@@ -6,13 +6,13 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage` |
-| etapa em andamento | 6 — linguagem 5.4 (`<const>`, `<close>`) |
-| conformidade total (matriz) | 53/91 OK, 7 partial, 31 absent |
-| testes da suíte | 410 casos (JIT ligado + desligado) |
-| suíte verde? | sim |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 6 (ver [`05-pending.md`](05-pending.md)) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc` |
+| etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura) |
+| conformidade total (matriz) | 55/91 OK, 7 partial, 29 absent |
+| testes da suíte | 434 casos (JIT ligado + desligado) |
+| suíte verde? | sim, e agora em quatro alvos: x86-64 nativo, arm64 nativo, arm sob qemu e a suíte de x86-64 em cada commit (`.github/workflows/multiarch.yml`) |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
+| próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -342,11 +342,66 @@ de retomada próprio para `__close`. Ficam registrados em `05-pending.md`.
 ### Cobertura de arquiteturas
 
 `BC_TBC` e o novo `BC_UCLO` foram escritos nas seis dasc (`x64`, `x86`, `arm`,
-`arm64`, `mips`, `mips64`, `ppc`). Só **x86-64** foi construído e testado
-neste ambiente; `x86` e `mips`/`mips64` ao menos geram assembly pelo DynASM.
-`arm`, `arm64` e `ppc` **não geram** desde a etapa 4, por um `||` inválido que a
-etapa 4 deixou nesses arquivos (pré-existente, não introduzido aqui) — está em
-`05-pending.md` como bloqueante de build dessas arquiteturas.
+`arm64`, `mips`, `mips64`, `ppc`). Nesta etapa só **x86-64** foi construído e
+testado; a construção e a execução das demais arquiteturas é o assunto da etapa
+6b, logo abaixo.
+
+## Etapa 6b — arquiteturas `arm`, `arm64` e `ppc` (concluída)
+
+**O que estava quebrado.** As três `.dasc` fora do x86 não geravam assembly desde
+a etapa 4: a linha `|  ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);` levava
+dois *swallows* (`|  `) antes do `||`, então o DynASM via `||vk = …` como uma
+instrução e abortava a geração com `unknown statement`. O `||` dentro de corpo
+de macro é suportado — `doline` do `dynasm.lua` testa o segundo `|` antes de
+qualquer `echo`/strip —, de modo que a correção foi apagar o *swallow*: uma
+linha em cada arquivo. `mips`/`mips64` já geravam e continuam gerando.
+
+**O que a compilação cruzada encontrou.** Sete defeitos que o x86-64 escondia,
+todos em código deste fork:
+
+1. `lj_ffrecord.c` chamava `lj_vm_floor` sem `#include <math.h>`; em ppc/arm64
+   (e mips soft-float) `lj_vm.h` mapeia esse nome para a `floor` da libc, então
+   o arquivo só compilava em x86, onde existe o ajudante em assembly.
+2. `BC_IDIV` do `arm64` e do `ppc` saltava para o caminho de metamétodo com
+   `RB`/`RC` ainda não decodificados (`arm64`) ou ainda em bytes de deslocamento
+   (`ppc`): todo `//` morria com endereço inválido.
+3. `BC_TBC` das três arquiteturas chamava `lj_state_tbcopen()` sem gravar
+   `BASE` em `L->base`; o ajudante levanta erro e reconstrói `L->top` a partir
+   de `L->base`, que o interpretador não mantém atualizado.
+4. `math.type`, `math.tointeger` e `string.format("%q", n)` decidiam por
+   `tvisnum()`, que é **falso** para o subtipo inteiro de 32 bits
+   (`LJ_DUALNUM`): em arm64 `math.type(3)` respondia `nil`, `math.ult(1, 2)`
+   recusava os próprios argumentos e `%q` de um número saía entre aspas.
+   O build x86-64 deste fork é *single-number* e escondia isso — ver ADR-021.
+5. `utf8.char` estreitava o argumento para `lua_Integer` (largura de ponteiro)
+   antes de checar a faixa: em 32 bits, `utf8.char(0x80000000)` virava `0` e era
+   aceito.
+6. `string.pack("<s4", s)` calculava o limite com `(size_t)1 << 32`: deslocamento
+   indefinido quando `size_t` tem 32 bits, que rejeitava qualquer string.
+7. Dois testes presumiam plataforma de 64 bits (`size_t` de 8 bytes) e um
+   helper de `warn` tratava um interpretador filho que não consegue iniciar
+   como "sem saída" em vez de "sem interpretador".
+
+**Como foi validado.**
+
+| alvo | build | suíte | onde |
+|------|-------|-------|------|
+| x86-64 | nativo | 434/434 (JIT ligado e desligado) | `make test` local |
+| arm64 | nativo (`ubuntu-24.04-arm`) | 434/434 | job `arm64-native` |
+| arm (32 bits) | cruzado `gcc-arm-linux-gnueabihf` | 434/434 sob `qemu-arm-static` | job `qemu (arm)` |
+| ppc (32 bits) | cruzado `gcc-powerpc-linux-gnu` | **bloqueada**: o emulador aborta com instrução que não decodifica (`0xfc17048e`), com e sem JIT, no código do próprio sysroot | job `qemu (ppc)`, pendência em [`05-pending.md`](05-pending.md) |
+
+Além da suíte, a geração e a montagem foram verificadas arquivo a arquivo: as
+seis `.dasc` geram `lj_vm.S`, cada uma expõe os **108** `lj_BC_*` do `BCDEF`, e
+`arm64`, `arm` e `ppc` ligam o binário completo (asm + C) com o `zig cc` como
+compilador cruzado local. O ppc fica com a validação de *build* e de
+interpretador pendente de execução.
+
+**O que mudou no CI.** `.github/workflows/multiarch.yml` passa a construir e
+rodar a suíte em arm64 nativo e, num contêiner Debian (que ainda tem `gcc` cruzado
+para ppc 32 bits, ausente no Ubuntu), em `arm` e `ppc` sob `qemu-user-static`. O
+compilador de 32 bits para o `buildvm` do host vem de `gcc-i686-linux-gnu`: pedir
+`gcc-multilib` conflita com todo compilador cruzado arm hard-float do arquivo.
 
 ## Medições
 

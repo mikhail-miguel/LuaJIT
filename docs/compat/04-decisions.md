@@ -483,3 +483,44 @@ número do argumento, em vez de inventar mensagens próprias.
 
 **Consequências.** Porte um pouco mais verboso; testes de terceiros passam sem
 ajuste.
+
+---
+
+## ADR-021 — O modelo numérico do build não vaza para a compatibilidade
+
+**Contexto.** O LuaJIT tem dois modelos de número, escolhidos por arquitetura em
+`lj_arch.h`: *single* (todo número é `double`) e *dual* (`LJ_DUALNUM`, inteiros
+de 32 bits guardados com etiqueta própria). No x86-64 deste fork o padrão é
+*single*; em `arm`, `arm64` e `ppc` é *dual*. A diferença aparecia no código de
+compatibilidade, que testava `tvisnum(o)` — verdadeiro só para o subtipo
+`double`. Medido no arm64 nativo (job `arm64-native`, etapa 6b):
+
+```
+math.type(3)                  -> nil      (esperado "integer")
+math.tointeger(3)             -> nil
+math.ult(1, 2)                -> erro "number has no integer representation"
+string.format("%q", 3)        -> "\"3\""  (esperado 3)
+```
+
+Nada disso falhava no x86-64, e a matriz de compatibilidade declarava as quatro
+funções como conformes.
+
+**Decisão.** A camada de compatibilidade lê números por um caminho que aceita os
+dois subtipos, e testa presença de número com `tvisnumber()`, nunca com
+`tvisnum()` sozinho. `lib_math.c` ganhou `math_number_value()`, usado por
+`math.type`, `math.tointeger` e `math.ult`; `lj_strfmt.c` passou a reconhecer o
+subtipo inteiro em `%q`. A semântica visível continua a de ADR-002: "inteiro" é
+uma propriedade do **valor** (número inteiro dentro da faixa de 64 bits), não da
+representação, então `math.type(3)` responde `"integer"` e `math.type(3.0)`
+também — o desvio já declarado de não haver subtipo distinto.
+
+**Consequências.** O comportamento das funções de compatibilidade passa a ser o
+mesmo com `-DLUAJIT_NUMMODE=1`/`2` e nas arquiteturas *dual*, o que é o que
+permite à suíte rodar em arm e arm64. O custo é um ramo a mais por conversão nas
+arquiteturas *dual* (a *single* cai direto em `numV`). Quem escrever código novo
+nessa camada precisa dos dois testes: `53_math_type.lua`, `52_string.lua` e
+`54_lib.lua` rodam em arm64 no CI e travam a regressão.
+
+**Prova.** Os testes acima são os mesmos casos da suíte; a falha foi observada
+antes da correção nos três arquivos citados e o job `arm64-native` fica verde com
+434/434 depois dela.
