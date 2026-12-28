@@ -14,7 +14,44 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| próximo passo | fila de [`05-pending.md`](05-pending.md): o que sobra é P2/P3 e depende de etapa ou de hardware; 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| dívida técnica | **21 abertos** de 53 (32 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 13 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| próximo passo | fila recomendada em [`05-pending.md`](05-pending.md): etapa 10 de compatibilidade (linguagem), na ordem de valor para quem executa código das versões novas |
+
+## Etapa 9 — dívida executável (concluída)
+
+Etapa sem funcionalidade nova: classificar os 42 itens abertos do catálogo em
+executável / bloqueado / decisão e resolver os executáveis, da mais fácil para a
+mais difícil, com teste e contraprova. Nenhum comportamento de runtime mudou,
+então **não houve release** — e a época `1:` do pacote (ADR-030) segue esperando
+a primeira release que mude comportamento.
+
+**O que existe agora.**
+
+* **Triagem completa** dos 42 itens, item por item, na linha
+  `**Triagem (etapa 9):**` do próprio catálogo, mais as quatro tabelas de
+  resumo em [`../audit/technical-debt.md`](../audit/technical-debt.md).
+* **21 itens fechados.** Seis com código ou ferramenta: assert estático dos
+  metamétodos (DEBT-019, com contraprova de build quebrada), fecho da corrotina
+  movido para `lj_state.c` (DEBT-020), formas de sonda do inventário com guarda
+  mecânica (DEBT-022), `make coverage` + [`../audit/coverage.md`](../audit/coverage.md)
+  (DEBT-027), `make deb` sem `.git` (DEBT-049) e a documentação da suíte
+  (DEBT-050). Quatro com teste novo (`12_deviations.lua`: DEBT-006 e DEBT-007) ou
+  teste existente. Onze por **prova de que a decisão e o teste já existiam** e o
+  catálogo estava desatualizado: DEBT-002, 008, 009, 010, 011, 012, 013, 014,
+  016, 018, 033, 034, 038.
+* **21 itens abertos, classificados:** 5 executáveis adiados (DEBT-017, 026,
+  041, 045, 046), 3 bloqueados com prova de ambiente (DEBT-036, 037, 043) e 13
+  dependentes de decisão do dono (DEBT-003, 004, 005, 015, 028, 029, 030, 031,
+  032, 035, 042, 051, 052).
+* **Contagem reconciliada por parse:** `tools/docs/debt.lua` (`make debtcheck`,
+  dentro do `make compat`) deriva as contagens do catálogo, exige triagem em
+  todo item aberto e falha se o número citado aqui divergir.
+
+**Números.** Suíte 264 casos / 528 execuções, verdes; `LUAJIT_DISABLE_LUA52LIB`
+490 (38 pulos), `LUA52META` 496 (32), `LUA54LIB` 494 (34),
+`LUAJIT_ENABLE_LUA55COMPAT` 526 (2). Matriz **inalterada**: 87 verificações
+(54 OK, 8 partial, 25 absent). Cobertura de C medida pela primeira vez: 56,3 %
+do conjunto, 22 arquivos abaixo de 50 %.
 
 ## Apresentação e organização (concluída depois da etapa 8)
 

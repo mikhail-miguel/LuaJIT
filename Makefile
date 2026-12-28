@@ -190,6 +190,12 @@ inventory: $(INSTALL_DEP)
 docscheck: $(INSTALL_DEP)
 	$(LUAJIT_TEST) tools/docs/readme.lua
 
+# The debt catalogue counts itself: every open item must carry its stage-9
+# triage line, and the number quoted in docs/compat/03-state.md must match the
+# catalogue (tools/docs/debt.lua).
+debtcheck: $(INSTALL_DEP)
+	$(LUAJIT_TEST) tools/docs/debt.lua
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -220,11 +226,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck
+compat: test inventory docscheck debtcheck
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck coverage bench compat deb asan
 
 ##############################################################################

@@ -25,7 +25,9 @@ make test                     # 264 casos × 2 modos (JIT on/off) = 528 execuç�
 ./src/luajit test/run.lua --list                  # ids
 make inventory                # regenera docs/compat/matrix.md + baseline.txt
 make docscheck                # README.md x matriz x título da última release
-make compat                   # test + inventory + docscheck; é o gate de etapa
+make debtcheck                # catálogo de débitos x triagem x 03-state
+make coverage                 # cobertura de C (--coverage + gcov; não é gate)
+make compat                   # test + inventory + docscheck + debtcheck
 make bench                    # micro-benchmarks (sem CI)
 ```
 

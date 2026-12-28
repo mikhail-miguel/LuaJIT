@@ -58,7 +58,7 @@ emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ve
 ## Verificar tudo em um comando
 
 ```sh
-make compat      # make test (528 execuções) + make inventory (matriz) + make docscheck
+make compat      # test + inventory (matriz) + docscheck (README) + debtcheck (catálogo)
 ```
 
 O mesmo comando, e a comparação da matriz com a versão commitada, rodam a cada

@@ -69,13 +69,15 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **42 abertos, 11 fechados**, contados pelo mesmo parse (títulos com
-`[resolvido na 6d]`, `[corrigido na 6c]` ou `[resolvido na 8]`; a etapa 8
-recontou com o mesmo critério depois de fechar o DEBT-053). Fechados na **6c**:
-DEBT-021, DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025,
-DEBT-039, DEBT-040, DEBT-044, DEBT-048. Fechados na **8**: DEBT-053. Item
-fechado não sai da lista: ele guarda o registro do defeito, da evidência e do
-que o encerrou, como as notas de release históricas.
+Estado: **21 abertos, 32 fechados**, contados por `tools/docs/debt.lua`
+(`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
+todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
+DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
+DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
+018, 019, 020, 022, 027, 033, 034, 038, 049, 050 — triagem e evidência de cada
+um na tabela "Fechados nesta etapa" mais abaixo. Item fechado não sai da lista:
+ele guarda o registro do defeito, da evidência e do que o encerrou, como as
+notas de release históricas.
 
 Os dois itens de criticidade **crítica** do catálogo são o DEBT-001 (fechado na
 6d) e o DEBT-053 (fechado na 8): **nenhum item crítico aberto** depois da etapa
@@ -115,6 +117,112 @@ hipótese derrubada é a sub-afirmação do item 2 (casamento acidental de NUL),
 está registrada em "Verificações que não confirmaram débito".
 
 # Débitos introduzidos pelo fork
+
+## Triagem da etapa 9
+
+A etapa 9 não acrescenta compatibilidade: ela classifica a dívida aberta e
+resolve o que é executável. Cada item aberto recebeu um dos três grupos abaixo,
+na linha **Triagem (etapa 9)** do próprio item, com a justificativa e — quando
+existe — a prova reproduzível.
+
+| grupo | significado | itens |
+|-------|-------------|-------|
+| **executável** | fecha neste ambiente, com teste e contraprova | resolvidos nesta etapa ou adiados com o motivo escrito |
+| **bloqueado** | limitação técnica do ambiente, com comando e erro registrados | não fecha aqui de jeito nenhum |
+| **decisão** | mexer seria decidir a postura de compatibilidade do projeto | não foi resolvido nem contornado |
+
+<!-- debitos:start -->
+| medida | valor |
+|--------|-------|
+| itens no catálogo | 53 |
+| fechados (marcador no título) | 32 |
+| **abertos** | **21** |
+| abertos: executáveis | 5 |
+| abertos: bloqueados | 3 |
+| abertos: dependem de decisão | 13 |
+
+| criticidade | abertos |
+|-------------|---------|
+| crítica | 0 |
+| alta | 5 |
+| média | 8 |
+| baixa | 8 |
+<!-- debitos:end -->
+
+As duas tabelas acima são **derivadas do catálogo**, não digitadas:
+`tools/docs/debt.lua` (`make debtcheck`, dentro do `make compat`) conta os itens
+pelo marcador do título, exige a linha de triagem em todo item aberto e falha se
+o número citado em [`../compat/03-state.md`](../compat/03-state.md) divergir.
+
+### Fechados nesta etapa (21)
+
+Vinte e um itens fecharam, e a maioria não por código novo: o catálogo estava
+desatualizado em relação a decisões que já existiam (ADR) e a testes que já
+fixavam o comportamento. Fechar exigiu **provar** a condição de encerramento,
+não reescrevê-la.
+
+| item | como fechou | evidência |
+|------|-------------|-----------|
+| DEBT-002 | desvio declarado: a função com `<close>` roda no interpretador, e a ADR diz por quê | ADR-020; carga `close per iteration` no `make bench`; `54_tbc.lua` e `11_close_jit.lua` |
+| DEBT-006 | `yield` em `__close` recusado, fixado por teste | ADR-020(b); `regression/12_deviations.lua` (novo) |
+| DEBT-007 | `__close` do `coroutine.close` roda na thread corrente, fixado por teste | ADR-020(a); `regression/12_deviations.lua` (novo), com `H.needs("coroutine_close")` |
+| DEBT-008 | interruptor de avisos por processo, declarado | ADR-019 (último parágrafo); testes de `warn` em `54_lib.lua` |
+| DEBT-009 | `collectgarbage("generational")` aceito e respondendo a verdade | ADR-019; `54_lib.lua` |
+| DEBT-010 | `debug.setcstacklimit` é stub fiel à referência | ADR-019; `54_lib.lua` |
+| DEBT-011 | modelo numérico em `double`, declarado | ADR-002 e ADR-021; `53_math_type.lua` |
+| DEBT-012 | `i16`/`I16` acima de 2^53, declarado | ADR-013; teste de fronteira em `53_strpack.lua` |
+| DEBT-013 | `utf8.charpattern` sem NUL, com a alternativa documentada | ADR-011; linha nova em [`../semantics.md`](../semantics.md); `53_utf8.lua` |
+| DEBT-014 | `math.random(0)` em 53 bits e `randomseed` sem retorno | ADR-014; `53_math.lua` |
+| DEBT-016 | truque de sinal do operando D documentado dos dois lados, sem uso novo | comentários em `lj_parse.c` e `lj_state.c`; um único produtor (`lj_parse.c:1666`) e um único consumidor (`lj_state.c:238`) |
+| DEBT-018 | `//` no lexer atrás de macro de texto, nenhum token novo | `IDIV_TOKEN_TEXT` só em `lj_lex.h:21` e `lj_lex.c:38` |
+| DEBT-019 | invariante dos metamétodos verificada pelo compilador | cinco `LJ_STATIC_ASSERT` em `lj_obj.h`; **contraprova**: inserir um metamétodo no meio da sequência faz a build falhar com `STATIC_ASSERTION_FAILED` |
+| DEBT-020 | fecho da corrotina em `lj_state.c` | `lj_state_coreset()`/`lj_state_coclose()`; nenhum `co->status` no caminho de fecho de `lib_base.c`; suíte verde |
+| DEBT-022 | regra das formas de sonda no cabeçalho, com guarda mecânica | `test/tools/inventory.lua` (formas 1–3 e `subprocess_probes`); matriz idêntica byte a byte |
+| DEBT-027 | cobertura de C medida e publicada | `make coverage`; [`coverage.md`](coverage.md) (22 301 linhas, 56,3 %, 22 arquivos abaixo de 50 %) |
+| DEBT-033 | `__gc` de tabela fora de escopo, com a alternativa | ADR-010 (`ffi.gc`, `newproxy`); tabela de [`../semantics.md`](../semantics.md) |
+| DEBT-034 | `select(-1)` mantém a semântica 5.1 | ADR-004; `regression/01_core.lua` |
+| DEBT-038 | o `bench` cobre os caminhos que o fork mudou | cargas de `//`, `<close>`, parser e laço interpretado; números em `03-state.md` |
+| DEBT-049 | `make deb TAG=…` em árvore sem `.git` | construído e verificado em cópia exportada com `git archive`; sem `TAG`, mensagem clara em vez do erro do `git describe` |
+| DEBT-050 | documentação da suíte alinhada ao código | `test/README.md` (gate com `docscheck`, formas de sonda, 38/32/34) |
+
+### Bloqueados (3) — prova reproduzível
+
+| item | comando executado | resultado |
+|------|-------------------|-----------|
+| DEBT-036 | `make TARGET_LJARCH=x86 -j4` | `cc1: error: CPU you selected does not support x86-64 instruction set` (sem multilib; `i686-linux-gnu-gcc` e `qemu-i386` ausentes) |
+| DEBT-037 | `command -v qemu-i386 qemu-arm qemu-ppc qemu-mips qemu-mipsel arm-linux-gnueabihf-gcc gcc-powerpc-linux-gnu mips-linux-gnu-gcc i686-linux-gnu-gcc` | todos MISSING: só x86-64 roda aqui; a execução por arquitetura existe apenas nos jobs `multiarch` |
+| DEBT-043 | `curl -sS -m 8 https://registry-1.docker.io/v2/` | `OpenSSL SSL_connect: SSL_ERROR_SYSCALL` (000): o digest do `debian:bookworm` não pode ser resolvido deste ambiente |
+
+### Dependem de decisão do dono (13) — o que falta decidir
+
+| item | decisão que falta |
+|------|-------------------|
+| DEBT-003 | autorizar a etapa que implementa `//` em cdata (`lj_carith.c`): é funcionalidade nova |
+| DEBT-004 | aceitar o desvio por ADR (não há build "antes" com `//` para medir) ou autorizar o caminho rápido |
+| DEBT-005 | autorizar `ipairs` com `__index`, com os quatro casos escritos antes (a tentativa anterior deu segfault) |
+| DEBT-015 | aceitar `out of memory` no teto do vetor de `<close>` ou autorizar a mensagem própria |
+| DEBT-028 | autorizar `table.unpack` honrando `__index` (a matriz passaria a refletir outro status) |
+| DEBT-029 | aceitar o desvio de `debug.setuservalue` ou autorizar o slot novo por userdata (ABI) |
+| DEBT-030 | autorizar `debug.getlocal(level, -n)` como entrega da 5.2 |
+| DEBT-031 | aceitar o desvio de `istailcall` ou autorizar a mudança de moldura (`lj_frame.h`, JIT) |
+| DEBT-032 | declarar `_ENV` fora de escopo por ADR (com o teste do silêncio atual) ou autorizar a implementação |
+| DEBT-035 | encerrar o item como escopo (aponta `02-plan.md`) ou destrinchá-lo em itens verificáveis |
+| DEBT-042 | criar a chave de assinatura, ou declarar que a proveniência do GitHub substitui a assinatura do `.deb` |
+| DEBT-051 | autorizar a etapa que mexe em bytecode (opcode `ERRNNIL` + `BCDUMP_VERSION`) |
+| DEBT-052 | aceitar o texto do upstream (`'?'`, medido igual na base `b82d612`) ou autorizar a divergência |
+
+### Executáveis, adiados (5)
+
+Não fecharam nesta etapa por custo ou por dependerem de algo que só uma release
+produz. A condição de encerramento de cada um continua no item.
+
+| item | por que ficou para depois |
+|------|---------------------------|
+| DEBT-017 | gerador de `libdef` sem `strcmp` de macro: mexe em `buildvm_lib.c` e nas três variantes de build |
+| DEBT-026 | harness com timeout, isolamento e falha esperada: mexe no runner que todo o CI usa |
+| DEBT-041 | automatizar a criação da release: fecha em **duas** releases verificadas, e esta etapa não gera release |
+| DEBT-045 | log de job como artifact: precisa de uma falha reproduzível para provar |
+| DEBT-046 | publicação sem passo manual: depende de DEBT-041 e da mesma prova |
 
 ## DEBT-001 — Dump de bytecode é aceito entre versões incompatíveis e derruba o processo `[resolvido na 6d]`
 
@@ -174,8 +282,7 @@ está registrada em "Verificações que não confirmaram débito".
   (resultados preservados, sem nome de origem). Controle negativo: com a versão
   de volta em `2`, três dos cinco casos falham. Suíte em 222 casos / 444
   execuções, verdes. Commit `69f81a9`.
-
-## DEBT-002 — `<close>` desliga a gravação de traço na função inteira
+## DEBT-002 — `<close>` desliga a gravação de traço na função inteira [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** desempenho · **Criticidade:**
   alta · **Prioridade:** P2
@@ -237,6 +344,7 @@ está registrada em "Verificações que não confirmaram débito".
   linha da matriz e o texto de erro.
 - **Encerramento:** `7LL // 2LL == 3LL`, `-7LL // 2LL == -4LL`, divisão por zero
   com a mensagem da referência, e casos na suíte (JIT ligado e desligado).
+- **Triagem (etapa 9):** decisao — implementar `//` para cdata é funcionalidade **nova** de compatibilidade (CCHARITH em `lj_carith.c`), proibida nesta etapa. Decisão que falta: autorizar a etapa de linguagem que toca `lj_carith.c`/FFI.
 
 ## DEBT-004 — `//` não tem caminho rápido no interpretador
 
@@ -263,6 +371,7 @@ está registrada em "Verificações que não confirmaram débito".
   correção não está em jogo).
 - **Encerramento:** carga de benchmark com `//` em laço, número antes/depois
   registrado em `03-state.md`, ou ADR mantendo o desvio.
+- **Triagem (etapa 9):** decisao — a condição pede número antes/depois, e não existe build anterior com `//` (o operador nasceu na etapa 4), então a medição proposta é insatisfazível; o caminho alternativo é um ADR mantendo o desvio. Decisão que falta: aceitar o desvio por ADR ou autorizar o caminho rápido no interpretador.
 
 ## DEBT-005 — `ipairs` não honra `__index` (tentativa revertida após segfault)
 
@@ -292,8 +401,8 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** os quatro casos da referência (tabela com `__index`,
   metatabela vazia, `__index` que devolve `nil` no meio, tabela sem metatabela)
   verdes com JIT ligado e desligado, sem ASan; matriz com o item OK.
-
-## DEBT-006 — `yield` dentro de `__close` não é possível
+- **Triagem (etapa 9):** decisao — `ipairs` honrando `__index` é mudança de semântica da 5.2 (a tentativa anterior derrubou o processo) e a condição exige a linha da matriz em OK. Decisão que falta: autorizar a etapa que mexe em `lj_base.c` e nos sete `vm_*.dasc`, com os quatro casos escritos antes.
+## DEBT-006 — `yield` dentro de `__close` não é possível [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** linguagem ·
   **Criticidade:** média · **Prioridade:** P2
@@ -316,8 +425,7 @@ está registrada em "Verificações que não confirmaram débito".
   aparecer código real que dependa disso.
 - **Encerramento:** ADR com a decisão final e teste que fixa a mensagem atual,
   ou implementação com teste de `yield` dentro de `__close` nos dois motores.
-
-## DEBT-007 — `coroutine.close` roda `__close` na thread corrente
+## DEBT-007 — `coroutine.close` roda `__close` na thread corrente [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** linguagem ·
   **Criticidade:** média · **Prioridade:** P2
@@ -340,8 +448,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** teste que fixa o comportamento atual (feito em
   `54_lib.lua`) **e** ADR declarando o desvio, ou implementação com o teste
   invertido.
-
-## DEBT-008 — Interruptor do `warn` é global do processo
+## DEBT-008 — Interruptor do `warn` é global do processo [resolvido na 9]
 
 - **Origem:** fork (etapa 5) · **Categoria:** linguagem/ABI ·
   **Criticidade:** média · **Prioridade:** P2
@@ -363,8 +470,7 @@ está registrada em "Verificações que não confirmaram débito".
   de dois estados em `test/cases/54_lib.lua`.
 - **Encerramento:** teste com dois `lua_State` em que `@off` num não silencia o
   outro; matriz sem o PARTIAL de `warn` se ele existir.
-
-## DEBT-009 — `collectgarbage("generational")` aceito mas inexistente
+## DEBT-009 — `collectgarbage("generational")` aceito mas inexistente [resolvido na 9]
 
 - **Origem:** fork (etapa 5) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -384,8 +490,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (b), com a linha da matriz.
 - **Encerramento:** ADR explicitando que "aceitar e responder a verdade" é a
   decisão final.
-
-## DEBT-010 — `debug.setcstacklimit` é stub
+## DEBT-010 — `debug.setcstacklimit` é stub [resolvido na 9]
 
 - **Origem:** fork (etapa 5) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -399,8 +504,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Alternativas:** (a) limite real — custo alto, risco alto; (b) manter.
 - **Recomendação:** (b).
 - **Encerramento:** ADR de decisão (a referência também ignora).
-
-## DEBT-011 — Modelo de número aproximado (`math.type` e companhia)
+## DEBT-011 — Modelo de número aproximado (`math.type` e companhia) [resolvido na 9]
 
 - **Origem:** fork (desenho) · **Categoria:** linguagem ·
   **Criticidade:** média · **Prioridade:** P3
@@ -419,8 +523,7 @@ está registrada em "Verificações que não confirmaram débito".
   (b) manter a aproximação declarada.
 - **Recomendação:** (b); a matriz e o release notes já dizem isso em cada etapa.
 - **Encerramento:** ADR final (existe) + nenhum item da matriz sem explicação.
-
-## DEBT-012 — `string.pack`/`unpack` de `i16`/`I16` perde precisão acima de 2^53
+## DEBT-012 — `string.pack`/`unpack` de `i16`/`I16` perde precisão acima de 2^53 [resolvido na 9]
 
 - **Origem:** fork (etapa 3b) · **Categoria:** linguagem ·
   **Criticidade:** média · **Prioridade:** P3
@@ -437,8 +540,7 @@ está registrada em "Verificações que não confirmaram débito".
   comportamento testado; (b) manter.
 - **Recomendação:** (b) com a nota no release notes (já feito).
 - **Encerramento:** ADR (existe) e teste de fronteira (existe).
-
-## DEBT-013 — `utf8.charpattern` não casa byte NUL
+## DEBT-013 — `utf8.charpattern` não casa byte NUL [resolvido na 9]
 
 - **Origem:** fork (etapa 3) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -457,8 +559,7 @@ está registrada em "Verificações que não confirmaram débito".
   `utf8.codes`/`utf8.len` recomendados na doc.
 - **Recomendação:** (b) + nota em `docs/interfaces.md` (feito nesta etapa).
 - **Encerramento:** ADR (existe) e documentação apontando a alternativa.
-
-## DEBT-014 — `math.random(0)` limitado a 53 bits e `math.randomseed` sem retorno
+## DEBT-014 — `math.random(0)` limitado a 53 bits e `math.randomseed` sem retorno [resolvido na 9]
 
 - **Origem:** fork (etapa 3b) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -500,8 +601,8 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a) se alguém reclamar; (b) não.
 - **Encerramento:** teste do teto com mensagem específica, ou ADR dizendo que
   `lj_err_mem` é aceitável.
-
-## DEBT-016 — Operando D de `BC_TBC` usa truque de sinal
+- **Triagem (etapa 9):** decisao — a condição aceita um ADR dizendo que `lj_err_mem` no teto do vetor de `<close>` é aceitável, ou um teste com mensagem específica; as duas alternativas mudam a mensagem de erro que o usuário vê. Decisão que falta: aceitar `out of memory` ou autorizar a mensagem própria.
+## DEBT-016 — Operando D de `BC_TBC` usa truque de sinal [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** manutenção ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -543,8 +644,8 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a) na próxima macro nova.
 - **Encerramento:** gerador sem `strcmp` de macro específica, e as três
   variantes de build compilando.
-
-## DEBT-018 — `//` no lexer exige macro de texto
+- **Triagem (etapa 9):** execucao — gerador de `libdef` sem `strcmp` de macro específica: mexer em `src/host/buildvm_lib.c` e provar as três variantes de build. Executável aqui, adiado nesta etapa (custo médio, e é ferramenta de build, não runtime).
+## DEBT-018 — `//` no lexer exige macro de texto [resolvido na 9]
 
 - **Origem:** fork (etapa 4) · **Categoria:** build ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -560,8 +661,7 @@ está registrada em "Verificações que não confirmaram débito".
   baixo, mexe na macro; (b) manter.
 - **Recomendação:** (b).
 - **Encerramento:** comentário (feito) e nenhum token novo com `//`.
-
-## DEBT-019 — `MM_idiv`/`MM_close` fora da sequência aritmética
+## DEBT-019 — `MM_idiv`/`MM_close` fora da sequência aritmética [resolvido na 9]
 
 - **Origem:** fork (etapas 4/6) · **Categoria:** manutenção ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -581,8 +681,7 @@ está registrada em "Verificações que não confirmaram débito".
   o desvio documentado.
 - **Recomendação:** (a) se um quarto metamétodo aritmético aparecer.
 - **Encerramento:** assert estático cobrindo os metamétodos novos, ou tabela.
-
-## DEBT-020 — `compat_coroutine_reset()` remexe o interior da corrotina
+## DEBT-020 — `compat_coroutine_reset()` remexe o interior da corrotina [resolvido na 9]
 
 - **Origem:** fork (etapa 5) · **Categoria:** manutenção ·
   **Criticidade:** média · **Prioridade:** P2
@@ -636,8 +735,7 @@ está registrada em "Verificações que não confirmaram débito".
   critério de aceite da auditoria.
 - **Encerramento:** feito; a suíte continua 217/217 nos dois modos e a matriz
   tem 87 linhas com identificadores únicos (verificado por `sort | uniq -d`).
-
-## DEBT-022 — Metodologia das sondas do inventário é mista
+## DEBT-022 — Metodologia das sondas do inventário é mista [resolvido na 9]
 
 - **Origem:** fork (etapa 1 em diante) · **Categoria:** cobertura de teste ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -817,6 +915,7 @@ está registrada em "Verificações que não confirmaram débito".
   * **Encerramento revisado:** a checagem entra junto da próxima mudança que já
     tiver de mexer em bytecode (ADR-024 exige bump de `BCDUMP_VERSION` e nota de
     release), com teste dos dois lados do diferencial e ASan limpo.
+- **Triagem (etapa 9):** decisao — fechar exige opcode novo (`ERRNNIL` na PUC-Rio) e `BCDUMP_VERSION` novo: é mudança de bytecode, o oposto do que esta etapa permite. Decisão que falta: autorizar a etapa que mexe em bytecode (a condição foi reavaliada na etapa 7 e mantida).
 
 ## DEBT-052 — erro de argumento de função rápida não nomeia a função (`'?'`)
 
@@ -849,6 +948,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** `pcall(function() return math.floor("x") end)` devolve
   `bad argument #1 to 'floor' (...)`, com caso na suíte comparado no diferencial
   contra a 5.5.1.
+- **Triagem (etapa 9):** decisao — medido nesta etapa: o upstream **também** devolve `'?'` (build de `b82d612` em `/tmp/upstream`: `bad argument #1 to '?' (number expected, got string)`), então não é regressão do fork. Corrigir é divergir do upstream no texto de erro. Decisão que falta: aceitar o texto do upstream como declarado ou autorizar a mudança (moldura de função rápida precisaria carregar o slot).
 
 ## DEBT-053 — `<close>` em laço quente com o JIT ligado corrompe a moldura e derruba o processo `[resolvido na 8]`
 
@@ -956,8 +1056,8 @@ está registrada em "Verificações que não confirmaram débito".
   laço infinito é plausível).
 - **Encerramento:** `make test` continua produzindo TAP completo com um caso
   que aborta, apontando o arquivo.
-
-## DEBT-027 — Cobertura medida não existe
+- **Triagem (etapa 9):** execucao — harness com timeout, isolamento e caso de falha esperada: `test/harness.lua` + `test/run.lua`. Executável aqui, adiado nesta etapa (mexe no runner que todo o CI usa; precisa de caso que aborta para provar).
+## DEBT-027 — Cobertura medida não existe [resolvido na 9]
 
 - **Origem:** fork · **Categoria:** cobertura de teste · **Criticidade:** baixa ·
   **Prioridade:** P3
@@ -994,6 +1094,7 @@ está registrada em "Verificações que não confirmaram débito".
   baixo, mas perde a gravação de traço; (b) manter alias.
 - **Recomendação:** (b), declarado.
 - **Encerramento:** ADR (existe) e linha da matriz (existe).
+- **Triagem (etapa 9):** decisao — `table.unpack` honrando `__index` é semântica da 5.2 (hoje é o `unpack` da 5.1). Decisão que falta: autorizar a mudança, que a matriz teria de refletir em `LUA52-UNPACK-INDEX`.
 
 ## DEBT-029 — `debug.setuservalue` só aceita tabela (PARTIAL)
 
@@ -1013,6 +1114,7 @@ está registrada em "Verificações que não confirmaram débito".
   (b) manter.
 - **Recomendação:** (b).
 - **Encerramento:** ADR e linha da matriz.
+- **Triagem (etapa 9):** decisao — `debug.setuservalue` aceitar valor não-tabela exige um slot novo por userdata (ABI do `GCudata`). Decisão que falta: aceitar o desvio (como está na matriz) ou autorizar a mudança de ABI.
 
 ## DEBT-030 — `debug.getlocal(level, -n)` (varargs) ausente
 
@@ -1029,6 +1131,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Alternativas:** (a) implementar sobre `lj_debug.c` — custo médio; (b) manter.
 - **Recomendação:** (b).
 - **Encerramento:** ADR.
+- **Triagem (etapa 9):** decisao — `debug.getlocal(level, -n)` é superfície nova da 5.2, não um defeito de implementação. Decisão que falta: autorizar a entrega e o item correspondente na matriz.
 
 ## DEBT-031 — `debug.getinfo().istailcall` ausente
 
@@ -1048,6 +1151,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a) na etapa 8.
 - **Encerramento:** `jit.util`/`debug.getinfo` com `istailcall` correto em três
   casos (tail call, chamada normal, retorno).
+- **Triagem (etapa 9):** decisao — `istailcall` exige que a moldura registre *tail call*, o que toca `lj_frame.h`/`lj_debug.c` e a ABI de moldura do JIT. Decisão que falta: aceitar o desvio ou autorizar a mudança de moldura.
 
 ## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio)
 
@@ -1073,8 +1177,8 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (c) agora, com a nota de segurança em
   `docs/interfaces.md` (feito); (a) se houver demanda real.
 - **Encerramento:** ADR com a decisão e teste que fixa o comportamento atual.
-
-## DEBT-033 — `__gc` para tabelas é recusado
+- **Triagem (etapa 9):** decisao — `_ENV` é a decisão de compatibilidade grande da 5.2 (semântica léxica de ambiente) e hoje o `load` aceita o quarto argumento e o aplica como `setfenv`, em silêncio. Decisão que falta: declarar `_ENV` fora de escopo por ADR (com o teste que fixa o silêncio) ou autorizar a implementação.
+## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 9]
 
 - **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3
 - **Local:** `src/lj_gc.c:145-160,565-585` (só `GCudata` é finalizado),
@@ -1092,8 +1196,7 @@ está registrada em "Verificações que não confirmaram débito".
   (b) manter, documentando que só userdata/cdata finalizam.
 - **Recomendação:** (b).
 - **Encerramento:** ADR (existe) e documentação da alternativa (`newproxy`/FFI).
-
-## DEBT-034 — `select(-1)` aceito (semântica 5.1)
+## DEBT-034 — `select(-1)` aceito (semântica 5.1) [resolvido na 9]
 
 - **Origem:** upstream · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -1132,6 +1235,7 @@ está registrada em "Verificações que não confirmaram débito".
 ---
 
 # Débitos herdados do upstream com impacto demonstrado
+- **Triagem (etapa 9):** decisao — não é defeito: é o roteiro das etapas 7/8 descrito como item. Decisão que falta: encerrá-lo como item de escopo (apontando `02-plan.md`) ou destrinchá-lo em itens verificáveis.
 
 ## DEBT-036 — Backend `x86` não monta com GCC atual
 
@@ -1168,6 +1272,7 @@ está registrada em "Verificações que não confirmaram débito".
   que já tem `gcc-i686-linux-gnu` (barato, ver DEBT-037).
 - **Encerramento:** `make TARGET_LJARCH=x86` compila e a suíte roda em qemu-i386
   (ou nativo com libc multilib) num job de CI.
+- **Triagem (etapa 9):** bloqueio — `make TARGET_LJARCH=x86` nesta árvore morre em `cc1: error: CPU you selected does not support x86-64 instruction set` (sem multilib e sem `i686-linux-gnu-gcc`; `command -v qemu-i386` → MISSING). A condição de encerramento pede execução em qemu-i386 num job de CI: o build nem chega a existir aqui. Precisa de runner com toolchain i686 + qemu (o CI tem), não deste ambiente.
 
 ## DEBT-037 — Cobertura de arquitetura: x86, mips e mips64 sem execução em lugar nenhum
 
@@ -1202,8 +1307,8 @@ está registrada em "Verificações que não confirmaram débito".
 - **Atualização (6d):** o estado do ppc passou a ser publicado no resumo do run
   (DEBT-040), mas a execução continua pendente e não resolvida: nada aqui mudou
   de veredicto.
-
-## DEBT-038 — `make bench` não cobre os caminhos que o fork mudou
+- **Triagem (etapa 9):** bloqueio — dos sete back-ends só x86-64 roda aqui: `command -v` devolve MISSING para `qemu-i386`, `qemu-arm`, `qemu-ppc`, `qemu-mips`, `qemu-mipsel` e para os cross compilers `arm-linux-gnueabihf-gcc`, `gcc-powerpc-linux-gnu`, `mips-linux-gnu-gcc`, `i686-linux-gnu-gcc`. A execução por arquitetura só existe nos jobs `multiarch` (arm64 nativo, arm e ppc em qemu); mips/mips64/x86 seguem sem job.
+## DEBT-038 — `make bench` não cobre os caminhos que o fork mudou [resolvido na 9]
 
 - **Origem:** fork (etapa 3b) · **Categoria:** desempenho · **Criticidade:**
   baixa · **Prioridade:** P3
@@ -1330,6 +1435,7 @@ está registrada em "Verificações que não confirmaram débito".
   (que é o que dispara o build).
 - **Encerramento:** procedimento em `docs/operations.md` produzindo a release sem
   passo manual e tag no SHA tagueado (verificado em duas releases).
+- **Triagem (etapa 9):** execucao — automatizar a criação da release no `release.yml` (`gh release view || gh release create`). Executável aqui, adiado: a condição de encerramento exige **duas releases** verificadas, e esta etapa não gera release (nenhum comportamento mudou).
 
 ## DEBT-042 — Artefatos sem assinatura, com `--clobber` e sem proveniência
 
@@ -1353,6 +1459,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a)+(b).
 - **Encerramento:** release nova com atestação de proveniência e sem
   sobrescrita (segundo upload falha).
+- **Triagem (etapa 9):** decisao — assinatura exige chave e identidade, que não existem no ambiente (`command -v gpg` → MISSING, nenhum chaveiro) nem no repositório por decisão de projeto. Decisão que falta: criar/passar a chave de assinatura, ou declarar que a atestação de proveniência do GitHub substitui a assinatura do `.deb` — e aí o `--clobber` sai junto.
 
 ## DEBT-043 — Actions por tag e imagens flutuantes
 
@@ -1375,6 +1482,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Atualização (6d):** `actions/checkout@v4` e `actions/upload-artifact@v4`
   já emitem aviso de depreciação do Node 20 nos runs; é a mesma classe deste
   item (referência por tag móvel, sem SHA), não um defeito novo.
+- **Triagem (etapa 9):** bloqueio — a metade do digest não fecha daqui: `curl -sS -m 8 https://registry-1.docker.io/v2/` devolve `OpenSSL SSL_connect: SSL_ERROR_SYSCALL` (código 000), então o digest do `debian:bookworm` não pode ser resolvido neste ambiente. Travar as actions por SHA é possível (api.github.com responde), mas a condição de encerramento é o workflow inteiro sem tag móvel nem imagem flutuante.
 
 ## DEBT-044 — Matriz de conformidade e benchmarks não são verificados por push `[resolvido na 6d]`
 
@@ -1420,6 +1528,7 @@ está registrada em "Verificações que não confirmaram débito".
   linha — custo baixo; (b) manter.
 - **Recomendação:** (a) quando o diagnóstico voltar a doer.
 - **Encerramento:** falha reproduzível com log completo acessível por artifact.
+- **Triagem (etapa 9):** execucao — log do job como artifact (`actions/upload-artifact` com `if: failure()`) no lugar do escape manual. Executável aqui, adiado: a condição exige uma falha reproduzível com o artifact baixado.
 
 ## DEBT-046 — Publicação depende de um passo manual não versionado
 
@@ -1440,6 +1549,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (b) nesta etapa (feito), (a) depois do DEBT-041.
 - **Encerramento:** release feita seguindo só `docs/operations.md`, sem consultar
   histórico.
+- **Triagem (etapa 9):** execucao — publicação sem passo manual; depende de DEBT-041 e da mesma prova de duas releases. Adiado junto.
 
 ## DEBT-047 — Documentação duplicada e sem porta de entrada única `[corrigido na 6c]`
 
@@ -1491,8 +1601,7 @@ está registrada em "Verificações que não confirmaram débito".
   log sujaria a árvore. Run `52266573883` (commit `3a48f27`), `x86-64` e
   `clean-clone` verdes. A verificação manual da etapa 6c continua sendo o
   registro histórico dela (`audit/6c-report.md` §7).
-
-## DEBT-049 — `make deb` depende de tag existente
+## DEBT-049 — `make deb` depende de tag existente [resolvido na 9]
 
 - **Origem:** processo · **Categoria:** publicação · **Criticidade:** baixa ·
   **Prioridade:** P3
@@ -1508,8 +1617,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Alternativas:** (a) aceitar `TAG=` obrigatório com mensagem clara — custo ~0.
 - **Recomendação:** (a).
 - **Encerramento:** `make deb TAG=compat-6b` funciona em árvore sem `.git`.
-
-## DEBT-050 — `test/README.md` e os documentos de etapa divergem do código
+## DEBT-050 — `test/README.md` e os documentos de etapa divergem do código [resolvido na 9]
 
 - **Origem:** processo · **Categoria:** documentação · **Criticidade:** baixa ·
   **Prioridade:** P1

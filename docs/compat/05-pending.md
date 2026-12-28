@@ -71,6 +71,34 @@ nova.
 | época `1:` no pacote Debian | **feito** no empacotador a partir da `0.0.9` (ADR-030); falta **declarar nas notas** da próxima release (item 1b acima) |
 | branches em três blocos (ADR-031) | `v2.1` intocada; `v2.1-compat55` como referência pública no mesmo commit da área de trabalho; procedimento em [`../operations.md`](../operations.md#8-branches) |
 | **pendência do dono:** branch padrão do repositório → `v2.1-compat55` | fora do escopo do agente (configuração do GitHub). Até lá a página inicial mostra o `README` do upstream em vez do `README.md` |
+| triagem e contagem da dívida | **feita na etapa 9**: 21 abertos (5 executáveis adiados, 3 bloqueados com prova, 13 dependendo de decisão), 32 fechados, conferidos por `make debtcheck` |
+
+## Fila recomendada para a etapa 10 (compatibilidade, linguagem)
+
+Ordenada por **valor para quem executa código das versões novas**, com custo e
+risco para a base 5.1. As duas primeiras mudam o resultado de um programa real
+(as demais mudam mensagem ou superfície de depuração); as que a VM do LuaJIT não
+consegue representar sem ser reescrita não estão aqui — ficam `absent` com desvio
+declarado (inteiros de 64 bits, coletor geracional, `_ENV`).
+
+| ordem | item | valor para quem usa 5.2–5.5 | custo | risco para a base 5.1 |
+|-------|------|------------------------------|-------|------------------------|
+| 1 | **DEBT-003** — `//` em cdata (`7LL // 2LL`) | hoje é **erro**: quem usa FFI com inteiro de 64 bits perde o operador da 5.3 | baixo (~60 linhas em `lj_carith.c`, reaproveitando `lj_carith_divi64`) | baixo: caminho novo, nada existente muda |
+| 2 | **DEBT-005** — `ipairs` honrando `__index` | divergência **silenciosa** da 5.2: o laço termina antes; é o pior tipo de quebra | médio (base lib + os sete `vm_*.dasc`; a tentativa anterior deu segfault) | médio: toca o caminho quente do `pairs`/`ipairs`; escrever os quatro casos **antes** |
+| 3 | **DEBT-051** — checagem em execução de `global` já definido | `LUA55-GLOBAL-KW` sai de PARTIAL: é a metade que falta da 5.5 | alto (opcode novo + `BCDUMP_VERSION`, 29 arquivos na etapa 6) | médio: camada de bytecode inteira |
+| 4 | **DEBT-028** — `table.unpack` honrando `__index` | pequeno, mas 5.2+ conta com isso em tabelas esparsas | baixo | baixo |
+| 5 | **DEBT-030** — `debug.getlocal(level, -n)` | depuradores e bibliotecas de teste usam | baixo | baixo |
+| 6 | **DEBT-031** — `istailcall` | idem, e hoje o campo nem existe | médio (moldura do JIT) | médio (ABI de moldura) |
+| 7 | **DEBT-029** — `debug.setuservalue` com valor não-tabela | raro, mas 5.2+ permite | médio (slot por userdata) | médio (ABI do `GCudata`) |
+| 8 | `LUA55-CALL-CHAIN` — cadeia de 15 `__call` | raro | baixo | baixo |
+
+**Dívida que acompanha a etapa 10** (não é compatibilidade, mas entra se a etapa
+tocar o subsistema): DEBT-017 (`buildvm_lib.c`), DEBT-026 (harness), DEBT-041,
+DEBT-045, DEBT-046 (publicação e log) — os cinco executáveis adiados na triagem
+da etapa 9, com a condição de encerramento no catálogo.
+
+**Fora de escopo por decisão registrada:** `_ENV` (DEBT-032), inteiros de 64
+bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 
 ## Depois da etapa 7, por custo crescente
 
