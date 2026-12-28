@@ -124,8 +124,10 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
    cada um com o comportamento pinado por teste quando é pinável e a condição de
    reabertura. Os quatro testes novos estão em
    `test/cases/regression/12_deviations.lua`.
-2. **DEBT-042** — proveniência de build do GitHub no lugar de assinatura
-   própria, registrando o que ela **não** cobre.
+2. ~~**DEBT-042**~~ — **feito**: ADR-037 e `release.yml` com atestação de
+   proveniência (`actions/attest-build-provenance`) e sem `--clobber`; o que ela
+   cobre e o que não cobre está em `docs/releases/README.md`. Primeira release a
+   exercitar: `v2.1-compat55-0.0.9`.
 3. **Release `v2.1-compat55-0.0.9`** com época `1:` no campo `Version:` do
    pacote e notas declarando a época, a ordenação, o commit exato da base
    (`b82d612`) e as mudanças de comportamento da etapa 10.

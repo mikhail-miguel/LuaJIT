@@ -1145,3 +1145,58 @@ função rápida, que é caminho comum de erro em toda a biblioteca.
 * **Reabrir quando** aparecer ferramenta real que dependa do nome, ou junto de
   DEBT-027 (cobertura de C em `lj_debug.c`): aí o conserto vem com o diferencial
   contra a 5.5.1 e com o teste acima invertido.
+
+---
+
+## ADR-037 — Proveniência de build do GitHub no lugar de assinatura própria (DEBT-042)
+
+**Contexto.** Até a 0.0.8, os artefatos saíam sem assinatura nenhuma: o
+`SHA256SUMS.txt` era gerado no mesmo run, então protegia contra corrupção de
+download e **não** contra troca, e o upload usava `--clobber`, o que permitia
+sobrescrever um anexo já publicado. Assinar com chave do projeto exigiria uma
+chave que o repositório não tem e não deve ter (uma chave privada num repositório
+público, ou num segredo de CI de um projeto sem pessoa jurídica por trás, é pior
+do que não assinar), e o ambiente de publicação não tem `gpg` nem chaveiro.
+
+**Decisão.** A identidade de build passa a ser a **atestação de proveniência do
+GitHub** (`actions/attest-build-provenance`, Sigstore/OIDC): cada tarball e o
+`.deb` recebem uma atestação emitida pelo token OIDC do workflow `release.yml`
+deste repositório, ligando o digest do arquivo ao commit da tag. O upload deixa
+de usar `--clobber`: o nome de um anexo publicado é contrato, e o run falha se
+tentar republicar um nome que já existe.
+
+**O que a atestação cobre:**
+
+* o **conteúdo** (o digest SHA-256 do arquivo baixado tem de bater);
+* a **origem de build** (workflow, repositório, commit e run, dentro do
+  *predicate*);
+* o **processo** que a release declara: a tag é construída, a suíte roda e a
+  matriz é conferida antes de empacotar.
+
+**O que ela não cobre — declarado, porque a diferença importa:**
+
+* **não é assinatura de pacote**: nem `apt` nem `dpkg` verificam atestação, e um
+  repositório `apt` deste projeto precisaria de `Release.gpg`;
+* **não atesta qualidade**: prova origem, não revisão, ausência de defeito nem
+  boa-fé de quem tem escrita no repositório;
+* **não sobrevive a conta comprometida**: quem publicar um commit novo emite uma
+  atestação válida para ele — o que protege é a rastreabilidade do commit, não a
+  assinatura;
+* **não substitui o `SHA256SUMS.txt`** na corrupção de download, e o
+  `SHA256SUMS.txt` não substitui a atestação na troca de arquivo;
+* **não verifica offline** sem o bundle baixado e a raiz de confiança do Sigstore
+  em cache (`gh attestation verify --bundle`).
+
+**Consequências.**
+
+* A verificação do usuário é `gh attestation verify <anexo> --repo
+  mikhail-miguel/LuaJIT`, e o passo *Attest the provenance of the artifacts* faz
+  parte do workflow a partir da 0.0.9 (`docs/releases/README.md`, seção
+  "Proveniência").
+* O workflow continua sem chave e sem segredo novo; as permissões que ele usa
+  (`id-token: write`, `attestations: write`) são de escopo do job.
+* Republicar um nome publicado passa a **falhar** de propósito; a saída é subir a
+  versão do projeto.
+* **Reabrir quando** existir distribuição por repositório `apt` (aí entra
+  assinatura de repositório, que é outro mecanismo), ou quando o projeto tiver
+  uma identidade que justifique chave própria.

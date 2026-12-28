@@ -12,6 +12,17 @@
 #
 # The build is intentionally the plain `make` of the tree: no extra flags, so
 # the binary in the release is exactly what a user gets by compiling the tag.
+#
+# The artifacts carry a build provenance attestation instead of a project
+# signature (ADR-037): there is no signing key in this repository, and the
+# attestation is issued by GitHub's OIDC identity for *this* workflow at *this*
+# commit, which is exactly the claim a user needs to check. What it does not
+# cover is written down in docs/releases/README.md, section "Proveniência".
+#
+# Published assets are never replaced: the upload below has no `--clobber`.
+# SHA256SUMS.txt is generated in the same run, so overwriting would make an
+# already downloaded copy disagree with the release with no way to tell which
+# one was built. A release that needs different bytes is a new version.
 name: release
 
 on:
@@ -30,6 +41,8 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+      id-token: write        # OIDC token for the provenance attestation
+      attestations: write    # store the attestation in this repository
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -158,10 +171,44 @@ jobs:
           set -eu
           ( cd dist && sha256sum ./*.tar.gz ./*.deb > SHA256SUMS.txt && cat SHA256SUMS.txt )
 
+      # Signing with a project key needs a key that this repository does not
+      # have and will not store (tools/packaging/make-deb.sh says so too). The
+      # GitHub attestation binds each file's digest to the workflow run, the
+      # repository and the commit that produced it, and `gh attestation verify`
+      # checks that binding offline once the bundle is downloaded.
+      - name: Attest the provenance of the artifacts
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.deb
+
       - name: Attach the artifacts to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$TAG" dist/*.tar.gz dist/*.deb dist/SHA256SUMS.txt --clobber
+        run: |
+          set -u
+          # One file at a time, without --clobber: a run that died after the
+          # first upload can still deliver the rest, and anything already
+          # published is reported and left alone. The run fails in that case,
+          # because a second upload of the same name means the release would
+          # have two different contents for one name (ADR-037).
+          dup=0
+          for f in dist/*.tar.gz dist/*.deb dist/SHA256SUMS.txt; do
+            if output=$(gh release upload "$TAG" "$f" 2>&1); then
+              echo "uploaded: $f"
+            elif printf '%s' "$output" | grep -qi 'already_exists\|already exists'; then
+              echo "::warning::$f is already published; not overwriting it"
+              dup=1
+            else
+              printf '%s\n' "$output"
+              exit 1
+            fi
+          done
+          if [ "$dup" -ne 0 ]; then
+            echo "::error::the release already has assets. Published bytes are not replaced: bump the project version (docs/releases/README.md) instead of re-uploading"
+            exit 1
+          fi
 
       # Verification runs against what was *published*, not against dist/: the
       # point is to prove the files a user downloads are the ones that were

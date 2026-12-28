@@ -12,7 +12,9 @@ Regra (ADR-015): a release só sai depois de
 2. `make inventory` regerado e commitado;
 3. `make bench` sem regressão fora do ruído quando a etapa toca a VM;
 4. documentação (`01` a `06`) atualizada no mesmo commit;
-5. pendências e desvios declarados nas notas.
+5. pendências e desvios declarados nas notas;
+6. artefatos com **atestação de proveniência** do GitHub e anexos que não se
+   sobrescrevem (ADR-037, abaixo).
 
 | release | etapa | tag | commit | notas |
 |---------|-------|-----|--------|-------|
@@ -24,6 +26,7 @@ Regra (ADR-015): a release só sai depois de
 | `compat55-0.0.6` | 0 a 6d | `compat-6d` | `ccf4cac` | [`compat-6d.md`](compat-6d.md) |
 | `compat55-0.0.7` | 0 a 7 | `compat-7` | `df0ea15` | [`compat-7.md`](compat-7.md) |
 | `compat55-0.0.8` | 0 a 8 | `v2.1-compat55-0.0.8` | `a83f9d1` | [`compat55-0.0.8.md`](compat55-0.0.8.md) |
+| `compat55-0.0.9` | 0 a 10 | `v2.1-compat55-0.0.9` | ver as notas | [`compat55-0.0.9.md`](compat55-0.0.9.md) |
 
 
 ## Nomenclatura (a partir da etapa 8)
@@ -135,6 +138,57 @@ de nomenclatura. É item aberto em [`../compat/05-pending.md`](../compat/05-pend
 >
 > **A 6d tem**, porque muda formato de bytecode (`BCDUMP_VERSION`): ver
 > [`compat-6d.md`](compat-6d.md).
+
+## Proveniência dos artefatos (a partir da 0.0.9)
+
+A `release.yml` emite uma **atestação de proveniência de build**
+(`actions/attest-build-provenance`) para o tarball de binário, o tarball de
+código-fonte e o `.deb`. Não há assinatura própria do projeto: não existe chave
+no repositório, e guardar uma chave num repositório público é pior do que não
+assinar (ADR-037).
+
+Como conferir, depois de baixar o anexo:
+
+```sh
+gh attestation verify luajit-2.1-compat55-0.0.9-linux-x86_64.tar.gz \
+  --repo mikhail-miguel/LuaJIT
+```
+
+**O que a atestação cobre.**
+
+* **O que foi construído**: o `subject-digest` é o SHA-256 do arquivo baixado, e
+  a atestação só valida se o digest bater.
+* **Quem construiu**: o emissor é o token OIDC do GitHub para o workflow
+  `release.yml` **deste** repositório, no **commit** da tag — o nome do workflow,
+  o `SHA` do commit e o run ficam no *predicate*.
+* **Que o arquivo passou pelo processo declarado**: o workflow constrói a tag,
+  roda a suíte, confere a matriz e só então empacota; a atestação é emitida sobre
+  o resultado desse run, não sobre um upload arbitrário.
+
+**O que ela não cobre** — e é importante que esteja escrito:
+
+* **Não é assinatura de pacote.** `apt`/`dpkg` não verificam atestação; instalar
+  com `dpkg -i` continua sem checagem nenhuma, e um repositório `apt` deste
+  projeto (se existir) precisaria de `Release.gpg`, que não temos.
+* **Não diz que o código é bom.** Ela prova a origem no sentido de "este arquivo
+  saiu deste workflow, neste commit". Não há revisão de terceiros, nem auditoria,
+  nem garantia de ausência de defeito ou de má-fé no próprio repositório.
+* **Não protege contra conta comprometida.** Se alguém com escrita no repositório
+  publicar um commit novo e re-emitir a atestação, ela será válida para aquele
+  commit novo. O que protege é a **rastreabilidade**: o commit fica registrado, e
+  quem compara com `git ls-remote` vê que a tag não bate com o que esperava.
+* **Não substitui o `SHA256SUMS.txt` para corrupção de download**, e o contrário
+  também vale: o `SHA256SUMS.txt` é gerado no mesmo run, então por si só ele não
+  protege contra troca — quem quiser essa garantia verifica a atestação.
+* **Não funciona offline sem o bundle.** `gh attestation verify` consulta a API
+  do GitHub (e o log de transparência) por padrão; sem rede é preciso baixar o
+  bundle antes e usar `--bundle`, com a raiz de confiança do Sigstore em cache.
+
+**Anexos não se sobrescrevem.** O upload não usa `--clobber`: cada arquivo é
+enviado sozinho (para que um run interrompido ainda entregue o resto) e, se algum
+já existir, o run **falha** avisando que aquele nome já foi publicado. Republicar
+bytes diferentes sob o mesmo nome quebraria todo `SHA256SUMS.txt` já divulgado e
+todo link de quem baixou — o caminho é subir a versão do projeto.
 
 ## Estado da publicação
 

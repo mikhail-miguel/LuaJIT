@@ -69,14 +69,15 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **12 abertos, 41 fechados**, contados por `tools/docs/debt.lua`
+Estado: **11 abertos, 42 fechados**, contados por `tools/docs/debt.lua`
 (`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
 todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
 DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
 DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
 018, 019, 020, 022, 027, 033, 034, 038, 049, 050. Na **10**: DEBT-003, 005, 028 e
-030 por código e teste, e DEBT-004, 015, 032, 035 e 052 por **decisão
-registrada** (ADR-032 a ADR-036) — o marcador do título diz qual dos dois foi.
+030 por código e teste, DEBT-004, 015, 032, 035 e 052 por **decisão registrada**
+(ADR-032 a ADR-036) e DEBT-042 por código e decisão (ADR-037) — o marcador do
+título diz qual dos dois foi.
 Item fechado não sai da lista: ele guarda o registro do defeito, da evidência e
 do que o encerrou, como as notas de release históricas.
 
@@ -135,17 +136,17 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 41 |
-| **abertos** | **12** |
+| fechados (marcador no título) | 42 |
+| **abertos** | **11** |
 | abertos: executáveis | 5 |
 | abertos: bloqueados | 3 |
-| abertos: dependem de decisão | 4 |
+| abertos: dependem de decisão | 3 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
-| média | 6 |
+| média | 5 |
 | baixa | 4 |
 <!-- debitos:end -->
 
@@ -1561,7 +1562,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   passo manual e tag no SHA tagueado (verificado em duas releases).
 - **Triagem (etapa 9):** execucao — automatizar a criação da release no `release.yml` (`gh release view || gh release create`). Executável aqui, adiado: a condição de encerramento exige **duas releases** verificadas, e esta etapa não gera release (nenhum comportamento mudou).
 
-## DEBT-042 — Artefatos sem assinatura, com `--clobber` e sem proveniência
+## DEBT-042 — Artefatos sem assinatura, com `--clobber` e sem proveniência [resolvido na 10]
 
 - **Origem:** processo · **Categoria:** publicação · **Criticidade:** média ·
   **Prioridade:** P2
@@ -1584,6 +1585,15 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** release nova com atestação de proveniência e sem
   sobrescrita (segundo upload falha).
 - **Triagem (etapa 9):** decisao — assinatura exige chave e identidade, que não existem no ambiente (`command -v gpg` → MISSING, nenhum chaveiro) nem no repositório por decisão de projeto. Decisão que falta: criar/passar a chave de assinatura, ou declarar que a atestação de proveniência do GitHub substitui a assinatura do `.deb` — e aí o `--clobber` sai junto.
+- **Fechamento (etapa 10):** decisão em **ADR-037**, implementada no
+  `release.yml`: o passo *Attest the provenance of the artifacts*
+  (`actions/attest-build-provenance`) emite atestação Sigstore/OIDC para os dois
+  tarballs e para o `.deb`, e o upload perdeu o `--clobber` — cada arquivo sobe
+  sozinho e, se já existir, o run falha avisando que aquele nome é contrato. O
+  que a atestação cobre e **o que ela não cobre** (não é assinatura de pacote,
+  não atesta qualidade, não sobrevive a conta comprometida, não verifica offline
+  sem o bundle) está escrito em `docs/releases/README.md`, seção "Proveniência",
+  e a primeira release a exercitar isso é a `v2.1-compat55-0.0.9`.
 
 ## DEBT-043 — Actions por tag e imagens flutuantes
 

@@ -14,7 +14,7 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **12 débitos abertos** de 53 (41 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 4 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| dívida técnica | **11 débitos abertos** de 53 (42 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 3 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
 | próximo passo | DEBT-042 (proveniência de build no lugar de assinatura, coberta e não coberta) e a release `v2.1-compat55-0.0.9` com época `1:` |
 
 ## Etapa 10 — linguagem (concluída)
@@ -51,6 +51,19 @@ interpretador (o gravador de fast function não pós-processa metamétodo).
 **Duas armadilhas iguais:** `lj_tab_getstr` e `lj_tab_getint` devolvem `NULL`, não
 um `TValue` em `nil` — as duas primeiras versões que testaram `tvisnil` no
 resultado segfaultaram.
+
+**Fechamento da etapa, em dois passos de documentação e um de publicação:**
+
+* **ADR-032 a ADR-036** registram os cinco desvios aceitos (DEBT-004, 015, 032,
+  035, 052), cada um com o comportamento pinado por teste quando é pinável —
+  quatro testes novos em `regression/12_deviations.lua` — e a condição de
+  reabertura;
+* **ADR-037** e o `release.yml` trocam assinatura própria por **atestação de
+  proveniência** do GitHub (DEBT-042), com o upload sem `--clobber`; o que ela
+  cobre e o que não cobre está em [`../releases/README.md`](../releases/README.md);
+* **release `v2.1-compat55-0.0.9`**, a primeira com época Debian `1:` no campo
+  `Version:` e a primeira com proveniência — notas em
+  [`../releases/compat55-0.0.9.md`](../releases/compat55-0.0.9.md).
 
 ## Etapa 9 — dívida executável (concluída)
 
