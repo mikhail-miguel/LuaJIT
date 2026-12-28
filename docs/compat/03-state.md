@@ -6,12 +6,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 — fundação; 1 — aditivos da 5.2; 2 — metatabela da 5.2; 3 — `utf8`; 3b — `string.pack` e `math.random` inteiro; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult` |
-| etapa em andamento | 5 — biblioteca 5.4 |
-| conformidade total (matriz) | 48/91 OK, 6 partial, 37 absent |
-| testes da suíte | 372 casos (JIT ligado + desligado) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage` |
+| etapa em andamento | 6 — linguagem 5.4 (`<const>`, `<close>`) |
+| conformidade total (matriz) | 53/91 OK, 7 partial, 31 absent |
+| testes da suíte | 410 casos (JIT ligado + desligado) |
 | suíte verde? | sim |
-| próximo passo | Etapa 5 (ver [`05-pending.md`](05-pending.md)) |
+| próximo passo | Etapa 6 (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -257,6 +257,38 @@ com o ferramental disponível aqui (sem gdb). **Revertido**: o código voltou ao
 original e o item continua pendente, agora com o diagnóstico registrado em
 `05-pending.md`. Preferir um build verde e um desvio declarado a um
 `ipairs` que às vezes derruba o processo é a política do projeto.
+
+## Etapa 5 — biblioteca 5.4 (concluída)
+
+### O que entrou (ADR-019)
+
+| item | comportamento agora |
+|------|---------------------|
+| `warn(...)` | escreve `Lua warning: <args concatenados>` em stderr; `@on`/`@off` controlam; começa **desligado** (igual ao interpretador de referência, que só imprime depois de `@on` ou com `-W`); qualquer `@...` desconhecido é engolido; argumento que não é string nem número levanta erro mesmo com avisos desligados |
+| `coroutine.close(co)` | `true` para coroutine suspensa ou nunca iniciada (e ela vira `dead`); `false, erro` para coroutine morta por erro (uma vez só); erro `cannot close a running coroutine` e `cannot close a normal coroutine` nos dois casos em que a referência recusa |
+| `debug.setcstacklimit(n)` | valida o argumento e responde sempre `200`, sem armazenar nada: é o que a 5.4.3+ faz (limite menor de pilha C é primitiva de crash) |
+| `__name` | `tostring` passa a usar o `__name` da metatabela (`MyType: 0x...`); `__name` que não é string é ignorado; `__tostring` continua tendo prioridade |
+| `collectgarbage("generational"/"incremental")` | aceitos, respondem `"incremental"` sempre (LuaJIT tem um coletor só) — PARTIAL declarado |
+| `error(nil)` | nada a fazer: a referência mantém `nil` como objeto de erro, e o fork já se comportava assim; o item do plano supunha string e foi corrigido na matriz |
+
+### O detalhe que quase virou bug
+
+`__name` é lido de dentro de `lj_strfmt_obj()`, que também serve `lj_strfmt_pushvf()`
+(mensagens de erro e `string.format`). Duas armadilhas, registradas em
+`05-pending.md` e no log de erros: (1) não se pode usar o buffer temporário
+(`G(L)->tmpbuf`), porque `lj_strfmt_pushvf` já o está segurando — a montagem usa um
+`SBuf` próprio; (2) `lj_tab.h` precisa estar incluído, senão `lj_tab_getstr` é
+declarada implicitamente, o ponteiro devolvido é truncado para `int` e o processo
+morre ao ler o valor. O segundo custou uma sessão de depuração sem gdb.
+
+### Medição
+
+Bench comparado no mesmo minuto com o binário da `compat-4` (mesma máquina, 3
+execuções cada): numérico 13,55–13,63 ms contra 13,55–13,59 ms, `#t` 1,19–1,20
+contra 1,19–1,20, chamadas 2,40–2,41 contra 2,40–2,43. Sem regressão. Os números
+absolutos mudaram em relação à etapa 4 (lá: 14,36 / 0,69 / 1,41) porque o sandbox
+foi recriado entre as medições — por isso a comparação válida é lado a lado, não
+entre turnos.
 
 ## Medições
 

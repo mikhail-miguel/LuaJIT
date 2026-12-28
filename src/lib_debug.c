@@ -158,6 +158,28 @@ LJLIB_CF(debug_getinfo)
   return 1;  /* Return result table. */
 }
 
+#if LJ_54LIB
+/* debug.setcstacklimit(n): Lua 5.4.0-5.4.2 let a program change the C stack
+** limit; 5.4.3 kept the function but stopped honouring it, because a smaller
+** limit turns a deep C recursion into a crash the program can trigger. The
+** reference (5.4.9) therefore always answers 200 and ignores the number, which
+** is exactly what this stub does: it validates the argument, so a wrong type
+** still raises, and reports the limit the VM really uses (LUAI_MAXCCALLS).
+**
+** Inputs:  one number, validated for its type only.
+** Outputs: always 200 inside 5.4's own limit.
+** Effects: none; LuaJIT has its own fixed C stack accounting and does not let
+**          Lua code change it (declared stub, docs/compat/05-pending.md).
+*/
+LJLIB_CF(debug_setcstacklimit)
+{
+  (void)lj_lib_checkint(L, 1);
+  setintV(L->top, 200);
+  L->top++;
+  return 1;
+}
+#endif
+
 LJLIB_CF(debug_getlocal)
 {
   int arg;

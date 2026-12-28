@@ -388,6 +388,17 @@ void emit_lib(BuildCtx *ctx)
 	}
 	if (!strcmp(buf, "#if LJ_52"))
 	  ok = LJ_52;
+	/* The per-feature flags of this fork are honoured too, so that wrapping a
+	** whole LJLIB_CF in `#if LJ_52LIB` (or LJ_54LIB) removes the function from
+	** the generated libdef exactly when the C compiler drops its body.
+	** Without this the libdef would keep a reference to a function that is not
+	** compiled in, which fails at link time. */
+	else if (!strcmp(buf, "#if LJ_52LIB"))
+	  ok = LJ_52LIB;
+	else if (!strcmp(buf, "#if LJ_52META"))
+	  ok = LJ_52META;
+	else if (!strcmp(buf, "#if LJ_54LIB"))
+	  ok = LJ_54LIB;
 	else if (!strcmp(buf, "#if LJ_HASJIT"))
 	  ok = LJ_HASJIT;
 	else if (!strcmp(buf, "#if LJ_HASFFI"))

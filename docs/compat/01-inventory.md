@@ -21,9 +21,9 @@ executável durante a implementação.
 | 5.3 | 10 | 3 | 8 | 21 |
 | 5.4 | 1 | 0 | 12 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **48** | **6** | **37** | **91** |
+| **total** | **53** | **7** | **31** | **91** |
 
-(Atualizado após a Etapa 4. O baseline original, em `b82d612`, era 34/1/52 de
+(Atualizado após a Etapa 5. O baseline original, em `b82d612`, era 34/1/52 de
 87 — antes de o inventário ganhar a seção 5.1, era 25/1/52 de 78.
 Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
@@ -141,6 +141,18 @@ O que entrou e o que ficou de fora, com o motivo:
 | `math.ult` | **OK** | comparação sem sinal de 64 bits, com o erro da referência para operando sem representação inteira |
 | `//` com zero | **PARTIAL** | só a forma float é alcançável: `1 // 0` dá `inf`; a referência levanta `attempt to perform 'n//0'` |
 | `ipairs` honrando `__index` | **ausente** | tentado nesta etapa e revertido: o handler em assembly da VM não consegue distinguir nil real de valor vindo de `__index`, e a rota pelo fallback em C corrompe o frame (ver `05-pending.md`) |
+
+## Etapa 5 — biblioteca 5.4
+
+| item | situação | observação |
+|------|----------|------------|
+| `warn` | **OK** | `@on`/`@off`, concatenação sem separador, validação de argumento, começa desligado |
+| `coroutine.close` | **OK** | suspensa/nunca iniciada → `true`; morta por erro → `false, erro`; recusa `running` e `normal` com as mensagens da 5.4 |
+| `debug.setcstacklimit` | **OK** | stub fiel: valida o argumento e responde sempre `200`, como a 5.4.3+ |
+| `__name` em `tostring` | **OK** | `__name` não-string ignorado, `__tostring` com prioridade; vale também para `string.format("%s")` |
+| `collectgarbage("generational")` | **PARTIAL** | aceito, mas o coletor é único e incremental; a resposta é sempre `"incremental"` |
+| `error(nil)` | **OK** | a referência mantém `nil` (o plano supunha string; corrigido) |
+| `debug.getinfo().istailcall` | **ausente** | fica para a etapa 8/9 (C API/debug), junto com `getinfo` completo |
 
 ## Superfície legada (5.1) — regra permanente
 

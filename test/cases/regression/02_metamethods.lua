@@ -96,10 +96,14 @@ H.test("__tostring and __metatable", function()
   local o = setmetatable({}, {__tostring = function() return "OBJ" end})
   H.eq("OBJ", tostring(o))
   H.eq("OBJ", tostring(o))
-  -- BEHAVIOUR-PIN(5.2): __name is only used in error messages, not by
-  -- tostring(), which differs from Lua 5.4. Tracked as LUA54-__name.
+  -- Since stage 5 (LJ_54LIB) __name is honoured by tostring(), as in Lua 5.2+
+  -- (ADR-019). The previous pin asserted the 5.1 output "table: 0x..."; a
+  -- non-string __name is still ignored, and __tostring still wins.
   local n = setmetatable({}, {__name = "MyType"})
-  H.ok(tostring(n):match("^table: ") ~= nil)
+  H.ok(tostring(n):match("^MyType: 0x") ~= nil, tostring(n))
+  H.ok(tostring(setmetatable({}, {__name = 42})):match("^table: 0x") ~= nil)
+  local both = setmetatable({}, {__name = "T", __tostring = function() return "T!" end})
+  H.eq("T!", tostring(both))
   local p = setmetatable({}, {__metatable = "locked"})
   H.eq("locked", getmetatable(p))
   H.err(function() setmetatable(p, {}) end, "protected metatable")

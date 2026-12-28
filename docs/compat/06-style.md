@@ -68,6 +68,19 @@ destruiria a revisão por diff e arriscaria o desempenho. O que vale é
 | `src/lib_*.c` não tocados (base, io, os, package, debug, bit, ffi, jit, buffer) | documentação no padrão novo | entram quando a etapa correspondente os tocar (Etapas 4 a 9) |
 | testes anteriores à Etapa 3b (`test/cases/regression/*`, `52_*.lua`) | cabeçalhos mais completos | foram escritos antes da diretriz; revisão oportunista |
 
+### Etapa 5 — o que foi tocado e como
+
+| arquivo / símbolo | como a diretriz foi aplicada |
+|-------------------|------------------------------|
+| `src/lib_base.c` — `warn`, `compat_warn_enabled` | cabeçalho com entradas/saídas/efeitos, motivo do estado por processo e do `@...` engolido |
+| `src/lib_base.c` — `coroutine_close`, `compat_coroutine_reset` | comentário explicando cada uma das quatro respostas, o que é liberado e onde `<close>` vai entrar |
+| `src/lib_base.c` — `collectgarbage`, `compat_gc_mode_option` | motivo de responder antes do `lua_gc()` e por que o modo é sempre "incremental" |
+| `src/lib_debug.c` — `debug_setcstacklimit` | comentário dizendo por que é stub e o que a 5.4.3+ faz |
+| `src/lj_strfmt.c` — `strfmt_objname`, `lj_strfmt_obj` | motivo do `SBuf` próprio (buffer temporário em uso) e do caminho rápido preservado |
+| `src/lj_arch.h` — `LJ_54LIB`; `src/host/buildvm_lib.c` | flag documentada com o único caso em que muda comportamento, e o pré-processador do buildvm ensinado a respeitar as flags do fork |
+| `src/lj_errmsg.h` — `CCLOSERUN`, `CCLOSENORM` | comentário ligando cada mensagem ao caso de `coroutine.close` que a levanta |
+| `test/cases/54_lib.lua`, `test/tools/inventory.lua`, `test/cases/regression/02_metamethods.lua` | cabeçalho por caso com o motivo e a origem da expectativa; o pin de `__name` foi invertido com a explicação |
+
 ### Etapa 4 — o que foi tocado e como
 
 | arquivo / símbolo | como a diretriz foi aplicada |

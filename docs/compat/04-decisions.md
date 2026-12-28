@@ -155,6 +155,50 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-019 — A biblioteca da 5.4 entra sob `LJ_54LIB`, com três desvios conscientes
+
+**Contexto.** A Etapa 5 traz `warn`, `coroutine.close`,
+`debug.setcstacklimit`, `__name` no `tostring` e os nomes de modo do
+`collectgarbage`. Destes, só `__name` pode mudar a saída de um programa 5.1
+válido (um objeto que carrega `__name` e é impresso). O plano original pedia
+ainda `error(nil)` virando string, `collectgarbage("param")` e `for` com
+controle read-only.
+
+**Decisão.**
+
+* **Flag nova `LJ_54LIB`**, no mesmo padrão de `LJ_52LIB`/`LJ_52META`: ligada por
+  padrão, desligável (`LUAJIT_DISABLE_LUA54LIB`). A superfície 5.4 é
+  majoritariamente aditiva e o desvio de `__name` é o que a própria referência
+  faz.
+* **`__name` vale no `tostring`** (e portanto em `string.format("%s")`, que usa
+  o mesmo caminho), com `__tostring` tendo prioridade e `__name` não-string
+  ignorado — igual à 5.4.9. O ganho de compatibilidade é grande (é o que faz
+  bibliotecas de classes e mensagens de erro legíveis) e o custo é um lookup de
+  tabela só para tabelas/userdata **com** metatabela.
+* **`warn` começa desligado** e obedece `@on`/`@off`: é o que um programa vê no
+  interpretador de referência, que só instala o escritor de avisos com `-W`.
+  Qualquer `@...` desconhecido é engolido, para que um verbo de controle futuro
+  não apareça como texto. Argumentos são validados mesmo com avisos desligados.
+* **`debug.setcstacklimit` é stub fiel**: valida o argumento e responde sempre
+  `200`, sem guardar nada. É o que a 5.4.3+ faz — um limite C menor é primitiva
+  de crash, e LuaJIT tem contabilidade de pilha própria.
+* **`coroutine.close`** faz o ciclo de vida de verdade (fecha upvalues abertos,
+  aborta traço, solta a função inicial, encolhe a pilha) e reproduz as quatro
+  respostas da referência. Como `<close>` ainda não existe (etapa 6), o lugar
+  onde as variáveis a-fechar serão chamadas está marcado na função.
+* **`collectgarbage("generational")` é PARTIAL**: aceito para não quebrar
+  código 5.4, mas LuaJIT tem um coletor incremental e a resposta é sempre
+  `"incremental"`. `"param"` não foi implementado: a referência também recusa.
+
+**Consequências.** Três itens saíram do plano original por não existirem na
+referência (`error(nil)` → string, `"param"`) ou por pertencerem a outra etapa
+(`for` read-only, que vai junto com os atributos da 5.5). Dois desvios ficam
+declarados e fixados em teste: o modo do `collectgarbage` e o interruptor de
+avisos ser por processo (o `global_State` do LuaJIT não tem slot para ele e o
+fork não muda ABI por uma flag).
+
+---
+
 ## ADR-018 — Toda release leva pacote `.deb`, e a publicação é verificada pela própria ação
 
 **Contexto.** As releases `compat-3b` e `compat-4` foram anunciadas com

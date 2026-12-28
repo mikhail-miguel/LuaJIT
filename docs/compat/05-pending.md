@@ -46,6 +46,36 @@ Nenhum.
       compilava `math.random(0)` como `math.random(1)`.
 - [x] Superfície legada restaurada: `math.mod`, `string.gfind`, `table.setn`
       (ADR-012) + `test/cases/legacy_surface.lua` como trava.
+## Etapa 5 — pendências registradas
+
+- [ ] **`coroutine.close` não executa variáveis a-fechar** porque `<close>` ainda
+      não existe (etapa 6). Quando existir, `compat_coroutine_reset()` em
+      `src/lib_base.c` é o único lugar que precisa chamar os `__close`.
+- [ ] **Interruptor do `warn` é por processo** (`static int` em `lib_base.c`).
+      Para um embedder com vários `lua_State` isso diverge da referência, onde o
+      estado é por estado. Resolver exige um campo no `global_State` (ABI) —
+      registrado, não feito.
+- [ ] **`debug.setcstacklimit` é stub**: valida e responde `200` sem efeito,
+      como a 5.4.3+. Um limite de pilha C configurável de verdade exigiria
+      contabilidade nova no `lj_state.c`.
+- [ ] **`collectgarbage("generational")` é PARTIAL**: aceito, mas o coletor é
+      único e incremental; não há modo geracional para escolher. A resposta é
+      sempre `"incremental"`.
+- [ ] **`debug.getinfo().istailcall`** continua ausente (`LUA54-ISTAILCALL`):
+      o campo precisa ser rastreado pelo frame a partir do `lj_debug.c`, o que
+      é escopo da etapa 8/9.
+- [ ] **`for` com controle read-only** mudou de etapa: vai com os atributos da
+      5.5 (etapa 7), por tocar o parser do mesmo jeito.
+
+### Armadilhas encontradas nesta etapa (para quem repetir)
+
+* `lj_strfmt_obj()` também é chamado por `lj_strfmt_pushvf()`, que já está
+  segurando `G(L)->tmpbuf`. Qualquer string nova ali precisa de um `SBuf`
+  próprio (`lj_buf_init` + `lj_buf_free`), nunca de `lj_buf_tmp_()`.
+* `lj_tab_getstr()` sem `#include "lj_tab.h"` compila com *warning* de declaração
+  implícita e devolve `int`: o ponteiro é truncado e o processo morre ao ler o
+  valor. Foi exatamente o que aconteceu com a primeira versão do `__name`.
+
 ## Etapa 4 — pendências registradas
 
 - [ ] **`ipairs` honrando `__index`** (herdado da Etapa 2, tentado na 4 e

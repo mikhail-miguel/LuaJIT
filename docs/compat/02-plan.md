@@ -128,12 +128,27 @@ inteiro máximo seria mentira útil pela metade (a referência usa `2^63-1`) e
 qualquer código que compare com esses valores passaria a tomar decisões
 erradas. Ficou registrado em `05-pending.md` com o motivo.
 
-## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2)
+## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2) — **concluída**
 
 **Escopo.** `warn` (com controle `@on`/`@off`), `coroutine.close`,
 `debug.setcstacklimit` (stub documentado se não houver pilha C substituível),
 `error(nil)` virando string, `collectgarbage("generational"/"param")` como
 alias semânticos, `__name` no `tostring`, `for` com controle read-only.
+
+**Como foi entregue.** `warn`, `coroutine.close`, `debug.setcstacklimit`,
+`__name` no `tostring` e os dois nomes de modo do `collectgarbage` entraram sob
+a flag nova `LJ_54LIB` (ADR-019). Três correções de rota em relação ao plano:
+
+* `error(nil)` **não** vira string: a referência 5.4.9 mantém `nil` como objeto
+  de erro e o fork já fazia o mesmo — o item da matriz foi corrigido, não o
+  código;
+* `debug.setcstacklimit` não guarda o valor: a 5.4.3+ ignora o argumento e
+  responde sempre `200` (limite menor de pilha C é primitiva de crash);
+* `collectgarbage("param", ...)` não existe na referência (levanta
+  `invalid option`), então não foi implementado; só os dois nomes de modo.
+
+`for` com controle read-only saiu daqui e foi para a etapa 7, onde o parser já
+estará sendo tocado pelos atributos da 5.5.
 
 ## Etapa 6 — Linguagem 5.4 (uso 3, risco 5)
 

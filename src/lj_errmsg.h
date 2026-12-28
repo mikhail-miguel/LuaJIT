@@ -78,6 +78,11 @@ ERRDEF(INVFMT,	"invalid format")
 ERRDEF(SETFENV,	LUA_QL("setfenv") " cannot change environment of given object")
 ERRDEF(CORUN,	"cannot resume running coroutine")
 ERRDEF(CODEAD,	"cannot resume dead coroutine")
+/* coroutine.close() (Lua 5.4): the caller cannot close what is still running,
+** and a coroutine waiting inside another resume is 'normal', not suspended, so
+** it cannot be closed either (ADR-019). */
+ERRDEF(CCLOSERUN,	"cannot close a running coroutine")
+ERRDEF(CCLOSENORM,	"cannot close a normal coroutine")
 ERRDEF(COSUSP,	"cannot resume non-suspended coroutine")
 ERRDEF(PRNGSD,	"PRNG seeding failed")
 ERRDEF(TABINS,	"wrong number of arguments to " LUA_QL("insert"))

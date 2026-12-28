@@ -413,29 +413,55 @@ end)
 add("5.4", "lang", "low", "LUA54-FOR-READONLY", "for-loop control variable is read only", function()
   return not compiles("for i = 1, 1 do i = 2 end return true")
 end)
-add("5.4", "lang", "med", "LUA54-NIL-ERROR", "error(nil) is turned into a string message", function()
+-- The stage plan expected error(nil) to become a string in 5.4; the reference
+-- (5.4.9) keeps nil as the error object, and so does this fork. The check pins
+-- the real behaviour instead of the guessed one (ADR-019).
+add("5.4", "lang", "med", "LUA54-NIL-ERROR", "error(nil) keeps nil as the error object", function()
   local ok, e = pcall(function() error(nil) end)
-  return not ok and type(e) == "string"
+  if ok or e ~= nil then return false end
+  local ok2, e2 = pcall(function() error() end)
+  return not ok2 and e2 == nil
 end)
 add("5.4", "base", "low", "LUA54-WARN", "warn() function", function()
-  return present(_G, "warn")
+  if not present(_G, "warn") then return false end
+  if select("#", warn("@on")) ~= 0 then return false end
+  if select("#", warn("text")) ~= 0 then return false end
+  warn("@off")
+  -- Arguments are validated regardless of the switch, as in the reference.
+  if pcall(warn, "text", true) then return false end
+  return true
 end)
 add("5.4", "coroutine", "low", "LUA54-CORO-CLOSE", "coroutine.close()", function()
-  return present(coroutine, "close")
+  if not present(coroutine, "close") then return false end
+  local co = coroutine.create(function() coroutine.yield() end)
+  coroutine.resume(co)
+  if coroutine.close(co) ~= true then return false end
+  if coroutine.status(co) ~= "dead" then return false end
+  -- Closing the running coroutine must raise instead of corrupting it.
+  if pcall(function() return coroutine.close(coroutine.running()) end) then return false end
+  return true
 end)
 add("5.4", "math", "med", "LUA54-RANDOM-INT", "math.random(m,n) returns integers", function()
   local v = math.random(1, 10)
   return math.type and math.type(v) == "integer" or false
 end)
 add("5.4", "debug", "low", "LUA54-CSTACKLIMIT", "debug.setcstacklimit()", function()
-  return present(debug, "setcstacklimit")
+  if not present(debug, "setcstacklimit") then return false end
+  -- 5.4.3+ ignores the argument and always answers the same limit; a stub that
+  -- merely existed would be worse than no stub at all.
+  if debug.setcstacklimit(1000) ~= 200 or debug.setcstacklimit(50) ~= 200 then return false end
+  return not pcall(debug.setcstacklimit, "x")
 end)
 add("5.4", "debug", "low", "LUA54-ISTAILCALL", "debug.getinfo().istailcall", function()
   local function f() return debug.getinfo(1, "t").istailcall end
   return f() == false
 end)
 add("5.4", "lang", "med", "LUA54-NAME-TOSTRING", "__name used by tostring()", function()
-  return run("tostring(setmetatable({}, {__name = 'X'}))") == "X"
+  local text = run("tostring(setmetatable({}, {__name = 'X'}))")
+  if type(text) ~= "string" or not text:match("^X: 0x") then return false end
+  -- A non-string __name is ignored, and __tostring wins over __name.
+  if not run("tostring(setmetatable({}, {__name = 42}))"):match("^table: 0x") then return false end
+  return run("tostring(setmetatable({}, {__name = 'T', __tostring = function() return 'c' end}))") == "c"
 end)
 add("5.4", "io", "low", "LUA54-IO-READ-N", "io.read(n) returns nil at EOF, '' only for zero", function()
   local path = os.tmpname()
@@ -447,9 +473,14 @@ add("5.4", "io", "low", "LUA54-IO-READ-N", "io.read(n) returns nil at EOF, '' on
   return r == nil
 end)
 add("5.4", "base", "low", "LUA54-GC-GENERATIONAL", "collectgarbage('generational')", function()
-  local ok = pcall(collectgarbage, "generational")
-  if ok then pcall(collectgarbage, "incremental") end
-  return ok
+  -- The two mode names are accepted so 5.4 code does not crash, but LuaJIT has
+  -- a single incremental collector: the answer is always the mode in use, so
+  -- the item is PARTIAL rather than OK (ADR-019).
+  local ok, mode = pcall(collectgarbage, "generational")
+  if not ok or type(mode) ~= "string" then return false end
+  collectgarbage("incremental")
+  if mode == "generational" then return true end
+  return "partial"
 end)
 
 ------------------------------------------------------------------ Lua 5.5

@@ -762,6 +762,21 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_52META		0
 #endif
 
+/* LJ_54LIB    library surface of Lua 5.4 that is additive in practice:
+**             warn(), coroutine.close(), debug.setcstacklimit(),
+**             collectgarbage("generational"/"incremental") as accepted
+**             aliases, and __name being honoured by tostring().
+**             The only way this can change a valid Lua 5.1 program is a table
+**             or userdata that carries a __name field and is printed: 5.1
+**             printed "table: 0x...", 5.4 prints "<__name>: 0x...", which is
+**             what the reference does and what this fork wants (ADR-019).
+*/
+#if LJ_52 || !defined(LUAJIT_DISABLE_LUA54LIB)
+#define LJ_54LIB		1
+#else
+#define LJ_54LIB		0
+#endif
+
 /* -- VM security --------------------------------------------------------- */
 
 /* Don't make any changes here. Instead build with:
