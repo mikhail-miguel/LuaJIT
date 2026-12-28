@@ -585,6 +585,20 @@
 #define LJ_DUALNUM		0
 #endif
 
+/* Whether the VM fast function of math.floor()/math.ceil() narrows an integral
+** result to an integer when it fits. Every target does it (x86 and x64 in
+** dual-number mode and ppc jump to `->fff_resi`, arm builds the integer and
+** returns the int tag, mips and mips64 jump to `->fff_resi`) except arm64,
+** whose macro ends in `b ->fff_resn` and hands back a number. The recorder has
+** to follow the VM: narrowing where it does not, or not narrowing where the VM
+** hands back a number, would make a trace disagree with the interpreter for
+** the same expression (DEBT-054). */
+#if LJ_TARGET_ARM64
+#define LJ_FPRND_NARROW		0
+#else
+#define LJ_FPRND_NARROW		1
+#endif
+
 #if LJ_TARGET_IOS || LJ_TARGET_CONSOLE
 /* Runtime code generation is restricted on iOS. Complain to Apple, not me. */
 /* Ditto for the consoles. Complain to Sony or MS, not me. */

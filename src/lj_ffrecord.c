@@ -679,7 +679,10 @@ static void LJ_FASTCALL recff_math_round(jit_State *J, RecordFFData *rd)
   if (!tref_isinteger(tr)) {  /* Pass through integers unmodified. */
     tr = emitir(IRTN(IR_FPMATH), lj_ir_tonum(J, tr), rd->data);
     /* Result is integral (or NaN/Inf), but may not fit an int32_t. */
-    if (LJ_DUALNUM) {  /* Try to narrow using a guarded conversion to int. */
+    /* Narrow where the VM itself narrows (LJ_FPRND_NARROW): on the targets
+    ** whose fast function returns a number, narrowing turned -0.0 into 0 and
+    ** the trace disagreed with the interpreter (DEBT-054). */
+    if (LJ_DUALNUM && LJ_FPRND_NARROW) {  /* Guarded conversion to int. */
       lua_Number n = lj_vm_foldfpm(numberVnum(&rd->argv[0]), rd->data);
       if (lj_num2int_ok(n))
 	tr = emitir(IRTGI(IR_CONV), tr, IRCONV_INT_NUM|IRCONV_CHECK);
