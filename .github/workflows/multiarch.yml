@@ -125,7 +125,7 @@ jobs:
           emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           args='${{ matrix.suite_args }}'
           status=0
-          make test LUAJIT_TEST="$emulator src/luajit test/run.lua $args" > suite.out 2>&1 || status=$?
+          $emulator src/luajit test/run.lua $args > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
             printf '::error::%s\n' "$(tail -n 40 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
