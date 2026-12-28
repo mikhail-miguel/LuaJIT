@@ -1,0 +1,56 @@
+# The gate every push runs on the architecture releases are built on and most
+# development happens on: build, the suite with the JIT engine on and off, and
+# the compatibility matrix regenerated and compared with the committed copy.
+#
+# `multiarch.yml` covers the architectures whose VM assembly cannot be checked
+# here, but until stage 6d no workflow ran the suite on x86-64 outside a release
+# (DEBT-039), and nothing recomputed the matrix outside a release either
+# (DEBT-044) — every number quoted in docs/ comes from `make inventory`, and a
+# number nobody recomputes is a number that goes stale unnoticed.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  x86-64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Run the suite and regenerate the matrix
+        run: |
+          status=0
+          make compat > compat.out 2>&1 || status=$?
+          cat compat.out
+          if [ "$status" -ne 0 ]; then
+            printf '::error::%s\n' "$(tail -n 40 compat.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+          fi
+          exit "$status"
+
+      - name: Compare the regenerated matrix with the committed one
+        run: |
+          if ! git diff --exit-code -- docs/compat/matrix.md docs/compat/baseline.txt; then
+            printf '::error::docs/compat/matrix.md or docs/compat/baseline.txt does not match this code: run make inventory and commit the result\n'
+            exit 1
+          fi
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### x86-64 — ${{ job.status }}"
+            echo
+            grep -E 'tests?, [0-9]+ passed|checks:' compat.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
