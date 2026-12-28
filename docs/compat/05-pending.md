@@ -128,9 +128,11 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
    proveniência (`actions/attest-build-provenance`) e sem `--clobber`; o que ela
    cobre e o que não cobre está em `docs/releases/README.md`. Primeira release a
    exercitar: `v2.1-compat55-0.0.9`.
-3. **Release `v2.1-compat55-0.0.9`** com época `1:` no campo `Version:` do
-   pacote e notas declarando a época, a ordenação, o commit exato da base
-   (`b82d612`) e as mudanças de comportamento da etapa 10.
+3. ~~**Release `v2.1-compat55-0.0.9`**~~ — **publicada** (tag `206c06b`, run
+   `52335140069`): pacote com `Version: 1:2.1+compat55-0.0.9-1` e anexo sem
+   época no nome, notas declarando a época, a ordenação acima do pacote da
+   distribuição, o commit da base `b82d612` e as cinco mudanças de comportamento
+   da etapa 10, com atestação de proveniência no lugar de assinatura própria.
 4. **DEBT-051** agrupado com a próxima mudança de bytecode (nunca um bump
    isolado de `BCDUMP_VERSION`), e **DEBT-029/DEBT-031** depois.
 

@@ -68,9 +68,12 @@ resultado segfaultaram.
   em +0,3%; `ipairs` seguindo `__index` custa 111 ns/op porque passou a fazer o
   laço — a base parava no primeiro buraco. Duas cargas novas no `bench.lua`
   cobrem esse caminho;
-* **release `v2.1-compat55-0.0.9`**, a primeira com época Debian `1:` no campo
-  `Version:` e a primeira com proveniência — notas em
-  [`../releases/compat55-0.0.9.md`](../releases/compat55-0.0.9.md).
+* **release `v2.1-compat55-0.0.9` publicada** (tag em `206c06b`, run
+  `52335140069` verde): a primeira com época Debian `1:` no campo `Version:`
+  (`1:2.1+compat55-0.0.9-1`, anexo sem época no nome) e a primeira com
+  proveniência — notas em
+  [`../releases/compat55-0.0.9.md`](../releases/compat55-0.0.9.md). `v2.1`
+  continua em `b82d612` e `v2.1-compat55` está no mesmo commit desta branch.
 
 ## Etapa 9 — dívida executável (concluída)
 
