@@ -19,19 +19,83 @@ Regra (ADR-015): a release só sai depois de
 | `2.1-compat.3b` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
 | `2.1-compat.4` | 0 a 4 | `compat-4` | `3cf3697` | [`compat-4.md`](compat-4.md) |
 
-### Estado da publicação (compat-4)
+## Estado da publicação
 
-Publicada em https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-4
-com as notas completas. Os três anexos (binário, fonte e `SHA256SUMS.txt`)
-**não subiram**: `uploads.github.com` responde `EOF` a partir do ambiente que
-publicou, o mesmo bloqueio da `compat-3b`. Os tarballs verificados estão em
-`release-artifacts/` (fora do git) e no artefato de CI; para anexá-los:
+| release | anexos | verificação |
+|---------|--------|-------------|
+| `compat-3b` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat3b-1_amd64.deb`, `SHA256SUMS.txt` | run `52192033997` — verde |
+| `compat-4` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat4-1_amd64.deb`, `SHA256SUMS.txt` | run `52192169793` — verde |
+
+As duas releases ficaram **sem anexos** por algumas horas depois de publicadas.
+Causa, correção e prova:
+
+### Causa (duas falhas encadeadas)
+
+1. **O job morria antes de empacotar.** O passo "Regenerate the inventory and
+   fail if it is stale" comparava `docs/compat/matrix.md` recém-gerado com o
+   commitado. O gerador escrevia a linha `Binary: LuaJIT 2.1.<carimbo>`, e o
+   carimbo vem do horário do commit; na máquina do CI a linha sempre saía
+   diferente da commitada. Como o passo de anexar vem depois, nada era enviado
+   e o erro visível era só "Process completed with exit code 1".
+2. **O passo de empacotamento copiava `README.md`**, que não existe neste
+   repositório (o upstream publica `README`, sem extensão). Depois de corrigir
+   (1) o job passou a falhar um passo adiante, no `cp`.
+
+Os anexos do ambiente de publicação também falhavam por outro motivo,
+independente: `gh release upload` fala com `uploads.github.com`, fora da
+allowlist de rede do sandbox (`SSL_ERROR_SYSCALL`, reportado pelo `gh` como
+`EOF`).
+
+### Correção
+
+* `test/tools/inventory.lua` não escreve mais o carimbo de build, então a
+  matriz regerada é idêntica byte a byte em qualquer máquina;
+* o workflow compara o diff ignorando a linha `Binary:`, para republicar tags
+  antigas cujo gerador ainda emite o carimbo;
+* o empacotamento copia `README` e, quando existe, as notas da release
+  (`RELEASE.md`);
+* `DESTDIR` passou a ser absoluto (as regras de instalação fazem `cd src`
+  antes de escrever, então um caminho relativo caía em `src/dist/`);
+* a publicação deixou de depender do sandbox: quem constrói, anexa e confere é
+  a ação `release.yml`, disparada com `gh workflow run release.yml --ref
+  arena/021ad84a-luajit -f tag=<tag>`.
+
+### Prova
+
+Depois de anexar, a própria ação **verifica o que ficou publicado** — não o que
+está em `dist/`:
+
+1. baixa os quatro anexos da release;
+2. roda `sha256sum -c SHA256SUMS.txt`;
+3. extrai o tarball de código-fonte publicado, compila e roda `make test`;
+4. instala o `.deb` com `sudo dpkg -i`, confere `luajit -v`, a superfície da
+   5.2 e roda a suíte completa da tag com o **binário instalado**.
+
+Cada uma dessas checagens publica a própria anotação
+(`::error title=verify: …`), porque o log do job também não é acessível do
+ambiente que publica.
 
 ```sh
-make clean && make && make test
-gh release upload compat-4 luajit-2.1-compat-4-linux-x86_64.tar.gz \
-                          luajit-2.1-compat-4-src.tar.gz SHA256SUMS.txt
+gh run view 52192169793          # compat-4, todas as etapas verdes
+gh api repos/mikhail-miguel/LuaJIT/releases/tags/compat-4 \
+  --jq '.assets[] | "\(.name)  \(.digest)"'
 ```
 
-Ou disparar [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
-com a tag `compat-4` — ele reconstrói, roda a suíte e anexa os tarballs.
+### Pacote Debian
+
+Toda release passa a levar um `.deb` (ADR-018). O pacote é gerado por
+[`tools/packaging/make-deb.sh`](../../tools/packaging/make-deb.sh) ou por
+`make deb TAG=compat-N`, instala em `/usr` (binário, bibliotecas, cabeçalhos,
+`jit/*.lua`, man page e `pkg-config`), e traz as notas da release como
+`/usr/share/doc/luajit/changelog.gz`. O script só termina com sucesso depois de
+extrair o pacote e executar o binário extraído; o workflow repete a prova com
+`dpkg -i` de verdade.
+
+### Checksums
+
+Ficam **apenas** no `SHA256SUMS.txt` anexado. O tarball de binário e o `.deb`
+são reempacotados a cada execução (mtimes, ordem do `ar`), então números fixos
+nas notas envelhecem — foi o que aconteceu com a `compat-3b`, cujas notas
+traziam checksums de tarballs construídos localmente que nunca chegaram a ser
+anexados. O tarball de código-fonte é o único reprodutível (`git archive`), e
+seu digest vem se mantendo idêntico entre execuções e máquinas.

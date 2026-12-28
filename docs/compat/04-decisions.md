@@ -155,6 +155,44 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-018 — Toda release leva pacote `.deb`, e a publicação é verificada pela própria ação
+
+**Contexto.** As releases `compat-3b` e `compat-4` foram anunciadas com
+binário, fonte e checksums, mas ficaram horas sem anexo. Investigando o
+workflow, havia duas falhas encadeadas (carimbo de build na matriz tornando o
+job "stale" sempre; `cp README.md` de um arquivo que não existe) e, por cima,
+um limite do ambiente: `upload.github.com` e os CDNs de asset/log estão fora da
+allowlist de rede de quem publica, então nem anexar nem conferir dali funciona.
+Ao mesmo tempo, o requisito do projeto passou a incluir um `.deb` por release.
+
+**Decisão.**
+
+* **Quem publica é o GitHub Actions**, não o sandbox. O job constrói a tag, roda
+  a suíte, empacota (dois tarballs + `.deb`), anexa e **verifica o que ficou
+  publicado**: baixa os anexos, `sha256sum -c SHA256SUMS.txt`, recompila o
+  tarball de código-fonte e instala o `.deb` com `dpkg -i`, terminando por rodar
+  a suíte da tag com o binário instalado.
+* **Checksums só no `SHA256SUMS.txt` anexado.** Tarball de binário e `.deb` não
+  são reprodutíveis byte a byte entre execuções; publicar números fixos nas
+  notas cria documento errado — foi o que aconteceu na `compat-3b`.
+* **A matriz é determinística.** O gerador não escreve o carimbo de build, para
+  que "matriz desatualizada" signifique de fato conteúdo desatualizado.
+* **`.deb` como artefato de primeira classe**: `tools/packaging/make-deb.sh`
+  (alvo `make deb TAG=…`) monta o pacote a partir do `make install`, com
+  control/md5sums/licença/notas, e se autoconsome extraindo e executando o
+  binário; o workflow usa o mesmo script e, para tags anteriores a ele, um
+  fallback inline equivalente.
+* **Falhas do job precisam ser legíveis de fora**: cada checagem da verificação
+  publica uma anotação própria, porque o log do run não é acessível do ambiente
+  que publica.
+
+**Consequências.** Publicar deixou de ser um passo manual dependente de rede do
+sandbox; o custo é depender do Actions do fork. Publicar de novo uma tag antiga
+é `gh workflow run release.yml --ref <branch> -f tag=<tag>` e o job reempacota,
+reanexa (`--clobber`) e reverifica.
+
+---
+
 ## ADR-016 — `//` é um opcode real, com semântica de float
 
 **Contexto.** A Etapa 4 precisava do operador de divisão inteira da 5.3. Havia
