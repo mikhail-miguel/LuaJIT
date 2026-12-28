@@ -1394,9 +1394,11 @@ existente; criar a release nunca foi dele.
 
 **Prova.** Duas publicações pelo caminho novo, cada uma com a tag conferida por
 `git ls-remote` **antes** e **depois** do run, e cada uma com o passo de
-verificação verde dentro do próprio run: `v2.1-compat55-0.0.11` (primeira, cria
-a release do zero) e `v2.1-compat55-0.0.12` (segunda, repete o caminho em outro
-commit). O registro — commit da tag, id do run, anexos e verificação — está em
+verificação verde dentro do próprio run: `v2.1-compat55-0.0.11` em `79cccb3`
+(run `52370046918`, primeira: cria a release do zero, autoria
+`github-actions[bot]`) e `v2.1-compat55-0.0.12` em `c51c667` (run `52370316934`,
+segunda: repete o caminho em outro commit). Nos dois casos a tag estava no mesmo
+commit antes e depois do run. O registro — commit da tag, id do run, anexos e verificação — está em
 `docs/releases/README.md`, seção "Estado da publicação".
 
 **Reabrir** se a criação da release voltar a precisar de dado que só o humano

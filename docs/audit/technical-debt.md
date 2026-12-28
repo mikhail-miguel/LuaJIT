@@ -137,9 +137,9 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 46 |
-| **abertos** | **7** |
-| abertos: executáveis | 3 |
+| fechados (marcador no título) | 47 |
+| **abertos** | **6** |
+| abertos: executáveis | 2 |
 | abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 1 |
 
@@ -147,7 +147,7 @@ existe — a prova reproduzível.
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
-| média | 3 |
+| média | 2 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -1589,7 +1589,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   emulador continua acompanhada em MIK-86; a execução em ppc segue em DEBT-037,
   aberto.
 
-## DEBT-041 — Release exige `gh release create` manual e a tag cai no head
+## DEBT-041 — Release exige `gh release create` manual e a tag cai no head [resolvido na 12]
 
 - **Origem:** processo · **Categoria:** publicação · **Criticidade:** média ·
   **Prioridade:** P2
@@ -1616,6 +1616,29 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** procedimento em `docs/operations.md` produzindo a release sem
   passo manual e tag no SHA tagueado (verificado em duas releases).
 - **Triagem (etapa 9):** execucao — automatizar a criação da release no `release.yml` (`gh release view || gh release create`). Executável aqui, adiado: a condição de encerramento exige **duas releases** verificadas, e esta etapa não gera release (nenhum comportamento mudou).
+- **Fechamento (etapa 12):** o `release.yml` ganhou dois passos e o procedimento
+  perdeu o passo manual. (1) *Check that the tag is the commit being built*:
+  antes de construir, compara o commit em que o run fez check-out com o commit
+  que a tag aponta **no remoto** (`git ls-remote --tags`, com *peel* `^{}` para
+  tag anotada) e falha se discordarem — o par vai para o resumo do run. (2)
+  *Create the release if the tag has none*: se `gh release view` falhar, cria a
+  release com `gh release create "$TAG" --verify-tag --title <três blocos>
+  --notes-file docs/releases/<versão>.md`; `--verify-tag` **falha** se a tag não
+  existir, que é o que impede a repetição do acidente da `compat-6b`
+  (`--target <branch>` movia a tag para o head, MIK-83). `--target` saiu do
+  procedimento. Título de três blocos derivado do nome da tag; notas
+  obrigatórias no commit da tag, e a falta delas falha o run com anotação.
+  **Contraprova do defeito:** a `compat-6b` foi publicada com a tag em `99ee53e`
+  e o commit real em `06af530` (§ Evidência acima), e antes desta mudança o run
+  só publicava se um humano já tivesse criado a release. **Prova em duas
+  releases**, sem nenhum comando de release digitado: `v2.1-compat55-0.0.11`
+  (tag `79cccb3`, run `52370046918`) e `v2.1-compat55-0.0.12` (tag `c51c667`,
+  run `52370316934`), as duas com os 14 passos verdes (incluindo a atestação e a
+  verificação do publicado), quatro anexos, release com autoria
+  `github-actions[bot]` e título no formato de três blocos, e a tag no **mesmo
+  commit** antes e depois do run, conferido por `git ls-remote`. Registro em
+  `docs/releases/README.md` §"Estado da publicação"; decisão em ADR-042;
+  procedimento em `docs/operations.md` §4.
 
 ## DEBT-042 — Artefatos sem assinatura, com `--clobber` e sem proveniência [resolvido na 10]
 

@@ -11,11 +11,11 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | conformidade total (matriz) | **60/88 OK, 6 partial, 22 absent** (fim da etapa 11; início dela: 59/87, 7, 25) |
 | testes da suíte | **311 casos, 622 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.12` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **7 débitos abertos** de 53 (46 fechados): 3 executáveis na fila da etapa 12, 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | DEBT-041 (a criação da release automática, que só fecha com duas releases verificadas), depois DEBT-045 e DEBT-046 |
+| dívida técnica | **6 débitos abertos** de 53 (47 fechados): 2 executáveis na fila da etapa 12, 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| próximo passo | DEBT-045 (log de job como artifact, precisa de uma falha reproduzível) e, depois dele, DEBT-046 (publicação sem passo manual verificado no log, depende do 045) |
 
 ## Etapa 12 — dívida executável restante (em andamento)
 
@@ -30,7 +30,7 @@ item que revelar bloqueio real é reclassificado com evidência e a fila segue.
 |-------|------|-------------|-------|
 | 1 | DEBT-017 | o `buildvm` consulta `libdef_macros[]` em vez de comparar o texto de três `#if`; nome de flag do fork fora da tabela **falha o build** | os quatro arquivos gerados saem byte a byte idênticos em quatro builds; as três variantes de flag compilam e rodam a suíte (570/590/588); `#if LJ_52LBI` e `#if LJ_55LIB` passam de silêncio a erro nomeado (ADR-040) |
 | 2 | DEBT-026 | `test/run.lua` roda **um processo por arquivo de caso**: arquivo que aborta vira uma linha que o nomeia e a execução segue; `--timeout=N` por arquivo via `timeout(1)` | `test/tools/runner-selftest.lua` (`make runnertest`, dentro do `make compat`): segfault, laço infinito, `os.exit` e asserção que falha, com um arquivo saudável depois dos quatro; suíte 622/622 (ADR-041) |
-| 3 | DEBT-041 | a release nasce da tag: `git tag` + push, e o workflow confere o commit da tag contra o remoto, cria a release (`gh release create --verify-tag`, nunca `--target`) e anexa | `v2.1-compat55-0.0.11` publicada sem passo manual (run `52370046918`, tag `79cccb3` conferida antes e depois); **1 de 2** — fecha com a `0.0.12` (ADR-042) |
+| 3 | DEBT-041 | a release nasce da tag: `git tag` + push, e o workflow confere o commit da tag contra o remoto, cria a release (`gh release create --verify-tag`, nunca `--target`) e anexa | **duas** releases verificadas, sem comando de release digitado: `0.0.11` (run `52370046918`, tag `79cccb3`) e `0.0.12` (run `52370316934`, tag `c51c667`), 14 passos verdes em cada, anexos conferidos pelo próprio run e tag no mesmo commit antes e depois (ADR-042) |
 | 4 | DEBT-045 | a fazer — log de job como artifact | precisa de falha reproduzível |
 | 5 | DEBT-046 | a fazer — publicação sem passo manual | depende do 3 e da mesma prova |
 
