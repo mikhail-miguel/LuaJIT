@@ -46,7 +46,7 @@ Nenhum.
       compilava `math.random(0)` como `math.random(1)`.
 - [x] Superfície legada restaurada: `math.mod`, `string.gfind`, `table.setn`
       (ADR-012) + `test/cases/legacy_surface.lua` como trava.
-## Etapa 5 — pendências registradas
+## Etapa 5 — pendências registradas (ADR-019)
 
 - [ ] **`coroutine.close` não executa variáveis a-fechar** porque `<close>` ainda
       não existe (etapa 6). Quando existir, `compat_coroutine_reset()` em

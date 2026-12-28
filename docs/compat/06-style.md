@@ -68,7 +68,7 @@ destruiria a revisão por diff e arriscaria o desempenho. O que vale é
 | `src/lib_*.c` não tocados (base, io, os, package, debug, bit, ffi, jit, buffer) | documentação no padrão novo | entram quando a etapa correspondente os tocar (Etapas 4 a 9) |
 | testes anteriores à Etapa 3b (`test/cases/regression/*`, `52_*.lua`) | cabeçalhos mais completos | foram escritos antes da diretriz; revisão oportunista |
 
-### Etapa 5 — o que foi tocado e como
+### Etapa 5 — o que foi tocado e como (ADR-019)
 
 | arquivo / símbolo | como a diretriz foi aplicada |
 |-------------------|------------------------------|
