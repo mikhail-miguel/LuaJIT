@@ -137,9 +137,9 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 44 |
-| **abertos** | **9** |
-| abertos: executáveis | 5 |
+| fechados (marcador no título) | 45 |
+| **abertos** | **8** |
+| abertos: executáveis | 4 |
 | abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 1 |
 
@@ -147,7 +147,7 @@ existe — a prova reproduzível.
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
-| média | 5 |
+| média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -705,7 +705,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (b) até um segundo uso precisar da mesma convenção.
 - **Encerramento:** comentário nos dois lados (feito) e nenhum uso novo.
 
-## DEBT-017 — Gerador de `libdef` casa macros por texto
+## DEBT-017 — Gerador de `libdef` casa macros por texto [resolvido na 12]
 
 - **Origem:** fork (etapas 2/5) · **Categoria:** build ·
   **Criticidade:** média · **Prioridade:** P2
@@ -730,6 +730,18 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** gerador sem `strcmp` de macro específica, e as três
   variantes de build compilando.
 - **Triagem (etapa 9):** execucao — gerador de `libdef` sem `strcmp` de macro específica: mexer em `src/host/buildvm_lib.c` e provar as três variantes de build. Executável aqui, adiado nesta etapa (custo médio, e é ferramenta de build, não runtime).
+- **Fechamento (etapa 12):** o `strcmp` de macro específica saiu; o gerador
+  consulta `libdef_macros[]` e nomeia o que não conhece. Contraprova: `#if
+  LJ_52LBI` (typo) e `#if LJ_55LIB` (flag inexistente) **falhavam em silêncio**
+  antes — a função entrava no `libdef` mesmo com o corpo compilado fora — e
+  agora param o build com `unknown library flag '…'. Register it in
+  libdef_macros[]`. Prova de que nada mudou no que já funcionava: os arquivos
+  gerados (`lj_libdef.h`, `lj_ffdef.h`, `lj_recdef.h`, `lj_bcdef.h`) saem
+  **byte a byte idênticos** aos do gerador antigo, no build padrão e nas três
+  variantes (`LUAJIT_DISABLE_LUA52LIB`, `LJ_52META`, `LJ_54LIB`), e as três
+  variantes compilam e rodam a suíte com os mesmos pulos (570/590/588).
+  Macros fora do namespace do fork (`LJ_TARGET_POSIX`, `LJ_64 && !LJ_GC64`)
+  continuam não avaliadas, como antes. Decisão em ADR-040.
 ## DEBT-018 — `//` no lexer exige macro de texto [resolvido na 9]
 
 - **Origem:** fork (etapa 4) · **Categoria:** build ·

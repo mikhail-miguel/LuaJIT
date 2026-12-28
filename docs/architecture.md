@@ -63,8 +63,13 @@ verificação de ponto negro, o *write barrier* e os `GCRef` de 32 bits (ou 64 c
 As bibliotecas são registradas por `LJLIB_*` em `lib_*.c` e o `buildvm` gera
 `lj_libdef.h`/`lj_ffdef.h` a partir dessas macros (`src/host/buildvm_lib.c`).
 O fork acrescentou superfície condicional (`LJ_52LIB`, `LJ_52META`, `LJ_54LIB`,
-`src/lj_arch.h:750-777`), e o gerador reconhece essas macros **por texto**
-(DEBT-017).
+`src/lj_arch.h:750-777`). O gerador não compara mais o texto de cada `#if`
+contra uma macro específica: ele consulta **uma tabela** (`libdef_macros[]` em
+`src/host/buildvm_lib.c`), e um nome no namespace das flags do fork que não
+esteja nela **falha o build** com mensagem clara, em vez de gerar um `libdef`
+que discorda do que o compilador C manteve (DEBT-017, ADR-040). Macros de outra
+natureza (`LJ_HAS*`, `LJ_TARGET_*`, expressões) continuam não avaliadas aqui,
+como antes.
 
 ## 3. Modelos de dados centrais
 

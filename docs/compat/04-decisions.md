@@ -1343,3 +1343,38 @@ VM.
 DEBT-051**, que já está agrupado com a próxima mudança de bytecode: se essa
 mudança tocar o formato de moldura, `istailcall` entra na mesma etapa, com teste
 diferencial contra a referência e prova multi-arquitetura.
+
+---
+
+## ADR-040 — O gerador de `libdef` consulta uma tabela, não o texto de uma macro (DEBT-017)
+
+**Contexto.** Para que uma função condicional (`#if LJ_52LIB` em volta de um
+`LJLIB_CF`) entre ou não no `libdef`, o `buildvm` compara o **texto** da linha
+`#if` com três nomes literais acrescentados nas etapas 2 e 5. Isso deixava dois
+furos: um espaço ou um `#if defined(...)` desligavam o reconhecimento em
+silêncio, e uma macro nova com o mesmo papel entrava na lista de funções mesmo
+com o corpo compilado fora — erro que só apareceria no link, longe da causa.
+
+**Decisão.** Uma tabela de nomes conhecidos,
+`libdef_macros[]` em `src/host/buildvm_lib.c`, é a **única** fonte de verdade, e
+o gerador não compara mais contra macro específica:
+
+* o primeiro token depois de `#if` é procurado na tabela, e o valor dela decide;
+* nome **desconhecido no namespace das flags do fork** (`LJ_5…`) para o build
+  com uma mensagem que diz onde registrar — é o typo ou a flag nova sem registro;
+* qualquer outro nome (`LJ_HAS*`, `LJ_TARGET_*`, `LJ_64 && !LJ_GC64`, …) continua
+  **não avaliado**, como antes: essas condições decidem dentro de corpos de
+  função, não em volta de uma definição de biblioteca.
+
+**Custo.** Zero no artefato: os quatro arquivos gerados saem byte a byte
+idênticos aos do gerador antigo, no build padrão e nas três variantes de flag,
+que também continuam compilando e rodando a suíte com os mesmos pulos. O único
+comportamento novo é a **falha explícita** para nome de flag do fork que não
+esteja na tabela.
+
+**Consequência.** Uma superfície condicional nova passa a exigir uma linha na
+tabela — e esquecer essa linha quebra o build com mensagem própria, em vez de
+gerar um registro que discorda do objeto compilado. **Reabrir** se algum dia
+existir um `#if` com nome de flag do fork em forma que a tabela não consiga
+expressar (por exemplo uma composição de duas flags do fork): aí a decisão é
+sobre o formato do `#if`, não sobre o gerador.
