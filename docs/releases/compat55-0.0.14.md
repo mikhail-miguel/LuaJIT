@@ -15,7 +15,7 @@ do inventário de forks, uma por vez, cada uma com prova e contraprova próprias
 * Pacote Debian: `luajit_2.1+compat55-0.0.14-1_amd64.deb`, com o campo
   `Version:` em **`1:2.1+compat55-0.0.14-1`** — a época **não** aparece no nome
   do arquivo (ADR-030).
-* Suíte: **322 casos, 644 execuções** (JIT ligado + desligado); matriz
+* Suíte: **321 casos, 642 execuções** (JIT ligado + desligado); matriz
   **61 OK / 6 partial / 22 absent** (uma linha nova); catálogo 54 itens, 4
   abertos, **nenhum P1 aberto**.
 * `*VERSION`, `jit.version`, `jit.version_num` e `BCDUMP_VERSION` **não** mudam.
@@ -103,6 +103,12 @@ Quem quiser separar o que mudou tem um commit por item na história
 * A leitura de bytecode continua **sem checar** o limite de upvalues, como
   antes: um dump feito à mão pode carregar mais de 120, e o teto de 127 do
   gravador vale igual.
+* Retomar uma thread **depois** de `lua_resetthread` devolve erro no x86-64 mas
+  derruba o processo no `arm` (`unprotected error in call to Lua API`): o
+  `lua_resume()` da API 5.1 exige uma função na pilha da thread, e depois do
+  reset não há nenhuma. É erro de quem chama, anterior a esta função; por isso o
+  caso da suíte cobre os cinco comportamentos de contrato e a retomada fica
+  medida na sonda em C (caso 5) e declarada na ADR-045.
 * `LUA54-ISTAILCALL` segue ABSENT (ADR-039); os 6 PARTIAL não mudaram.
 * DEBT-051 (bump de `BCDUMP_VERSION`) segue agrupado com a próxima mudança de
   bytecode, sem bump isolado. Nenhuma mudança desta release mexe no bytecode.

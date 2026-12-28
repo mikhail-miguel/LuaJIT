@@ -1439,6 +1439,13 @@ pela API C do próprio binário (via FFI) em todas as arquiteturas do CI.
 **Consequência.** Quem porta código 5.4 que reseta a própria thread precisa
 tratar o status de erro em vez de contar com o desenrolar do chamador; quem usa
 `__close` para liberar recursos vê a mesma thread corrente de `coroutine.close`.
+Uma terceira diferença, essa **não** é decisão desta função e sim do
+`lua_resume()` da API 5.1: retomar uma thread resetada devolve erro no x86-64,
+mas no arm derruba o processo (`unprotected error in call to Lua API (attempt to
+call a thread value)`), porque a 5.1 exige que a função a chamar já esteja na
+pilha da thread e depois do reset não há nenhuma. É erro de quem chama, anterior
+a esta função; fica fora da suíte (medido no caso 5 da sonda em C) e declarado
+aqui.
 **Reabrir** se aparecer um caso de uso real de `lua_resetthread(L)` na própria
 thread (aí a decisão é sobre portar o desenrolar de molduras da 5.4, não sobre
 esta função).

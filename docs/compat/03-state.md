@@ -9,7 +9,7 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120) |
 | etapa em andamento | nenhuma: a **etapa 13** está fechada (os três primeiros itens da fila do inventário de forks, um por vez, cada um com prova e contraprova) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **322 casos, 644 execuções** (JIT ligado + desligado) |
+| testes da suíte | **321 casos, 642 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.14` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
@@ -928,7 +928,7 @@ aloca nada); um `string.dump` com 120 upvalues mede 4.675 bytes contra 2.310 com
 no limite compila, carrega 120 upvalues e roda em traço; um acima é recusado com
 o número na mensagem; o limite viaja no bytecode.
 
-**Números do fechamento.** 322 casos, 644 execuções, verdes nos dois modos.
+**Números do fechamento.** 321 casos, 642 execuções, verdes nos dois modos.
 Matriz 89 verificações (61 OK, 6 partial, 22 absent), uma linha nova. Catálogo
 54 itens (4 abertos, 50 fechados), **nenhum P1 aberto**. `make compat` verde
 (`test`, `inventory`, `docscheck`, `debtcheck`, `runnertest`).

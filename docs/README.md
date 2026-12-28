@@ -50,7 +50,7 @@ a primeira que acrescenta funcionalidade de compatibilidade — está **fechada*
 e a **etapa 13** incorporou os três primeiros itens da fila do inventário de
 forks: o defeito do sinal do zero em `math.floor`/`math.ceil` (DEBT-054),
 `lua_resetthread` e o limite de upvalues 120.
-Suíte: **322 casos, 644 execuções** (JIT ligado + desligado).
+Suíte: **321 casos, 642 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
