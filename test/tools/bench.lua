@@ -107,6 +107,44 @@ run("pairs on plain table", function()
 end, 2e5)
 
 --------------------------------------------------------------------------
+-- 6b. ipairs() over a plain small array: stage 10 made the interpreted loop
+--     test the metatable before taking the fast path. The table has no
+--     metatable, so this must stay exactly where it was.
+--------------------------------------------------------------------------
+local ia = {1, 2, 3, 4, 5, 6, 7, 8}
+run("ipairs on plain table", function()
+  local s = 0
+  for i = 1, 2e5 do
+    for k, v in ipairs(ia) do s = s + v end
+  end
+  if s < 0 then os.exit(1) end
+end, 2e5)
+
+--------------------------------------------------------------------------
+-- 6c. ipairs() over a table whose values come from __index: stage 10 makes
+--     the loop follow the metamethod (5.3 behaviour). This is the cost that
+--     bought the fix -- it is the slow path, measured so it cannot sneak into
+--     the plain case above.
+--------------------------------------------------------------------------
+local isrc = {11, 12, 13, 14, 15, 16, 17, 18}
+local idx = {n = 8}
+for i = 1, 8 do idx[i] = isrc[i] end
+local imt = {__index = function(_, k)
+  if k > 8 then return nil end
+  return idx[k]
+end}
+local ihole = {1, 2, 3, 4, 5, 6, 7, 8}
+setmetatable(ihole, imt)
+rawset(ihole, 1, nil)
+run("ipairs through __index", function()
+  local s = 0
+  for i = 1, 2e5 do
+    for k, v in ipairs(ihole) do s = s + v end
+  end
+  if s < 0 then os.exit(1) end
+end, 2e5)
+
+--------------------------------------------------------------------------
 -- 7. Function call overhead.
 --------------------------------------------------------------------------
 local function add(a, b) return a + b end

@@ -61,6 +61,13 @@ resultado segfaultaram.
 * **ADR-037** e o `release.yml` trocam assinatura própria por **atestação de
   proveniência** do GitHub (DEBT-042), com o upload sem `--clobber`; o que ela
   cobre e o que não cobre está em [`../releases/README.md`](../releases/README.md);
+* **desempenho medido** contra o commit imediatamente anterior à etapa: 10
+  rodadas intercaladas em ordem aleatória, processos presos ao mesmo núcleo,
+  mediana. Nenhuma carga saiu da faixa de ruído (a mesma máquina varia até ±7%
+  em `pairs` medindo duas vezes o mesmo binário). `ipairs` sem metatabela ficou
+  em +0,3%; `ipairs` seguindo `__index` custa 111 ns/op porque passou a fazer o
+  laço — a base parava no primeiro buraco. Duas cargas novas no `bench.lua`
+  cobrem esse caminho;
 * **release `v2.1-compat55-0.0.9`**, a primeira com época Debian `1:` no campo
   `Version:` e a primeira com proveniência — notas em
   [`../releases/compat55-0.0.9.md`](../releases/compat55-0.0.9.md).

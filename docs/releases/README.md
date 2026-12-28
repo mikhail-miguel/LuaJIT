@@ -128,9 +128,9 @@ a falha que vários projetos relatam com `~` em pacotes Debian. O Debian escreve
 `:` não volte por descuido. Título, tag e nomes de tarball não têm época: ela é
 do pacote.
 
-**As notas da `0.0.9` — a primeira release com época — têm de declarar a troca
-de esquema e o motivo** (ADR-030), do mesmo jeito que a `0.0.8` declarou a troca
-de nomenclatura. É item aberto em [`../compat/05-pending.md`](../compat/05-pending.md).
+**As notas da `0.0.9` — a primeira release com época — declaram a troca de
+esquema e o motivo** (ADR-030), do mesmo jeito que a `0.0.8` declarou a troca de
+nomenclatura: ver [`compat55-0.0.9.md`](compat55-0.0.9.md) §"Época Debian `1:`".
 
 > **Etapa 6c não tem release.** É auditoria de débitos e documentação de
 > continuidade: não muda comportamento, então não gera tag nem artefatos. O
