@@ -222,12 +222,22 @@ add("5.2", "debug", "low", "LUA52-GETINFO-FIELDS", "debug.getinfo() exposes npar
   return i.nparams == 1 and i.isvararg == false
 end)
 add("5.2", "debug", "low", "LUA52-GETLOCAL-VARARG", "debug.getlocal() with negative index (varargs)", function()
+  -- DEBT-030 was recorded as absent from a probe that read -1 as "the last
+  -- vararg": the reference numbers them from the first, so that probe could
+  -- never pass. -1 is the first, -2 the second, and past the end is nil.
   local function f(...)
-    local name, v = debug.getlocal(1, -1)
-    return name, v
+    local n1, v1 = debug.getlocal(1, -1)
+    local n2, v2 = debug.getlocal(1, -2)
+    local n3 = debug.getlocal(1, -3)
+    return n1, v1, n2, v2, n3
   end
-  local n, v = f("x", "y")
-  return n ~= nil and v == "y"
+  local n1, v1, n2, v2, n3 = f("x", "y")
+  if n1 ~= "(*vararg)" or v1 ~= "x" then return false end
+  if n2 ~= "(*vararg)" or v2 ~= "y" then return false end
+  if n3 ~= nil then return false end
+  -- A non-vararg function has no such slot.
+  local function g(a) return (debug.getlocal(1, -1)) end
+  return g(1) == nil
 end)
 add("5.2", "io", "low", "LUA52-IO-READ-L", "io.read('L')/file:read('L') keeps newline", function()
   local path = os.tmpname()

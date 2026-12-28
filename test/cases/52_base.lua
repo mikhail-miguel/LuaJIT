@@ -156,3 +156,90 @@ H.test("52: collectgarbage exposes query options", function()
   H.eq("boolean", type(v))
   H.ok(collectgarbage("count") > 0)
 end)
+
+-- DEBT-030: a negative index in debug.getlocal names a vararg instead of a
+-- local slot. The numbering starts at the FIRST vararg, which is where the
+-- catalogue's original evidence got it wrong (it read `-1` as "the last one"
+-- and concluded the feature was missing). Measured on lua5.3.6:
+--
+--   local function f(...) print(debug.getlocal(1,-1), debug.getlocal(1,-2),
+--                               debug.getlocal(1,-3)) end f("x","y")
+--   (*vararg)  x     (*vararg)  y     nil   nil
+--
+-- The slots before the varargs keep working (`-1` on a non-vararg function is
+-- nil, and the fixed parameters are still reachable by their positive index).
+H.test("52: debug.getlocal with a negative index names the varargs", function()
+  local function f(...)
+    local n1, v1 = debug.getlocal(1, -1)
+    local n2, v2 = debug.getlocal(1, -2)
+    local n3, v3 = debug.getlocal(1, -3)
+    return n1, v1, n2, v2, n3, v3, select("#", ...)
+  end
+  local n1, v1, n2, v2, n3, v3, count = f("x", "y")
+  H.eq("(*vararg)", n1)
+  H.eq("x", v1, "-1 is the first vararg")
+  H.eq("(*vararg)", n2)
+  H.eq("y", v2)
+  H.eq(nil, n3, "past the last vararg")
+  H.eq(nil, v3)
+  H.eq(2, count)
+  local empty_name = f()
+  H.eq(nil, empty_name, "no varargs, no name")
+end)
+
+H.test("52: debug.getlocal negative index needs a vararg function", function()
+  local function fixed(a, b)
+    local n, v = debug.getlocal(1, -1)
+    return n, v, debug.getlocal(1, 1), debug.getlocal(1, 2)
+  end
+  local n, v, pa, pb = fixed("A", "B")
+  H.eq(nil, n)
+  H.eq(nil, v)
+  H.eq("a", pa, "positive slots are unaffected")
+  H.eq("b", pb)
+end)
+
+H.test("52: debug.getlocal negative index works through a thread", function()
+  -- Run inside a coroutine so that coroutine.running() is a thread in every
+  -- build: without the 5.2 library it returns nothing for the main thread.
+  local res = {}
+  local co = coroutine.create(function(...)
+    local th = coroutine.running()
+    res[1], res[2] = debug.getlocal(th, 1, -1)
+    res[3], res[4] = debug.getlocal(th, 1, -2)
+  end)
+  local ok = coroutine.resume(co, "p", "q")
+  H.eq(true, ok)
+  H.eq("(*vararg)", res[1])
+  H.eq("p", res[2])
+  H.eq("(*vararg)", res[3])
+  H.eq("q", res[4])
+end)
+
+H.test("52: debug.getlocal negative index inside a hot loop", function()
+  local function f(...)
+    local n, v = debug.getlocal(1, -1)
+    return n, v
+  end
+  local name, value
+  for i = 1, 300 do name, value = f(i, i + 1) end
+  H.eq("(*vararg)", name)
+  H.eq(300, value)
+end)
+
+-- BEHAVIOUR-PIN(5.2): inherited from the LuaJIT frame layout, measured equal on
+-- the base commit b82d612 (upstream), so this item does not change it: when the
+-- vararg function is reached by a tail call and also has fixed parameters, the
+-- vararg pseudo-frame is not the one debug_localname() expects and the lookup
+-- gives nil. lua5.3.6 answers "(*vararg)" in both cases below.
+H.test("52: debug.getlocal negative index in a tail-called frame (pinned)", function()
+  local function tail2(a, ...) return debug.getlocal(1, -1) end
+  local function caller2(...) return tail2(0, ...) end
+  H.eq(nil, caller2(7), "upstream answers nil here; the reference, (*vararg)")
+  -- Forwarding the varargs untouched does work, here and upstream.
+  local function tail(...) return debug.getlocal(1, -1), tostring((select(1, ...))) end
+  local function caller(...) return tail(...) end
+  local name, first = caller(7)
+  H.eq("(*vararg)", name)
+  H.eq("7", first)
+end)
