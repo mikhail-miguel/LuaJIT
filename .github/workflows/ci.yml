@@ -54,7 +54,10 @@ jobs:
           make compat > compat.out 2>&1 || status=$?
           cat compat.out
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 40 compat.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            # One line, no manual escaping of the whole log (DEBT-045): the
+            # annotation says what failed, the artifact says why.
+            first=$(head -n 1 compat.out | sed 's/%/%25/g')
+            printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First line: %s\n' "$first"
           fi
           exit "$status"
 
@@ -80,6 +83,19 @@ jobs:
             echo
             grep -E 'tests?, [0-9]+ passed|checks:' compat.out 2>/dev/null | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The job log is not reachable from the environment that publishes these
+      # releases, and the annotation is one line by necessity. The full output
+      # of the failed step goes out as an artifact instead (DEBT-045): it is the
+      # only copy of the log that survives the run.
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: x86-64-logs
+          path: compat.out
+          if-no-files-found: warn
+          retention-days: 30
 
   flags:
     runs-on: ubuntu-24.04
@@ -121,7 +137,10 @@ jobs:
           failed=$(sed -n 's/.*, \([0-9]*\) failed,.*/\1/p' suite.out | tail -n 1)
           skipped=$(sed -n 's/.*, \([0-9]*\) skipped .*/\1/p' suite.out | tail -n 1)
           if [ "$status" -ne 0 ] || [ "$failed" != "0" ]; then
-            printf '::error::%s\n' "$(tail -n 30 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            # One line here too (DEBT-045): the log travels as an artifact.
+            first=$(grep -m 1 '^not ok' suite.out || head -n 1 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::${{ matrix.flag }}: the suite failed; the whole log is the artifact flags-${{ matrix.flag }}-logs. First failure: %s\n' "$first"
             exit 1
           fi
           if [ "$skipped" != "${{ matrix.skipped }}" ]; then
@@ -142,6 +161,16 @@ jobs:
             tail -n 3 suite.out 2>/dev/null | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The suite output of this flag, kept when the job goes red (DEBT-045).
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flags-${{ matrix.flag }}-logs
+          path: suite.out
+          if-no-files-found: warn
+          retention-days: 30
+
   asan:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -155,7 +184,9 @@ jobs:
           make asan > asan.out 2>&1 || status=$?
           tail -n 6 asan.out
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 40 asan.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            first=$(grep -m 1 -E 'ERROR: AddressSanitizer|^not ok|Error' asan.out || head -n 1 asan.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::make asan failed; the whole log is the artifact asan-logs. First failure: %s\n' "$first"
           fi
           exit "$status"
 
@@ -167,6 +198,17 @@ jobs:
             echo
             tail -n 3 asan.out 2>/dev/null | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # AddressSanitizer output is long and repetitive; the artifact is the copy
+      # that survives (DEBT-045).
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asan-logs
+          path: asan.out
+          if-no-files-found: warn
+          retention-days: 30
 
   clean-clone:
     runs-on: ubuntu-24.04
@@ -197,7 +239,8 @@ jobs:
           } > "$RUNNER_TEMP/clean.out" 2>&1 || status=$?
           tail -n 6 "$RUNNER_TEMP/clean.out"
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 40 "$RUNNER_TEMP/clean.out" | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            first=$(head -n 1 "$RUNNER_TEMP/clean.out" | sed 's/%/%25/g')
+            printf '::error::the clean clone failed the documented commands; the whole log is the artifact clean-clone-logs. First line: %s\n' "$first"
           fi
           exit "$status"
 
@@ -218,3 +261,14 @@ jobs:
             echo
             grep -E 'tests?, [0-9]+ passed|checks:' "$RUNNER_TEMP/clean.out" 2>/dev/null | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # $RUNNER_TEMP is wiped with the runner, so the artifact is the only way
+      # this log outlives the run (DEBT-045).
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-clone-logs
+          path: ${{ runner.temp }}/clean.out
+          if-no-files-found: warn
+          retention-days: 30

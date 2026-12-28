@@ -293,15 +293,24 @@ jobs:
           verify="$RUNNER_TEMP/verify"
           rm -rf "$verify"; mkdir -p "$verify"
 
+          # Every check appends to verify.out, which leaves with the run as an
+          # artifact when this step fails (DEBT-045). The annotation carries the
+          # first line of the failure only: a 700-byte escaped summary truncates
+          # the one line that mattered, which is how the earlier verification
+          # failures were reported.
           check() {
             label=$1; shift
-            echo "--- $label: $*"
+            {
+              echo "=== $label: $*"
+            } >>verify.out
             if output=$("$@" 2>&1); then
               echo "ok: $label"
+              echo "ok: $label" >>verify.out
             else
+              printf '%s\n' "$output" >>verify.out
               printf '%s\n' "$output" | tail -20
-              message=$(printf '%s' "$output" | tr '\n' '|' | tail -c 700)
-              echo "::error title=verify: $label::${message}"
+              first=$(printf '%s\n' "$output" | head -n 1 | sed 's/%/%25/g')
+              echo "::error title=verify: $label::${first} -- the whole log is verify.out in the artifact release-verify-logs"
               exit 1
             fi
           }
@@ -329,6 +338,19 @@ jobs:
           # exercised. (An inline `1 // 1` would be a syntax error on stages
           # older than 4, which is why the suite is used instead.)
           check "installed-suite" luajit "$verify/luajit-${NAME}/test/run.lua"
+
+      # The verification log and the published checksums, kept when the run goes
+      # red (DEBT-045). `if: failure()` on purpose: a green run needs neither.
+      - name: Upload the verification log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verify-logs
+          path: |
+            verify.out
+            dist/SHA256SUMS.txt
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Keep the artifacts as workflow files too
         uses: actions/upload-artifact@v4

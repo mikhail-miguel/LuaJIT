@@ -52,7 +52,9 @@ jobs:
           make test > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 40 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            first=$(grep -m 1 '^not ok' suite.out || head -n 1 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::arm64: the suite failed; the whole log is the artifact multiarch-arm64-logs. First failure: %s\n' "$first"
           fi
           exit "$status"
 
@@ -64,6 +66,17 @@ jobs:
             echo
             tail -n 3 suite.out 2>/dev/null
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The log travels with the run (DEBT-045): the annotation is one line and
+      # the job log is unreachable from the environment that publishes.
+      - name: Keep the logs of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-logs
+          path: suite.out
+          if-no-files-found: warn
+          retention-days: 30
 
   qemu:
     # Debian ships the 32-bit powerpc cross compiler, which Ubuntu dropped, and
@@ -102,7 +115,9 @@ jobs:
           } > apt.out 2>&1 || status=$?
           cat apt.out
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 20 apt.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            first=$(grep -m 1 -E '^E:|^Err' apt.out || head -n 1 apt.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::apt failed; the whole log is the artifact ${{ matrix.arch }}-logs. First error: %s\n' "$first"
           fi
           exit "$status"
 
@@ -116,7 +131,9 @@ jobs:
             TARGET_STRIP=: > build.out 2>&1 || status=$?
           cat build.out
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 25 build.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            first=$(grep -m 1 -E 'error:|Error' build.out || head -n 1 build.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the cross build failed; the whole log is the artifact ${{ matrix.arch }}-logs. First error: %s\n' "$first"
           fi
           exit "$status"
 
@@ -153,14 +170,17 @@ jobs:
           $emulator src/luajit test/run.lua > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
-            printf '::error::%s\n' "$(tail -n 40 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            first=$(grep -m 1 '^not ok' suite.out || head -n 1 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::${{ matrix.arch }}: the suite failed; the whole log is the artifact ${{ matrix.arch }}-logs. First failure: %s\n' "$first"
           fi
           # A signal, not a failing assertion: the guest died inside the VM and
           # the only evidence is the last block the emulator translated, so the
           # suite is replayed once under the emulator's instruction log.
           if grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out; then
             $emulator -d in_asm -D trace.txt src/luajit test/run.lua > /dev/null 2>&1 || true
-            printf '::error::%s\n' "$(tail -n 30 trace.txt 2>/dev/null | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            last=$(grep -m 1 -E 'Illegal instruction|Segmentation fault|core dumped' suite.out | sed 's/%/%25/g')
+            printf '::error::%s: the guest died inside the emulator (%s); the instruction trace is the file trace.txt of the artifact ${{ matrix.arch }}-logs\n' "${{ matrix.arch }}" "$last"
           fi
           exit "$status"
 
@@ -186,13 +206,19 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the suite output and the emulator trace
+      # One artifact per job with everything the job wrote (DEBT-045): the
+      # package install, the build, the suite and, when the guest died, the
+      # instruction trace. The annotations above point here instead of carrying
+      # an escaped copy of the log.
+      - name: Keep the logs of this job
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: suite-${{ matrix.arch }}
+          name: ${{ matrix.arch }}-logs
           path: |
+            apt.out
+            build.out
             suite.out
             trace.txt
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
