@@ -4685,16 +4685,29 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
 
   case BC_UCLO:
     |  // RA = level*8, RD = target
+    |  stw PC, SAVE_PC			// __close may raise an error.
     |  lwz TMP1, L->openupval
-    |  branch_RD			// Do this first since RD is not saved.
+    |  lwz TMP2, L->ntbc			// Pending to-be-closed variables?
     |   stp BASE, L->base
-    |  cmplwi TMP1, 0
+    |  branch_RD			// Do this first since RD is not saved.
     |   mr CARG1, L
+    |  or TMP1, TMP1, TMP2		// Close upvalues and/or TBC variables.
+    |  cmplwi TMP1, 0
     |  beq >1
     |   add CARG2, BASE, RA
-    |  bl extern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  bl extern lj_state_close	// (lua_State *L, TValue *level)
     |  lp BASE, L->base
     |1:
+    |  ins_next
+    break;
+  case BC_TBC:
+    |  // RA = TBC register*8, RD = name str const*8
+    |  stw PC, SAVE_PC			// May raise a non-closable value error.
+    |  srwi CARG3, RD, 3			// Plain string constant index.
+    |   mr CARG1, L
+    |  add CARG2, BASE, RA
+    |  bl extern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |  lp BASE, L->base
     |  ins_next
     break;
 

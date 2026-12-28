@@ -206,7 +206,13 @@
   _(IFUNCV,	rbase,	___,	___,	___) \
   _(JFUNCV,	rbase,	___,	lit,	___) \
   _(FUNCC,	rbase,	___,	___,	___) \
-  _(FUNCCW,	rbase,	___,	___,	___)
+  _(FUNCCW,	rbase,	___,	___,	___) \
+  \
+  /* Lua 5.4 to-be-closed variables. Appended at the end on purpose: the */ \
+  /* opcodes above keep their numbers, so existing bytecode dumps still */ \
+  /* load. A = register of the variable, D = string constant with its name */ \
+  /* (only used to report a non-closable value). */ \
+  _(TBC,	base,	___,	str,	___)
 
 /* Bytecode opcode numbers. */
 typedef enum {

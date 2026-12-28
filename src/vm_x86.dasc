@@ -4451,13 +4451,36 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  branchPC RD			// Do this first to free RD.
     |  mov L:RB, SAVE_L
     |  cmp dword L:RB->openupval, 0
+    |  jne >2			// Open upvalues need closing.
+    |  cmp dword L:RB->ntbc, 0	// Pending to-be-closed variables?
     |  je >1
+    |2:
     |  mov L:RB->base, BASE
     |  lea FCARG2, [BASE+RA*8]		// Caveat: FCARG2 == BASE
     |  mov L:FCARG1, L:RB		// Caveat: FCARG1 == RA
-    |  call extern lj_func_closeuv@8	// (lua_State *L, TValue *level)
+    |  mov SAVE_PC, PC		// __close may raise an error.
+    |  call extern lj_state_close@8	// (lua_State *L, TValue *level)
     |  mov BASE, L:RB->base
     |1:
+    |  ins_next
+    break;
+  case BC_TBC:
+    |  ins_AD	// RA = TBC register, RD = name str const index
+    |  mov L:RB, SAVE_L
+    |  mov L:RB->base, BASE
+    |.if X64
+    |  lea CARG2d, [BASE+RA*8]
+    |  mov CARG3d, RDd
+    |  mov L:CARG1d, L:RB
+    |.else
+    |  lea RA, [BASE+RA*8]		// Caveat: RA is dead after this.
+    |  mov ARG2, RA
+    |  mov ARG3, RD
+    |  mov ARG1, L:RB
+    |.endif
+    |  mov SAVE_PC, PC		// May raise a non-closable value error.
+    |  call extern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |  mov BASE, L:RB->base
     |  ins_next
     break;
 

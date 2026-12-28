@@ -765,9 +765,19 @@ LJLIB_CF(coroutine_close)
     lj_err_caller(L, LJ_ERR_CCLOSENORM);
   L->top = L->base;  /* Drop the argument; results are pushed from here. */
   if (co->status > LUA_YIELD && co->top > tvref(co->stack)+1+LJ_FR2) {
-    /* The coroutine died with an error, which it left on top of its stack. */
+    /* The coroutine died with an error, which it left on top of its stack.
+    ** Pending to-be-closed variables were already closed while unwinding. */
     setboolV(L->top++, 0);
     copyTV(L, L->top++, co->top-1);
+    compat_coroutine_reset(co);
+    return 2;
+  }
+  if (lj_state_closetbcthread(L, co)) {
+    /* A __close raised: report it like the reference, with the error object
+    ** pushed above the false by the helper. */
+    copyTV(L, L->base+1, L->base);
+    setboolV(L->base, 0);
+    L->top = L->base+2;
     compat_coroutine_reset(co);
     return 2;
   }

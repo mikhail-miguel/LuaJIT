@@ -296,6 +296,8 @@ static BCReg snap_usedef(jit_State *J, uint8_t *udf,
 	return maxslot;  /* NYI: punt. */
       } else if (op == BC_KNIL) {
 	for (s = bc_a(ins); s <= bc_d(ins); s++) DEF_SLOT(s);
+      } else if (op == BC_TBC) {
+	USE_SLOT(bc_a(ins));  /* The slot is read again when the scope ends. */
       } else if (op == BC_TSETM) {
 	for (s = bc_a(ins)-1; s < maxslot; s++) USE_SLOT(s);
       }

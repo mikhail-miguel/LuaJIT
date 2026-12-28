@@ -566,7 +566,10 @@ enum {
   ** above, so that (MM - MM_add) still maps 1:1 onto the IR arithmetic
   ** opcodes; lj_meta_arith() handles this one explicitly.
   */ \
-  _(idiv)
+  _(idiv) \
+  /* Lua 5.4 to-be-closed variables. Appended last for the same reason as */ \
+  /* idiv: the fast metamethods above must keep their negative-cache slots. */ \
+  _(close)
 
 typedef enum {
 #define MMENUM(name)	MM_##name,
@@ -708,6 +711,14 @@ struct lua_State {
   GCRef env;		/* Thread environment (table of globals). */
   void *cframe;		/* End of C stack frame chain. */
   MSize stacksize;	/* True stack size (incl. LJ_STACK_EXTRA). */
+  /* Pending to-be-closed variables (<close>, Lua 5.4). The array holds stack
+  ** slot offsets, not pointers: lj_state_growstack() reallocates the stack,
+  ** so a pointer into it would dangle, while an offset stays valid. Entries
+  ** are kept in declaration order, which is also stack order.
+  */
+  uint32_t *tbcvec;	/* Stack offsets of pending to-be-closed variables. */
+  uint32_t ntbc;		/* Number of pending entries. */
+  uint32_t sizetbc;	/* Allocated capacity of tbcvec. */
 };
 
 #define G(L)			(mref(L->glref, global_State))

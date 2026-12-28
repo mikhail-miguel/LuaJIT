@@ -122,6 +122,11 @@ typedef struct FuncScope {
 #define FSCOPE_UPVAL		0x08	/* Upvalue in scope. */
 #define FSCOPE_NOCLOSE		0x10	/* Do not close upvalues. */
 #define FSCOPE_CONT		0x20	/* Continue used in scope. */
+#define FSCOPE_TBC		0x40	/* To-be-closed variable in scope. */
+
+/* A scope needs a close instruction if it holds an upvalue or a
+** to-be-closed variable: both must be closed when the scope ends. */
+#define FSCOPE_CLOSE		(FSCOPE_UPVAL|FSCOPE_TBC)
 
 #define NAME_BREAK		((GCstr *)(uintptr_t)1)
 #define NAME_CONT		((GCstr *)(uintptr_t)2)
@@ -136,7 +141,14 @@ typedef struct FuncScope {
 #define VSTACK_VAR_RW		0x01	/* R/W variable. */
 #define VSTACK_GOTO		0x02	/* Pending goto. */
 #define VSTACK_LABEL		0x04	/* Label. */
-#define VSTACK_CONST		0x08	/* Constant variable. */
+#define VSTACK_CONST		0x08	/* Constant variable ("const" keyword). */
+#define VSTACK_TOCLOSE		0x10	/* To-be-closed variable (<close>). */
+/* Read-only variable declared with a Lua 5.4 attribute (<const>/<close>).
+** Kept apart from VSTACK_CONST because the reference implementation allows
+** shadowing such a variable, while "const" is this fork's own keyword with
+** stricter re-declaration rules pinned by the test suite.
+*/
+#define VSTACK_RO		0x20
 
 /* Per-function state. */
 typedef struct FuncState {
@@ -650,13 +662,15 @@ static void bcemit_store(FuncState *fs, ExpDesc *var, ExpDesc *e)
 {
   BCIns ins;
   if (var->k == VLOCAL) {
-    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & VSTACK_CONST), "unchecked const assignment");
+    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & (VSTACK_CONST|VSTACK_RO)),
+		"unchecked const assignment");
     fs->ls->vstack[var->u.s.aux].info |= VSTACK_VAR_RW;
     expr_free(fs, e);
     expr_toreg(fs, e, var->u.s.info);
     return;
   } else if (var->k == VUPVAL) {
-    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & VSTACK_CONST), "unchecked const assignment");
+    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & (VSTACK_CONST|VSTACK_RO)),
+		"unchecked const assignment");
     fs->ls->vstack[var->u.s.aux].info |= VSTACK_VAR_RW;
     expr_toval(fs, e);
     if (e->k <= VKTRUE)
@@ -1300,7 +1314,7 @@ static void var_assign(LexState *ls, ExpDesc *e)
 {
   if (e->k == VLOCAL || e->k == VUPVAL) {
     VarInfo *v = &ls->vstack[e->u.s.aux];
-    if ((v->info & VSTACK_CONST))
+    if ((v->info & (VSTACK_CONST|VSTACK_RO)))
       lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(strref(v->name)));
   }
 }
@@ -1397,7 +1411,7 @@ static void gola_fixup(LexState *ls, FuncScope *bl)
 	setgcrefnull(v->name);  /* Invalidate label that goes out of scope. */
 	for (vg = v+1; vg < ve; vg++)  /* Resolve pending backward gotos. */
 	  if (strref(vg->name) == name && gola_isgoto(vg)) {
-	    if ((bl->flags&FSCOPE_UPVAL) && vg->slot > v->slot)
+	    if ((bl->flags & FSCOPE_CLOSE) && vg->slot > v->slot)
 	      gola_close(ls, vg);
 	    gola_patch(ls, vg, v);
 	  }
@@ -1407,7 +1421,7 @@ static void gola_fixup(LexState *ls, FuncScope *bl)
 			     name == NAME_CONT ? FSCOPE_CONT :
 			     FSCOPE_GOLA;
 	  v->slot = bl->nactvar;
-	  if ((bl->flags & FSCOPE_UPVAL))
+	  if ((bl->flags & FSCOPE_CLOSE))
 	    gola_close(ls, v);
 	} else {  /* No outer scope: undefined goto label or no loop. */
 	  ls->linenumber = ls->fs->bcbase[v->startpc].line;
@@ -1456,7 +1470,7 @@ static void fscope_end(FuncState *fs)
   var_remove(ls, bl->nactvar);
   fs->freereg = fs->nactvar;
   lj_assertFS(bl->nactvar == fs->nactvar, "bad regalloc");
-  if ((bl->flags & (FSCOPE_UPVAL|FSCOPE_NOCLOSE)) == FSCOPE_UPVAL)
+  if ((bl->flags & FSCOPE_CLOSE) && !(bl->flags & FSCOPE_NOCLOSE))
     bcemit_AJ(fs, BC_UCLO, bl->nactvar, 0);
   lj_assertFS((bl->flags & (FSCOPE_LOOP|FSCOPE_CONT)) != (FSCOPE_LOOP|FSCOPE_CONT), "dangling continue");
   if ((bl->flags & (FSCOPE_LOOP|FSCOPE_BREAK)) == (FSCOPE_LOOP|FSCOPE_BREAK)) {
@@ -1483,6 +1497,19 @@ static void fscope_continue(FuncState *fs, BCPos cont)
     ls->vtop = idx;  /* Drop continue label immediately. */
     gola_resolve(ls, bl, idx);
   }
+}
+
+/* Check whether an enclosing scope of the current function holds a
+** to-be-closed variable. A 'return' from inside such a scope must close the
+** pending variables, so the parser emits an explicit close instruction.
+*/
+static int fs_hastbc(FuncState *fs)
+{
+  FuncScope *bl;
+  for (bl = fs->bl; bl; bl = bl->prev)
+    if (bl->flags & FSCOPE_TBC)
+      return 1;
+  return 0;
 }
 
 /* Mark scope as having an upvalue. */
@@ -1698,7 +1725,7 @@ static void fs_fixup_ret(FuncState *fs)
 {
   BCPos lastpc = fs->pc;
   if (lastpc <= fs->lasttarget || !bc_isret_or_tail(bc_op(fs->bcbase[lastpc-1].ins))) {
-    if ((fs->bl->flags & FSCOPE_UPVAL))
+    if ((fs->bl->flags & FSCOPE_CLOSE))
       bcemit_AJ(fs, BC_UCLO, 0, 0);
     bcemit_AD(fs, BC_RET0, 0, 1);  /* Need final return. */
   }
@@ -2612,6 +2639,52 @@ static void parse_call_assign(LexState *ls)
   if (xpc != NO_JMP) jmp_tohere(fs, xpc);
 }
 
+/* Parse an optional attribute after a local variable name (Lua 5.4).
+** Defined attributes: <const> for a read-only variable and <close> for one
+** that is closed when its scope ends; the latter is read-only as well, like
+** in the reference implementation. Anything else is a syntax error there too.
+** Returns 1 if the variable must be registered as to-be-closed.
+*/
+static int parse_local_attrib(LexState *ls, VarInfo *v)
+{
+  GCstr *attrib;
+  if (ls->tok != '<')
+    return 0;
+  lj_lex_next(ls);  /* Skip '<'. */
+  attrib = lex_str(ls);  /* Attribute name (interned). */
+  lex_check(ls, '>');
+  if (attrib->len == 5 && !memcmp(strdata(attrib), "close", 5)) {
+    v->info |= VSTACK_RO|VSTACK_TOCLOSE;
+    return 1;
+  } else if (attrib->len == 5 && !memcmp(strdata(attrib), "const", 5)) {
+    v->info |= VSTACK_RO;
+    return 0;
+  }
+  lj_lex_error(ls, 0, LJ_ERR_XATTR, strdata(attrib));
+  return 0;  /* Not reached: lj_lex_error does not return. */
+}
+
+/* Register the to-be-closed variables of a just-declared local list. Runs
+** after all initializers have been stored: __close must never see a
+** half-initialized list. Each instruction carries the variable name, which
+** is only needed to report a non-closable value at runtime.
+*/
+static void parse_local_tbc(LexState *ls, BCReg nvars)
+{
+  FuncState *fs = ls->fs;
+  BCReg slot = fs->nactvar - nvars;
+  for (; nvars > 0; nvars--, slot++) {
+    VarInfo *v = &var_get(ls, fs, slot);
+    if (v->info & VSTACK_TOCLOSE) {
+      ExpDesc name;
+      expr_init(&name, VKSTR, 0);
+      name.u.sval = strref(v->name);
+      bcemit_AD(fs, BC_TBC, slot, const_str(fs, &name));
+      fs->bl->flags |= FSCOPE_TBC;  /* Close it when this scope ends. */
+    }
+  }
+}
+
 /* Parse 'local' or 'const' statement. */
 static void parse_local(LexState *ls, int vinfo)
 {
@@ -2634,6 +2707,7 @@ static void parse_local(LexState *ls, int vinfo)
   } else {  /* Local variable declaration. */
     ExpDesc e;
     BCReg nexps, nvars = 0;
+    BCReg ntoclose = 0;  /* Number of <close> variables in this list. */
     if (vinfo) {  /* Multiple consts need to be checked against each other. */
       VarIndex vhsave[LJ_VINDEX_HSIZE];
       memcpy(vhsave, ls->vhash, sizeof(vhsave));
@@ -2644,13 +2718,17 @@ static void parse_local(LexState *ls, int vinfo)
 	v->prev = ls->vhash[hash];  /* Temporarily add to hash. */
 	ls->vhash[hash] = vidx;
 	v->info = (uint8_t)vinfo;
+	ntoclose += (BCReg)parse_local_attrib(ls, v);
       } while (lex_opt(ls, ','));
       memcpy(ls->vhash, vhsave, sizeof(vhsave));  /* Restore hash anchors. */
     } else {
       do {  /* Collect LHS. */
-	var_new(ls, nvars++, lex_str(ls));
+	MSize vidx = var_new(ls, nvars++, lex_str(ls));
+	ntoclose += (BCReg)parse_local_attrib(ls, &ls->vstack[vidx]);
       } while (lex_opt(ls, ','));
     }
+    if (ntoclose > 1)  /* Same limit as the reference implementation. */
+      lj_lex_error(ls, 0, LJ_ERR_XTBCLIST);
     if (lex_opt(ls, '=')) {  /* Optional RHS. */
       nexps = expr_list(ls, &e);
     } else {  /* Or implicitly set to nil. */
@@ -2659,6 +2737,8 @@ static void parse_local(LexState *ls, int vinfo)
     }
     assign_adjust(ls, nvars, nexps, &e);
     var_add(ls, nvars);
+    if (ntoclose)
+      parse_local_tbc(ls, nvars);
   }
 }
 
@@ -2723,6 +2803,12 @@ static void parse_return(LexState *ls, int eflags)
 	BCIns *ip = bcptr(fs, &e);
 	/* It doesn't pay off to add BC_VARGT just for 'return ...'. */
 	if (bc_op(*ip) == BC_VARG) goto notailcall;
+	/* A tail call discards the current frame, which would force the
+	** pending to-be-closed variables to be closed before the callee
+	** runs. The reference closes them when the call returns, in reverse
+	** declaration order, so this cannot be a tail call either.
+	*/
+	if (fs_hastbc(fs)) goto notailcall;
 	fs->pc--;
 	ins = BCINS_AD(bc_op(*ip)-BC_CALL+BC_CALLT, bc_a(*ip), bc_c(*ip));
 #endif
@@ -2741,8 +2827,8 @@ static void parse_return(LexState *ls, int eflags)
       }
     }
   }
-  if (fs->flags & PROTO_CHILD)
-    bcemit_AJ(fs, BC_UCLO, 0, 0);  /* May need to close upvalues first. */
+  if ((fs->flags & PROTO_CHILD) || fs_hastbc(fs))
+    bcemit_AJ(fs, BC_UCLO, 0, 0);  /* May need to close upvalues/TBC vars. */
   bcemit_INS(fs, ins);
 }
 
@@ -2852,7 +2938,11 @@ static void parse_repeat(LexState *ls, BCLine line)
   lex_match(ls, TK_until, TK_repeat, line);
   fscope_continue(fs, fs->pc);
   condexit = expr_cond(ls);  /* Parse condition (still inside inner scope). */
-  if (!(bl2.flags & FSCOPE_UPVAL)) {  /* No upvalues? Just end inner scope. */
+  /* A scope with upvalues or with to-be-closed variables needs the close on
+  ** both exits (leaving the loop and looping back), so it takes the branchy
+  ** path below even without upvalues.
+  */
+  if (!(bl2.flags & FSCOPE_CLOSE)) {  /* No upvalues? Just end inner scope. */
     fscope_end(fs);
   } else {  /* Otherwise generate: cond: UCLO+JMP out, !cond: UCLO+JMP loop. */
     parse_break(ls);  /* Break from loop and close upvalues. */

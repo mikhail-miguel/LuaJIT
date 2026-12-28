@@ -19,11 +19,11 @@ executável durante a implementação.
 | 5.1 (superfície legada) | 4 | 0 | 0 | 4 |
 | 5.2 | 30 | 2 | 13 | 45 |
 | 5.3 | 10 | 3 | 8 | 21 |
-| 5.4 | 1 | 0 | 12 | 13 |
+| 5.4 | 3 | 0 | 10 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **53** | **7** | **31** | **91** |
+| **total** | **55** | **7** | **29** | **91** |
 
-(Atualizado após a Etapa 5. O baseline original, em `b82d612`, era 34/1/52 de
+(Atualizado após a Etapa 6. O baseline original, em `b82d612`, era 34/1/52 de
 87 — antes de o inventário ganhar a seção 5.1, era 25/1/52 de 78.
 Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
 
@@ -34,6 +34,8 @@ muda o plano: várias coisas que normalmente encabeçariam a lista já estão
 prontas e só precisam de **teste de fixação**.
 
 * `goto`/labels, `\z`, `\xXX`, literais hexadecimais com expoente (`0x1p4`).
+* Desde a Etapa 6: `<const>` e `<close>` (com `__close` em toda saída de
+  escopo, inclusive `break`/`goto`/erro) — ADR-020.
 * `load` com a assinatura 5.2 completa: chunk em string, `chunkname`, `mode`
   (`"t"`/`"b"`, aplicado estritamente) e `env`.
 * Desde a Etapa 1: `rawlen`, `table.pack/unpack`, `package.searchers`,

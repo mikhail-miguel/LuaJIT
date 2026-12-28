@@ -291,6 +291,63 @@ absolutos mudaram em relação à etapa 4 (lá: 14,36 / 0,69 / 1,41) porque o sa
 foi recriado entre as medições — por isso a comparação válida é lado a lado, não
 entre turnos.
 
+## Etapa 6 — variáveis to-be-closed (concluída)
+
+### O que entrou (ADR-020)
+
+| item | comportamento agora |
+|------|---------------------|
+| `local x <close> = v` | registra o slot no novo opcode `BC_TBC`; `nil` e `false` são aceitos sem `__close` |
+| `__close(o, err)` | chamado na saída do bloco: fim normal (`err = nil`), `break`, `goto`/`continue`, `return` e unwinding de erro (`err` = erro pendente), sempre em ordem inversa de declaração |
+| erro dentro de `__close` | substitui o erro pendente e é o que sai do `pcall`/do processo; não derruba o interpretador |
+| valor sem `__close` | `variable 'x' got a non-closable value`, com a posição da declaração, na hora da declaração |
+| `coroutine.close(co)` | fecha o que a coroutine suspensa deixou pendente; `false, erro` se um `__close` falhar |
+| `local x <const> = v` / `<close>` | constantes: atribuir é erro de compilação |
+| `return f()` em escopo com `<close>` | não é tail call (a referência fecha depois do retorno do chamado) |
+
+### Como foi validado
+
+* `test/cases/54_tbc.lua` — 22 testes, e o **mesmo arquivo passa no binário de
+  referência** (Lua 5.4.9): `lua54 test/run.lua cases/54_tbc.lua`.
+* Sondas diferenciais (`/tmp/dev1..3.lua`, `s6b.lua`) comparadas linha a linha
+  com a 5.4: saída idêntica, exceto os dois desvios declarados abaixo.
+* `make test`: **432 testes, todos passando**, JIT ligado e desligado.
+* `make bench` contra o binário da `compat-5`: laço numérico 13,55 ms (lá
+  13,55), `#t` 1,19 (1,19), chamadas 2,39 (2,39), `pairs` 3,24 (3,21) — sem
+  regressão; o fast path do `UCLO` pula a chamada C quando não há upvalue nem
+  variável pendente.
+
+### Dois bugs que só a comparação com a referência pegou
+
+1. **`repeat` não fechava por iteração.** Sem upvalues, o parser fechava o
+   escopo interno só no caminho de saída; o `JMP` de volta ao topo do laço
+   pulava o `UCLO`, e as duas iterações acabavam fechando *o mesmo slot* no fim
+   (`f1/nil f1/nil` em vez de `f0/nil f1/nil`). Correção: `repeat` usa o
+   caminho ramificado quando o escopo tem `FSCOPE_CLOSE` (upvalue **ou** TBC).
+2. **`return f()` virava tail call** e fechava as variáveis antes da hora
+   (`c/nil d/nil` em vez de `d/nil c/nil`). Correção: `parse_return` recusa a
+   tail call quando `fs_hastbc(fs)`.
+
+### Desvios declarados (medidos, não supostos)
+
+| caso | referência 5.4 | este fork |
+|------|----------------|-----------|
+| `coroutine.running()` dentro de `__close` chamado por `coroutine.close` | roda na coroutine (`false` para "é a main") | roda na thread corrente (`true`) |
+| `coroutine.yield` dentro de `__close` no fim normal de escopo | permitido | `attempt to yield across C-call boundary` |
+
+Os dois vêm de o fechamento entrar na VM por uma chamada C (`lj_state_close`) e
+de `coroutine.close` reaproveitar a thread corrente; corrigir exige um caminho
+de retomada próprio para `__close`. Ficam registrados em `05-pending.md`.
+
+### Cobertura de arquiteturas
+
+`BC_TBC` e o novo `BC_UCLO` foram escritos nas seis dasc (`x64`, `x86`, `arm`,
+`arm64`, `mips`, `mips64`, `ppc`). Só **x86-64** foi construído e testado
+neste ambiente; `x86` e `mips`/`mips64` ao menos geram assembly pelo DynASM.
+`arm`, `arm64` e `ppc` **não geram** desde a etapa 4, por um `||` inválido que a
+etapa 4 deixou nesses arquivos (pré-existente, não introduzido aqui) — está em
+`05-pending.md` como bloqueante de build dessas arquiteturas.
+
 ## Medições
 
 Ainda não há comparação antes/depois porque nenhuma etapa tocou a VM. O alvo

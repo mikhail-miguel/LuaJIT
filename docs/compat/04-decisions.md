@@ -155,6 +155,66 @@ também não tem. Fica como desvio documentado (`LUA52-GC-TABLE` = `ABSENT`).
 
 ---
 
+## ADR-020 — `<close>` é um opcode próprio, com livro-caixa por thread
+
+**Contexto.** `<const>` é só parser (marcar a variável e recusar atribuição), mas
+`<close>` exige que a VM saiba, em tempo de execução, **quais slots** fechar —
+e fechar em quatro saídas de escopo (fim normal, `break`, `goto`/`continue` e
+erro). Um local do LuaJIT é um slot de registrador (índice em `L->base`), não
+uma célula estável: qualquer coisa que guarde ponteiros para `TValue` quebra
+quando a pilha cresce (um `__close` que chama função cresce). Também não existe
+"CI" por escopo na VM deste fork.
+
+**Decisão.**
+
+1. **Opcode novo.** O parser, ao ver `<close>`, emite
+   `BC_TBC A=<slot> D=<const da string do nome>`. O opcode é o registro: ele
+   aceita `nil` e `false` sem metamétodo (a referência também aceita), exige
+   `__close` **cru** na metatabela (sem `__index`, como a 5.4) e, se faltar,
+   levanta `variable 'x' got a non-closable value` com a posição da declaração
+   — mesma mensagem e mesmo prefixo `chunk:linha:` da referência.
+2. **Livro-caixa de offsets, não ponteiros.** `lua_State` ganha
+   `tbcvec`/`ntbc`/`sizetbc`; cada entrada é um **offset em relação a
+   `L->stack`**. É o único jeito de sobreviver a realocações da pilha no meio
+   de um `__close`. O vetor cresce 4 → 8 → … e tem teto (`LJ_MAX_TBC`).
+3. **Saída de escopo.** `BC_UCLO` (que já fechava upvalues em fim de bloco,
+   `break` e `goto`) passa a chamar `lj_state_close`, que fecha as variáveis
+   to-be-closed **antes** das upvalues, em ordem inversa de declaração. Cada
+   entrada é **removida antes** do metamétodo rodar, para um `__close` que
+   falha não fechar a mesma variável duas vezes. Com
+   `openupval == 0 && ntbc == 0` o handler continua sem chamar C: quem não usa
+   `<close>` não paga nada.
+4. **`return` e tail call.** `return` dentro de escopo com `<close>` emite o
+   `UCLO` antes do `RET`. Um `return f()` **deixa de ser tail call** quando há
+   variável pendente: a referência mantém os pendentes até o retorno do
+   chamado e fecha depois (`d/nil c/nil`, não `c/nil d/nil`); reaproveitar o
+   frame forçaria o fechamento antes.
+5. **Unwinding.** `lj_err.c:unwindstack` fecha os pendentes dos frames
+   descartados com o objeto de erro na pilha, e cada `__close` roda dentro de
+   um `lj_vm_pcall`: erro no `__close` **substitui** o erro pendente (e é o que
+   sai do `pcall`/do processo), em vez de derrubar o interpretador.
+6. **`coroutine.close`.** Fecha o que a coroutine suspensa deixou pendente,
+   rodando os metamétodos na thread corrente, e devolve `false, erro` se um
+   deles falhar (como a 5.4).
+7. **`<close>` é constante.** Igual à 5.4: atribuir a uma variável `<close>` é
+   erro de compilação, mesmo sem `<const>`.
+
+**Consequências.**
+
+* `BC_TBC` é NYI no gravador de traços (`lj_record.c`): função que declara
+  `<close>` roda no interpretador, como já acontece com `_ENV`/`pcall`.
+  `BCDUMP_VERSION` sobe, então bytecode salvo antes da etapa não carrega.
+* Dois desvios declarados, medidos contra a referência:
+  (a) `__close` chamado por `coroutine.close` roda na thread **corrente**
+  (`coroutine.running()` responde a main), enquanto a 5.4 roda na coroutine;
+  (b) `coroutine.yield` dentro de `__close` levanta "attempt to yield across
+  C-call boundary" (a 5.4 permite no fim normal de escopo), porque o
+  fechamento entra na VM por uma chamada C.
+* O caminho de fechamento é código de VM: só x86-64 (e x86, mesma família) foi
+  construído e testado aqui; ver `05-pending.md` para as demais arquiteturas.
+
+---
+
 ## ADR-019 — A biblioteca da 5.4 entra sob `LJ_54LIB`, com três desvios conscientes
 
 **Contexto.** A Etapa 5 traz `warn`, `coroutine.close`,

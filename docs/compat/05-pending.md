@@ -5,7 +5,9 @@ destrava. Ordem = ordem de execução.
 
 ## Bloqueantes da próxima etapa
 
-Nenhum.
+Nenhum para a etapa 7. Fora do escopo dela, há um bloqueante de **build**: as
+arquiteturas `arm`, `arm64` e `ppc` não geram `lj_vm.S` desde a etapa 4
+(detalhes na seção "Etapa 6 — pendências registradas").
 
 ## Concluído na Etapa 1
 
@@ -46,11 +48,50 @@ Nenhum.
       compilava `math.random(0)` como `math.random(1)`.
 - [x] Superfície legada restaurada: `math.mod`, `string.gfind`, `table.setn`
       (ADR-012) + `test/cases/legacy_surface.lua` como trava.
+## Etapa 6 — pendências registradas (ADR-020)
+
+- [ ] **`arm`, `arm64` e `ppc` não geram assembly desde a etapa 4** (bug
+      pré-existente, não da etapa 6). Os três arquivos usam
+      `||switch (vk) {` / `||if (vk == 1) {` dentro de corpos de macro
+      (`vm_arm.dasc:3199`, `vm_arm64.dasc:2766`, `vm_ppc.dasc:4066`, entre
+      outros). O DynASM deste repositório não aceita `|` como primeiro
+      caractere de uma declaração capturada em macro — a geração do `lj_vm.S`
+      falha com `unknown statement`. Reprodução:
+      `src/luajit dynasm/dynasm.lua -D P32 -D DUALNUM -o /tmp/v.S src/vm_arm.dasc`.
+      Corrigir exige reescrever o caminho de fallback aritmético das três dasc
+      (sem macro: um label por variante, como o `vm_mips.dasc` faz com
+      `ins_arithpre ->vmeta_arith`). **Bloqueia o build dessas arquiteturas**,
+      e portanto também a validação dos handlers de `BC_TBC`/`BC_UCLO` que a
+      etapa 6 escreveu neles.
+- [ ] **`BC_TBC`/`BC_UCLO` das arquiteturas não-x86 só foram gerados, não
+      testados.** `x86` e `mips`/`mips64` passam pelo DynASM (`lj_vm.S` gerado);
+      nenhum deles roda no CI deste repositório, que é só x86-64. Falta
+      hardware ou qemu com toolchain cruzado.
+- [ ] **`__close` não pode dar `yield`** no fim normal de escopo: a chamada
+      entra na VM por `lj_state_close` (C), e o `yield` bate em
+      "attempt to yield across C-call boundary". A referência permite.
+      Corrigir pede um caminho de retomada para o fechamento (o mesmo que
+      permitiria `__close` yieldable durante unwinding, que nem a 5.4 permite).
+- [ ] **`coroutine.close` roda `__close` na thread corrente**, não na coroutine:
+      `coroutine.running()` dentro do metamétodo responde a main. Desvio
+      declarado, medido contra a 5.4.9; corrigir exige trocar de thread dentro
+      de `lj_state_closetbcthread()` (resume interno), com o custo de um
+      `lj_vm_resume` no caminho de `coroutine.close`.
+- [ ] **`<close>` desabilita tail call e gravação de traço** na função que o
+      declara (ADR-020): a função roda no interpretador. Otimização possível:
+      ensinar o gravador a tratar `BC_TBC`/`BC_UCLO` com pendências, ou pelo
+      menos não abortar o traço quando a variável já foi fechada na mesma
+      gravação.
+- [ ] **Fast path do `UCLO` só existe em x86/x64.** Nas demais arquiteturas o
+      `UCLO` chama `lj_state_close` sempre (duas cargas + chamada por saída de
+      escopo). Voltar ao teste `openupval == 0 && ntbc == 0` ali assim que
+      essas arquiteturas voltarem a gerar assembly.
+
 ## Etapa 5 — pendências registradas (ADR-019)
 
-- [ ] **`coroutine.close` não executa variáveis a-fechar** porque `<close>` ainda
-      não existe (etapa 6). Quando existir, `compat_coroutine_reset()` em
-      `src/lib_base.c` é o único lugar que precisa chamar os `__close`.
+- [x] ~~`coroutine.close` não executa variáveis a-fechar~~ — resolvido na etapa 6:
+      `lj_state_closetbcthread()` (chamada por `coroutine_close`) fecha os
+      pendentes e devolve `false, erro` quando um `__close` falha.
 - [ ] **Interruptor do `warn` é por processo** (`static int` em `lib_base.c`).
       Para um embedder com vários `lua_State` isso diverge da referência, onde o
       estado é por estado. Resolver exige um campo no `global_State` (ABI) —

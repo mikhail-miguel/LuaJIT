@@ -18,6 +18,9 @@
 #include "lj_func.h"
 #include "lj_meta.h"
 #include "lj_state.h"
+#include "lj_debug.h"
+#include "lj_strfmt.h"
+#include "lj_vm.h"
 #include "lj_frame.h"
 #if LJ_HASFFI
 #include "lj_ctype.h"
@@ -211,6 +214,187 @@ static TValue *cpluaopen(lua_State *L, lua_CFunction dummy, void *ud)
   return NULL;
 }
 
+/* -- To-be-closed variables (<close>, Lua 5.4) --------------------------- */
+
+/* Upper bound for pending entries per thread, far above any realistic
+** nesting depth (4 bytes each, so at most 16 MB in the pathological case).
+*/
+#define LJ_MAX_TBC		0x400000
+
+/* Entry offsets are used instead of pointers because the stack may be
+** reallocated by any metamethod call or stack growth. */
+#define tbc_ofs(L, o)		((uint32_t)((o) - tvref((L)->stack)))
+#define tbc_slot(L, ofs)	(tvref((L)->stack) + (ofs))
+
+/* Raise the reference implementation's error for a value that cannot be
+** closed: a to-be-closed variable must be nil, false or have __close. The
+** location is the current instruction, like lj_err_msg() reports it, not the
+** caller of the enclosing C function.
+*/
+static LJ_NOINLINE void tbc_nonclosable(lua_State *L, BCReg kidx)
+{
+  /* The name of the variable is a string constant of the running function,
+  ** named by the D operand of BC_TBC (same encoding as BC_KSTR). */
+  GCstr *name = gco2str(proto_kgc(curr_proto(L), ~(ptrdiff_t)kidx));
+  lj_debug_addloc(L, lj_strfmt_pushf(L,
+    "variable '%s' got a non-closable value", strdata(name)),
+    L->base-1, NULL);
+  lj_err_run(L);
+}
+
+/* Register the to-be-closed variable at o (BC_TBC). nil and false are
+** accepted without a __close metamethod and need no bookkeeping, exactly
+** like the reference does, so they cost nothing at scope exit.
+*/
+void lj_state_tbcopen(lua_State *L, TValue *o, BCReg kidx)
+{
+  if (!tvisnil(o) && !tvisfalse(o)) {
+    if (curr_funcisL(L))  /* The interpreter does not keep L->top current. */
+      L->top = L->base + curr_proto(L)->framesize;
+    if (tvisnil(lj_meta_lookup(L, o, MM_close)))
+      tbc_nonclosable(L, kidx);
+    if (L->ntbc >= L->sizetbc) {  /* Grow the bookkeeping array. */
+      uint32_t newsize = L->sizetbc ? L->sizetbc + L->sizetbc : 4;
+      if (newsize > LJ_MAX_TBC)
+	lj_err_mem(L);
+      lj_mem_reallocvec(L, L->tbcvec, L->sizetbc, newsize, uint32_t);
+      L->sizetbc = newsize;
+    }
+    L->tbcvec[L->ntbc++] = tbc_ofs(L, o);
+  }
+}
+
+/* Close all pending to-be-closed variables at or above level, in reverse
+** declaration order. An entry is dropped before its __close runs, so a
+** failing metamethod cannot close the same variable twice; the remaining
+** ones are closed by the error path instead.
+*/
+void LJ_FASTCALL lj_state_closetbc(lua_State *L, TValue *level)
+{
+  uint32_t lim = tbc_ofs(L, level);
+  ptrdiff_t savetop;
+  if (L->ntbc == 0 || L->tbcvec[L->ntbc-1] < lim)
+    return;
+  /* The interpreter does not keep L->top current, so the metamethod call is
+  ** set up above the registers of the current frame, and the previous value
+  ** of L->top is restored afterwards. Both are kept as offsets, because the
+  ** call may reallocate the stack.
+  */
+  savetop = savestack(L, L->top);
+  if (curr_funcisL(L))
+    L->top = L->base + curr_proto(L)->framesize;
+  lj_state_checkstack(L, LUA_MINSTACK);
+  while (L->ntbc > 0 && L->tbcvec[L->ntbc-1] >= lim) {
+    TValue *o = tbc_slot(L, L->tbcvec[--L->ntbc]);
+    lj_meta_close(L, o, NULL);  /* Normal exit: no error object. */
+  }
+  L->top = restorestack(L, savetop);
+}
+
+/* Close everything at or above level: pending to-be-closed variables first
+** (their metamethods may run Lua code and move the stack), then the open
+** upvalues of that range. Same order as luaF_close() in the reference.
+*/
+void LJ_FASTCALL lj_state_close(lua_State *L, TValue *level)
+{
+  ptrdiff_t ofs = savestack(L, level);
+  lj_state_closetbc(L, level);
+  lj_func_closeuv(L, restorestack(L, ofs));
+}
+
+/* Close pending to-be-closed variables at or above level while an error is
+** propagating. The pending error object must be at L->top-1 on entry and is
+** left there for the unwinder. Each __close runs in its own protected call:
+** if one of them raises, the new error object replaces the pending one and
+** closing continues, which is what luaD_closeprotected() does in the
+** reference implementation.
+*/
+void lj_state_closetbc_protected(lua_State *L, TValue *level)
+{
+  uint32_t lim = tbc_ofs(L, level);
+  uint32_t errofs;
+  if (L->ntbc == 0 || L->tbcvec[L->ntbc-1] < lim)
+    return;
+  lj_state_checkstack(L, 3+LJ_FR2);  /* May grow the stack, so use offsets. */
+  lj_trace_abort(G(L));
+  errofs = tbc_ofs(L, L->top-1);  /* Pending error object. */
+  while (L->ntbc > 0 && L->tbcvec[L->ntbc-1] >= lim) {
+    TValue *o = tbc_slot(L, L->tbcvec[--L->ntbc]);
+    TValue *err = tbc_slot(L, errofs);
+    TValue *base = err+1;  /* Function goes right above the error object. */
+    cTValue *mo = lj_meta_lookup(L, o, MM_close);
+    int status;
+    if (tvisnil(mo))  /* Unreachable: closability was checked on entry. */
+      continue;
+    copyTV(L, base, mo);  /* Function. */
+    if (LJ_FR2) setnilV(base+1);
+    copyTV(L, base+1+LJ_FR2, o);  /* Argument #1: the variable value. */
+    copyTV(L, base+2+LJ_FR2, err);  /* Argument #2: pending error. */
+    L->top = base+3+LJ_FR2;
+    status = lj_vm_pcall(L, base+1+LJ_FR2, 0+1, 0);  /* 0: no error handler. */
+    if (status)  /* __close raised: its error replaces the pending one. */
+      copyTV(L, tbc_slot(L, errofs), L->top-1);
+    L->top = tbc_slot(L, errofs) + 1;  /* Restore |...|error|. */
+  }
+}
+
+/* Close the pending to-be-closed variables of a suspended thread, running
+** their __close metamethods on the current thread with nil as the error
+** object (a suspended coroutine has no pending error). Each call is
+** protected: a failing __close is reported to the caller and its error object
+** is then passed to the remaining ones, like lua_closethread() does.
+** Returns 0 with the stack unchanged, or 1 with the error object pushed on
+** top of it.
+*/
+int lj_state_closetbcthread(lua_State *L, lua_State *co)
+{
+  ptrdiff_t errofs, entrypt;
+  int status = 0;
+  if (co->ntbc == 0)
+    return 0;
+  entrypt = savestack(L, L->top);
+  lj_state_checkstack(L, 4+LJ_FR2);
+  setnilV(L->top);  /* Slot holding the pending error object. */
+  L->top++;
+  errofs = savestack(L, L->top-1);
+  while (co->ntbc > 0) {
+    TValue *o = tbc_slot(co, co->tbcvec[--co->ntbc]);
+    TValue *err = restorestack(L, errofs);
+    TValue *base = err+1;  /* Function goes right above the error object. */
+    cTValue *mo = lj_meta_lookup(L, o, MM_close);
+    if (tvisnil(mo))  /* Unreachable: closability was checked on entry. */
+      continue;
+    copyTV(L, base, mo);  /* Function. */
+    if (LJ_FR2) setnilV(base+1);
+    copyTV(L, base+1+LJ_FR2, o);  /* Argument #1: the variable value. */
+    copyTV(L, base+2+LJ_FR2, err);  /* Argument #2: pending error. */
+    L->top = base+3+LJ_FR2;
+    if (lj_vm_pcall(L, base+1+LJ_FR2, 0+1, 0)) {  /* 0: no error handler. */
+      status = 1;
+      copyTV(L, restorestack(L, errofs), L->top-1);
+    }
+    L->top = restorestack(L, errofs) + 1;  /* Restore |...|error|. */
+  }
+  if (status) {  /* Report the error (the last one wins) to the caller. */
+    copyTV(L, restorestack(L, entrypt), restorestack(L, errofs));
+    L->top = restorestack(L, entrypt) + 1;
+  } else {
+    L->top = restorestack(L, entrypt);
+  }
+  return status;
+}
+
+/* Release the bookkeeping array of a thread without running any __close.
+** Used when a thread is torn down or reseted by the garbage collector.
+*/
+void lj_state_tbcfree(lua_State *L)
+{
+  if (L->tbcvec)
+    lj_mem_free(G(L), L->tbcvec, L->sizetbc * (GCSize)sizeof(uint32_t));
+  L->tbcvec = NULL;
+  L->ntbc = L->sizetbc = 0;
+}
+
 static void close_state(lua_State *L)
 {
   global_State *g = G(L);
@@ -225,6 +409,7 @@ static void close_state(lua_State *L)
 #endif
   lj_str_freetab(g);
   lj_buf_free(g, &g->tmpbuf);
+  lj_state_tbcfree(L);
   lj_mem_freevec(g, tvref(L->stack), L->stacksize, TValue);
 #if LJ_64
   if (mref(g->gc.lightudseg, uint32_t)) {
@@ -368,6 +553,8 @@ lua_State *lj_state_new(lua_State *L)
   L1->stacksize = 0;
   setmref(L1->stack, NULL);
   L1->cframe = NULL;
+  L1->tbcvec = NULL;
+  L1->ntbc = L1->sizetbc = 0;
   /* NOBARRIER: The lua_State is new (marked white). */
   setgcrefnull(L1->openupval);
   setmrefr(L1->glref, L->glref);
@@ -391,6 +578,7 @@ void LJ_FASTCALL lj_state_free(global_State *g, lua_State *L)
     lj_trace_abort(g);  /* For aa_uref soundness. */
     lj_assertG(gcref(L->openupval) == NULL, "stale open upvalues");
   }
+  lj_state_tbcfree(L);
   lj_mem_freevec(g, tvref(L->stack), L->stacksize, TValue);
   lj_mem_freet(g, L);
 }

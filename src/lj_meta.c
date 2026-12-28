@@ -533,6 +533,29 @@ void lj_meta_call(lua_State *L, TValue *func, TValue *top)
   copyTV(L, func, mo);
 }
 
+/* Call the __close metamethod of o, passing err as the second argument (nil
+** on a normal exit). The caller has already checked that o is closable.
+** The call is unprotected: an error inside __close propagates normally, and
+** the still-pending variables of the enclosing scopes are then closed by the
+** error path. Returns with no results on the stack, like the reference.
+*/
+void LJ_FASTCALL lj_meta_close(lua_State *L, cTValue *o, cTValue *err)
+{
+  cTValue *mo = lj_meta_lookup(L, o, MM_close);
+  TValue *top = L->top;
+  lj_assertL(!tvisnil(mo), "unchecked to-be-closed variable");
+  copyTV(L, top, mo);  /* Function. */
+  if (LJ_FR2) setnilV(top+1);  /* Frame link slot. */
+  copyTV(L, top+1+LJ_FR2, o);  /* Argument #1: the variable value. */
+  if (err)
+    copyTV(L, top+2+LJ_FR2, err);  /* Argument #2: pending error. */
+  else
+    setnilV(top+2+LJ_FR2);
+  L->top = top+3+LJ_FR2;
+  lj_vm_call(L, top+1+LJ_FR2, 0+1);  /* Two arguments, no results. */
+  L->top = top;
+}
+
 /* Helper for FORI. Coercion. */
 void LJ_FASTCALL lj_meta_for(lua_State *L, TValue *o)
 {

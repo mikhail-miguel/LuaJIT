@@ -405,10 +405,51 @@ end)
 
 ------------------------------------------------------------------ Lua 5.4
 add("5.4", "lang", "high", "LUA54-CLOSE", "<close> attribute and __close metamethod", function()
-  return compiles("local x <close> = nil return true")
+  -- The attribute has to be more than accepted by the parser: the variable is
+  -- closed in reverse order at every scope exit and gets the pending error.
+  local log = {}
+  local function mk(n) return setmetatable({}, {__close = function(_, e)
+    log[#log+1] = n .. "/" .. tostring(e)
+  end}) end
+  do
+    local a <close> = mk("a")
+    local b <close> = mk("b")
+  end
+  if table.concat(log, " ") ~= "b/nil a/nil" then return false end
+  log = {}
+  local ok, err = pcall(function()
+    local c <close> = mk("c")
+    error("boom", 0)
+  end)
+  if ok or err ~= "boom" or table.concat(log, " ") ~= "c/boom" then return false end
+  -- Unwinding runs a failing __close and lets its error win.
+  local ok2, err2 = pcall(function()
+    local d <close> = setmetatable({}, {__close = function() error("closefail", 0) end})
+    error("boom", 0)
+  end)
+  if ok2 or err2 ~= "closefail" then return false end
+  -- A non-closable value raises at the declaration; nil and false are fine.
+  local ok3, err3 = pcall(function() local e <close> = 1 end)
+  if ok3 or not tostring(err3):find("non%-closable") then return false end
+  if not pcall(function() local n <close> = nil; local f <close> = false end) then
+    return false
+  end
+  -- Suspended coroutines are closed by coroutine.close().
+  log = {}
+  local co = coroutine.create(function() local g <close> = mk("g") coroutine.yield() end)
+  coroutine.resume(co)
+  return coroutine.close(co) == true and table.concat(log, " ") == "g/nil"
 end)
 add("5.4", "lang", "high", "LUA54-CONST", "<const> attribute", function()
-  return compiles("local x <const> = 1 return x")
+  local x <const> = 1
+  if x ~= 1 then return false end
+  -- A <const> variable is not assignable, and that is a compile-time error.
+  local chunk, err = load("local c <const> = 1 c = 2")
+  if chunk ~= nil or not tostring(err):find("const") then return false end
+  -- Unrelated locals in the same list stay writable.
+  local fixed <const>, free = 1, 2
+  free = 3
+  return fixed == 1 and free == 3
 end)
 add("5.4", "lang", "low", "LUA54-FOR-READONLY", "for-loop control variable is read only", function()
   return not compiles("for i = 1, 1 do i = 2 end return true")
