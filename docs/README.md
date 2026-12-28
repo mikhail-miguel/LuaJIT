@@ -47,7 +47,7 @@ Etapas **0 a 7 entregues** (`compat-7` publicada), e a **etapa 8** foi
 a nomear as releases em três blocos — versão base do LuaJIT, referência de
 compatibilidade e versão do projeto
 ([`releases/README.md`](releases/README.md#nomenclatura-a-partir-da-etapa-8)).
-Suíte: **262 casos, 524 execuções** (JIT ligado + desligado).
+Suíte: **264 casos, 528 execuções** (JIT ligado + desligado).
 Matriz: **87 verificações — 54 OK, 8 PARTIAL, 25 ABSENT** (inalterada: a etapa 8
 corrige defeito, não acrescenta conformidade) e **nenhum item crítico aberto**.
 Arquiteturas: x86-64,
@@ -58,7 +58,7 @@ emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ve
 ## Verificar tudo em um comando
 
 ```sh
-make compat      # make test (524 execuções) + make inventory (matriz)
+make compat      # make test (528 execuções) + make inventory (matriz) + make docscheck
 ```
 
 O mesmo comando, e a comparação da matriz com a versão commitada, rodam a cada

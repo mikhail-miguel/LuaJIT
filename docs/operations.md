@@ -19,7 +19,7 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 262 casos × 2 modos (JIT on/off) = 524 execuções
+make test                     # 264 casos × 2 modos (JIT on/off) = 528 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
 ./src/luajit test/run.lua --jit-only              # 252 execuções
 ./src/luajit test/run.lua --list                  # ids
@@ -30,10 +30,10 @@ make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`524 tests, 524 passed, 0 failed, 0 skipped (on+off)`. **"524 tests" são 524
-execuções**: 262 casos rodados com JIT ligado e desligado (DEBT-023). Um build
-com `LUAJIT_DISABLE_*` reporta 486/492/492 com 38/32/32 pulos no lugar de falhas
-(ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 522 com 2 pulos
+`528 tests, 528 passed, 0 failed, 0 skipped (on+off)`. **"528 tests" são 528
+execuções**: 264 casos rodados com JIT ligado e desligado (DEBT-023). Um build
+com `LUAJIT_DISABLE_*` reporta 490/496/494 com 38/32/34 pulos no lugar de falhas
+(ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 526 com 2 pulos
 declarados, o caso que atribui à variável de controle do `for` (ADR-029).
 
 ## 3. Depurar
@@ -115,7 +115,7 @@ passa a ser menor que qualquer versão com época.
 | inventário defasado no release | `make inventory` não rodado | `make inventory` e commitar; o workflow recusa publicar |
 | `.deb` com `.so` ausente | build estático (`BUILDMODE=static`) | `make deb` usa o que `make install` produz; confira `BUILDMODE` |
 | suíte passa com `LUAJIT_DISABLE_*` e **0 pulos** | a árvore já estava construída sem a flag; `make` não vê mudança de flag e reusa os objetos | `make clean` antes de trocar de flag (nada de `TARGET_CFLAGS` sozinho: quebra o build) — ver `build.md` §3.1 e ADR-026 |
-| suíte falha com `LUAJIT_DISABLE_*` | um caso novo toca a superfície desligada sem `H.needs`, ou o build ficou misturado | veja o caso que falhou e o número de pulos documentado (38/32/32) em `build.md` §3.1 |
+| suíte falha com `LUAJIT_DISABLE_*` | um caso novo toca a superfície desligada sem `H.needs`, ou o build ficou misturado | veja o caso que falhou e o número de pulos documentado (38/32/34) em `build.md` §3.1 |
 | `make deb` sem tag | `git describe` falha em clone sem tags | `make deb TAG=compat-XX` (DEBT-049) |
 
 ## 6. Manutenção

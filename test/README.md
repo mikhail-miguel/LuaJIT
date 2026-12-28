@@ -35,7 +35,7 @@ make compat      # test + inventory + docscheck (the gate for every stage)
   `harness.lua`, one entry per `LUAJIT_DISABLE_*` flag — so a typo bails the run
   out instead of skipping silently. `run.lua` prints every skip with the flag
   that caused it, and `Makefile`/`ci.yml` pin the expected count per flag
-  (38/32/32): a build that removes a group runs the rest of the suite and fails
+  (38/32/34): a build that removes a group runs the rest of the suite and fails
   on anything that is not an expected skip (ADR-026).
 * The opposite case — a build that **adds** a restriction — is handled by a
   probe instead of a feature request: `run.lua` compiles

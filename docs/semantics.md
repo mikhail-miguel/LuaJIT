@@ -32,7 +32,7 @@ deles (ADR-009). `docs/compat/matrix.md` mede o resultado, item por item.
 > **Atenção operacional:** os três `LUAJIT_DISABLE_*` compilam, mas **quebram a
 > suíte cobre as três flags desde a 6d (ADR-026): cada build roda os casos
 > aplicáveis e **pula, com o motivo na saída**, os que dependem da superfície
-> desligada (38/32/32 pulos, 0 falhas). Quem precisar deles tem de passar a
+> desligada (38/32/34 pulos, 0 falhas). Quem precisar deles tem de passar a
 > governar os casos por `H.features` antes (o harness já expõe o mecanismo).
 
 ## 3. O modelo de número (a regra que mais confunde)

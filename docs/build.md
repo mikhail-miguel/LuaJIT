@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 262 casos × 2 modos = 524 execuções
+make test             # 264 casos × 2 modos = 528 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory (o gate de cada etapa)
@@ -41,7 +41,7 @@ achar que o binário mudou.
 
 | flag | efeito | testado no CI? |
 |------|--------|----------------|
-| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create`, 504/504 na `compat-7` e **524/524** na `compat55-0.0.8` |
+| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create`, 504/504 na `compat-7` e **524/524** na `compat55-0.0.8` e 528/528 na `0.0.9` |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
 | `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **38 pulados**, 0 falhas |
 | `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **32 pulados**, 0 falhas |
@@ -89,7 +89,7 @@ Três regras valem para qualquer build com flag:
 1. **`make clean` primeiro, e a flag em `XCFLAGS`**: `make clean && make
    XCFLAGS=-D<FLAG>`. `XCFLAGS` entra em `CCOPTIONS`, que está nos dois lados do
    build (host e alvo), então o `buildvm` que gera as tabelas de biblioteca e os
-   objetos do alvo veem a mesma macro — medido numa árvore limpa: 38/32/32 pulos
+   objetos do alvo veem a mesma macro — medido numa árvore limpa: 38/32/34 pulos
    e zero falhas, um build por flag. `TARGET_CFLAGS` sozinho é a forma quebrada
    (o `buildvm` mantém a superfície cheia e o alvo não: para em `lj_err.c:502
    #error "Broken build system"`). E o `make clean` não é opcional: o `make` não
@@ -100,7 +100,7 @@ Três regras valem para qualquer build com flag:
 2. **Pulo só com motivo**: a saída tem de dizer `# SKIP LUAJIT_DISABLE_<X>
    removes <feature>`. Pulo sem motivo, ou motivo sem a flag, é falha do job.
 3. **Qualquer outra falha reprova o build.** O número de pulos é fixo por flag
-   (38/32/32); um caso novo que dependa da superfície sem portão aparece como
+   (38/32/34); um caso novo que dependa da superfície sem portão aparece como
    falha, não como diferença de contagem.
 
 `test/cases/00_flags.lua` fixa o contrato no nível da linguagem: cada flag tem
@@ -170,7 +170,7 @@ hard-float do arquivo (foi o que motivou `gcc-i686-linux-gnu`).
 
 | arquitetura | build | execução da suíte | onde |
 |-------------|-------|-------------------|------|
-| x86-64 (`vm_x64.dasc`) | sim | **sim**, 524/524 | job `x86-64` de `ci.yml`, a cada push |
+| x86-64 (`vm_x64.dasc`) | sim | **sim**, 528/528 | job `x86-64` de `ci.yml`, a cada push |
 | x86-64 + GC64 | sim | sim, 450/450 (medido à mão na 6d; +10 execuções desde então) | nenhum job (lacuna declarada em DEBT-037) |
 | arm64 (`vm_arm64.dasc`) | sim | sim, 444/444 nativo (6d; o run da suíte de 450 foi verde, contagem não legível fora do runner) | job `arm64-native` |
 | arm 32 bits (`vm_arm.dasc`) | sim | sim, 444/444 sob `qemu-arm-static` (6d; idem) | job `qemu (arm)` |
