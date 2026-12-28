@@ -1,0 +1,42 @@
+# Temporary: finds an apt package set that provides a 32-bit x86 host compiler
+# next to a 32-bit cross compiler, and checks which cross toolchains the runner
+# image still ships. Deleted before the stage is released.
+name: probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            packages: libc6-dev-i386
+          - runner: ubuntu-24.04
+            packages: gcc-arm-linux-gnueabihf gcc-multilib
+          - runner: ubuntu-24.04
+            packages: gcc-powerpc-linux-gnu gcc-multilib
+          - runner: ubuntu-24.04
+            packages: gcc-arm-linux-gnueabihf
+    steps:
+      - name: Install
+        run: |
+          sudo apt-get update -qq
+          out=$(sudo apt-get install -y -qq --no-install-recommends ${{ matrix.packages }} 2>&1)
+          echo "$out" | tail -3
+          echo "install=$?" >> /tmp/state
+      - name: Probe the host compiler
+        run: |
+          printf 'int main(){return 0;}\n' > t.c
+          {
+            echo "packages: ${{ matrix.packages }}"
+            echo "gcc -m32: $(gcc -m32 t.c -o /dev/null 2>&1 | head -2 | tr '\n' ' ' || echo OK)"
+            echo "clang -m32: $(clang -m32 t.c -o /dev/null 2>&1 | head -2 | tr '\n' ' ' || echo OK)"
+            echo "which cross: $(ls /usr/bin/*-linux-gnu*-gcc 2>/dev/null | tr '\n' ' ')"
+            echo "qemu: $(ls /usr/bin/qemu-*-static 2>/dev/null | tr '\n' ' ')"
+          } > probe.out
+          cat probe.out
+          tail -n 5 probe.out | sed 's/^/::notice::/'
