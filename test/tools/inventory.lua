@@ -14,6 +14,24 @@
 --
 -- The list is the single source of truth behind docs/compat/01-inventory.md;
 -- re-running it after every stage is how the project tracks progress.
+--
+-- PROBE FORMS (DEBT-022). A probe may only observe the running binary, in one
+-- of three forms, chosen by what the question needs -- never by convenience:
+--
+--   1. in-process, the default: `compiles()` (does this source compile?),
+--      `run()` (does this expression evaluate to something?) and `present()`
+--      (is this library entry there?). No side effects, no files, no children.
+--   2. temporary file: only when the behaviour *is* file I/O (io.read, io.lines,
+--      load from a stream). The probe creates it with os.tmpname(), removes it
+--      before returning, and never depends on the current directory.
+--   3. subprocess: only when the observable *is* the process itself -- today
+--      exactly one probe, `LUA52-OS-EXIT-BOOL`, which has to observe exit
+--      status. Starting a child process from any other probe is refused at the
+--      end of the run (`subprocess_probes` below), so the escape hatch cannot
+--      spread silently.
+--
+-- Every probe must be deterministic and must leave the interpreter as it found
+-- it: the matrix is regenerated on every push and compared byte for byte.
 
 local out_stdout, diff_file = false, nil
 for i = 1, #arg do
@@ -29,6 +47,9 @@ local rootdir = script:match("^(.*)/test/tools/[^/]*$") or "."
 --------------------------------------------------------------------------
 -- Probe helpers
 --------------------------------------------------------------------------
+
+-- Probe form 3, tracked so the rule above is enforced instead of promised.
+local subprocess_probes = {}
 
 local function compiles(code)
   return (loadstring or load)(code) ~= nil
@@ -222,6 +243,7 @@ end)
 add("5.2", "os", "low", "LUA52-OS-EXIT-BOOL", "os.exit(true/false) exits with success/failure", function()
   -- Must run in a subprocess: verify that os.exit(true) exits with status 0
   -- and os.exit(false) with a non-zero status.
+  subprocess_probes[#subprocess_probes + 1] = "LUA52-OS-EXIT-BOOL"
   local exe = arg and arg[-1] or "luajit"
   local function status(code)
     local r = os.execute(string.format("'%s' -e '%s' 2>/dev/null", exe, code))
@@ -677,6 +699,16 @@ for _, ver in ipairs(ver_order) do
 end
 
 local text = table.concat(lines, "\n") .. "\n"
+
+-- Methodology guard (DEBT-022): the only probe allowed to start a subprocess is
+-- the one whose observable is the process exit status. A new one is a design
+-- change -- document it in the header and extend this list.
+for _, id in ipairs(subprocess_probes) do
+  if id ~= "LUA52-OS-EXIT-BOOL" then
+    io.stderr:write("inventory: probe " .. id .. " starts a subprocess; see PROBE FORMS\n")
+    os.exit(1)
+  end
+end
 
 if diff_file then
   local snap = {}

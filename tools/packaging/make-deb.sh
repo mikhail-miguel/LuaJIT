@@ -42,8 +42,21 @@
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-tag=${1:-$(git -C "$repo_root" describe --tags --abbrev=0 \
-  --match 'compat-*' --match 'v2.1-compat55-*')}
+# The tag may be passed explicitly, which is the only form that works in a tree
+# without .git (a release tarball, an unpacked source archive, a CI checkout
+# exported with `git archive`): DEBT-049. Without an argument the most recent
+# tag reachable from HEAD is used, and that does need the repository -- so say
+# so plainly instead of letting `git describe` fail underneath the script.
+if [ "$#" -ge 1 ] && [ -n "$1" ]; then
+  tag=$1
+elif git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
+  tag=$(git -C "$repo_root" describe --tags --abbrev=0 \
+    --match 'compat-*' --match 'v2.1-compat55-*')
+else
+  echo "make-deb: no .git here, so there is no default tag; pass one explicitly:" >&2
+  echo "          make deb TAG=v2.1-compat55-0.0.8   (or tools/packaging/make-deb.sh <tag>)" >&2
+  exit 2
+fi
 out=${OUT:-$repo_root/dist}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 

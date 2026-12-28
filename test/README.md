@@ -6,7 +6,7 @@ pins existing behaviour and measures progress towards Lua 5.2-5.5 compatibility.
 ```sh
 make test        # everything, with the JIT enabled and disabled
 make inventory   # regenerate docs/compat/matrix.md
-make compat      # test + inventory (the gate for every stage)
+make compat      # test + inventory + docscheck (the gate for every stage)
 ```
 
 ## Layout
@@ -17,7 +17,7 @@ make compat      # test + inventory (the gate for every stage)
 | `run.lua` | runner: discovery, both JIT modes, TAP-like output |
 | `cases/regression/` | behaviour that must never change (Lua 5.1 contract) |
 | `cases/52_*.lua`, `53_*`, `54_*`, `55_*` | one file per compatibility stage |
-| `tools/inventory.lua` | probes the binary, writes the compatibility matrix |
+| `tools/inventory.lua` | probes the binary, writes the compatibility matrix (probe forms: file header) |
 
 ## Conventions
 
