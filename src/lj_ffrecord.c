@@ -6,6 +6,11 @@
 #define lj_ffrecord_c
 #define LUA_CORE
 
+/* lj_vm.h maps lj_vm_floor to the C library floor() on some targets (PPC,
+** ARM64, soft-float MIPS), so the prototype has to be visible here too.
+*/
+#include <math.h>
+
 #include "lj_obj.h"
 
 #if LJ_HASJIT
