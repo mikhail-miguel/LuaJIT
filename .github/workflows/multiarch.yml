@@ -5,12 +5,16 @@
 # The interpreter itself is assembly generated from src/vm_<arch>.dasc by
 # DynASM, so a handler that is never assembled for an architecture is a handler
 # nobody has compiled — MIK-82 was exactly that, three architectures with a
-# DynASM input line that had been broken since the release that introduced the
-# closure handlers, unnoticed because nothing built them.
+# DynASM input line broken since the release that introduced the closure
+# handlers, unnoticed because nothing built them.
 #
 # The ppc and arm builds need a 32-bit host `buildvm` (the generator refuses to
 # run when its pointer size differs from the target's), hence gcc-multilib and
 # HOST_CC="gcc -m32" for the two 32-bit entries.
+#
+# Both long steps repeat the tail of their output as `::error::` lines: the job
+# log of a failed run is otherwise the only place that says what went wrong,
+# and the check summary is what a reviewer sees first.
 name: multiarch
 
 on:
@@ -34,7 +38,14 @@ jobs:
         run: make -j"$(nproc)"
 
       - name: Run the suite (JIT on and off)
-        run: make test
+        run: |
+          status=0
+          make test > suite.out 2>&1 || status=$?
+          cat suite.out
+          if [ "$status" -ne 0 ]; then
+            tail -n 10 suite.out | sed 's/^/::error::/'
+          fi
+          exit "$status"
 
   qemu:
     runs-on: ubuntu-22.04
@@ -61,9 +72,17 @@ jobs:
 
       - name: Install the cross compiler and the emulator
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            ${{ matrix.packages }} qemu-user-static
+          status=0
+          {
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends \
+              ${{ matrix.packages }} qemu-user-static
+          } > apt.out 2>&1 || status=$?
+          cat apt.out
+          if [ "$status" -ne 0 ]; then
+            tail -n 10 apt.out | sed 's/^/::error::/'
+          fi
+          exit "$status"
 
       - name: Build
         run: |
@@ -74,4 +93,11 @@ jobs:
 
       - name: Run the suite (JIT on and off)
         run: |
-          make test LUAJIT_TEST="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          status=0
+          make test LUAJIT_TEST="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit" \
+            > suite.out 2>&1 || status=$?
+          cat suite.out
+          if [ "$status" -ne 0 ]; then
+            tail -n 10 suite.out | sed 's/^/::error::/'
+          fi
+          exit "$status"
