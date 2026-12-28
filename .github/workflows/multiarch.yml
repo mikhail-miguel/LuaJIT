@@ -52,8 +52,10 @@ jobs:
           make test > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
-            first=$(grep -m 1 '^not ok' suite.out || head -n 1 suite.out)
-            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            # The annotation carries the first failure with the lines under it:
+            # one line was not enough to tell a wrong value from a crash.
+            first=$(grep -m 1 -A5 '^not ok' suite.out || head -n 6 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::arm64: the suite failed; the whole log is the artifact multiarch-arm64-logs. First failure: %s\n' "$first"
           fi
           exit "$status"
@@ -170,8 +172,8 @@ jobs:
           $emulator src/luajit test/run.lua > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
-            first=$(grep -m 1 '^not ok' suite.out || head -n 1 suite.out)
-            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            first=$(grep -m 1 -A5 '^not ok' suite.out || head -n 6 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::${{ matrix.arch }}: the suite failed; the whole log is the artifact ${{ matrix.arch }}-logs. First failure: %s\n' "$first"
           fi
           # A signal, not a failing assertion: the guest died inside the VM and

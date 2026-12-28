@@ -3,16 +3,14 @@
 --
 -- Where it can break: `recff_math_round()` (src/lj_ffrecord.c) narrows the
 -- FPMATH result to an integer whenever the folded value passes
--- `lj_num2int_ok()`, and -0.0 passes it. On x86/x64 in dual-number mode, on arm
--- and on ppc the VM's own fast function narrows as well, so the trace agrees
--- with the interpreter there. On arm64 and mips the fast function hands back a
--- *number* (`b ->fff_resn` in vm_<arch>.dasc), so the interpreter keeps -0.0
--- while a trace returned the integer 0: `1/math.floor(-0.0)` changed from -inf
--- to +inf and `math.type()` from "float" to "integer" (DEBT-054, reported by
--- the MAD fork; the fix narrows only where the VM narrows).
+-- `lj_num2int_ok()`, and -0.0 passes it. Wherever the VM's own fast function
+-- hands back a *number* instead of an integer, the interpreter keeps -0.0 and
+-- a trace returned the integer 0: `1/math.floor(-0.0)` changed from -inf to
+-- +inf and `math.type()` from "float" to "integer". The fix narrows only where
+-- the VM narrows (DEBT-054, reported by the MAD fork).
 --
 -- The case does not pin an absolute value for the sign of zero, because the
--- number model of this fork is the dual one on those targets (ADR-002/021): it
+-- number model of this fork is the dual one on some targets (ADR-002/021): it
 -- pins the contract that the JIT must not change the result, which holds on
 -- every architecture. The runner executes the file twice (JIT on and off); the
 -- comparison here is inside one process, so the file also compares the two
@@ -44,15 +42,17 @@ local function cold(f, x)
   return f(x)
 end
 
-for name, f in pairs(ROUND) do
-  for _, x in ipairs(INPUTS) do
-    local c, t = cold(f, x), hot(f, x)
-    H.ok(c == t and 1 / c == 1 / t,
-         ("%s(%s): interpreter %s (1/r = %s), trace %s (1/r = %s)")
-         :format(name, tostring(x), tostring(c), tostring(1 / c),
-                 tostring(t), tostring(1 / t)))
+H.test("the trace returns what the interpreter returns, per input", function()
+  for name, f in pairs(ROUND) do
+    for _, x in ipairs(INPUTS) do
+      local c, t = cold(f, x), hot(f, x)
+      H.ok(c == t and 1 / c == 1 / t,
+           ("%s(%s): interpreter %s (1/r = %s), trace %s (1/r = %s)")
+           :format(name, tostring(x), tostring(c), tostring(1 / c),
+                   tostring(t), tostring(1 / t)))
+    end
   end
-end
+end)
 
 -- The argument does not come from a constant: the recorder sees the value that
 -- happens to arrive and emits a guarded conversion, so every other value
