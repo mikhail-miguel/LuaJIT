@@ -85,16 +85,17 @@ não entram). Quem chama `lj_state_tbcopen` do interpretador **deve** gravar
 
 ### 3.5 Bytecode e `string.dump`
 
-* Formato: `src/lj_bcdump.h`, `BCDUMP_VERSION = 2`, flags
+* Formato: `src/lj_bcdump.h`, `BCDUMP_VERSION = 0x80`, flags
   `BCDUMP_F_BE|STRIP|FFI|FR2`. O carregador compara a versão e recusa o resto
-  (`bad byte-code format`).
-* **Contrato violado hoje:** os opcodes `IDIV*` foram inseridos no meio do
-  `BCDEF` na etapa 4 sem mudar a versão, então dumps de builds anteriores são
-  aceitos e reinterpretados (DEBT-001, com crash reprodutível). Até a correção,
-  a regra prática é: **nunca carregar `.luac` gerado por outro build**.
-* `BCDUMP_F_FR2`/`DUALNUM` fazem parte do dump: um chunk de build com `LJ_FR2`
-  não carrega em build sem ele (a checagem existe) — é a única proteção que
-  sobrou, e ela cobre só esses dois eixos.
+  (`cannot load incompatible bytecode`).
+* **Regra:** qualquer mudança na tabela de opcodes (`src/lj_bc.h`) ou no layout
+  do dump obriga a subir o último byte da versão (`0x81`, `0x82`, …). A etapa 4
+  inseriu `IDIV*` no meio do `BCDEF` sem subir, e dumps de builds anteriores
+  passaram a ser aceitos e reinterpretados (crash); a 6d subiu para `0x80` e
+  fixou o contrato em `test/cases/regression/08_bcdump.lua`, que carrega dois
+  dumps reais de antes do bump e exige a recusa (DEBT-001, ADR-024).
+* `BCDUMP_F_FR2`/`DUALNUM` também fazem parte do dump: um chunk de build com
+  `LJ_FR2` não carrega em build sem ele.
 
 ## 4. Contratos de ferramenta
 

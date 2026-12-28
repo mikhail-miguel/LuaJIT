@@ -20,7 +20,7 @@ Branch de trabalho: `arena/021ad84a-luajit`.
 | **compilar** para cada arquitetura, cross-build, flags | [`build.md`](build.md) |
 | **rodar, testar, depurar, publicar** release com `.deb`, e o que fazer quando algo quebra | [`operations.md`](operations.md) |
 | ver **o que falta**, com evidência e prioridade | [`audit/technical-debt.md`](audit/technical-debt.md) |
-| ver **como a auditoria foi feita** (contagens, top 10, o que não deu para verificar) e **qual issue trata cada débito** | [`audit/6c-report.md`](audit/6c-report.md) |
+| ver **como a auditoria foi feita** (contagens, top 10, o que não deu para verificar) e **qual issue trata cada débito** | [`audit/6c-report.md`](audit/6c-report.md), [`audit/6d-report.md`](audit/6d-report.md) |
 | ver **o estado por etapa** (o que foi entregue, com números) | [`compat/03-state.md`](compat/03-state.md) |
 | ver **por que** uma decisão foi tomada | [`compat/04-decisions.md`](compat/04-decisions.md) |
 | ver **o que fazer a seguir** (fila curta) | [`compat/05-pending.md`](compat/05-pending.md) |
@@ -31,18 +31,21 @@ Branch de trabalho: `arena/021ad84a-luajit`.
 
 ## Estado em uma linha
 
-Etapas **0 a 6b entregues** (`compat-6b` publicada), auditoria **6c** feita,
-**etapa 7** (linguagem 5.5) é a próxima. Suíte: **217 casos, 434 execuções**
-(JIT ligado + desligado). Matriz: **87 verificações — 52 OK, 6 PARTIAL,
-29 ABSENT**. Arquiteturas: x86-64 e arm64 testados, arm sob qemu testado, ppc
-constrói mas não executa (bloqueio do emulador), x86/mips/mips64 sem execução
-(ver [`audit/technical-debt.md`](audit/technical-debt.md), DEBT-037).
+Etapas **0 a 6d entregues** (`compat-6d` publicada), **etapa 7** (linguagem 5.5)
+espera aprovação. Suíte: **222 casos, 444 execuções** (JIT ligado + desligado).
+Matriz: **87 verificações — 52 OK, 6 PARTIAL, 29 ABSENT**. Arquiteturas: x86-64,
+arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do
+emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ver
+[`audit/technical-debt.md`](audit/technical-debt.md), DEBT-037).
 
 ## Verificar tudo em um comando
 
 ```sh
-make compat      # make test (434 execuções) + make inventory (matriz)
+make compat      # make test (444 execuções) + make inventory (matriz)
 ```
+
+O mesmo comando, e a comparação da matriz com a versão commitada, rodam a cada
+push em `.github/workflows/ci.yml`; o ppc e o clone limpo também (ADR-025).
 
 Se `docs/compat/matrix.md` ou `baseline.txt` mudarem, a árvore está defasada: o
 commit precisa incluir a matriz regenerada (`git diff --stat` deve ficar vazio).

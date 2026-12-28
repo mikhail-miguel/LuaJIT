@@ -97,6 +97,9 @@ com o binário instalado.
 * **Ciclo de etapa**: implementar → `make compat` → atualizar
   `compat/03-state.md` + catálogo + (se houver desvio) ADR → commit → release.
   O procedimento detalhado está em [`semantics.md`](semantics.md) §7.
+* **O que o CI já cobra de você**: o push roda `make compat` em x86-64 e falha
+  se `matrix.md`/`baseline.txt` não baterem com o código (ADR-025); um push que
+  mude comportamento sem regerar a matriz não passa.
 * **Ao tocar a VM**: medir com `make bench` e registrar em
   `compat/03-state.md`; rodar um build com GC64 (`build.md` §3) quando a
   mudança tocar frame ou pilha.
@@ -116,6 +119,8 @@ git clone <repo> /tmp/check && cd /tmp/check
 make -j"$(nproc)" && make test && make inventory && git diff --stat   # vazio
 ```
 
-Se algum passo exigir informação que não está em `docs/`, isso é defeito de
-documentação: abra item no catálogo. A etapa 6c fez esta verificação e o
-resultado está em [`audit/6c-report.md`](audit/6c-report.md).
+Os mesmos comandos, na mesma ordem, rodam no job `clean-clone` de
+`.github/workflows/ci.yml` a cada push: se algum passo exigir informação que não
+está em `docs/`, o check falha. A verificação manual continua valendo para quem
+está mexendo na documentação — a etapa 6c registrou a primeira em
+[`audit/6c-report.md`](audit/6c-report.md) e a 6d automatizou.

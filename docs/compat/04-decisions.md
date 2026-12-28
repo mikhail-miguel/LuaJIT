@@ -611,4 +611,44 @@ ou no formato do dump, **deve** definir `BCDUMP_VERSION` para `0x80` ou mais".
 **Consequências.** Chunks pré-compilados por builds anteriores deixam de
 carregar (é o objetivo). As notas de release da correção dizem isso
 explicitamente, e a tabela de "Riscos abertos" perde a linha que hoje só
-documenta o problema. Implementação pendente como **DEBT-001** (P1).
+documenta o problema.
+
+**Implementação (etapa 6d, commit `69f81a9`).** `BCDUMP_VERSION = 0x80` em
+`src/lj_bcdump.h:47`; mensagem de recusa é `cannot load incompatible bytecode`
+(`LJ_ERR_BCFMT` em `src/lj_bcread.c`). Os fixtures de
+`test/cases/regression/08_bcdump.lua` são os dumps reais de `e50b019` e de
+`b82d612`; a garantia não depende deles, porque um terceiro caso forja o byte de
+versão sobre um dump atual. DEBT-001 fechado.
+
+## ADR-025 — Gate de CI: x86-64, matriz e clone limpo a cada push
+
+**Contexto.** Até a 6d, o único lugar onde a suíte rodava em x86-64 era o
+`release.yml`, na tag, e a matriz de conformidade só era regerada na release
+(DEBT-039, DEBT-044). O `multiarch.yml` cobria arm64, arm e ppc, mas a
+arquitetura em que as releases são construídas e em que o desenvolvimento
+acontece não tinha check por push; e nada verificava a documentação, embora a
+etapa 6c tivesse feito essa verificação à mão.
+
+**Decisão.** Um workflow novo, `ci.yml`, com dois jobs, ambos a cada push:
+
+* `x86-64` — build, `make compat` (suíte nos dois modos + `make inventory`) e
+  `git diff --exit-code` em `docs/compat/matrix.md` e `baseline.txt`. Os dois
+  números medidos vão para o resumo do run, para o verde dizer o que cobriu.
+* `clean-clone` — clona o commit em diretório vazio e roda, sem flag extra, os
+  três comandos de [`../operations.md`](../operations.md) §7; falha se a árvore
+  não terminar limpa. O transcrito fica fora do clone de propósito.
+
+O ppc continua não bloqueante (`multiarch.yml`), mas o estado vai para o resumo
+do run, com `::warning::` e artifact (ADR próprio, DEBT-040): não bloqueia e não
+mente.
+
+**Por que não `continue-on-error` global nem job único.** Um `continue-on-error`
+global esconderia a regressão de x86-64 que o job existe para pegar; e juntar
+multi-arch com o gate de x86-64 faria o gate medir o emulador alheio. Separar
+deixa cada check com um significado só: `ci` significa "nesta arquitetura e
+nestes documentos", `multiarch` significa "nas outras arquiteturas".
+
+**Consequências.** Push que muda comportamento sem regerar a matriz falha; push
+que muda a receita de build sem atualizar `docs/` falha. Custo: dois jobs curtos
+(~25 s cada no run `52266573883`). Em troca, DEBT-039, DEBT-044 e DEBT-048
+fecham, e a fila do catálogo antes da etapa 7 fica em DEBT-024 e DEBT-025.

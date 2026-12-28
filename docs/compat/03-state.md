@@ -6,13 +6,13 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade |
-| etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
+| etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura), aguardando aprovação da 6d |
 | conformidade total (matriz) | 52/87 OK, 6 partial, 29 absent |
-| testes da suíte | 217 casos, 434 execuções (JIT ligado + desligado) |
-| suíte verde? | sim, em três alvos da suíte (x86-64 nativo, arm64 nativo e arm 32 bits sob qemu) e no job `multiarch` que repete os três a cada commit |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)); débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| testes da suíte | 222 casos, 444 execuções (JIT ligado + desligado) |
+| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push; ppc constrói e a execução segue pendente, publicada no resumo do run |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
+| próximo passo | Etapa 7 depois da aprovação da 6d (ver [`05-pending.md`](05-pending.md)); 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -412,7 +412,7 @@ está improvisado, provisório ou incompleto, com evidência reproduzível, e
 produziu a documentação que permite continuar o projeto sem histórico de
 conversa.
 
-* [`../audit/technical-debt.md`](../audit/technical-debt.md) — 42 débitos com
+* [`../audit/technical-debt.md`](../audit/technical-debt.md) — 50 débitos com
   identificador estável, localização (`arquivo:linha` no commit `e50b019`),
   origem, categoria, evidência, impacto, alternativas com custo/risco,
   recomendação e condição de encerramento; mais 5 hipóteses marcadas e uma
@@ -450,6 +450,37 @@ aceite):
 (compilam, suíte falha — DEBT-024). Um dump de bytecode gerado pelo binário da
 base `b82d612` foi carregado pelo binário atual e **derrubou o processo** —
 DEBT-001, o item crítico do catálogo.
+
+## Etapa 6d — fila do catálogo: bytecode e gate de CI (concluída)
+
+**O que existe agora.** Os quatro primeiros itens da fila recomendada pelo
+catálogo, cada um fechado pela condição de encerramento dele:
+
+1. **DEBT-001 (crítica)** — `BCDUMP_VERSION` de `2` para `0x80`
+   (`src/lj_bcdump.h:47`) e cinco casos em `test/cases/regression/08_bcdump.lua`
+   que fixam o formato: dois dumps reais de antes do bump (fork `e50b019` e
+   upstream `b82d612`) embutidos em hex precisam ser recusados com
+   `cannot load incompatible bytecode`; um dump atual com o byte de versão
+   forçado de volta a `2` também; e duas idas e voltas (com e sem `strip`).
+   Controle negativo: com a versão de volta em `2`, três dos cinco casos falham.
+2. **DEBT-039 e DEBT-044** — `.github/workflows/ci.yml`, job `x86-64`: build,
+   `make compat` e comparação da matriz regerada com a commitada, a cada push.
+3. **DEBT-040** — o ppc continua não bloqueante, mas o estado dele vai para
+   `$GITHUB_STEP_SUMMARY`, com `::warning::` e `suite.out`/`trace.txt` como
+   artifact; o arm64 publica a própria linha. Registro mantido: **pendente e não
+   resolvido**.
+4. **DEBT-048** — job `clean-clone`, que clona o commit e roda os três comandos
+   de [`../operations.md`](../operations.md) §7, falhando se a árvore não ficar
+   limpa.
+
+**Números.** 222 casos, 444 execuções (JIT ligado e desligado), verdes; matriz
+inalterada em 87 verificações (52 OK, 6 partial, 29 absent) — o bump não muda
+comportamento observável por sonda. GC64 444/444 e ASan 444/444, sem relatório.
+
+**Detalhe que o formato obriga.** Qualquer mudança futura na tabela de opcodes
+ou no layout do dump tem de subir o último byte da versão outra vez: os fixtures
+de `08_bcdump.lua` passam a ser "dump de duas gerações atrás" e continuam
+válidos, porque o teste exige recusa, não aceitação (ADR-024).
 
 ## Medições
 

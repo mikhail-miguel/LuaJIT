@@ -121,7 +121,7 @@ não geravam assembly).
 |---------|-----------|
 | `test/harness.lua` | asserções (`H.test`, `H.eq`, `H.err`, …) sem dependências |
 | `test/run.lua` | descobre `test/cases/**.lua`, roda cada caso **duas vezes** (JIT ligado e desligado), saída TAP-like |
-| `test/cases/regression/` | comportamento que nunca pode mudar (contrato 5.1) |
+| `test/cases/regression/` | comportamento que nunca pode mudar (contrato 5.1); `08_bcdump.lua` guarda os dumps de antes do bump de `BCDUMP_VERSION` em hex |
 | `test/cases/{52,53,54}_*.lua` | um arquivo por etapa de compatibilidade |
 | `test/tools/inventory.lua` | sonda o binário em 87 pontos e **gera** `docs/compat/matrix.md` e `baseline.txt` |
 | `test/tools/bench.lua` | micro-benchmarks (`make bench`), números em `docs/compat/03-state.md` |

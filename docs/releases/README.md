@@ -21,11 +21,15 @@ Regra (ADR-015): a release só sai depois de
 | `2.1-compat.5` | 0 a 5 | `compat-5` | `e87740f` | [`compat-5.md`](compat-5.md) |
 | `2.1-compat.6` | 0 a 6 | `compat-6` | `c8c166c` | [`compat-6.md`](compat-6.md) |
 | `2.1-compat.6b` | 0 a 6b | `compat-6b` | `99ee53e` | [`compat-6b.md`](compat-6b.md) |
+| `2.1-compat.6d` | 0 a 6d | `compat-6d` | ver a linha de publicação abaixo | [`compat-6d.md`](compat-6d.md) |
 
 
 > **Etapa 6c não tem release.** É auditoria de débitos e documentação de
 > continuidade: não muda comportamento, então não gera tag nem artefatos. O
 > registro dela está em [`../audit/6c-report.md`](../audit/6c-report.md).
+>
+> **A 6d tem**, porque muda formato de bytecode (`BCDUMP_VERSION`): ver
+> [`compat-6d.md`](compat-6d.md).
 
 ## Estado da publicação
 

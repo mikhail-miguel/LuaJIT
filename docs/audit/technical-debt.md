@@ -67,9 +67,13 @@ catálogo (o script de contagem está no relatório da etapa,
 | formato/integridade | 1 |
 | escopo (etapas 7/8) | 1 |
 
-Prioridade: **P1** 9 itens, **P2** 18, **P3** 23. Três itens já nascem
-fechados (`[corrigido na 6c]`: DEBT-021, DEBT-023, DEBT-047); contam no total e
-aparecem na lista para deixar o registro do defeito e do que o fechou.
+Prioridade: **P1** 9 itens, **P2** 18, **P3** 23.
+
+Estado: **42 abertos, 8 fechados**, contados pelo mesmo parse (títulos com
+`[resolvido na 6d]` ou `[corrigido na 6c]`). Fechados na **6c**: DEBT-021,
+DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-039, DEBT-040, DEBT-044,
+DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
+evidência e do que o encerrou, como as notas de release históricas.
 
 ---
 
@@ -105,7 +109,7 @@ está registrada em "Verificações que não confirmaram débito".
 
 # Débitos introduzidos pelo fork
 
-## DEBT-001 — Dump de bytecode é aceito entre versões incompatíveis e derruba o processo
+## DEBT-001 — Dump de bytecode é aceito entre versões incompatíveis e derruba o processo `[resolvido na 6d]`
 
 - **Origem:** fork (etapa 4) · **Categoria:** formato ·
   **Criticidade:** crítica · **Prioridade:** P1
@@ -151,6 +155,18 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** `BCDUMP_VERSION` diferente de `2`; teste na suíte que
   carrega um dump embutido (base64) e exige recusa; `compat-6b` → próximo
   release recusando dumps antigos com mensagem, documentado nas notas.
+- **Resolução (6d):** `BCDUMP_VERSION` passou a `0x80` em
+  `src/lj_bcdump.h:47`, com o motivo e a regra do próximo bump escritos ao lado
+  (ADR-024, `compat/04-decisions.md`). Cinco casos em
+  `test/cases/regression/08_bcdump.lua`: os dois dumps reais de antes do bump
+  (fork `e50b019` e upstream `b82d612`) embutidos em hex, ambos recusados com
+  `cannot load incompatible bytecode` e o nome do chunk na mensagem; um dump
+  atual com o byte de versão forçado de volta a `2`, recusado pelo mesmo motivo
+  (para a garantia não depender dos fixtures); ida e volta de dump novo
+  (resultados e nome de origem preservados); ida e volta de dump *stripped*
+  (resultados preservados, sem nome de origem). Controle negativo: com a versão
+  de volta em `2`, três dos cinco casos falham. Suíte em 222 casos / 444
+  execuções, verdes. Commit `69f81a9`.
 
 ## DEBT-002 — `<close>` desliga a gravação de traço na função inteira
 
@@ -650,7 +666,8 @@ está registrada em "Verificações que não confirmaram débito".
 - **Contexto:** somar os dois modos é o que dá a garantia "interpretador e JIT
   concordam"; o rótulo é que estava impreciso.
 - **Evidência:** `./src/luajit test/run.lua --jit-only` → `217 tests, 217 passed`;
-  `grep -rho 'H\.test(' test/cases | wc -l` → 217.
+  `grep -rho 'H\.test(' test/cases | wc -l` → 217 (222 desde a 6d, que
+  acrescentou cinco casos; a regra de contagem não mudou).
 - **Relacionados:** DEBT-021.
 - **Impacto:** documentação.
 - **Alternativas:** mudar a linha de saída do runner para "434 execuções (217
@@ -681,6 +698,10 @@ está registrada em "Verificações que não confirmaram débito".
   XCFLAGS=-DLUAJIT_DISABLE_LUA54LIB  -> 434 tests, 408 passed, 26 failed
   XCFLAGS=-DLUAJIT_DISABLE_LUA52META -> 434 tests, 416 passed, 18 failed
   XCFLAGS=-DLUAJIT_DISABLE_LUA52LIB  -> 434 tests, 398 passed, 36 failed
+
+  (Medido na 6c, com 434 execuções; a 6d acrescentou cinco casos, então as
+  mesmas três flags hoje partem de 444 e falham 5 a mais — a proporção e a
+  conclusão não mudam, e medir de novo faz parte do encerramento do item.)
   ```
 
 - **Relacionados:** DEBT-017, ADR-008, ADR-009.
@@ -985,6 +1006,9 @@ está registrada em "Verificações que não confirmaram débito".
   (b) já nesta etapa (documentado em `docs/build.md`).
 - **Encerramento:** cada um dos sete back-ends com um comando registrado e uma
   execução da suíte (nativa ou emulada), com a saída no CI.
+- **Atualização (6d):** o estado do ppc passou a ser publicado no resumo do run
+  (DEBT-040), mas a execução continua pendente e não resolvida: nada aqui mudou
+  de veredicto.
 
 ## DEBT-038 — `make bench` não cobre os caminhos que o fork mudou
 
@@ -1012,7 +1036,7 @@ está registrada em "Verificações que não confirmaram débito".
 
 # Débitos de processo, compilação, CI e publicação
 
-## DEBT-039 — Não existe suíte x86-64 a cada commit
+## DEBT-039 — Não existe suíte x86-64 a cada commit `[resolvido na 6d]`
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** alta ·
   **Prioridade:** P1
@@ -1038,8 +1062,13 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a) agora; é o item mais barato do catálogo com maior
   efeito.
 - **Encerramento:** job presente, verde, e visível no check de qualquer push.
+- **Resolução (6d):** job `x86-64` em `.github/workflows/ci.yml:28`: build,
+  `make compat` (suíte com JIT ligado e desligado mais `make inventory`) e
+  comparação da matriz regerada com a commitada; o resumo do run repete os dois
+  números medidos. Verde no run `52266162724` (commit `1d67512`) e em todos os
+  pushes seguintes.
 
-## DEBT-040 — `ppc` roda com `continue-on-error` e a falha fica invisível
+## DEBT-040 — `ppc` roda com `continue-on-error` e a falha fica invisível `[resolvido na 6d]`
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** alta ·
   **Prioridade:** P1
@@ -1064,6 +1093,17 @@ está registrada em "Verificações que não confirmaram débito".
   reverter o `continue-on-error` quando o emulador for trocado.
 - **Encerramento:** `GITHUB_STEP_SUMMARY` do run com o estado do ppc em texto, e
   issue aberta acompanhando a troca de emulador.
+- **Resolução (6d):** o passo do ppc continua não bloqueante, mas deixou de ser
+  silencioso: publica `$GITHUB_STEP_SUMMARY` com o resultado do passo, as últimas
+  linhas da suíte e a frase "pending and unresolved", emite `::warning::` quando
+  o passo falha e anexa `suite.out`/`trace.txt` como artifact
+  (`.github/workflows/multiarch.yml:59`). O job `arm64-native` publica a própria
+  linha, então o resumo do run lê como tabela de arquiteturas. Run
+  `52266288659`: anotação `ppc: the suite did not finish, the architecture stays
+  pending and unresolved (DEBT-037)`, trace do emulador e run verde — o registro
+  de pendente e não resolvido está preservado. Commit `e71b3d7`. A troca do
+  emulador continua acompanhada em MIK-86; a execução em ppc segue em DEBT-037,
+  aberto.
 
 ## DEBT-041 — Release exige `gh release create` manual e a tag cai no head
 
@@ -1133,8 +1173,11 @@ está registrada em "Verificações que não confirmaram débito".
   baixo; (b) pinar a imagem por digest — custo baixo, manutenção periódica.
 - **Recomendação:** (a)+(b) ao criar o job x86-64 (DEBT-039), num commit único.
 - **Encerramento:** workflow sem tag móvel de action; imagem por digest.
+- **Atualização (6d):** `actions/checkout@v4` e `actions/upload-artifact@v4`
+  já emitem aviso de depreciação do Node 20 nos runs; é a mesma classe deste
+  item (referência por tag móvel, sem SHA), não um defeito novo.
 
-## DEBT-044 — Matriz de conformidade e benchmarks não são verificados por push
+## DEBT-044 — Matriz de conformidade e benchmarks não são verificados por push `[resolvido na 6d]`
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** média ·
   **Prioridade:** P1
@@ -1154,6 +1197,10 @@ está registrada em "Verificações que não confirmaram débito".
   docs/compat/` ao job x86-64 do DEBT-039 — custo ~0.
 - **Recomendação:** (a).
 - **Encerramento:** push com matriz defasada fica vermelho.
+- **Resolução (6d):** a mesma etapa do job `x86-64` termina com
+  `git diff --exit-code -- docs/compat/matrix.md docs/compat/baseline.txt`: um
+  push que mude comportamento sem regerar a matriz falha o check
+  (`.github/workflows/ci.yml:48`). Run `52266162724`, commit `1d67512`.
 
 ## DEBT-045 — Log de job ilegível e anotação por escape manual
 
@@ -1220,7 +1267,7 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** feito; cada item aberto tem **um** lugar, e os documentos
   antigos apontam para ele.
 
-## DEBT-048 — Nenhuma verificação automatizada de *clone limpo*
+## DEBT-048 — Nenhuma verificação automatizada de *clone limpo* `[resolvido na 6d]`
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** baixa ·
   **Prioridade:** P3
@@ -1238,6 +1285,13 @@ está registrada em "Verificações que não confirmaram débito".
   `docs/operations.md` numa cópia temporária — custo baixo.
 - **Recomendação:** (a) quando a doc de build mudar de novo.
 - **Encerramento:** script no CI que falha se a doc não bastar.
+- **Resolução (6d):** job `clean-clone` em `.github/workflows/ci.yml:64`: clona
+  o commit em diretório vazio, roda exatamente os três comandos de
+  `docs/operations.md` §7 (`make`, `make test`, `make inventory`) e falha se a
+  árvore não ficar limpa. O transcrito é escrito fora do clone, senão o próprio
+  log sujaria a árvore. Run `52266573883` (commit `3a48f27`), `x86-64` e
+  `clean-clone` verdes. A verificação manual da etapa 6c continua sendo o
+  registro histórico dela (`audit/6c-report.md` §7).
 
 ## DEBT-049 — `make deb` depende de tag existente
 
@@ -1328,17 +1382,18 @@ Registradas para não serem refeitas.
 
 # Ordem recomendada
 
-Antes da etapa 7 (P1, todos baratos):
+Feito na 6c: DEBT-021/023/047/050 (contagens, catálogo, porta de entrada,
+comentários). Feito na 6d: DEBT-001 (bytecode), DEBT-039/044 (suíte x86-64 e
+matriz por push), DEBT-040 (ppc visível), DEBT-048 (clone limpo no CI).
 
-1. **DEBT-001** — `BCDUMP_VERSION` (uma linha; hoje um dump antigo derruba o
-   processo).
-2. **DEBT-039** — job x86-64 no CI por push (três linhas).
-3. **DEBT-044** — checagem de inventário no mesmo job (duas linhas).
-4. **DEBT-040** — resumo visível do ppc, para o verde não mentir.
-5. **DEBT-021/023/047/050** — feitos nesta etapa (contagens, catálogo, índice,
-   comentários).
+Antes da etapa 7, o que sobrou de barato e bloqueante:
 
-Depois da etapa 7, na ordem em que o custo cresce: DEBT-024 (flags), DEBT-036 +
-DEBT-037 (x86/mips), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`),
-DEBT-003 (`//` em cdata), DEBT-032 (`_ENV`), DEBT-025/026 (sanitizador e
-harness), DEBT-008/020 (ABI e corrotina), o resto.
+1. **DEBT-024** — decidir o destino das três flags `LUAJIT_DISABLE_*`: governar
+   os casos por `H.features` e criar job por flag, ou removê-las com ADR.
+2. **DEBT-025** — alvo de sanitizador no Makefile e no CI (a receita existe em
+   `build.md` §5 e roda 444/444 sob ASan).
+
+Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
+(x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003
+(`//` em cdata), DEBT-032 (`_ENV`), DEBT-026 (harness), DEBT-008/020 (ABI e
+corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.

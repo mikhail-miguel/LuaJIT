@@ -1,7 +1,7 @@
 # Compilação: dependências, flags e arquiteturas
 
-Tudo neste documento foi executado no commit `e50b019` ou é o que o
-`.github/workflows/multiarch.yml` executa a cada push.
+Tudo neste documento foi executado no commit `3a48f27` ou é o que
+`.github/workflows/{ci,multiarch}.yml` executa a cada push.
 
 ## 1. Dependências
 
@@ -62,6 +62,27 @@ obrigatório um `HOST_CC` de 32 bits.
 
 ### 4.1 O que o CI faz (reproduzível)
 
+Dois workflows, ambos a cada push: `ci.yml` (x86-64, o gate da arquitetura de
+desenvolvimento) e `multiarch.yml` (arm64 nativo, arm e ppc sob qemu).
+
+```sh
+# ci.yml, job x86-64
+make -j"$(nproc)" && make compat
+git diff --exit-code -- docs/compat/matrix.md docs/compat/baseline.txt
+```
+
+`ci.yml` tem um segundo job, `clean-clone`, que segue exatamente esta receita:
+
+```sh
+git clone <repo> "$RUNNER_TEMP/clean" && cd "$RUNNER_TEMP/clean"
+make -j"$(nproc)" && make test && make inventory && git status --porcelain   # vazio
+```
+
+Se qualquer passo exigir informação que não esteja em `docs/`, o job falha: é o
+teste da própria documentação (`operations.md` §7, DEBT-048).
+
+Multi-arch:
+
 Contêiner `debian:bookworm` (tem `gcc` cruzado de ppc 32 bits, que o Ubuntu não
 tem mais) com `qemu-user-static`:
 
@@ -87,11 +108,11 @@ hard-float do arquivo (foi o que motivou `gcc-i686-linux-gnu`).
 
 | arquitetura | build | execução da suíte | onde |
 |-------------|-------|-------------------|------|
-| x86-64 (`vm_x64.dasc`) | sim | **sim**, 434/434 | local; CI roda no release, não a cada push (DEBT-039) |
-| x86-64 + GC64 | sim | sim, 434/434 (auditoria 6c) | nenhum job (DEBT-024/lacuna) |
-| arm64 (`vm_arm64.dasc`) | sim | sim, 434/434 nativo | job `arm64-native` |
-| arm 32 bits (`vm_arm.dasc`) | sim | sim, 434/434 sob `qemu-arm-static` | job `qemu (arm)` |
-| ppc 32 bits (`vm_ppc.dasc`) | sim | **não**: `Illegal instruction` em `0xfc17048e` no emulador | job `qemu (ppc)`, não bloqueante (DEBT-040) |
+| x86-64 (`vm_x64.dasc`) | sim | **sim**, 444/444 | job `x86-64` de `ci.yml`, a cada push |
+| x86-64 + GC64 | sim | sim, 444/444 (6d) | nenhum job (lacuna declarada em DEBT-037) |
+| arm64 (`vm_arm64.dasc`) | sim | sim, 444/444 nativo | job `arm64-native` |
+| arm 32 bits (`vm_arm.dasc`) | sim | sim, 444/444 sob `qemu-arm-static` | job `qemu (arm)` |
+| ppc 32 bits (`vm_ppc.dasc`) | sim | **não**: `Illegal instruction` (`exit 132`, `fold_kfold_fpcall1`) no emulador | job `qemu (ppc)`, não bloqueante mas publicado no resumo do run (DEBT-040/037) |
 | x86 (`vm_x86.dasc`) | **não neste ambiente**: `-Warray-bounds` no `buildvm` (DEBT-036) | não | nenhum |
 | mips / mips64 | geração de `lj_vm.S` afirmada na 6b, **sem comando registrado** (DEBT-037) | não | nenhum |
 
