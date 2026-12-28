@@ -16,6 +16,9 @@
 #                    * `compat-*`            legacy, e.g. `compat-5` -> 2.1.compat5-1
 #                    * `v2.1-compat55-X.Y.Z` current, e.g.
 #                      `v2.1-compat55-0.0.8` -> 2.1+compat55-0.0.8-1
+#                  From 0.0.9 on the current scheme also carries the Debian
+#                  epoch, `1:2.1+compat55-0.0.9-1`, which lifts every new
+#                  package above the legacy `2.1.compat*-1` family (ADR-030).
 #                  Defaults to the most recent tag of either scheme reachable
 #                  from HEAD.
 #   Environment:   OUT (output directory, default `dist`), JOBS (make -j).
@@ -52,8 +55,17 @@ out=$(CDPATH= cd -- "$out" && pwd)
 
 # Two tag schemes, one Debian version each:
 #
-#   compat-4            -> 2.1.compat4-1          (legacy, up to compat-7)
-#   v2.1-compat55-0.0.8 -> 2.1+compat55-0.0.8-1   (current)
+#   compat-4            -> 2.1.compat4-1                (legacy, up to compat-7)
+#   v2.1-compat55-0.0.8 -> 2.1+compat55-0.0.8-1         (current, no epoch)
+#   v2.1-compat55-0.0.9 -> 1:2.1+compat55-0.0.9-1       (current, with epoch)
+#
+# The epoch is the fix for the ordering hole of the two schemes above: '.' sorts
+# above '+', so 2.1.compat7-1 came out *greater* than 2.1+compat55-0.0.8-1 and
+# installing a current package over a legacy one was a downgrade for dpkg. An
+# epoch outranks every version without one, so from 0.0.9 on the current family
+# is above the legacy family and stays above it forever (ADR-030). It is applied
+# from 0.0.9 and not retroactively, so re-running this script on the published
+# tags below that floor reproduces exactly the packages that were published.
 #
 # Both keep a leading digit and sort above the plain upstream version, which is
 # what a user expects from `dpkg -i` over a distro package. The hyphen after
@@ -62,10 +74,14 @@ out=$(CDPATH= cd -- "$out" && pwd)
 # tilde sorts *below* what it precedes, which would make the fork lose to the
 # upstream package it is meant to replace. tools/packaging/check-deb-versions.sh
 # proves the order with `dpkg --compare-versions`.
+epoch_floor=0.0.9
 case "$tag" in
   v2.1-compat55-*)
     proj_version=${tag#v2.1-compat55-}
     deb_version="2.1+compat55-${proj_version}-1"
+    if dpkg --compare-versions "$proj_version" ge "$epoch_floor"; then
+      deb_version="1:${deb_version}"
+    fi
     notes_stem="compat55-${proj_version}"
     ;;
   compat-*)
@@ -79,7 +95,24 @@ case "$tag" in
     ;;
 esac
 arch=$(dpkg --print-architecture)
-package="luajit_${deb_version}_${arch}.deb"
+
+# The file name drops the epoch on purpose. A ':' is legal in a POSIX file name
+# but not safe in a URL path, and GitHub rewrites release-asset names that carry
+# anything outside [A-Za-z0-9._+-], turning ':' into '.': uploading
+# luajit_1:2.1+... would be stored as luajit_1.2.1+... and every SHA256SUMS.txt
+# entry (written from the local name) would then fail `sha256sum -c` on the
+# downloaded file. Debian itself writes the epoch as %3a in pool paths, which
+# GitHub also rewrites. So the epoch lives where dpkg reads it -- the Version
+# field of the control file -- and the asset keeps the name family used since
+# 0.0.1 (docs/releases/README.md, "Ordem de instalação dos pacotes Debian").
+asset_name="luajit_${deb_version#*:}_${arch}.deb"
+case "$asset_name" in
+  *[!A-Za-z0-9._+-]*)
+    echo "make-deb: '$asset_name' has characters GitHub renames in release assets" >&2
+    exit 1
+    ;;
+esac
+package=$asset_name
 root="$out/deb-root"
 notes="$repo_root/docs/releases/${notes_stem}.md"
 
@@ -143,7 +176,7 @@ EOF
   while read -r file; do printf '%s  %s\n' "$(md5sum "$file" | cut -d' ' -f1)" "$file"; done ) \
   >"$root/DEBIAN/md5sums"
 
-echo "==> building $package"
+echo "==> building $package (Version: $deb_version)"
 mkdir -p "$out"
 dpkg-deb --root-owner-group -Zxz --build "$root" "$out/$package" >/dev/null
 dpkg-deb --info "$out/$package" | sed -n '1,12p'

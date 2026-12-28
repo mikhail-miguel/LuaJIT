@@ -65,6 +65,13 @@ jobs:
             exit 1
           fi
 
+      # The front page carries the counts of the matrix and the degree of the
+      # latest release. Both are outputs: this step re-parses docs/compat/
+      # matrix.md three ways and compares the result with README.md, so the
+      # number a visitor reads cannot drift from the number the probes produce.
+      - name: Check the README against the matrix and the release title
+        run: make docscheck
+
       - name: Record the result in the run summary
         if: always()
         run: |
@@ -178,7 +185,7 @@ jobs:
       # The commands of docs/operations.md §7, in its order, with no extra flag.
       # The log lives outside the clone: a file written inside it would make the
       # cleanliness check below fail on its own output.
-      - name: Build, test and inventory following only docs/operations.md
+      - name: Build, test, inventory and README check following only docs/operations.md
         working-directory: ${{ runner.temp }}/clean
         run: |
           status=0
@@ -186,6 +193,7 @@ jobs:
             make -j"$(nproc)"
             make test
             make inventory
+            make docscheck
           } > "$RUNNER_TEMP/clean.out" 2>&1 || status=$?
           tail -n 6 "$RUNNER_TEMP/clean.out"
           if [ "$status" -ne 0 ]; then

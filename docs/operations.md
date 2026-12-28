@@ -24,7 +24,8 @@ make test                     # 262 casos × 2 modos (JIT on/off) = 524 execuç�
 ./src/luajit test/run.lua --jit-only              # 252 execuções
 ./src/luajit test/run.lua --list                  # ids
 make inventory                # regenera docs/compat/matrix.md + baseline.txt
-make compat                   # os dois; é o gate de etapa
+make docscheck                # README.md x matriz x título da última release
+make compat                   # test + inventory + docscheck; é o gate de etapa
 make bench                    # micro-benchmarks (sem CI)
 ```
 
@@ -77,6 +78,16 @@ escreve `SHA256SUMS.txt`, anexa à release
 (`gh release upload --clobber`), **baixa o que publicou**, roda
 `sha256sum -c`, recompila o tarball de fonte, instala o `.deb` e roda a suíte
 com o binário instalado.
+
+### Época Debian a partir da próxima release
+
+`tools/packaging/make-deb.sh` aplica a época `1:` a partir da `0.0.9`
+(`epoch_floor`), então o `control` sai com `Version: 1:2.1+compat55-0.0.9-1` e o
+anexo continua `luajit_2.1+compat55-0.0.9-1_amd64.deb` (a época não entra no nome
+do arquivo — `:` é reescrito pelo GitHub em nome de anexo; ADR-030). A ordem está
+provada por `sh tools/packaging/check-deb-versions.sh`, que também mostra o
+motivo da decisão: `2.1.compat7-1` era **maior** que `2.1+compat55-0.0.8-1` e
+passa a ser menor que qualquer versão com época.
 
 ### Armadilhas conhecidas
 
@@ -131,11 +142,48 @@ com o binário instalado.
 
 ```sh
 git clone <repo> /tmp/check && cd /tmp/check
-make -j"$(nproc)" && make test && make inventory && git diff --stat   # vazio
+make -j"$(nproc)" && make test && make inventory && make docscheck && git diff --stat   # vazio
 ```
+
+`make docscheck` compara o front page (`README.md`) com a matriz e com o título
+da release mais recente; ele faz parte do `make compat` desde a etapa 8, então
+um clone limpo que não reproduza a árvore falha aqui também.
 
 Os mesmos comandos, na mesma ordem, rodam no job `clean-clone` de
 `.github/workflows/ci.yml` a cada push: se algum passo exigir informação que não
 está em `docs/`, o check falha. A verificação manual continua valendo para quem
 está mexendo na documentação — a etapa 6c registrou a primeira em
 [`audit/6c-report.md`](audit/6c-report.md) e a 6d automatizou.
+
+## 8. Branches
+
+Três blocos, no mesmo padrão dos nomes de release e de arquivo — base do LuaJIT,
+alvo de compatibilidade (ADR-031):
+
+| branch | papel | regra |
+|--------|-------|-------|
+| `v2.1` | base herdada do LuaJIT 2.1 | **intocada**: sem commit, sem merge, sem reescrita. É o termo de comparação do fork |
+| `v2.1-compat55` | referência pública do projeto | mesmo commit da área de trabalho, atualizada a cada etapa ou correção **publicada**; deve ser a branch padrão do repositório |
+| `arena/021ad84a-luajit` | área de trabalho da sessão | onde os commits nascem; o nome é fixo porque a plataforma amarra a escrita a ele |
+
+Conferir as três de uma vez:
+
+```sh
+git ls-remote --heads origin                  # v2.1, v2.1-compat55, arena/...
+git rev-parse origin/v2.1                     # b82d612 (base, para sempre)
+git ls-remote --heads origin v2.1-compat55    # == arena/021ad84a-luajit
+```
+
+Atualizar a referência pública ao fechar uma etapa ou correção publicada:
+
+```sh
+git push origin HEAD:v2.1-compat55            # fast-forward, mesmo commit
+```
+
+Bases e alvos futuros seguem o padrão: `v2.2-compat55` (base 2.2 do LuaJIT, alvo
+5.5), `v2.1-compat56` (mesma base, alvo 5.6).
+
+**Pendência do dono, fora do escopo do agente:** trocar a branch padrão do
+repositório para `v2.1-compat55`, nas configurações do GitHub. Enquanto a padrão
+for outra, a página inicial mostra o `README` (sem extensão) do upstream em vez
+do `README.md` deste fork.

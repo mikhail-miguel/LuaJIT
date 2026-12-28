@@ -13,7 +13,49 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
+| apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | próximo passo | fila de [`05-pending.md`](05-pending.md): o que sobra é P2/P3 e depende de etapa ou de hardware; 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+
+## Apresentação e organização (concluída depois da etapa 8)
+
+Não é etapa de compatibilidade: não muda bytecode, não muda a matriz (87
+verificações, 54/8/25) e não gera release. Ela conserta a *porta de entrada* do
+projeto, que estava dizendo menos do que o projeto faz e mais do que ele faz.
+
+**O que existe agora.**
+
+* **`README.md` na raiz** — a página inicial. Abre com o que o trabalho **é**
+  (camada aditiva sobre a VM do LuaJIT 2.1, base 5.1, entrega incremental até
+  5.5, medida contra a referência de cada versão e registrada na matriz, sem
+  quebrar 5.1 e sem remover recurso obsoleto salvo incompatibilidade provada) e
+  com o que ele **não é** (não é Lua 5.5 completo, não é uma VM nova: modelo
+  numérico de 64 bits e coletor geracional aparecem como `partial`/`absent` com
+  o desvio declarado; o que restringe código válido fica atrás de flag
+  desligada). Traz a matriz vigente, o grau declarado no título da última
+  release, como compilar e testar, e o caminho para a documentação de
+  continuidade. O `README` sem extensão continua sendo o do upstream.
+* **`tools/docs/readme.lua` + `make docscheck`** — os números do front page são
+  **reconciliados por parse**, não digitados: o script lê
+  `docs/compat/matrix.md` por três caminhos independentes (cabeçalho de cada
+  versão, coluna de status de cada linha, linha de totais) e recusa renderizar
+  se os três não concordarem; o grau vem do título do arquivo de notas da
+  release mais recente. Falha se o `README.md` divergir. Entrou no
+  `make compat` e em dois passos do CI (`x86-64` e clone limpo).
+* **Época `1:` no pacote Debian, a partir da `0.0.9`** (ADR-030): fecha o buraco
+  de ordenação medido na etapa 8 (`2.1.compat7-1` era maior que
+  `2.1+compat55-0.0.8-1`, então instalar o pacote novo sobre o antigo era
+  *downgrade*). A época fica no campo `Version:`, não no nome do anexo — o
+  GitHub reescreve `:` em nome de anexo e o `SHA256SUMS.txt` deixaria de fechar.
+  `make-deb.sh` só aplica a partir do piso (`0.0.9`), então tags antigas
+  reconstroem exatamente o que foi publicado; `check-deb-versions.sh` prova a
+  ordem com `dpkg --compare-versions`.
+* **Branches em três blocos** (ADR-031): `v2.1` intocada, `arena/021ad84a-luajit`
+  como área de trabalho e `v2.1-compat55` como referência pública, no mesmo
+  commit, atualizada a cada etapa ou correção publicada.
+
+**Pendência declarada (fora do escopo do agente).** Marcar `v2.1-compat55` como
+branch padrão do repositório é ação do dono nas configurações do GitHub. Até
+lá, a página inicial do repositório mostra o `README` do upstream.
 
 ## Etapa 0 — fundação (concluída)
 

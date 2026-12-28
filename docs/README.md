@@ -8,7 +8,16 @@ linha, commit, issue ou teste.
 Repositório: fork de `LuaJIT/LuaJIT` (branch `v2.1`, base **`b82d612`**,
 "Reset buf->L after __tostring metamethod call"), que acrescenta a camada de
 compatibilidade Lua 5.2 → 5.5 descrita em [`compat/`](compat/README.md).
-Branch de trabalho: `arena/021ad84a-luajit`.
+
+**A página inicial do projeto é [`../README.md`](../README.md)** — o que o
+trabalho é, o que não é, a matriz vigente com os números reconciliados por parse
+e como compilar e testar. Este arquivo aqui é o índice da documentação.
+
+Branches, em três blocos (ADR-031, e o procedimento em
+[`operations.md`](operations.md#8-branches)): `v2.1` é a base herdada e **não é
+tocada**; `v2.1-compat55` é a **referência pública** (mesmo commit da área de
+trabalho, atualizada a cada etapa ou correção publicada); `arena/021ad84a-luajit`
+é a área de trabalho da sessão.
 
 ## Por onde começar
 
@@ -28,6 +37,7 @@ Branch de trabalho: `arena/021ad84a-luajit`.
 | ver o **plano por etapas** e o inventário de conformidade | [`compat/02-plan.md`](compat/02-plan.md), [`compat/01-inventory.md`](compat/01-inventory.md) |
 | ver a **matriz gerada** item por item | [`compat/matrix.md`](compat/matrix.md) |
 | ver as **notas de release publicadas** | [`releases/README.md`](releases/README.md) |
+| voltar para a **página inicial** (o que o projeto é e não é) | [`../README.md`](../README.md) |
 
 ## Estado em uma linha
 

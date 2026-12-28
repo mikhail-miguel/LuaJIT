@@ -182,6 +182,14 @@ bench: $(INSTALL_DEP)
 inventory: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/inventory.lua
 
+# The front page states the counts of the matrix and the degree of the latest
+# release; both are outputs. tools/docs/readme.lua parses docs/compat/matrix.md
+# three ways (section headers, status column, totals line) and refuses to
+# render a README it cannot reconcile, so a stage that changes the matrix and
+# forgets the README fails here instead of advertising a stale number.
+docscheck: $(INSTALL_DEP)
+	$(LUAJIT_TEST) tools/docs/readme.lua
+
 # Debian package for a validated release. The version, the file layout and the
 # self-check of the resulting archive live in tools/packaging/make-deb.sh; here
 # only the tag is passed through (`make deb TAG=compat-5`), defaulting to the
@@ -203,12 +211,13 @@ asan:
 		TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
 	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
 
-# Full gate: behaviour must be correct *and* the matrix must be up to date.
-compat: test inventory
+# Full gate: behaviour must be correct, the matrix must be up to date *and* the
+# front page must still agree with it.
+compat: test inventory docscheck
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck bench compat deb asan
 
 ##############################################################################

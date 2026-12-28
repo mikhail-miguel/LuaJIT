@@ -86,16 +86,48 @@ workflow `release.yml` decide os nomes pelo **esquema da tag** (bloco
 
 Verificada com `dpkg --compare-versions` em
 [`../../tools/packaging/check-deb-versions.sh`](../../tools/packaging/check-deb-versions.sh):
-`2.1` < `2.1+compat55-0.0.1` < … < `2.1+compat55-0.0.8` <
-`2.1+compat55-0.0.8-1`, e sem til em nenhuma das formas (um til ordenaria
-abaixo do que ele precede, isto é, o fork perderia para o pacote da distro).
+`2.1` < `2.1+compat55-0.0.1` < … < `2.1+compat55-0.0.8-1` <
+`1:2.1+compat55-0.0.9-1` < … , e sem til em nenhuma das formas (um til
+ordenaria abaixo do que ele precede, isto é, o fork perderia para o pacote da
+distro).
 
-**Desvio declarado:** `.` (0x2e) ordena acima de `+` (0x2b), então as versões
-do esquema antigo — `2.1.compat3b-1` até `2.1.compat7-1` — são **maiores** que
-qualquer `2.1+compat55-…`. Instalar o pacote novo sobre um antigo é um
-*downgrade* para o dpkg (`--force-downgrade`, ou remover o antigo antes). O nome
-do pacote é o mesmo (`luajit`) nas duas formas, então não há dois pacotes
-convivendo e não há `Provides`/`Replaces`.
+**A época `1:` faz parte do esquema a partir da 0.0.9** (ADR-030, em
+[`../compat/04-decisions.md`](../compat/04-decisions.md)). A razão é medida, não
+estética: `.` (0x2e) ordena acima de `+` (0x2b), então o esquema antigo —
+`2.1.compat3b-1` até `2.1.compat7-1` — fica **acima** de qualquer
+`2.1+compat55-…` sem época, e instalar um pacote corrente sobre um antigo era um
+*downgrade* para o dpkg. Uma época ordena acima de qualquer versão sem época, o
+que resolve o problema de uma vez e para sempre:
+
+| forma | exemplo | ordem relativa |
+|-------|---------|----------------|
+| base do LuaJIT | `2.1` | mais baixa |
+| esquema antigo | `2.1.compat7-1` | acima da base |
+| corrente, sem época (0.0.1 … 0.0.8) | `2.1+compat55-0.0.8-1` | **abaixo** do esquema antigo — foi o buraco |
+| corrente, com época (0.0.9 …) | `1:2.1+compat55-0.0.9-1` | **acima de tudo** que não tem época |
+
+A época **não é retroativa**: `tools/packaging/make-deb.sh` só a aplica de
+`0.0.9` em diante (piso em `epoch_floor`), então re-rodar o script sobre uma tag
+já publicada reproduz exatamente o pacote que foi publicado. O nome do pacote
+continua `luajit` nas três formas, então não há dois pacotes convivendo e não há
+`Provides`/`Replaces`.
+
+**A época não aparece no nome do arquivo.** `1:2.1+compat55-0.0.9-1` é o campo
+`Version:` do `control`; o anexo continua
+`luajit_2.1+compat55-0.0.9-1_amd64.deb`. Motivo medido na documentação da API de
+releases: o GitHub **renomeia** anexos com caracteres fora de
+`[A-Za-z0-9._+-]`, trocando-os por `.`; um `:` publicado como
+`luajit_1:2.1+…` seria guardado como `luajit_1.2.1+…` e todo `SHA256SUMS.txt`
+(escrito a partir do nome local) falharia `sha256sum -c` no arquivo baixado — é
+a falha que vários projetos relatam com `~` em pacotes Debian. O Debian escreve a
+época como `%3a` nos caminhos do *pool*, que o GitHub também reescreve.
+`make-deb.sh` recusa qualquer nome de anexo fora do conjunto seguro, para que o
+`:` não volte por descuido. Título, tag e nomes de tarball não têm época: ela é
+do pacote.
+
+**As notas da `0.0.9` — a primeira release com época — têm de declarar a troca
+de esquema e o motivo** (ADR-030), do mesmo jeito que a `0.0.8` declarou a troca
+de nomenclatura. É item aberto em [`../compat/05-pending.md`](../compat/05-pending.md).
 
 > **Etapa 6c não tem release.** É auditoria de débitos e documentação de
 > continuidade: não muda comportamento, então não gera tag nem artefatos. O

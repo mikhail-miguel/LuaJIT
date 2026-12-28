@@ -58,9 +58,19 @@ nova.
 | ordem | item | por quê |
 |-------|------|---------|
 | 1 | **DEBT-051** — checagem de execução de `global` já definido | depende de opcode novo; entra junto da próxima mudança que mexer em bytecode (a etapa 8 mexeu, mas o escopo era o defeito) |
+| 1b | **Notas da próxima release declaram a época `1:`** | o esquema Debian muda na `0.0.9` (`Version: 1:2.1+compat55-0.0.9-1`); as notas têm de declarar a troca e o motivo, com o número da ADR-030 e a ordem provada por `check-deb-versions.sh` |
 | 2 | **DEBT-038** — `make bench` no CI | as cargas existem; falta o job informativo |
 | 3 | **DEBT-002** — `<close>` desliga a gravação de traço na função | o custo continua, agora sem corrupção; mede-se com o bench que voltou a rodar com o JIT ligado |
 | 4 | `collectgarbage("param")` e limite de cadeia `__call` | itens da 5.5 que a etapa 7 não cobriu (ainda ABSENT na matriz) |
+
+## Organização do repositório
+
+| item | estado |
+|------|--------|
+| front page `README.md` (o que é / o que não é / matriz reconciliada / compilar e testar / continuidade) | **feito**, com `make docscheck` no `make compat` e no CI |
+| época `1:` no pacote Debian | **feito** no empacotador a partir da `0.0.9` (ADR-030); falta **declarar nas notas** da próxima release (item 1b acima) |
+| branches em três blocos (ADR-031) | `v2.1` intocada; `v2.1-compat55` como referência pública no mesmo commit da área de trabalho; procedimento em [`../operations.md`](../operations.md#8-branches) |
+| **pendência do dono:** branch padrão do repositório → `v2.1-compat55` | fora do escopo do agente (configuração do GitHub). Até lá a página inicial mostra o `README` do upstream em vez do `README.md` |
 
 ## Depois da etapa 7, por custo crescente
 

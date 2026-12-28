@@ -908,3 +908,74 @@ zero pulos); a build com a flag tem 502 passando e os 2 pulos declarados. As
 notas da release declaram a flag, o padrão desligado e a ausência de mudança de
 bytecode. A regra do `for` deixa de ser promessa de plano e vira item de matriz
 com teste nos dois runtimes.
+
+## ADR-030 — Época `1:` nos pacotes Debian, a partir da 0.0.9
+
+**Contexto.** A etapa 8 adotou um esquema de nomes em três blocos e, com ele, um
+segundo esquema de versão Debian (`2.1+compat55-X.Y.Z-1`) ao lado do antigo
+(`2.1.compatN-1`). A medição com `dpkg --compare-versions` mostrou um buraco de
+ordenação: `.` (0x2e) ordena acima de `+` (0x2b), então `2.1.compat7-1` é
+**maior** que `2.1+compat55-0.0.8-1` e instalar o pacote novo sobre um antigo é
+um *downgrade* para o dpkg — `--force-downgrade`, ou remover o antigo antes. O
+desvio estava declarado nas notas, não corrigido.
+
+**Decisão.**
+
+* **Época `1:` no esquema corrente, a partir da `0.0.9`**:
+  `Version: 1:2.1+compat55-0.0.9-1`. Uma época ordena acima de **qualquer**
+  versão sem época, então o esquema corrente fica acima do antigo de uma vez e
+  para sempre, sem `--force-downgrade`.
+* **Não é retroativa.** `tools/packaging/make-deb.sh` aplica a época a partir de
+  um piso (`epoch_floor=0.0.9`), então `0.0.1`–`0.0.8` continuam produzindo as
+  strings que foram publicadas e uma tag antiga reconstruída gera exatamente o
+  pacote que ela gerou. Artefato publicado não é renomeado nem re-empacotado.
+* **A época é do pacote, não do nome.** O campo `Version:` leva `1:`; o anexo
+  continua `luajit_2.1+compat55-X.Y.Z-1_amd64.deb`. Motivo medido: o GitHub
+  renomeia anexos com caracteres fora de `[A-Za-z0-9._+-]` (troca por `.`), então
+  `luajit_1:2.1+…` seria guardado como `luajit_1.2.1+…` e o `SHA256SUMS.txt`,
+  escrito a partir do nome local, falharia `sha256sum -c` no download — a falha
+  que outros projetos relatam com `~` em pacotes Debian. `make-deb.sh` passou a
+  **recusar** nome de anexo fora do conjunto seguro.
+* **A prova é executável**: `tools/packaging/check-deb-versions.sh` verifica
+  `2.1.compat7-1 < 1:2.1+compat55-0.0.9-1`, a sequência dentro da época, o piso
+  (`2.1+compat55-0.0.8-1 < 1:2.1+compat55-0.0.8-1`) e mantém, como registro
+  histórico, a comparação que motivou a decisão (`2.1.compat7-1 >
+  2.1+compat55-0.0.8-1`).
+
+**Consequências.** Título, tag e nomes de tarball não mudam. As notas da **próxima
+release** têm de declarar a troca de esquema e o motivo (item aberto em
+[`05-pending.md`](05-pending.md)). Um usuário que tenha o pacote antigo instalado
+passa a atualizar sem `--force-downgrade`; um usuário no `0.0.8` (sem época) não
+tem como ser "atualizado" a partir dele — qualquer versão com época é maior, o
+que é o comportamento desejado.
+
+## ADR-031 — Branches em três blocos: base, área de trabalho e referência pública
+
+**Contexto.** O trabalho acontece numa branch criada pela plataforma
+(`arena/021ad84a-luajit`), que não é um nome que outra pessoa adivinhe; a branch
+`v2.1` é a base herdada do LuaJIT e precisa continuar sendo exatamente o que é
+para que qualquer comparação com o upstream valha. Faltava um nome **público**
+para o projeto, no mesmo padrão de três blocos das releases e dos nomes de
+arquivo (base do LuaJIT, alvo de compatibilidade, versão).
+
+**Decisão.**
+
+* **`v2.1` — base do LuaJIT, intocada.** Sem commit, sem merge, sem reescrita.
+  Ela é o termo de comparação: `git log v2.1..v2.1-compat55` é a lista do que o
+  fork acrescentou, e `git ls-remote` tem de mostrar `refs/heads/v2.1` no commit
+  original (`b82d612`) para sempre.
+* **`arena/021ad84a-luajit` — área de trabalho da sessão.** É o nome a que a
+  plataforma amarra a escrita; continua sendo onde os commits nascem.
+* **`v2.1-compat55` — referência pública do projeto.** Mesmo commit da área de
+  trabalho, atualizada a cada etapa ou correção **publicada**. É a branch que o
+  dono deve tornar padrão no GitHub para que o `README.md` novo apareça na página
+  inicial.
+* **Bases e alvos futuros seguem o padrão**: uma base de LuaJIT 2.2 com alvo 5.5
+  seria `v2.2-compat55`; um alvo 5.6 sobre a mesma base seria `v2.1-compat56`.
+
+**Consequências.** A troca da branch padrão é ação do dono nas configurações do
+GitHub, fora do escopo do agente — fica declarada como pendência até acontecer.
+O `README` da raiz é mostrado antes do `README.md` só enquanto a branch padrão for
+outra; na `v2.1-compat55` o `README.md` é a página inicial. A verificação de que
+as três branches estão onde devem estar é uma linha de `git ls-remote`, repetida
+no relatório de cada etapa.

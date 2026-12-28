@@ -16,12 +16,19 @@
 # THE STRINGS
 #   upstream base        2.1                     (what a distro ships)
 #   legacy fork scheme   2.1.compat3b-1 ... 2.1.compat7-1   (up to compat-7)
-#   current scheme       2.1+compat55-0.0.1 ... 2.1+compat55-0.0.8-1
+#   current, no epoch    2.1+compat55-0.0.1 ... 2.1+compat55-0.0.8-1
+#   current, epoch       1:2.1+compat55-0.0.9-1 ...           (from 0.0.9 on)
 #
 #   `2.1+compat55-0.0.8-1` reads as: upstream 2.1, `+` private modification,
 #   `compat55` the *target* Lua version, `0.0.8` this project's version, and
 #   `-1` the Debian revision. No tilde: a tilde sorts *below* the string it
 #   precedes, which would make the fork lose to the package it replaces.
+#
+#   The `1:` epoch, adopted for 0.0.9 and kept for every later version (ADR-030),
+#   is what closes the ordering hole below: an epoch outranks every version that
+#   has none, so a current package now upgrades from the legacy family instead of
+#   being refused as a downgrade. The epoch lives in the control file only; the
+#   file name does not carry it (a ':' cannot survive as a release asset name).
 #
 # WHAT IT PROVES, AND WHAT IT CANNOT
 #   It proves the order of the strings. It cannot prove that a given machine
@@ -73,12 +80,36 @@ lt "2.1+compat55-0.0.8" "2.1+compat55-0.0.8-1"
 lt "2.1+compat55-0.0.7" "2.1+compat55-0.0.8-1"
 
 echo
-echo "== declared deviation: the legacy scheme sorts *above* the current one"
-# '.' (0x2e) > '+' (0x2b), so 2.1.compat7-1 wins against 2.1+compat55-0.0.8-1.
-# Installing the current package over a legacy one is therefore a downgrade as
-# far as dpkg is concerned; see docs/releases/README.md ("Nomenclatura").
+echo "== historical record: the legacy scheme sorts *above* the epoch-less current one"
+# '.' (0x2e) > '+' (0x2b), so 2.1.compat7-1 wins against 2.1+compat55-0.0.8-1:
+# before the epoch, installing a current package over a legacy one was a
+# downgrade for dpkg. Kept as the measurement the decision rests on.
 gt "2.1.compat7-1" "2.1+compat55-0.0.8-1"
 lt "2.1" "2.1.compat7-1"
+
+echo
+echo "== from 0.0.9 on the epoch lifts the current scheme above the legacy one"
+# The point of ADR-030: the measured deviation above stops applying to new
+# packages, and no --force-downgrade is needed to install over 2.1.compat7-1.
+lt "2.1.compat7-1" "1:2.1+compat55-0.0.9-1"
+lt "2.1.compat7-1" "1:2.1+compat55-0.0.10-1"
+lt "2.1+compat55-0.0.8-1" "1:2.1+compat55-0.0.9-1"
+lt "2.1" "1:2.1+compat55-0.0.9-1"
+
+echo
+echo "== inside the epoch the project version still decides"
+prev="1:2.1+compat55-0.0.8-1"
+for v in 0.0.9 0.0.10 0.1.0 1.0.0; do
+  cur="1:2.1+compat55-$v-1"
+  lt "$prev" "$cur"
+  prev="$cur"
+done
+lt "1:2.1+compat55-0.0.9" "1:2.1+compat55-0.0.9-1"
+
+echo
+echo "== the epoch is not retroactive: 0.0.1-0.0.8 keep the strings they shipped with"
+gt "2.1+compat55-0.0.8-1" "2.1+compat55-0.0.1"
+lt "2.1+compat55-0.0.8-1" "1:2.1+compat55-0.0.8-1"
 
 echo
 if [ "$fail" -ne 0 ]; then
