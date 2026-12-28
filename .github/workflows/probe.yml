@@ -62,3 +62,36 @@ jobs:
           } > diag.out 2>&1
           cat diag.out
           tail -n 10 diag.out | sed 's/^/::error::/'
+
+  arm64-cases:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)" 2>&1 | tail -3
+
+      - name: Which case files fail
+        run: |
+          summary=""
+          for file in test/cases/*.lua; do
+            if ! timeout 120 src/luajit test/run.lua "$file" > case.out 2>&1; then
+              summary="$summary ${file##*/}=$(grep -c '^not ok' case.out)notok/$(tr -d '\n' < case.out | tail -c 80 | tr -d '%')"
+            fi
+          done
+          echo "failing: ${summary:-none}"
+          echo "failing: ${summary:-none}" | cut -c1-4000 | sed 's/^/::error::/'
+
+      - name: Filter inside the first failing file
+        run: |
+          for file in test/cases/*.lua; do
+            if ! timeout 120 src/luajit test/run.lua "$file" > case.out 2>&1; then
+              while IFS= read -r name; do
+                if ! timeout 60 src/luajit test/run.lua --filter="$file:$name" > one.out 2>&1; then
+                  echo "$file:$name -> $(tr -d '\n' < one.out | tail -c 120)"
+                fi
+              done < <(src/luajit test/run.lua "$file" --list | sed -n 's/^\(.*\)$/\1/p' | grep -o '^[^ ]*$' | head -200)
+              break
+            fi
+          done 2>&1 | cut -c1-4000 | sed 's/^/::error::/'
