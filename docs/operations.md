@@ -19,9 +19,9 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 217 casos × 2 modos (JIT on/off) = 434 execuções
+make test                     # 222 casos × 2 modos (JIT on/off) = 444 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
-./src/luajit test/run.lua --jit-only              # 217 execuções
+./src/luajit test/run.lua --jit-only              # 222 execuções
 ./src/luajit test/run.lua --list                  # ids
 make inventory                # regenera docs/compat/matrix.md + baseline.txt
 make compat                   # os dois; é o gate de etapa
@@ -29,8 +29,8 @@ make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`434 tests, 434 passed, 0 failed, 0 skipped (on+off)`. **"434 tests" são 434
-execuções**: 217 casos rodados com JIT ligado e desligado (DEBT-023).
+`444 tests, 444 passed, 0 failed, 0 skipped (on+off)`. **"444 tests" são 444
+execuções**: 222 casos rodados com JIT ligado e desligado (DEBT-023).
 
 ## 3. Depurar
 

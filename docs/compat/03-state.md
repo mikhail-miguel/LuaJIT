@@ -386,7 +386,7 @@ todos em código deste fork:
 
 **Como foi validado.**
 
-| alvo | build | suíte | onde |
+| alvo | build | suíte (medida na 6b, 434 execuções) | onde |
 |------|-------|-------|------|
 | x86-64 | nativo | 434/434 (JIT ligado e desligado) | `make test` local |
 | arm64 | nativo (`ubuntu-24.04-arm`) | 434/434 | job `arm64-native` |

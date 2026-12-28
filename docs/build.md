@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 217 casos × 2 modos = 434 execuções
+make test             # 222 casos × 2 modos = 444 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory (o gate de cada etapa)
@@ -41,7 +41,7 @@ achar que o binário mudou.
 
 | flag | efeito | testado no CI? |
 |------|--------|----------------|
-| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não**; a auditoria 6c rodou: 434/434 verde |
+| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 444/444 verde na 6d (434/434 na 6c) |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
 | `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | **não**, e a suíte falha (36 falhas — DEBT-024) |
 | `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | não, 18 falhas |
@@ -138,7 +138,7 @@ make -j"$(nproc)" \
 ASAN_OPTIONS=detect_leaks=0 ./src/luajit test/run.lua
 ```
 
-Resultado no commit `e50b019`: build ok, **434/434 verdes**, nenhum relatório.
+Resultado no commit `e50b019`: build ok, **434/434 verdes**, nenhum relatório. Repetido na 6d (commit `69f81a9`, depois do bump de bytecode): **444/444 verdes**, nenhum relatório — confira com `ldd src/luajit | grep asan` antes de acreditar, porque copiar a árvore já construída não produz um build ASan.
 
 Três detalhes que custam tempo se descobertos na marra:
 

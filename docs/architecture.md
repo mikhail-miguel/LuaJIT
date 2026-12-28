@@ -127,6 +127,6 @@ não geravam assembly).
 | `test/tools/bench.lua` | micro-benchmarks (`make bench`), números em `docs/compat/03-state.md` |
 | `test/README.md` | visão da suíte para quem só mexe em teste |
 
-Números de referência: 217 casos, 434 execuções, 19 arquivos de caso. A matriz
+Números de referência: 222 casos, 444 execuções, 20 arquivos de caso. A matriz
 tem 87 verificações com identificador único (DEBT-021 corrigiu quatro
 identificadores duplicados que a inflavam para 91).
