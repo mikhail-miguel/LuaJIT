@@ -537,8 +537,14 @@ add("5.4", "debug", "low", "LUA54-CSTACKLIMIT", "debug.setcstacklimit()", functi
   return not pcall(debug.setcstacklimit, "x")
 end)
 add("5.4", "debug", "low", "LUA54-ISTAILCALL", "debug.getinfo().istailcall", function()
-  local function f() return debug.getinfo(1, "t").istailcall end
-  return f() == false
+  -- Declared deviation (ADR-039): the 't' option does not exist, so the item is
+  -- ABSENT rather than silently answered with a wrong `false`. The probe asks
+  -- for the option explicitly, so a future implementation turns this line into
+  -- OK on its own instead of hiding behind a guess.
+  local ok, i = pcall(function() return debug.getinfo(1, "t") end)
+  if not ok or type(i) ~= "table" then return false end
+  local function tail() return (pcall(function() return debug.getinfo(1, "t").istailcall end)) end
+  return i.istailcall == false and tail() == true
 end)
 add("5.4", "lang", "med", "LUA54-NAME-TOSTRING", "__name used by tostring()", function()
   local text = run("tostring(setmetatable({}, {__name = 'X'}))")

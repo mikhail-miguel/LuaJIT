@@ -69,7 +69,7 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **10 abertos, 43 fechados**, contados por `tools/docs/debt.lua`
+Estado: **9 abertos, 44 fechados**, contados por `tools/docs/debt.lua`
 (`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
 todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
 DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
@@ -77,7 +77,8 @@ DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
 018, 019, 020, 022, 027, 033, 034, 038, 049, 050. Na **10**: DEBT-003, 005, 028 e
 030 por código e teste, DEBT-004, 015, 032, 035 e 052 por **decisão registrada**
 (ADR-032 a ADR-036) e DEBT-042 por código e decisão (ADR-037) — o marcador do
-título diz qual dos dois foi. Na **11**: DEBT-029 por código (ADR-038).
+título diz qual dos dois foi. Na **11**: DEBT-029 por código (ADR-038) e
+DEBT-031 por decisão declarada (ADR-039).
 Item fechado não sai da lista: ele guarda o registro do defeito, da evidência e
 do que o encerrou, como as notas de release históricas.
 
@@ -136,18 +137,18 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 43 |
-| **abertos** | **10** |
+| fechados (marcador no título) | 44 |
+| **abertos** | **9** |
 | abertos: executáveis | 5 |
 | abertos: bloqueados | 3 |
-| abertos: dependem de decisão | 2 |
+| abertos: dependem de decisão | 1 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
 | média | 5 |
-| baixa | 3 |
+| baixa | 2 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -1254,7 +1255,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   e o commit base `b82d612` respondem `nil` e a 5.3.6 responde `(*vararg)` —
   herdado do upstream, medido na base, não regressão do fork.
 
-## DEBT-031 — `debug.getinfo().istailcall` ausente
+## DEBT-031 — `debug.getinfo().istailcall` ausente [desvio declarado na 11]
 
 - **Origem:** fork · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -1273,6 +1274,19 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** `jit.util`/`debug.getinfo` com `istailcall` correto em três
   casos (tail call, chamada normal, retorno).
 - **Triagem (etapa 9):** decisao — `istailcall` exige que a moldura registre *tail call*, o que toca `lj_frame.h`/`lj_debug.c` e a ABI de moldura do JIT. Decisão que falta: aceitar o desvio ou autorizar a mudança de moldura.
+- **Fechamento (etapa 11):** decisão em **ADR-039**, mantendo o desvio e
+  declarando o custo medido. A moldura do LuaJIT não tem bit livre (o slot gasta
+  2 bits no tipo e o resto no PC, e em modo não-`FR2` o objeto de função é um
+  ponteiro sem tag), então `istailcall` exigiria formato de moldura novo: 7
+  back-ends com 10 a 13 pontos de `BC_CALLT`/`ins_callt`, 9 arquivos C lendo o
+  layout, o contrato de `lj_snap` e a varredura de pilha do GC — o `BC_TBC`
+  custou 29 arquivos e `+1051 −45`. O upstream nunca implementou o campo. A
+  opção continua sendo **recusada** com o erro padrão, e não respondida com um
+  `false` silenciosamente errado. O comportamento está pinado em
+  `test/cases/regression/12_deviations.lua`, e a sonda diferencial
+  (`test/tools/refprobe/istailcall.lua`) registra o que a referência responde em
+  cada caso. A linha `LUA54-ISTAILCALL` continua ABSENT, agora com ADR.
+
 ## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio) [desvio declarado na 10]
 
 - **Origem:** upstream (parser 5.1) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2

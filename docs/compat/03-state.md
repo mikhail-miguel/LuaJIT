@@ -14,8 +14,58 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **10 débitos abertos** de 53 (43 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 2 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| dívida técnica | **9 débitos abertos** de 53 (44 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
 | próximo passo | DEBT-042 (proveniência de build no lugar de assinatura, coberta e não coberta) e a release `v2.1-compat55-0.0.9` com época `1:` |
+
+## Etapa 11 — uservalor e `istailcall` (concluída)
+
+Duas dívidas de decisão da etapa 9, retiradas na ordem aprovada. Uma virou
+código, a outra virou desvio declarado com custo medido — e as duas têm sonda
+diferencial escrita **antes** da mudança, contra a referência.
+
+| # | item | resultado |
+|---|------|-----------|
+| 1 | DEBT-029 | **código**: o uservalor da 5.2 virou um `TValue` próprio em `GCudata` (`uv`), separado do ambiente da 5.1; aceita qualquer valor, lê `nil` num userdata novo e é rastreado pelo coletor com barreira (ADR-038) |
+| 2 | DEBT-031 | **desvio declarado**: `istailcall` exigiria formato de moldura novo — a moldura não tem bit livre — e a opção continua recusada, em vez de responder um `false` silenciosamente errado (ADR-039) |
+
+**Evidência diferencial, escrita antes da mudança.**
+
+* `test/tools/refprobe/uservalue.lua` — 18 casos. No Lua 5.3.6: valor qualquer
+  aceito, identidade de objetos preservada, `nil` como valor, userdata novo lê
+  `nil`, erros de argumento com o texto da referência. No fork **antes**: 9
+  linhas divergentes (`table expected`, `_G` como uservalor inicial, `nil`
+  recusado). **Depois: saída idêntica, linha por linha** (`diff` vazio).
+* `test/tools/refprobe/istailcall.lua` — 13 casos. A referência (5.3.6 e 5.4.8)
+  responde `true`/`false` por moldura, inclusive dentro de `pcall`, de corrotina
+  e de cadeia de três *tail calls*; o fork recusa a opção `'t'` em todos, hoje
+  como antes — a diferença é o desvio medido, não uma regressão.
+
+**Números.** Suíte **311 casos / 622 execuções**, verdes (eram 306/612: quatro
+casos de uservalor e um de `getinfo`); `LUAJIT_DISABLE_LUA52LIB` 570 (52 pulos),
+`LUAJIT_DISABLE_LUA52META` 590 (32), `LUAJIT_DISABLE_LUA54LIB` 588 (34),
+`LUAJIT_ENABLE_LUA55COMPAT` 620 (2), GC64 622/622 e ASan 622/622 sem relato.
+Matriz: **88 verificações — 60 OK, 6 partial, 22 absent** (`LUA52-USERVALUE-ANY`
+passou de PARTIAL para OK; `LUA54-ISTAILCALL` continua ABSENT, agora com ADR).
+Catálogo: **9 abertos** de 53 (44 fechados).
+
+**Custo do slot novo, medido.** `sizeof(GCudata)` foi de 48 para **56** com
+`GCRef` de 8 bytes e de 24 para **40** com `GCRef` de 4 bytes; o payload segue
+alinhado a 8 nos dois modos, agora provado por `LJ_STATIC_ASSERT` em `lj_obj.h` e
+não só pela presença do campo de enchimento. O `env` e o `metatable` não mudaram
+de offset (são compartilhados com `GCfunc` e `GCtab`).
+
+**Mudança de comportamento declarada.** `debug.setuservalue` grava no uservalor e
+**não** no ambiente: depois dele, `debug.getfenv` continua devolvendo o ambiente
+(que é o que a 5.1 define) e `debug.getuservalue` devolve o valor. O
+`BEHAVIOUR-PIN(5.2)` que fixava a recusa de `nil` saiu de `cases/52_base.lua`;
+o que o substitui é o comportamento da referência, com teste para cada tipo de
+valor e duas propriedades de coletor (o valor sobrevive a ciclo completo e a
+barreira; é liberado quando o userdata morre).
+
+**Fora do x86-64.** Como a etapa mexeu no layout de userdata, a prova
+multi-arquitetura é obrigatória: `multiarch` roda arm64 nativo e arm 32 bits sob
+qemu (as duas formas de ponteiro, `GCRef` de 8 e de 4 bytes) e é o que valida o
+alinhamento do payload fora do x86-64. Release: `v2.1-compat55-0.0.10`.
 
 ## Etapa 10 — linguagem (concluída)
 

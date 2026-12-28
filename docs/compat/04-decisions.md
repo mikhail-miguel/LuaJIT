@@ -1287,3 +1287,59 @@ liberado quando o userdata morre.
   layout precisa ser refeita com esse consumidor em vista.
 
 ---
+
+## ADR-039 — `istailcall` fica como desvio declarado: a moldura não tem bit livre (DEBT-031)
+
+**Contexto.** A matriz marca `LUA54-ISTAILCALL` como ABSENT porque
+`debug.getinfo(level, "t")` responde `bad argument #2 to 'getinfo' (invalid
+option)`. A referência (5.3 e 5.4) responde `istailcall` para **qualquer**
+moldura, dizendo se a função daquela moldura foi chamada por *tail call* — ou
+seja, se a moldura de quem chamou foi substituída.
+
+**Medição.** O que seria preciso para responder isso de verdade:
+
+* **Não há bit livre na moldura.** O slot de moldura (`lj_frame.h`) gasta os bits
+  baixos no tipo (`FRAME_TYPE`, 2 bits: `PC 00` = moldura Lua) e o resto no
+  **próprio PC** (`BCIns`, 4 bytes de alinhamento); o bit 2 já é o PC, e é por
+  isso que existe `FRAME_LUAP` ("PC com bit 2 ligado"), tratado igual a
+  `FRAME_LUA` pelo desenrolador. Em modo não-`FR2` (32 bits) o outro slot é o
+  ponteiro do objeto de função **sem tag**. Não existe byte sobrando.
+* **Então a marca exige formato novo**: ou um código de tipo de moldura a mais
+  (os 8 estão todos em uso: Lua, C, cont, varg, luap, cp, pcall, pcallh), ou um
+  slot extra por moldura — que muda toda a aritmética de `frame_prevl`,
+  `frame_sized` e `setframe_*`.
+* **Raio de alcance medido:** 7 back-ends com **10 a 13** pontos de
+  `BC_CALLT`/`ins_callt` cada (`vm_x86`, `vm_x64`, `vm_arm`, `vm_arm64`,
+  `vm_mips`, `vm_mips64`, `vm_ppc`), **9** arquivos C lendo o layout da moldura
+  (`lj_api.c`, `lj_ccallback.c`, `lj_debug.c`, `lj_err.c`, `lj_ffrecord.c`,
+  `lj_meta.c`, `lj_snap.c`, `lj_state.c`, `lj_frame.h`), mais o contrato de
+  `lj_snap` (a moldura entra no snapshot lateral) e a varredura de pilha do GC.
+  Para comparar: o último opcode novo do fork, `BC_TBC` (etapa 6), custou 29
+  arquivos e `+1051 −45`.
+* **O upstream nunca implementou** — o campo não existe em `b82d612` nem em
+  nenhum commit desta história (`git log -S istailcall -- src/` = 0). Um
+  desvio de 15 anos num campo que só serve a ferramenta de depuração é dado, não
+  acidente.
+* **Resposta parcial não serve.** Devolver `false` sempre, ou responder só no
+  caso de *tail call* vindo de função C (`lj_meta_tailcall`, que já cria uma
+  moldura de continuação com `LJ_CONT_TAILCALL`), seria **silenciosamente
+  errado**: uma ferramenta não teria como distinguir "não foi tail call" de
+  "não sei". A recusa da opção, ao contrário, é um "não suportado" que nenhum
+  consumidor pode confundir com um resultado.
+
+**Decisão.** Manter o desvio, **pinado por teste** e com a linha da matriz em
+ABSENT, referenciando este ADR. A opção continua sendo recusada com o erro
+padrão de argumento, em todos os níveis e também dentro de tail call — o teste
+em `cases/regression/12_deviations.lua` fixa isso, e é escrito nos termos da
+referência para que a implementação futura tenha de mudar o teste junto.
+
+**O que isso custa a quem precisa da informação.** `jit.util.funcinfo` também
+não a tem, e não há substituto completo; o que existe é o evento `"tail return"`
+do *hook* de depuração (`debug.sethook`), que avisa quando um *tail call*
+acontece — dá para reconstruir o fato em ferramentas, sem mudar a moldura do
+VM.
+
+**Reabrir quando** a moldura mudar por outro motivo — em particular **junto do
+DEBT-051**, que já está agrupado com a próxima mudança de bytecode: se essa
+mudança tocar o formato de moldura, `istailcall` entra na mesma etapa, com teste
+diferencial contra a referência e prova multi-arquitetura.

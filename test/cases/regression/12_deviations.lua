@@ -27,6 +27,14 @@
 --      the name **is** resolved -- that half cannot be observed from a test,
 --      because pcall is what makes the caller a Lua frame.
 --
+--   5. DEBT-031 / ADR-039: `debug.getinfo` has no `'t'` option, so
+--      `debug.getinfo(level, "t").istailcall` is not available at all. Lua 5.4
+--      answers it for every frame, which needs a per-frame tail-call marker
+--      that the LuaJIT frame format has no room for: the frame slot spends all
+--      its bits on the frame type (2) and the PC (the rest), and there is no
+--      spare slot to add. The option is refused with the standard argument
+--      error, so a tool sees "unsupported" instead of a silently wrong `false`.
+--
 -- The first two are inside a loop-free body on purpose: they must not depend on
 -- what the trace compiler does with `<close>` (see DEBT-002).
 
@@ -127,4 +135,27 @@ H.test("deviation: the '?' follows the chunk, not the library", function()
   H.ok(tostring(err):find("bad argument #1 to '?'", 1, true) ~= nil, tostring(err))
   -- The library's own message shape is untouched: caller and number.
   H.ok(tostring(err):find("table expected", 1, true) ~= nil, tostring(err))
+end)
+
+--------------------------------------------------------------------------
+-- 5. debug.getinfo has no 't' option (DEBT-031, ADR-039)
+--------------------------------------------------------------------------
+
+H.test("deviation: debug.getinfo refuses the 't' option", function()
+  -- Reference (5.3/5.4): debug.getinfo(1, "t").istailcall is a boolean for
+  -- every frame. Here the option does not exist, and it is refused the same
+  -- way at every level and inside a tail call, so the answer never depends on
+  -- how the call was made.
+  local function level1() return debug.getinfo(1, "t") end
+  H.err(level1, "invalid option")
+  H.err(function() return debug.getinfo(2, "t") end, "invalid option")
+  local function tail() return level1() end
+  H.err(tail, "invalid option")
+  H.err(function() return debug.getinfo(level1, "t") end, "invalid option")
+  -- The supported options keep working on the same frame, and "t" is not
+  -- silently ignored.
+  local i = debug.getinfo(1, "Sl")
+  H.eq("Lua", i.what)
+  H.ok(type(i.currentline) == "number")
+  H.eq(nil, debug.getinfo(1, "Sl").istailcall)
 end)
