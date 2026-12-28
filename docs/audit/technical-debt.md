@@ -69,7 +69,7 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **11 abertos, 42 fechados**, contados por `tools/docs/debt.lua`
+Estado: **10 abertos, 43 fechados**, contados por `tools/docs/debt.lua`
 (`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
 todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
 DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
@@ -77,7 +77,7 @@ DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
 018, 019, 020, 022, 027, 033, 034, 038, 049, 050. Na **10**: DEBT-003, 005, 028 e
 030 por código e teste, DEBT-004, 015, 032, 035 e 052 por **decisão registrada**
 (ADR-032 a ADR-036) e DEBT-042 por código e decisão (ADR-037) — o marcador do
-título diz qual dos dois foi.
+título diz qual dos dois foi. Na **11**: DEBT-029 por código (ADR-038).
 Item fechado não sai da lista: ele guarda o registro do defeito, da evidência e
 do que o encerrou, como as notas de release históricas.
 
@@ -136,18 +136,18 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 42 |
-| **abertos** | **11** |
+| fechados (marcador no título) | 43 |
+| **abertos** | **10** |
 | abertos: executáveis | 5 |
 | abertos: bloqueados | 3 |
-| abertos: dependem de decisão | 3 |
+| abertos: dependem de decisão | 2 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
 | média | 5 |
-| baixa | 4 |
+| baixa | 3 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -1197,7 +1197,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   de ser tabela; a mensagem usa o nome interno `'?'`); diferencial contra
   lua5.3.6; `test/cases/52_table.lua` 18/18; sonda `LUA52-UNPACK-INDEX` em OK.
 
-## DEBT-029 — `debug.setuservalue` só aceita tabela (PARTIAL)
+## DEBT-029 — `debug.setuservalue` só aceita tabela (PARTIAL) [resolvido na 11]
 
 - **Origem:** fork (etapa 1) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -1216,6 +1216,14 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (b).
 - **Encerramento:** ADR e linha da matriz.
 - **Triagem (etapa 9):** decisao — `debug.setuservalue` aceitar valor não-tabela exige um slot novo por userdata (ABI do `GCudata`). Decisão que falta: aceitar o desvio (como está na matriz) ou autorizar a mudança de ABI.
+- **Fechamento (etapa 11):** decisão em **ADR-038**, implementada: o uservalor
+  virou um `TValue` próprio em `GCudata` (`uv`), separado do ambiente da 5.1. O
+  slot aceita qualquer valor (número, texto, booleano, `nil`, função, thread,
+  outro userdata), lê `nil` num userdata recém-criado e é rastreado pelo
+  coletor com barreira de escrita. `sizeof(GCudata)` cresceu 8 bytes e o payload
+  continua alinhado a 8 nas duas formas de ponteiro. O
+  `test/tools/refprobe/uservalue.lua` roda no Lua 5.3.6 e no fork com saída
+  **idêntica** (18 casos), e a matriz passou a **OK**.
 
 ## DEBT-030 — `debug.getlocal(level, -n)` (varargs) ausente [resolvido na 10]
 
@@ -1265,7 +1273,6 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** `jit.util`/`debug.getinfo` com `istailcall` correto em três
   casos (tail call, chamada normal, retorno).
 - **Triagem (etapa 9):** decisao — `istailcall` exige que a moldura registre *tail call*, o que toca `lj_frame.h`/`lj_debug.c` e a ABI de moldura do JIT. Decisão que falta: aceitar o desvio ou autorizar a mudança de moldura.
-
 ## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio) [desvio declarado na 10]
 
 - **Origem:** upstream (parser 5.1) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2

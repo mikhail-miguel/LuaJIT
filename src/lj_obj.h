@@ -327,6 +327,7 @@ typedef struct GCudata {
   GCRef env;		/* Should be at same offset in GCfunc. */
   MSize len;		/* Size of payload. */
   GCRef metatable;	/* Must be at same offset in GCtab. */
+  TValue uv;		/* 5.2 user value: any Lua value, nil until set. */
   uint32_t align1;	/* To force 8 byte alignment of the payload. */
 } GCudata;
 
@@ -341,6 +342,12 @@ enum {
 
 #define uddata(u)	((void *)((u)+1))
 #define sizeudata(u)	(sizeof(struct GCudata)+(u)->len)
+
+/* The payload must stay 8 byte aligned: FFI cdata and doubles live there.
+** TValue above already forces the alignment of the struct; this keeps the
+** invariant explicit, on every architecture, instead of implied by a field.
+*/
+LJ_STATIC_ASSERT(sizeof(GCudata) % 8 == 0);
 
 /* -- C data object ------------------------------------------------------- */
 

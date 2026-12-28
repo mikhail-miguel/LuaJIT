@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 306 casos × 2 modos = 612 execuções
+make test             # 311 casos × 2 modos = 622 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory (o gate de cada etapa)
@@ -170,7 +170,7 @@ hard-float do arquivo (foi o que motivou `gcc-i686-linux-gnu`).
 
 | arquitetura | build | execução da suíte | onde |
 |-------------|-------|-------------------|------|
-| x86-64 (`vm_x64.dasc`) | sim | **sim**, 612/612 | job `x86-64` de `ci.yml`, a cada push |
+| x86-64 (`vm_x64.dasc`) | sim | **sim**, 622/622 | job `x86-64` de `ci.yml`, a cada push |
 | x86-64 + GC64 | sim | sim, 450/450 (medido à mão na 6d; +10 execuções desde então) | nenhum job (lacuna declarada em DEBT-037) |
 | arm64 (`vm_arm64.dasc`) | sim | sim, 444/444 nativo (6d; o run da suíte de 450 foi verde, contagem não legível fora do runner) | job `arm64-native` |
 | arm 32 bits (`vm_arm.dasc`) | sim | sim, 444/444 sob `qemu-arm-static` (6d; idem) | job `qemu (arm)` |

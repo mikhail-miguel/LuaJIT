@@ -46,8 +46,8 @@ Etapas **0 a 8 entregues** (`compat-7` e `v2.1-compat55-0.0.8` publicadas), a
 a primeira que acrescenta funcionalidade de compatibilidade — está **fechada**:
 `//` entre cdata, `table.unpack` honrando `__index`, `debug.getlocal` com índice
 negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`.
-Suíte: **306 casos, 612 execuções** (JIT ligado + desligado).
-Matriz: **88 verificações — 59 OK, 7 PARTIAL, 22 ABSENT** e **nenhum item
+Suíte: **311 casos, 622 execuções** (JIT ligado + desligado).
+Matriz: **88 verificações — 60 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
 arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do

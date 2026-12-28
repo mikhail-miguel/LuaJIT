@@ -103,15 +103,101 @@ H.test("52: debug.getuservalue/setuservalue round-trip", function()
   local env = {tag = "x"}
   H.eq(u, debug.setuservalue(u, env), "5.2 returns the userdata")
   H.eq(env, debug.getuservalue(u))
-  -- BEHAVIOUR-PIN(5.2): LuaJIT stores the environment table, so nil is
-  -- rejected; Lua 5.2/5.4 accept any value as a user value.
-  H.err(function() debug.setuservalue(u, nil) end)
+end)
+
+-- The user value is a full value slot, so any value is accepted (Lua 5.2/5.3
+-- rule, DEBT-029, ADR-038). Reference output for the same probe:
+-- test/tools/refprobe/uservalue.lua under Lua 5.3.6.
+H.test("52: the user value holds any value", function()
+  local u = io.tmpfile()
+  H.eq(nil, debug.getuservalue(u), "unset user value reads as nil")
+  for _, v in ipairs({42, -0.5, "", "str", true, false}) do
+    H.eq(u, debug.setuservalue(u, v))
+    H.eq(v, debug.getuservalue(u), "round-trip of " .. tostring(v))
+  end
+  debug.setuservalue(u, 42)
+  H.eq(42, debug.getuservalue(u))
+  debug.setuservalue(u, nil)                 -- nil is a value, not "unset"
+  H.eq(nil, debug.getuservalue(u))
+end)
+
+H.test("52: the user value keeps object identity", function()
+  local u, other = io.tmpfile(), io.tmpfile()
+  local t, f = {tag = "t"}, function() end
+  local co = coroutine.create(function() end)
+  for _, v in ipairs({t, f, co, other}) do
+    debug.setuservalue(u, v)
+    H.ok(rawequal(v, debug.getuservalue(u)), "same object back")
+  end
+  -- One value per userdata: the slots do not alias.
+  debug.setuservalue(u, 1)
+  debug.setuservalue(other, 2)
+  H.eq(1, debug.getuservalue(u))
+  H.eq(2, debug.getuservalue(other))
+end)
+
+H.test("52: the user value is separate from the 5.1 environment", function()
+  local u = io.tmpfile()
+  local env = {fenv = true}
+  debug.setfenv(u, env)
+  H.eq(env, debug.getfenv(u), "debug.getfenv sees the environment")
+  H.eq(nil, debug.getuservalue(u), "setting the environment sets no user value")
+  debug.setuservalue(u, 7)
+  H.eq(env, debug.getfenv(u), "a user value does not replace the environment")
+  H.eq(7, debug.getuservalue(u))
+end)
+
+-- The user value is a traced slot, so the collector has to see it: values must
+-- survive while the userdata does (including through the write barrier, when a
+-- fresh value lands in an already-black userdata), and must be released when
+-- the userdata dies.
+H.test("52: the user value is traced by the collector", function()
+  local keep = {}
+  for i = 1, 200 do
+    local u = newproxy()
+    debug.setuservalue(u, {i = i, pad = string.rep("x", 40) .. i})
+    keep[i] = u
+  end
+  collectgarbage() collectgarbage()
+  for i = 1, #keep do
+    local v = debug.getuservalue(keep[i])
+    H.ok(type(v) == "table" and v.i == i and v.pad == string.rep("x", 40) .. i,
+         "table user value survived a full cycle")
+  end
+  -- Write barrier: old userdata, fresh value, incremental steps in between.
+  local ok = true
+  for round = 1, 5 do
+    for i = 1, #keep do
+      debug.setuservalue(keep[i], {round = round, pad = string.rep("y", 100)})
+    end
+    collectgarbage("step", 1)
+  end
+  collectgarbage()
+  for i = 1, #keep do
+    local v = debug.getuservalue(keep[i])
+    if type(v) ~= "table" or v.round ~= 5 then ok = false end
+  end
+  H.ok(ok, "write barrier kept the fresh values alive")
+  -- Dead userdata releases its value.
+  local weak = setmetatable({}, {__mode = "kv"})
+  do
+    local u = newproxy()
+    debug.setuservalue(u, {payload = string.rep("z", 64)})
+    weak[u] = debug.getuservalue(u)
+  end
+  collectgarbage() collectgarbage()
+  local n = 0
+  for _ in pairs(weak) do n = n + 1 end
+  H.eq(0, n, "a collected userdata does not keep its user value alive")
 end)
 
 H.test("52: debug.getuservalue tolerates non-userdata", function()
   H.eq(nil, debug.getuservalue({}))
   H.eq(nil, debug.getuservalue("str"))
+  H.eq(nil, debug.getuservalue(nil))
   H.err(function() debug.setuservalue({}, {}) end)
+  H.err(function() debug.setuservalue(io.tmpfile()) end, "value expected",
+        "missing value is an argument error")
 end)
 
 H.needs()

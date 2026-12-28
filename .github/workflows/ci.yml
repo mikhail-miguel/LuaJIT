@@ -89,7 +89,7 @@ jobs:
       matrix:
         include:
           - flag: LUAJIT_DISABLE_LUA52LIB
-            skipped: 44
+            skipped: 52
           - flag: LUAJIT_DISABLE_LUA52META
             skipped: 32
           - flag: LUAJIT_DISABLE_LUA54LIB

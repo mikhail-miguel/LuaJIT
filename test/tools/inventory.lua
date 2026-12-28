@@ -189,10 +189,18 @@ add("5.2", "base", "low", "LUA52-LOAD-MODE", "load() rejects a text chunk in mod
   return "partial"  -- mode is advisory in this build
 end)
 add("5.2", "debug", "low", "LUA52-USERVALUE-ANY", "debug.setuservalue accepts any value", function()
+  -- The user value is a full value slot in the userdata (ADR-038), so it takes
+  -- a number, a string, a boolean, nil and any object, and a userdata that
+  -- never had one reads as nil -- the 5.2/5.3 rule. Reference output for the
+  -- whole matrix of cases: test/tools/refprobe/uservalue.lua under Lua 5.3.6.
   local u = io.tmpfile()
-  local ok = pcall(debug.setuservalue, u, 42)
-  if not ok then return "partial" end  -- LuaJIT stores the environment table
-  return debug.getuservalue(u) == 42
+  if debug.getuservalue(u) ~= nil then return false end
+  for _, v in ipairs({42, "s"}) do
+    if not pcall(debug.setuservalue, u, v) then return false end
+    if debug.getuservalue(u) ~= v then return false end
+  end
+  if not pcall(debug.setuservalue, u, nil) then return false end
+  return debug.getuservalue(u) == nil
 end)
 add("5.2", "package", "low", "LUA52-SEARCHERS", "package.searchers", function()
   return present(package, "searchers")

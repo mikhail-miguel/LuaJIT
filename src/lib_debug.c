@@ -279,11 +279,16 @@ LJLIB_CF(debug_upvaluejoin)
 }
 
 #if LJ_52LIB
+/* The 5.2 user value is a full value slot in the userdata (ud->uv), separate
+** from the 5.1 environment (ud->env): Lua 5.2 has no environment for userdata,
+** and keeping them apart is what lets any value be stored here while
+** debug.getfenv/setfenv keep working on the same object (ADR-038).
+*/
 LJLIB_CF(debug_getuservalue)
 {
   TValue *o = L->base;
   if (o < L->top && tvisudata(o))
-    settabV(L, o, tabref(udataV(o)->env));
+    copyTV(L, o, &udataV(o)->uv);
   else
     setnilV(o);
   L->top = o+1;
@@ -293,12 +298,15 @@ LJLIB_CF(debug_getuservalue)
 LJLIB_CF(debug_setuservalue)
 {
   TValue *o = L->base;
+  GCudata *ud;
   if (!(o < L->top && tvisudata(o)))
     lj_err_argt(L, 1, LUA_TUSERDATA);
-  if (!(o+1 < L->top && tvistab(o+1)))
-    lj_err_argt(L, 2, LUA_TTABLE);
-  L->top = o+2;
-  lua_setfenv(L, 1);
+  if (!(o+1 < L->top))
+    lj_err_arg(L, 2, LJ_ERR_NOVAL);
+  ud = udataV(o);
+  copyTV(L, &ud->uv, o+1);
+  lj_gc_barrier(L, ud, &ud->uv);
+  L->top = o+1;  /* Returns the userdata, like 5.2/5.3. */
   return 1;
 }
 #endif

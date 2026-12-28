@@ -34,8 +34,8 @@ make bench                    # micro-benchmarks (sem CI)
 Saída TAP-like (`ok`/`not ok`); o resumo final é
 `612 tests, 612 passed, 0 failed, 0 skipped (on+off)`. **"612 tests" são 612
 execuções**: 306 casos rodados com JIT ligado e desligado (DEBT-023). Um build
-com `LUAJIT_DISABLE_*` reporta 568/580/578 com 44/32/34 pulos no lugar de falhas
-(ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 610 com 2 pulos
+com `LUAJIT_DISABLE_*` reporta 570/590/588 com 52/32/34 pulos no lugar de falhas
+(ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 620 com 2 pulos
 declarados, o caso que atribui à variável de controle do `for` (ADR-029).
 
 ## 3. Depurar

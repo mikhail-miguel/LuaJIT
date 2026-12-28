@@ -1200,3 +1200,90 @@ tentar republicar um nome que já existe.
 * **Reabrir quando** existir distribuição por repositório `apt` (aí entra
   assinatura de repositório, que é outro mecanismo), ou quando o projeto tiver
   uma identidade que justifique chave própria.
+
+---
+
+## ADR-038 — O uservalor da 5.2 é um `TValue` próprio no userdata (DEBT-029)
+
+**Contexto.** No LuaJIT, o userdata tem **um** campo GC (`env`), que é o ambiente
+da 5.1 e que `lua_setfenv`/`lua_getfenv` e o GC já conhecem. A biblioteca 5.2
+mapeou `debug.getuservalue/setuservalue` nesse mesmo campo, então o uservalor:
+
+* só aceitava **tabela** (`debug.setuservalue(u, 42)` → `table expected`);
+* **não** aceitava `nil`, embora `nil` seja um valor como outro qualquer;
+* lia como `_G` num userdata recém-criado, porque o `env` nasce apontando para os
+  globais — a referência (5.2/5.3) lê `nil`;
+* e não tinha como guardar número, texto, booleano, função, thread nem outro
+  userdata.
+
+A matriz marcava `LUA52-USERVALUE-ANY` como PARTIAL. A alternativa registrada no
+catálogo era "slot novo em `GCudata` — custo médio, risco médio"; a saída barata
+(ao lado do `env`, uma tabela-embrulho por valor não-tabela) foi descartada
+porque deixaria `getfenv` devolvendo um embrulho e manteria as duas ideias
+coladas.
+
+**Decisão.** O uservalor passa a ser um slot de valor completo no próprio
+userdata, **separado** do ambiente:
+
+```c
+typedef struct GCudata {
+  ...
+  GCRef metatable;
+  TValue uv;          /* 5.2 user value: any Lua value, nil until set. */
+  uint32_t align1;    /* To force 8 byte alignment of the payload. */
+} GCudata;
+```
+
+* `debug.setuservalue(u, v)` aceita **qualquer** valor, grava em `uv` e devolve o
+  userdata (5.2/5.3); argumento faltando é `value expected`.
+* `debug.getuservalue(u)` devolve `uv` — `nil` num userdata que nunca teve
+  uservalor; `nil` também quando o argumento não é userdata.
+* `uv` **não** é o ambiente: `debug.getfenv/setfenv` continuam falando só com
+  `env`. Lua 5.2 não tem ambiente para userdata, e separar os dois é o que
+  permite guardar qualquer valor sem inventar um segundo significado para o
+  mesmo campo.
+* O slot é rastreado pelo coletor (`gc_marktv`) e escrito com a barreira de
+  escrita (`lj_gc_barrier`), porque o userdata nunca fica cinza.
+
+**Custo medido** (medido com `sizeof`, não estimado):
+
+| modo | antes | depois | `offsetof(uv)` | payload alinhado a 8 |
+|------|-------|--------|----------------|----------------------|
+| GC64 (`GCRef` de 8 bytes) | 48 | **56** | 40 | sim |
+| ponteiro de 4 bytes | 24 | **40** | 24 | sim |
+
+O crescimento é maior no modo de ponteiro de 4 bytes porque o `TValue` pede
+alinhamento de 8 e cai depois do `metatable`, que não pode mudar de offset (ele é
+compartilhado com `GCtab`, assim como `env` com `GCfunc`): sobram 4 bytes de
+enchimento. O `align1` continua ali, e um `LJ_STATIC_ASSERT(sizeof(GCudata) % 8
+== 0)` em `lj_obj.h` passa a **provar** o alinhamento do payload em toda
+arquitetura em vez de deixá-lo implícito num campo. Nenhum leitor de `GCudata`
+fora de `lj_obj.h` depende de tamanho ou de offset; nenhuma mudança de bytecode,
+de moldura, de VM ou de GC além do `case` de marcação.
+
+**ABI.** `GCudata` é objeto interno: nada na API C expõe o tipo nem o tamanho, e
+`lua_newuserdata` continua devolvendo o payload do mesmo jeito. Módulos que usam
+só a API C não observam a mudança. O que muda para quem usava a API 5.1 é
+deliberado: `debug.setuservalue` não escreve mais no ambiente.
+
+**Evidência.** `test/tools/refprobe/uservalue.lua` roda no Lua 5.3.6 e no fork e
+as saídas são **idênticas, linha por linha** (18 casos: valores de todos os
+tipos, identidade de objetos, um valor por userdata, `nil`, erros de argumento).
+Na suíte, `cases/52_base.lua` cobre o round-trip de cada tipo, a identidade de
+objetos, a separação entre uservalor e ambiente e duas propriedades de coletor:
+o valor sobrevive a um ciclo completo (inclusive por barreira de escrita) e é
+liberado quando o userdata morre.
+
+**Consequências.**
+
+* `LUA52-USERVALUE-ANY` passa a **OK** na matriz.
+* O `BEHAVIOUR-PIN(5.2)` que fixava a recusa de `nil` em `cases/52_base.lua` foi
+  removido: era o desvio, não a regra.
+* Um ADR futuro terá de mexer neste slot se a API C da 5.2
+  (`lua_getuservalue`/`lua_setuservalue`) entrar: ela deve ler e escrever `uv`,
+  não o ambiente.
+* **Reabrir quando** aparecer a necessidade de **N** uservalores por userdata
+  (5.4 `lua_newuserdatauv`): aí o slot vira vetor com contagem, e a decisão de
+  layout precisa ser refeita com esse consumidor em vista.
+
+---
