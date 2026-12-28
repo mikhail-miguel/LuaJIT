@@ -137,9 +137,9 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 48 |
-| **abertos** | **5** |
-| abertos: executáveis | 1 |
+| fechados (marcador no título) | 49 |
+| **abertos** | **4** |
+| abertos: executáveis | 0 |
 | abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 1 |
 
@@ -147,7 +147,7 @@ existe — a prova reproduzível.
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
-| média | 2 |
+| média | 1 |
 | baixa | 1 |
 <!-- debitos:end -->
 
@@ -1775,7 +1775,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   a conferência do conteúdo aqui é a que o próprio run fez com `cmp`; a leitura
   humana do artifact é pela interface do run ou por um runner.
 
-## DEBT-046 — Publicação depende de um passo manual não versionado
+## DEBT-046 — Publicação depende de um passo manual não versionado [resolvido na 12]
 
 - **Origem:** processo · **Categoria:** publicação · **Criticidade:** média ·
   **Prioridade:** P2
@@ -1795,6 +1795,27 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** release feita seguindo só `docs/operations.md`, sem consultar
   histórico.
 - **Triagem (etapa 9):** execucao — publicação sem passo manual; depende de DEBT-041 e da mesma prova de duas releases. Adiado junto.
+- **Fechamento (etapa 12):** `docs/operations.md` §4 deixou de ser um resumo com
+  pré-requisitos espalhados e virou o **procedimento inteiro**, numerado: passos
+  1–6 antes de taguear (árvore limpa, `make compat`, notas com o título de três
+  blocos, `readme.lua --write`, commit das notas, `check-deb-versions.sh`),
+  7–8 criar a tag e disparar, 9–14 conferir o que foi publicado (run verde, todos
+  os passos verdes, título, quatro anexos, tag no **mesmo** commit antes e
+  depois, `Version:` do pacote, corpo igual às notas) e 15–17 registrar. Cada
+  passo traz o comando e o **resultado esperado**, com a regra "se não bater,
+  pare ali"; o que o workflow faz por dentro ficou no fim da seção como
+  conferência, e a recuperação de um run vermelho é passo, não rodapé. Decisão
+  em ADR-044, que também registra por que **não** é um
+  `tools/packaging/release.sh` (o script reimplementaria conferências do `gh`, e
+  a diferença entre o que o doc diz e o que o script faz é o defeito que o item
+  ataca). **Prova:** a `v2.1-compat55-0.0.13` foi publicada seguindo apenas essa
+  lista, de uma árvore limpa, sem consultar ADR nem run anterior — run
+  `52388766602` verde, tag `2da41b5` igual no passo 7 e no passo 12, título de
+  três blocos, quatro anexos, corpo igual às notas, `Version:
+  1:2.1+compat55-0.0.13-1` no `make deb` do passo 13, e
+  `check-deb-versions.sh` estendido para listar `0.0.11`, `0.0.12` e `0.0.13` na
+  escada da época (antes ele ia de `0.0.10` direto para `0.1.0`, e as três
+  versões publicadas no meio não apareciam na prova).
 
 ## DEBT-047 — Documentação duplicada e sem porta de entrada única `[corrigido na 6c]`
 

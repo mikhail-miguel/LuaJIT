@@ -7,17 +7,17 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos |
-| etapa em andamento | **12** — os itens executáveis que sobraram no catálogo, do mais fácil para o mais difícil dentro das dependências |
+| etapa em andamento | nenhuma: a **etapa 12** está fechada (os cinco itens executáveis do catálogo, um por vez, cada um com a condição de encerramento provada) |
 | conformidade total (matriz) | **60/88 OK, 6 partial, 22 absent** (fim da etapa 11; início dela: 59/87, 7, 25) |
 | testes da suíte | **311 casos, 622 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.12` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **5 débitos abertos** de 53 (48 fechados): 1 executável na fila da etapa 12, 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | DEBT-046 (publicação feita só seguindo `docs/operations.md`, sem consultar histórico), o último executável da etapa 12 |
+| dívida técnica | **4 débitos abertos** de 53 (49 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| próximo passo | os 4 abertos restantes não são executáveis hoje: 3 dependem de ambiente/decisão de terceiro e DEBT-051 espera a próxima mudança de bytecode (levando o DEBT-031 junto se ela tocar a moldura) |
 
-## Etapa 12 — dívida executável restante (em andamento)
+## Etapa 12 — dívida executável restante (concluída)
 
 A etapa 9 fechou o que era barato e a 10/11 o que mudava comportamento. Esta
 fecha os **cinco itens executáveis** que sobraram no catálogo, do mais fácil
@@ -32,11 +32,21 @@ item que revelar bloqueio real é reclassificado com evidência e a fila segue.
 | 2 | DEBT-026 | `test/run.lua` roda **um processo por arquivo de caso**: arquivo que aborta vira uma linha que o nomeia e a execução segue; `--timeout=N` por arquivo via `timeout(1)` | `test/tools/runner-selftest.lua` (`make runnertest`, dentro do `make compat`): segfault, laço infinito, `os.exit` e asserção que falha, com um arquivo saudável depois dos quatro; suíte 622/622 (ADR-041) |
 | 3 | DEBT-041 | a release nasce da tag: `git tag` + push, e o workflow confere o commit da tag contra o remoto, cria a release (`gh release create --verify-tag`, nunca `--target`) e anexa | **duas** releases verificadas, sem comando de release digitado: `0.0.11` (run `52370046918`, tag `79cccb3`) e `0.0.12` (run `52370316934`, tag `c51c667`), 14 passos verdes em cada, anexos conferidos pelo próprio run e tag no mesmo commit antes e depois (ADR-042) |
 | 4 | DEBT-045 | o log de cada job vai como artifact (`x86-64-logs`, `flags-<FLAG>-logs`, `asan-logs`, `clean-clone-logs`, `<arch>-logs`, `release-verify-logs`) e a anotação passou a ter **uma linha** com o nome do artifact, no lugar do escape manual de `%`/quebra de linha | falha reproduzível: commit temporário `eeae7e02` com um caso que falha → run `52388311232` vermelho, seis artifacts com tamanho e digest, dois passos de prova baixando o artifact de volta e comparando com `cmp` (byte a byte); probe removido no commit seguinte, suíte 622/622 (ADR-043) |
-| 5 | DEBT-046 | a fazer — publicação sem passo manual | depende do 3 e da mesma prova |
+| 5 | DEBT-046 | `docs/operations.md` §4 é o procedimento inteiro, numerado, com o resultado esperado de cada passo e a regra "se não bater, pare ali"; a recuperação de um run vermelho virou passo e o que o workflow faz por dentro saiu para o fim da seção | `v2.1-compat55-0.0.13` publicada seguindo **só** essa página, de árvore limpa: run `52388766602`, tag `2da41b5` igual antes e depois, título de três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1` (ADR-044) |
 
 **Fora da fila, e por quê.** DEBT-051 (bump de `BCDUMP_VERSION`) segue agrupado
 com a próxima mudança de bytecode, sem bump isolado, levando o DEBT-031 junto
-somente se ela tocar a moldura.
+somente se ela tocar a moldura. Os outros três abertos dependem de ambiente ou
+de terceiro (emulador ppc, decisão do dono sobre a branch padrão, hospedagem que
+este sandbox alcança) e não têm trabalho executável enquanto isso não mudar.
+
+**Fim da etapa:** cinco itens fechados, cada um com a condição de encerramento
+provada — três deles com contraprova de defeito reproduzido (o `libdef` que
+entrava no registro sem corpo, a suíte que perdia vinte e nove arquivos quando um
+morria, a anotação truncada de um run vermelho) e dois com prova de processo (duas
+releases nascendo da tag, e uma release publicada só com a página do
+procedimento). Nenhuma linha de runtime mudou: a matriz continua 60 OK / 6 partial
+/ 22 absent e a suíte 311 casos / 622 execuções.
 
 ## Etapa 11 — uservalor e `istailcall` (concluída)
 
