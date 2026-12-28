@@ -9,18 +9,34 @@ Binário: `luajit-2.1-compat-4-linux-x86_64.tar.gz` (Linux x86-64, com
 `luajit`, `libluajit.a` e cabeçalhos, compilado com `make` puro a partir da tag).
 Código-fonte: `luajit-2.1-compat-4-src.tar.gz` (árvore do commit da tag) — o
 GitHub também anexa automaticamente os arquivos `Source code` da tag.
+Pacote Debian: `luajit_2.1.compat4-1_amd64.deb` (instala em `/usr/bin/luajit`
+com bibliotecas, cabeçalhos, módulos `jit/*.lua` e man page).
 
-> **Artefatos.** Como na `compat-3b`, o ambiente que publica esta release não
-> consegue enviar arquivos para `uploads.github.com`; os anexos entram pela
-> ação [`.github/workflows/release.yml`](../../.github/workflows/release.yml)
-> (ou por `gh release upload compat-4 <arquivo>`). Enquanto isso o binário se
-> reproduz em qualquer Linux x86-64 com `make && make test`.
-> Checksums dos tarballs gerados a partir da tag:
+> **Artefatos.** Publicados pela ação
+> [`.github/workflows/release.yml`](../../.github/workflows/release.yml), que
+> constrói a partir da tag, roda a suíte, empacota, anexa e **verifica o que
+> ficou publicado** (baixa os anexos, roda `sha256sum -c SHA256SUMS.txt`,
+> recompila o tarball de código-fonte e instala o `.deb`).
 >
+> Os checksums ficam no arquivo `SHA256SUMS.txt` anexado à release, e não
+> nestas notas: o tarball de binário é reempacotado a cada execução da ação
+> (os mtimes mudam), então um número fixo aqui envelheceria na primeira
+> republicação. O `compat-3b` publicou checksums fixos e ficaram errados —
+> ver [`README.md`](README.md).
+>
+> ```sh
+> gh release download compat-4          # baixa os quatro anexos
+> sha256sum -c SHA256SUMS.txt           # confere
+> sudo dpkg -i luajit_2.1.compat4-1_amd64.deb
+> luajit -v                              # LuaJIT 2.1.1798410661
 > ```
-> 4c3d4882c91988e7dc1a82d6fbec96233b9b63a605b875c8394fd662103032e6  luajit-2.1-compat-4-linux-x86_64.tar.gz
-> f7154fe327363a9322ed46d6d78a7822c7dfd02b3b184ce2c5d317cedd97c769  luajit-2.1-compat-4-src.tar.gz
-> ```
+>
+> | anexo | o que é |
+> |-------|---------|
+> | `luajit-2.1-compat-4-linux-x86_64.tar.gz` | `luajit`, `libluajit.a`, cabeçalhos, `README` e estas notas |
+> | `luajit-2.1-compat-4-src.tar.gz` | árvore da tag (`git archive`), reprodutível byte a byte |
+> | `luajit_2.1.compat4-1_amd64.deb` | pacote Debian/Ubuntu instalável (`Depends: libc6, libgcc-s1`) |
+> | `SHA256SUMS.txt` | checksums dos três acima |
 
 ## O que ficou compatível
 
@@ -111,4 +127,10 @@ contra execução) e `test/cases/53_math_type.lua` (12 testes, com o desvio de
 make test        # 372 testes, JIT ligado e desligado
 make inventory   # regenera docs/compat/matrix.md (91 verificações)
 make bench       # 12 workloads, comparáveis com a base b82d612
+make deb TAG=compat-4   # gera e autoconsome o pacote .deb
 ```
+
+A publicação é verificada pela própria ação: o job `release` baixa os anexos
+que subiu, roda `sha256sum -c`, recompila o tarball de código-fonte e instala o
+`.deb` na máquina do runner. Ver
+[`README.md`](README.md#estado-da-publicação) para o histórico.

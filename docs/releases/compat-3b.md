@@ -10,18 +10,24 @@ Binário: `luajit-2.1-compat-3b-linux-x86_64.tar.gz` (Linux x86-64, com
 Código-fonte: `luajit-2.1-compat-3b-src.tar.gz` (árvore do commit da tag) — o
 GitHub também anexa automaticamente os arquivos `Source code` da tag.
 
-> **Artefatos.** Os tarballs foram gerados e verificados nesta release, mas o
-> ambiente que publicou não consegue enviar arquivos para
-> `uploads.github.com`, então os anexos aparecem depois, pela ação
-> [`.github/workflows/release.yml`](../../.github/workflows/release.yml) (ou por
-> `gh release upload compat-3b <arquivo>`). Enquanto isso, o binário se
-> reproduz em qualquer máquina Linux x86-64 com `make && make test`.
-> Checksums dos tarballs gerados a partir da tag:
+> **Artefatos.** Publicados pela ação
+> [`.github/workflows/release.yml`](../../.github/workflows/release.yml) em
+> 27/12/2026, com a mesma verificação da `compat-4`: baixa os anexos, roda
+> `sha256sum -c SHA256SUMS.txt`, recompila o tarball de código-fonte e instala
+> o `.deb`.
 >
-> ```
-> 11e07266f12d90a66977a16fd63c8f8e1862532737f111b06ed5b050911496bb  luajit-2.1-compat-3b-linux-x86_64.tar.gz
-> d5f7da339dbd0fe5c73cdc7c172b0eb7727deefb7f432dd4a6bbbf20f55cd701  luajit-2.1-compat-3b-src.tar.gz
-> ```
+> Os checksums desta release chegaram a ser escritos aqui por engano, gerados a
+> partir de tarballs construídos localmente que **nunca foram anexados** — o
+> workflow falhava antes de empacotar (ver
+> [`README.md`](README.md#estado-da-publicação)). Foram removidos: a fonte da
+> verdade é o `SHA256SUMS.txt` anexado.
+>
+> | anexo | o que é |
+> |-------|---------|
+> | `luajit-2.1-compat-3b-linux-x86_64.tar.gz` | `luajit`, `libluajit.a`, cabeçalhos e `README` |
+> | `luajit-2.1-compat-3b-src.tar.gz` | árvore da tag (`git archive`) |
+> | `luajit_2.1.compat3b-1_amd64.deb` | pacote Debian/Ubuntu instalável |
+> | `SHA256SUMS.txt` | checksums dos três acima |
 
 ## O que ficou compatível
 
@@ -108,4 +114,5 @@ PARTIAL; 5.3 7 OK / 2 PARTIAL; 5.4 1 OK; 5.5 0.
 make test        # 338 testes, JIT ligado e desligado
 make inventory   # regenera docs/compat/matrix.md
 make bench       # 10 workloads, comparáveis com a base
+gh release download compat-3b && sha256sum -c SHA256SUMS.txt
 ```

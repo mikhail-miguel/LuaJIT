@@ -155,10 +155,15 @@ jobs:
           make -C "$verify/luajit-2.1-${TAG}" -j"$(nproc)" >/dev/null
           make -C "$verify/luajit-2.1-${TAG}" test | tail -2
 
-          # And the .deb must install from the downloaded file and run.
+          # And the .deb must install from the downloaded file and run. The
+          # smoke check only uses features every published stage has (rawlen
+          # and table.pack from 5.2, utf8 from 5.3) and exercises `//` only
+          # when the binary supports it, so old tags verify with this workflow.
           sudo dpkg -i "$verify"/*.deb
           printf 'installed: '; luajit -v
-          luajit -e 'assert(7 // 2 == 3, "7//2 in the installed package") print("deb ok", jit.version)'
+          luajit -e 'assert(type(rawlen) == "function" and type(utf8) == "table" and type(table.pack) == "function")'
+          luajit -e 'if pcall(function() return 1 // 1 end) then assert(7 // 2 == 3, "7//2") end'
+          luajit -e 'print("deb ok", jit.version)''
 
       - name: Keep the artifacts as workflow files too
         uses: actions/upload-artifact@v4
