@@ -171,12 +171,17 @@ add("5.2", "string", "low", "LUA52-FMT-S-MT", "'%s' honours __tostring", functio
   return run("string.format('%s', setmetatable({}, {__tostring = function() return 'X' end}))") == "X"
 end)
 add("5.2", "table", "low", "LUA52-UNPACK-INDEX", "table.unpack honours __index", function()
-  -- The 5.1 unpack (which table.unpack aliases) reads raw values only. Going
-  -- through __index would move unpack's inner loop off the trace compiler.
-  local t = setmetatable({}, {__index = function(_, i) return i end})
-  local v = table.unpack(t, 1, 1)
-  if v == 1 then return true end
-  return "partial"
+  -- Since DEBT-028 table.unpack walks the table through the C API whenever a
+  -- metatable provides __index, like the reference does on top of lua_geti.
+  -- The probe asks for a filled hole in the middle of the range, which a
+  -- truncating implementation cannot fake, and checks that the 5.1 unpack was
+  -- not dragged along (it is the raw 5.1 form, ADR-012).
+  local t = setmetatable({1}, {__index = function(_, i) return i * 10 end})
+  if select("#", table.unpack(t, 1, 3)) ~= 3 then return false end
+  if select(2, table.unpack(t, 1, 3)) ~= 20 then return false end
+  if select(3, table.unpack(t, 1, 3)) ~= 30 then return false end
+  if (unpack(t, 2, 2)) ~= nil then return false end
+  return true
 end)
 add("5.2", "base", "low", "LUA52-LOAD-MODE", "load() rejects a text chunk in mode 'b'", function()
   local f = load and load("return 1", "c", "b")

@@ -371,6 +371,25 @@ static void LJ_FASTCALL recff_unpack(jit_State *J, RecordFFData *rd)
   }
 }
 
+#if LJ_52LIB
+/* table.unpack() -- recorded with the same fast path as unpack(), and only
+** when there is no __index to honour (DEBT-028). A table with __index is read
+** one index at a time by the interpreter, which is where the metamethod call
+** can happen; recording it here would emit a raw load and diverge between the
+** two engines.
+*/
+static void LJ_FASTCALL recff_table_unpack(jit_State *J, RecordFFData *rd)
+{
+  if (tref_istab(J->base[0])) {
+    GCtab *t = tabV(&rd->argv[0]);
+    GCtab *mt = tabref(t->metatable);
+    if (mt && lj_tab_getstr(mt, mmname_str(J2G(J), MM_index)) != NULL)
+      lj_trace_err(J, LJ_TRERR_BADTYPE);
+  }
+  recff_unpack(J, rd);
+}
+#endif
+
 /* Determine mode of select() call. */
 int32_t lj_ffrecord_select_mode(jit_State *J, TRef tr, TValue *tv)
 {
