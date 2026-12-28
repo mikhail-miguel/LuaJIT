@@ -190,6 +190,13 @@ inventory: $(INSTALL_DEP)
 docscheck: $(INSTALL_DEP)
 	$(LUAJIT_TEST) tools/docs/readme.lua
 
+# C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
+# suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
+# Not part of `compat`: the numbers move with the compiler, so it is a report,
+# not a gate.
+coverage:
+	sh tools/docs/coverage.sh
+
 # Debian package for a validated release. The version, the file layout and the
 # self-check of the resulting archive live in tools/packaging/make-deb.sh; here
 # only the tag is passed through (`make deb TAG=compat-5`), defaulting to the
@@ -218,6 +225,6 @@ compat: test inventory docscheck
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck coverage bench compat deb asan
 
 ##############################################################################
