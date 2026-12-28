@@ -69,11 +69,18 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **43 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
-`[resolvido na 6d]` ou `[corrigido na 6c]`). Fechados na **6c**: DEBT-021,
-DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025, DEBT-039,
-DEBT-040, DEBT-044, DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
-evidência e do que o encerrou, como as notas de release históricas.
+Estado: **42 abertos, 11 fechados**, contados pelo mesmo parse (títulos com
+`[resolvido na 6d]`, `[corrigido na 6c]` ou `[resolvido na 8]`; a etapa 8
+recontou com o mesmo critério depois de fechar o DEBT-053). Fechados na **6c**:
+DEBT-021, DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025,
+DEBT-039, DEBT-040, DEBT-044, DEBT-048. Fechados na **8**: DEBT-053. Item
+fechado não sai da lista: ele guarda o registro do defeito, da evidência e do
+que o encerrou, como as notas de release históricas.
+
+Os dois itens de criticidade **crítica** do catálogo são o DEBT-001 (fechado na
+6d) e o DEBT-053 (fechado na 8): **nenhum item crítico aberto** depois da etapa
+8. Os dez itens de prioridade **P1** ficam em nove abertos (o DEBT-053 saiu da
+conta).
 
 ---
 
@@ -843,7 +850,7 @@ está registrada em "Verificações que não confirmaram débito".
   `bad argument #1 to 'floor' (...)`, com caso na suíte comparado no diferencial
   contra a 5.5.1.
 
-## DEBT-053 — `<close>` em laço quente com o JIT ligado corrompe a moldura e derruba o processo
+## DEBT-053 — `<close>` em laço quente com o JIT ligado corrompe a moldura e derruba o processo `[resolvido na 8]`
 
 - **Origem:** fork (etapa 6; medido nesta árvore, em `79284c6` e em `c8c166c`)
   · **Categoria:** linguagem · **Criticidade:** crítica · **Prioridade:** P1
@@ -863,10 +870,12 @@ está registrada em "Verificações que não confirmaram débito".
   traço, não no interpretador.
 - **Contexto:** a etapa 6 fez `BC_TBC` ser NYI no gravador (isto é, o traço é
   abortado) e ligou o fechamento de variáveis pendentes ao *unwinding* de erro.
-  O aborto de traço também é um `lj_err_throw`, então o unwinding que fecha as
-  variáveis pendentes pode rodar no meio de uma moldura que **continua** viva —
-  hipótese registrada, não confirmada; o que está confirmado é o comportamento
-  acima e que o defeito não é da etapa 7.
+  A hipótese registrada na etapa 7 era que o aborto de traço (`lj_err_throw`)
+  fizesse o *unwinding* fechar variáveis pendentes no meio de uma moldura que
+  **continua** viva. A etapa 8 mediu e **descartou** essa hipótese: o
+  *unwinding* não fecha nada de errado; quem estava corrompido era o estado da
+  pilha **antes** do aborto, porque `BC_TBC` era despachado como uma chamada
+  (ver "Causa raiz" abaixo).
 - **Evidência:** os três programas acima, executados nesta árvore, em
   `79284c6` (fim da parte 1) e em `c8c166c` (etapa 6): mesma saída nos três.
   `test/cases/54_tbc.lua` passou a fixar o caminho interpretado (contagem
@@ -886,9 +895,43 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a), imediatamente após a etapa 7, com ASan e a suíte nos
   dois modos; a etapa 7 fecha sem esperar por este item porque o defeito é
   anterior a ela (regra do DEBT-051).
-- **Encerramento:** laço quente com `local x <close> = nil` e com objeto
-  fechável, JIT ligado, devolvendo os valores corretos e sem crash, com caso na
-  suíte rodando nos dois modos e `make asan` limpo.
+- **Causa raiz, medida na etapa 8 (não é a hipótese da etapa 7):** `BC_TBC` foi
+  acrescentado **no fim** da tabela `BCDEF` (`src/lj_bc.h`), isto é, acima de
+  `BC_FUNCF`. O despachante trata todo opcode a partir de `BC_FUNCF` como
+  entrada de *chamada* (`GG_LEN_SDISP == BC_FUNCF`, `src/lj_dispatch.h`): esses
+  opcodes não têm casa própria na tabela estática, e durante a gravação de um
+  traço `->vm_record` redespacha por `disp[GG_LEN_DDISP + op]`, que para
+  `BC_TBC` caía **fora** de `global_State.dispatch`. O que estava lá em memória
+  se comportava como um despacho de chamada: montava `L->top = L->base - 1`,
+  o gravador abortava o traço, e o objeto de erro empilhado por
+  `lj_trace_err_info` (`setintV(J->L->top++, e)`) era escrito **em cima da
+  palavra de moldura** (`base-1` guarda o PC da moldura sob `LJ_FR2`). O
+  `err_unwind` então andava por uma moldura corrompida (`frame_prevl` lê
+  `frame_pc(frame)[-1]`) e lia endereço inválido — o SIGSEGV do ASan, com
+  `_Unwind_RaiseException` na pilha.
+  Prova: instrumentação temporária desta árvore mostrou `HOT base=10 top=15` na
+  entrada do laço quente, depois `DCALL base=10 top=9` no lugar do `TBCopen`
+  esperado, e `ERRINFO e=7 base=10 top=9`; os endereços do *backtrace*
+  resolveram para `lj_record_ins` → `lj_trace_err_info` → `lj_err_throw` →
+  `err_unwind` → `frame_prevl`.
+- **Correção:** `BC_TBC` passou para **antes** dos cabeçalhos de função em
+  `BCDEF` (é a única faixa em que um opcode de instrução tem casa na tabela
+  estática), com `LJ_STATIC_ASSERT((int)BC_TBC < (int)BC_FUNCF)` em
+  `src/lj_bc.h` para que a regra não se perca. Renumeração: `BC_TBC` 107 → 99 e
+  `BC_FUNCF..BC_FUNCCW` 99..106 → 100..107; `BC__MAX` continua 108. Como a
+  tabela de opcodes mudou, `BCDUMP_VERSION` foi de 0x80 para 0x81 (regra do
+  próprio cabeçalho, precedente do DEBT-001) e o dump 0x80 com `<close>` virou
+  *fixture* que precisa continuar sendo recusado em
+  `test/cases/regression/08_bcdump.lua`. Nada do caminho interpretado mudou:
+  a semântica de `<close>`, `__close` e a ordem de fechamento são as mesmas.
+- **Encerramento (cumprido na etapa 8):** `for i = 1, 100 do local x <close> =
+  nil end` completa sem crash; objeto reutilizado dá `100` iterações e `100`
+  fechamentos; objeto novo por iteração dá `100`/`100` (era 266). Caso novo
+  `test/cases/regression/11_close_jit.lua` (8 testes) roda nos dois modos e
+  falha por SIGSEGV no binário anterior; `make asan` limpo; suíte 524/524 no
+  padrão e nas *flags*; `test/tools/bench.lua` voltou a medir a carga de
+  `<close>` com o JIT ligado. Evidência em
+  [`8-evidence.md`](8-evidence.md).
 
 ## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
 

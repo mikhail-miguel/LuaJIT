@@ -7,6 +7,14 @@
 -- error (DEBT-001, docs/audit/technical-debt.md). The version is now 0x80, as
 -- the header of `src/lj_bcdump.h` has always demanded for private changes.
 --
+-- Stage 8 moved `BC_TBC` (Lua 5.4 to-be-closed variables) above the function
+-- headers in BCDEF, because the dispatcher only gives a static dispatch slot to
+-- opcodes below `BC_FUNCF` (DEBT-053). `BC_TBC` went from 107 to 99 and
+-- `BC_FUNCF..BC_FUNCCW` moved from 99..106 to 100..107, so a dump written by an
+-- earlier build of this fork that contains a `<close>` declaration would run
+-- TBC as FUNCCW. The version is now 0x81 and the 0x80 dump is a fixture that
+-- must keep failing to load.
+--
 -- Cases:
 --   * a dump produced by the fork before the bump is refused, with an error that
 --     names the chunk and says the bytecode is incompatible;
@@ -35,6 +43,21 @@ local DUMP_FORK_BEFORE_BUMP = [[
 00000061006200740078000009003e0102040002000613010338020000410001024101020236
 030100350000804f030200000104000000000302010101020202610000076200000774000403
 0000
+]]
+
+-- Dumped by this fork at df0ea15 (compat-7, `BCDUMP_VERSION` 0x80), before
+-- `BC_TBC` moved below the function headers. The chunk was:
+--
+--   return function(a)
+--     local x <close> = a
+--     return 1
+--   end
+--
+-- It contains `BC_TBC` with the old number, 107, which is `FUNCCW` today.
+local DUMP_FORK_0x80_WITH_TBC = [[
+1b4c4a80080c402f746d702f66782e6c75612e000103000100050e0103120100006b0100
+002c020100350000804f020200067801010202026100000678000204001b030001000100
+0304000536000000350000804f000200000404040000
 ]]
 
 -- Dumped by upstream 2.1 at b82d612, the base of the fork.
@@ -73,8 +96,21 @@ end)
 
 H.test("current dump with the old version byte is refused", function()
   local current = string.dump(function(a) return a + 1 end)
-  H.eq(0x80, current:byte(4), "dump header carries the bumped version")
+  H.eq(0x81, current:byte(4), "dump header carries the bumped version")
   local forged = current:sub(1, 3) .. "\2" .. current:sub(5)
+  local err = load_error(forged)
+  H.ok(err:find("incompatible bytecode", 1, true), "message: " .. err)
+end)
+
+H.test("dump with the pre-stage-8 opcode numbering is refused", function()
+  -- Version 0x80 dump that contains BC_TBC as 107 (FUNCCW today).
+  local err = load_error(bytes(DUMP_FORK_0x80_WITH_TBC))
+  H.ok(err:find("incompatible bytecode", 1, true), "message: " .. err)
+end)
+
+H.test("current dump with the 0x80 version byte is refused", function()
+  local current = string.dump(function(a) return a + 1 end)
+  local forged = current:sub(1, 3) .. "\128" .. current:sub(5)
   local err = load_error(forged)
   H.ok(err:find("incompatible bytecode", 1, true), "message: " .. err)
 end)

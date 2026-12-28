@@ -31,13 +31,16 @@ Branch de trabalho: `arena/021ad84a-luajit`.
 
 ## Estado em uma linha
 
-Etapas **0 a 6d entregues** (`compat-6d` publicada), **etapa 7** (linguagem 5.5)
-foi **fechada na `compat-7`** (`global`, `table.create` e a flag
-`LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura, desligada por padrão).
-Suíte: **252 casos, 504 execuções** (JIT ligado + desligado).
-Matriz: **87 verificações — 54 OK, 8 PARTIAL, 25 ABSENT**. Há um defeito
-conhecido crítico aberto (**DEBT-053**, `<close>` em laço quente com o JIT
-ligado), anterior a esta etapa. Arquiteturas: x86-64,
+Etapas **0 a 7 entregues** (`compat-7` publicada), e a **etapa 8** foi
+**fechada na `v2.1-compat55-0.0.8`**: corrige o defeito crítico **DEBT-053**
+(`<close>` em laço quente com o JIT ligado deixou de derrubar o processo) e passa
+a nomear as releases em três blocos — versão base do LuaJIT, referência de
+compatibilidade e versão do projeto
+([`releases/README.md`](releases/README.md#nomenclatura-a-partir-da-etapa-8)).
+Suíte: **262 casos, 524 execuções** (JIT ligado + desligado).
+Matriz: **87 verificações — 54 OK, 8 PARTIAL, 25 ABSENT** (inalterada: a etapa 8
+corrige defeito, não acrescenta conformidade) e **nenhum item crítico aberto**.
+Arquiteturas: x86-64,
 arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do
 emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ver
 [`audit/technical-debt.md`](audit/technical-debt.md), DEBT-037).
@@ -45,7 +48,7 @@ emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ve
 ## Verificar tudo em um comando
 
 ```sh
-make compat      # make test (504 execuções) + make inventory (matriz)
+make compat      # make test (524 execuções) + make inventory (matriz)
 ```
 
 O mesmo comando, e a comparação da matriz com a versão commitada, rodam a cada

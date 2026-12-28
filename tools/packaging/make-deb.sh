@@ -11,8 +11,13 @@
 #   produce byte-similar packages.
 #
 # INPUTS
-#   $1 (optional)  release tag such as `compat-5`. Defaults to the most recent
-#                  `compat-*` tag reachable from HEAD.
+#   $1 (optional)  release tag. Two schemes are accepted, because the naming
+#                  convention changed in stage 8 (see docs/releases/README.md):
+#                    * `compat-*`            legacy, e.g. `compat-5` -> 2.1.compat5-1
+#                    * `v2.1-compat55-X.Y.Z` current, e.g.
+#                      `v2.1-compat55-0.0.8` -> 2.1+compat55-0.0.8-1
+#                  Defaults to the most recent tag of either scheme reachable
+#                  from HEAD.
 #   Environment:   OUT (output directory, default `dist`), JOBS (make -j).
 #
 # OUTPUTS
@@ -34,7 +39,8 @@
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-tag=${1:-$(git -C "$repo_root" describe --tags --abbrev=0 --match 'compat-*')}
+tag=${1:-$(git -C "$repo_root" describe --tags --abbrev=0 \
+  --match 'compat-*' --match 'v2.1-compat55-*')}
 out=${OUT:-$repo_root/dist}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 
@@ -44,19 +50,38 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 mkdir -p "$out"
 out=$(CDPATH= cd -- "$out" && pwd)
 
-# `compat-4` becomes `4`, `compat-3b` becomes `3b`. The Debian version keeps a
-# leading digit and sorts above the plain upstream version, which is what a
-# user expects from `dpkg -i` over a distro package.
-stage=$(printf '%s' "$tag" | sed -n 's/^compat-//p')
-if [ -z "$stage" ]; then
-  echo "make-deb: '$tag' is not a compat-* tag; pass one explicitly" >&2
-  exit 2
-fi
-deb_version="2.1.compat${stage}-1"
+# Two tag schemes, one Debian version each:
+#
+#   compat-4            -> 2.1.compat4-1          (legacy, up to compat-7)
+#   v2.1-compat55-0.0.8 -> 2.1+compat55-0.0.8-1   (current)
+#
+# Both keep a leading digit and sort above the plain upstream version, which is
+# what a user expects from `dpkg -i` over a distro package. The hyphen after
+# `compat55` separates the *target* Lua version from this project's version;
+# the last hyphen introduces the Debian revision. No tilde is used anywhere: a
+# tilde sorts *below* what it precedes, which would make the fork lose to the
+# upstream package it is meant to replace. tools/packaging/check-deb-versions.sh
+# proves the order with `dpkg --compare-versions`.
+case "$tag" in
+  v2.1-compat55-*)
+    proj_version=${tag#v2.1-compat55-}
+    deb_version="2.1+compat55-${proj_version}-1"
+    notes_stem="compat55-${proj_version}"
+    ;;
+  compat-*)
+    stage=${tag#compat-}
+    deb_version="2.1.compat${stage}-1"
+    notes_stem="$tag"
+    ;;
+  *)
+    echo "make-deb: '$tag' is neither compat-* nor v2.1-compat55-*; pass one explicitly" >&2
+    exit 2
+    ;;
+esac
 arch=$(dpkg --print-architecture)
 package="luajit_${deb_version}_${arch}.deb"
 root="$out/deb-root"
-notes="$repo_root/docs/releases/${tag}.md"
+notes="$repo_root/docs/releases/${notes_stem}.md"
 
 echo "==> staging file tree (PREFIX=/usr, DESTDIR=$root)"
 rm -rf "$root"

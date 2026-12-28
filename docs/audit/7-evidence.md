@@ -330,7 +330,10 @@ como DEBT-053 (ver §6).
   dá o resultado certo). Reproduzido nesta árvore, em `79284c6` e no commit da
   etapa 6 (`c8c166c`), então vem da compat-6, não da etapa 7. Registrado como
   DEBT-053 com a reprodução; a suíte fixa o caminho interpretado e o `bench`
-  mede com o JIT desligado até a correção.
+  mede com o JIT desligado até a correção. **Corrigido na etapa 8** (causa: o
+  opcode `BC_TBC` acima de `BC_FUNCF`, sem casa na tabela de despacho
+  estática) — ver [`8-evidence.md`](8-evidence.md); a carga de `<close>` do
+  `bench` voltou a rodar com o JIT ligado.
 * A regra do `for` **com a flag** não foi medida em arm/arm64/ppc: as sondas
   acima são de x86-64; o job `multiarch` executa a suíte (que inclui o arquivo
   de conflito) mas os números por arquitetura não são legíveis fora do runner.

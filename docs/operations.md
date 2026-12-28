@@ -19,7 +19,7 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 252 casos × 2 modos (JIT on/off) = 504 execuções
+make test                     # 262 casos × 2 modos (JIT on/off) = 524 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
 ./src/luajit test/run.lua --jit-only              # 252 execuções
 ./src/luajit test/run.lua --list                  # ids
@@ -29,10 +29,10 @@ make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`504 tests, 504 passed, 0 failed, 0 skipped (on+off)`. **"504 tests" são 504
-execuções**: 252 casos rodados com JIT ligado e desligado (DEBT-023). Um build
-com `LUAJIT_DISABLE_*` reporta 466/472/472 com 38/32/32 pulos no lugar de falhas
-(ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 502 com 2 pulos
+`524 tests, 524 passed, 0 failed, 0 skipped (on+off)`. **"524 tests" são 524
+execuções**: 262 casos rodados com JIT ligado e desligado (DEBT-023). Um build
+com `LUAJIT_DISABLE_*` reporta 486/492/492 com 38/32/32 pulos no lugar de falhas
+(ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 522 com 2 pulos
 declarados, o caso que atribui à variável de controle do `for` (ADR-029).
 
 ## 3. Depurar
@@ -52,17 +52,28 @@ Pré-requisitos: etapa validada (`make compat` verde), `docs/releases/<tag>.md`
 escrito, `docs/compat/matrix.md` regenerado e commitado, `docs/releases/README.md`
 com as duas linhas da release.
 
+A nomenclatura mudou na etapa 8 (ver
+[`releases/README.md`](releases/README.md#nomenclatura-a-partir-da-etapa-8)):
+tag `v2.1-compat55-0.0.8`, notas em `docs/releases/compat55-0.0.8.md`, anexos
+`luajit-2.1-compat55-0.0.8-*` e pacote `luajit_2.1+compat55-0.0.8-1`. As tags
+`compat-*` antigas continuam válidas e continuam produzindo os nomes antigos.
+
 ```sh
-git tag compat-XX && git push origin compat-XX     # dispara .github/workflows/release.yml
-gh release create compat-XX --title "…" --notes-file docs/releases/compat-XX.md
-gh release view compat-XX --json assets            # devem existir 4 anexos
+tag=v2.1-compat55-0.0.8
+git tag "$tag" <commit> && git push origin "$tag"  # dispara .github/workflows/release.yml
+gh release create "$tag" --title "LuaJIT 2.1 compat55-0.0.8: compatibilidade parcial com Lua 5.5" \
+  --notes-file docs/releases/compat55-0.0.8.md
+gh release view "$tag" --json assets               # devem existir 4 anexos
+sh tools/packaging/check-deb-versions.sh           # ordem das versões Debian
 ```
 
 O workflow (`.github/workflows/release.yml`) faz, na ordem: `make`, `make test`,
 regenera o inventário e **falha se estiver defasado**, empacota
-`luajit-2.1-<tag>-linux-x86_64.tar.gz`, `…-src.tar.gz` (`git archive` do
-commit), chama `tools/packaging/make-deb.sh` (ou o *fallback* inline para tags
-antigas), escreve `SHA256SUMS.txt`, anexa à release
+`luajit-2.1-<tag>-linux-x86_64.tar.gz` (tags `compat-*`) ou
+`luajit-2.1-compat55-<versão>-linux-x86_64.tar.gz` (tags `v2.1-compat55-*`),
+`…-src.tar.gz` (`git archive` do commit), chama
+`tools/packaging/make-deb.sh` (ou o *fallback* inline para tags antigas),
+escreve `SHA256SUMS.txt`, anexa à release
 (`gh release upload --clobber`), **baixa o que publicou**, roda
 `sha256sum -c`, recompila o tarball de fonte, instala o `.deb` e roda a suíte
 com o binário instalado.

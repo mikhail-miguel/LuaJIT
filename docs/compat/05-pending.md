@@ -42,13 +42,24 @@ catálogo é P2/P3 e depende de etapa ou de hardware (lista abaixo).
    (cargas de parser, laço interpretado, `//` e `<close>`; comparação em
    `7-evidence.md` §5.5), excepto rodar `make bench` no CI, que fica em DEBT-038.
 
-## Fila imediata (depois da release `compat-7`)
+## Fila da etapa 8 (executada)
+
+A etapa 8 fez exatamente estes dois itens e nada mais, na ordem definida para
+ela: o defeito crítico primeiro, a nomenclatura depois, nenhuma funcionalidade
+nova.
+
+| ordem | item | estado |
+|-------|------|--------|
+| 1 | **DEBT-053** — `<close>` em laço quente com o JIT ligado | **fechado.** Causa raiz: `BC_TBC` acima de `BC_FUNCF` na tabela de opcodes, sem casa na tabela de despacho estática; corrigido movendo o opcode, com regressão nos dois modos e `BCDUMP_VERSION` 0x81. Evidência em [`../audit/8-evidence.md`](../audit/8-evidence.md) |
+| 2 | Nomenclatura de release em três blocos, título e pacote | **feito.** Títulos das sete releases anteriores renomeados (tag e anexos intactos), `make-deb.sh` e `release.yml` com os dois esquemas, `tools/packaging/check-deb-versions.sh` provando a ordem no dpkg |
+
+## Fila imediata (depois da release `compat55-0.0.8`)
 
 | ordem | item | por quê |
 |-------|------|---------|
-| 1 | **DEBT-053** — `<close>` em laço quente com o JIT ligado | crítico: derruba o processo (`local x <close> = nil`) e devolve resultado errado em silêncio; vem da compat-6 |
-| 2 | **DEBT-051** — checagem de execução de `global` já definido | depende de opcode novo; entra junto da próxima mudança que mexer em bytecode |
-| 3 | **DEBT-038** — `make bench` no CI | as cargas existem; falta o job informativo |
+| 1 | **DEBT-051** — checagem de execução de `global` já definido | depende de opcode novo; entra junto da próxima mudança que mexer em bytecode (a etapa 8 mexeu, mas o escopo era o defeito) |
+| 2 | **DEBT-038** — `make bench` no CI | as cargas existem; falta o job informativo |
+| 3 | **DEBT-002** — `<close>` desliga a gravação de traço na função | o custo continua, agora sem corrupção; mede-se com o bench que voltou a rodar com o JIT ligado |
 | 4 | `collectgarbage("param")` e limite de cadeia `__call` | itens da 5.5 que a etapa 7 não cobriu (ainda ABSENT na matriz) |
 
 ## Depois da etapa 7, por custo crescente

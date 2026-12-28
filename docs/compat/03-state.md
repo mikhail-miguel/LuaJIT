@@ -6,14 +6,14 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
-| etapa em andamento | 7 — linguagem 5.5: **fechada** nesta release (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); falta só publicar (`compat-7`) |
-| conformidade total (matriz) | 54/87 OK, 8 partial, 25 absent |
-| testes da suíte | 252 casos, 504 execuções (JIT ligado + desligado) |
-| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados) e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| defeito conhecido crítico | **DEBT-053**: com o JIT ligado, `<close>` dentro de laço quente corrompe a moldura (`local x <close> = nil` derruba o processo). Vem da compat-6, não da etapa 7; reprodução e plano no catálogo — é o primeiro item depois desta release |
-| próximo passo | **DEBT-053** (crítico): `<close>` em laço quente com o JIT ligado; 43 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos |
+| etapa em andamento | nenhuma: a etapa 8 está **fechada** nesta release (`v2.1-compat55-0.0.8`) |
+| conformidade total (matriz) | 54/87 OK, 8 partial, 25 absent (inalterada: a etapa 8 corrige defeito, não acrescenta conformidade) |
+| testes da suíte | 262 casos, 524 execuções (JIT ligado + desligado) |
+| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
+| próximo passo | fila de [`05-pending.md`](05-pending.md): o que sobra é P2/P3 e depende de etapa ou de hardware; 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -614,6 +614,49 @@ e a leitura, está em [`../audit/7-evidence.md`](../audit/7-evidence.md) §5.5:
 Leitura: a única carga que se moveu foi a de compilação (+2 %, custo da
 checagem contextual de `global` da parte 1); nenhum caminho de VM mudou, e a
 parte 3 não moveu nada fora do ruído. Números absolutos são deste sandbox.
+
+## Etapa 8 — DEBT-053 e nomenclatura (concluída)
+
+**O que existe agora.**
+
+* `src/lj_bc.h` — `BC_TBC` saiu do fim da tabela e ficou **antes** dos
+  cabeçalhos de função (`BC_TBC` 107 → 99; `BC_FUNCF..BC_FUNCCW` 99..106 →
+  100..107; `BC__MAX` continua 108), com
+  `LJ_STATIC_ASSERT((int)BC_TBC < (int)BC_FUNCF)` guardando a regra. Era a
+  causa do DEBT-053: o despachante só dá casa na tabela estática a opcodes
+  abaixo de `BC_FUNCF`, e durante a gravação o `BC_TBC` era redespachado como
+  chamada, corrompendo a moldura viva.
+* `src/lj_bcdump.h` — `BCDUMP_VERSION` 0x80 → **0x81** (a tabela de opcodes
+  mudou; dumps de `compat-3b`..`compat-7` com `<close>` passam a ser
+  recusados).
+* `test/cases/regression/11_close_jit.lua` — 8 testes novos, nos dois modos:
+  `nil`, `false`, objeto reutilizado, objeto novo por iteração, `<close>` na
+  função chamada, ordem de fechamento, erro pendente no laço quente e o
+  gravador depois do traço abortado. Contraprova: o mesmo arquivo derruba o
+  runner por SIGSEGV na árvore anterior.
+* `test/cases/regression/08_bcdump.lua` — fixture nova (dump 0x80 de 94 bytes
+  com `<close>`) que precisa continuar sendo recusada, e o caso "dump atual com
+  o byte de versão antigo".
+* `test/tools/bench.lua` — a carga de `<close>` voltou a rodar com o JIT no
+  modo escolhido pelo chamador.
+* Nomenclatura: títulos das sete releases anteriores renomeados no formato de
+  três blocos (tag e anexos intactos), `tools/packaging/make-deb.sh` e
+  `.github/workflows/release.yml` com os dois esquemas de tag,
+  `tools/packaging/check-deb-versions.sh` provando a ordem no dpkg, e a tabela
+  de correspondência em [`../releases/README.md`](../releases/README.md).
+
+**Números do fechamento.** 262 casos, 524 execuções, verdes; builds de flag em
+486 (38 pulos), 492 (32) e 492 (32); `LUAJIT_ENABLE_LUA55COMPAT` com 522 (2
+pulos); GC64 524/524; `make asan` 524/524. Matriz 87 verificações (54 OK, 8
+partial, 25 absent), **inalterada**. Catálogo 53 itens (42 abertos, 11
+fechados), **nenhum item crítico aberto**. Bench: nenhuma carga se moveu fora
+do ruído (0,99–1,02 contra a `compat-7`). Evidência completa em
+[`../audit/8-evidence.md`](../audit/8-evidence.md).
+
+**Desvios declarados.** Dumps de versão 0x80 são recusados (não há migração:
+regravar com a build nova); a ordem Debian do esquema antigo (`2.1.compat7-1`)
+é **maior** que a do esquema novo, então instalar por cima de um pacote antigo
+é *downgrade* para o dpkg; nada foi medido em arm/arm64/ppc nesta etapa.
 
 ## Como reproduzir
 

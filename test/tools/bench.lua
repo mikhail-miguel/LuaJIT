@@ -186,8 +186,13 @@ end
 --------------------------------------------------------------------------
 -- 12b. A <close> variable created and closed inside a loop (Lua 5.4, stage
 --      6). This is the workload that DEBT-002 says aborts trace recording, so
---      it measures the interpreted path: if it collapses, the bookkeeping got
---      slower. Guarded and in a string for the same reason as `//`.
+--      the trace stops at the BC_TBC instruction and the rest runs
+--      interpreted; the workload is still worth measuring, it is the abort
+--      path plus the TBC bookkeeping. It used to run with the JIT forced off
+--      because the compiled path was wrong (DEBT-053: SIGSEGV with `nil`,
+--      wrong counts with a reused object). DEBT-053 is fixed in stage 8, so
+--      the loop now runs in whatever mode the caller chose. Guarded and in a
+--      string for the same reason as `//`.
 --------------------------------------------------------------------------
 local close_chunk = load([[
   local mt = {__close = function() end}
@@ -200,16 +205,9 @@ local close_chunk = load([[
   return s
 ]])
 if close_chunk then
-  -- Interpreted on purpose: with the JIT on this loop is *miscompiled* today
-  -- (wrong results with a reused object, SIGSEGV with `nil`), a defect of the
-  -- <close> stage registered as DEBT-053. Measuring the interpreted path is
-  -- what the TBC bookkeeping costs; the compiled one is not measurable until
-  -- the defect is fixed.
-  if jit then jit.off() end
   run("close per iteration", function()
     if close_chunk() ~= 2e4 then os.exit(1) end
   end, 2e4)
-  if jit then jit.on() end
 end
 
 --------------------------------------------------------------------------

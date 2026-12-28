@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 252 casos × 2 modos = 504 execuções
+make test             # 262 casos × 2 modos = 524 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory (o gate de cada etapa)
@@ -41,7 +41,7 @@ achar que o binário mudou.
 
 | flag | efeito | testado no CI? |
 |------|--------|----------------|
-| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create` e **504/504** na `compat-7` |
+| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create`, 504/504 na `compat-7` e **524/524** na `compat55-0.0.8` |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
 | `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **38 pulados**, 0 falhas |
 | `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **32 pulados**, 0 falhas |
@@ -170,7 +170,7 @@ hard-float do arquivo (foi o que motivou `gcc-i686-linux-gnu`).
 
 | arquitetura | build | execução da suíte | onde |
 |-------------|-------|-------------------|------|
-| x86-64 (`vm_x64.dasc`) | sim | **sim**, 504/504 | job `x86-64` de `ci.yml`, a cada push |
+| x86-64 (`vm_x64.dasc`) | sim | **sim**, 524/524 | job `x86-64` de `ci.yml`, a cada push |
 | x86-64 + GC64 | sim | sim, 450/450 (medido à mão na 6d; +10 execuções desde então) | nenhum job (lacuna declarada em DEBT-037) |
 | arm64 (`vm_arm64.dasc`) | sim | sim, 444/444 nativo (6d; o run da suíte de 450 foi verde, contagem não legível fora do runner) | job `arm64-native` |
 | arm 32 bits (`vm_arm.dasc`) | sim | sim, 444/444 sob `qemu-arm-static` (6d; idem) | job `qemu (arm)` |

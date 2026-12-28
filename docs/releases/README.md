@@ -16,14 +16,86 @@ Regra (ADR-015): a release só sai depois de
 
 | release | etapa | tag | commit | notas |
 |---------|-------|-----|--------|-------|
-| `2.1-compat.3b` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
-| `2.1-compat.4` | 0 a 4 | `compat-4` | `3cf3697` | [`compat-4.md`](compat-4.md) |
-| `2.1-compat.5` | 0 a 5 | `compat-5` | `e87740f` | [`compat-5.md`](compat-5.md) |
-| `2.1-compat.6` | 0 a 6 | `compat-6` | `c8c166c` | [`compat-6.md`](compat-6.md) |
-| `2.1-compat.6b` | 0 a 6b | `compat-6b` | `99ee53e` | [`compat-6b.md`](compat-6b.md) |
-| `2.1-compat.6d` | 0 a 6d | `compat-6d` | `ccf4cac` | [`compat-6d.md`](compat-6d.md) |
-| `2.1-compat.7` | 0 a 7 | `compat-7` | `df0ea15` | [`compat-7.md`](compat-7.md) |
+| `compat55-0.0.1` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
+| `compat55-0.0.2` | 0 a 4 | `compat-4` | `3cf3697` | [`compat-4.md`](compat-4.md) |
+| `compat55-0.0.3` | 0 a 5 | `compat-5` | `e87740f` | [`compat-5.md`](compat-5.md) |
+| `compat55-0.0.4` | 0 a 6 | `compat-6` | `c8c166c` | [`compat-6.md`](compat-6.md) |
+| `compat55-0.0.5` | 0 a 6b | `compat-6b` | `99ee53e` | [`compat-6b.md`](compat-6b.md) |
+| `compat55-0.0.6` | 0 a 6d | `compat-6d` | `ccf4cac` | [`compat-6d.md`](compat-6d.md) |
+| `compat55-0.0.7` | 0 a 7 | `compat-7` | `df0ea15` | [`compat-7.md`](compat-7.md) |
+| `compat55-0.0.8` | 0 a 8 | `v2.1-compat55-0.0.8` | (esta etapa) | [`compat55-0.0.8.md`](compat55-0.0.8.md) |
 
+
+## Nomenclatura (a partir da etapa 8)
+
+Todo título de release tem **três blocos, nesta ordem**: a versão base do
+LuaJIT (`2.1`), a referência de compatibilidade no padrão `compat53` /
+`LUAJIT_ENABLE_LUA52COMPAT` (`compat55`, ou seja, Lua 5.5) e a versão deste
+projeto (`0.0.8`). Sem travessão, sem seta, sem "etapas 0 a X": dois-pontos e a
+frase continua em minúscula.
+
+```
+LuaJIT 2.1 compat55-0.0.8: compatibilidade parcial com Lua 5.5
+   ^       ^         ^                    ^
+   |       |         |                    grau de compatibilidade
+   |       |         versão deste projeto (0.0.8)
+   |       referência de compatibilidade (Lua 5.5)
+   versão base do LuaJIT
+```
+
+Regras que valem junto:
+
+* **A versão deste projeto acompanha a etapa**: 0.0.7 foi a etapa 7, 0.0.8 é a
+  etapa 8. Há espaço para 0.1.0 quando a compatibilidade amadurecer e 1.0.0
+  quando a matriz fechar.
+* **O hífen depois de `compat55`** separa a versão-alvo de Lua da versão do
+  projeto. No pacote Debian o último hífen é a revisão
+  (`2.1+compat55-0.0.8-1`).
+* **O grau** no título é "parcial" enquanto a matriz tiver qualquer item
+  PARTIAL ou ABSENT. Ele só cai quando não houver nenhum.
+* **`*VERSION`, `jit.version` e `jit.version_num` não mudam**: a identificação
+  de runtime continua LuaJIT 2.1. A compatibilidade é declarada no título, nas
+  notas e na matriz.
+
+### Tabela de correspondência
+
+Os títulos das releases já publicadas foram **renomeados** para o formato novo
+na etapa 8. Nada mais foi tocado: a tag não se move, os anexos não são
+renomeados e o corpo das notas não muda (as notas versionadas neste diretório
+são as mesmas; o nome do arquivo é o antigo e continua sendo).
+
+| título novo | título antigo | tag | anexos publicados (nomes antigos, mantidos) |
+|-------------|---------------|-----|--------------------------------------------|
+| `LuaJIT 2.1 compat55-0.0.1: compatibilidade parcial com Lua 5.5` | `LuaJIT 2.1-compat.3b — compatibilidade Lua 5.1 → 5.5 (etapas 0 a 3b)` | `compat-3b` | `luajit-2.1-compat-3b-linux-x86_64.tar.gz`, `luajit-2.1-compat-3b-src.tar.gz`, `luajit_2.1.compat3b-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.2: compatibilidade parcial com Lua 5.5` | `LuaJIT 2.1-compat.4 — etapas 0 a 4 (//, __idiv, math.type/tointeger/ult)` | `compat-4` | `luajit-2.1-compat-4-linux-x86_64.tar.gz`, `luajit-2.1-compat-4-src.tar.gz`, `luajit_2.1.compat4-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.3: compatibilidade parcial com Lua 5.5` | `LuaJIT 2.1-compat.5 — etapas 0 a 5 (warn, coroutine.close, __name, modos de GC)` | `compat-5` | `luajit-2.1-compat-5-linux-x86_64.tar.gz`, `luajit-2.1-compat-5-src.tar.gz`, `luajit_2.1.compat5-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.4: compatibilidade parcial com Lua 5.5` | `LuaJIT 2.1-compat.6 — etapas 0 a 6 (<close>, __close e <const>)` | `compat-6` | `luajit-2.1-compat-6-linux-x86_64.tar.gz`, `luajit-2.1-compat-6-src.tar.gz`, `luajit_2.1.compat6-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.5: compatibilidade parcial com Lua 5.5` | `LuaJIT 2.1-compat.6b — arquiteturas arm, arm64 e ppc (etapas 0 a 6b)` | `compat-6b` | `luajit-2.1-compat-6b-linux-x86_64.tar.gz`, `luajit-2.1-compat-6b-src.tar.gz`, `luajit_2.1.compat6b-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.6: compatibilidade parcial com Lua 5.5` | `LuaJIT 2.1-compat.6d — bytecode versionado e gate de CI (etapas 0 a 6d)` | `compat-6d` | `luajit-2.1-compat-6d-linux-x86_64.tar.gz`, `luajit-2.1-compat-6d-src.tar.gz`, `luajit_2.1.compat6d-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.7: compatibilidade parcial com Lua 5.5` | `2.1-compat.7 — linguagem Lua 5.5` | `compat-7` | `luajit-2.1-compat-7-linux-x86_64.tar.gz`, `luajit-2.1-compat-7-src.tar.gz`, `luajit_2.1.compat7-1_amd64.deb`, `SHA256SUMS.txt` |
+| `LuaJIT 2.1 compat55-0.0.8: compatibilidade parcial com Lua 5.5` | (primeira publicada já no formato novo) | `v2.1-compat55-0.0.8` | `luajit-2.1-compat55-0.0.8-linux-x86_64.tar.gz`, `luajit-2.1-compat55-0.0.8-src.tar.gz`, `luajit_2.1+compat55-0.0.8-1_amd64.deb`, `SHA256SUMS.txt` |
+
+Por que os anexos antigos **não** foram renomeados: renomear um anexo publicado
+quebra todo link, todo `SHA256SUMS.txt` já divulgado e todo script de download
+de quem já usa a release. O título é rótulo; o nome do arquivo é contrato. O
+workflow `release.yml` decide os nomes pelo **esquema da tag** (bloco
+"Resolve artifact names from the tag"), então `compat-*` continua produzindo
+`luajit-2.1-<tag>-*` e `v2.1-compat55-*` produz `luajit-2.1-compat55-<versão>-*`.
+
+### Ordem de instalação dos pacotes Debian
+
+Verificada com `dpkg --compare-versions` em
+[`../../tools/packaging/check-deb-versions.sh`](../../tools/packaging/check-deb-versions.sh):
+`2.1` < `2.1+compat55-0.0.1` < … < `2.1+compat55-0.0.8` <
+`2.1+compat55-0.0.8-1`, e sem til em nenhuma das formas (um til ordenaria
+abaixo do que ele precede, isto é, o fork perderia para o pacote da distro).
+
+**Desvio declarado:** `.` (0x2e) ordena acima de `+` (0x2b), então as versões
+do esquema antigo — `2.1.compat3b-1` até `2.1.compat7-1` — são **maiores** que
+qualquer `2.1+compat55-…`. Instalar o pacote novo sobre um antigo é um
+*downgrade* para o dpkg (`--force-downgrade`, ou remover o antigo antes). O nome
+do pacote é o mesmo (`luajit`) nas duas formas, então não há dois pacotes
+convivendo e não há `Provides`/`Replaces`.
 
 > **Etapa 6c não tem release.** É auditoria de débitos e documentação de
 > continuidade: não muda comportamento, então não gera tag nem artefatos. O

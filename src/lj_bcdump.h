@@ -43,8 +43,13 @@
 ** further change to the opcode table or to the dump layout must bump the last
 ** byte again (0x81, 0x82, ...) and keep the fixtures in
 ** test/cases/regression/08_bcdump.lua failing to load.
+**
+** Stage 8 does: BC_TBC moved above the function headers in BCDEF (DEBT-053),
+** so BC_TBC went from 107 to 99 and BC_FUNCF..BC_FUNCCW moved up by one. Dumps
+** written by compat-3b..compat-7 (version 0x80) that contain a to-be-closed
+** declaration would run TBC as FUNCCW, so the version is now 0x81.
 */
-#define BCDUMP_VERSION		0x80
+#define BCDUMP_VERSION		0x81
 
 /* Compatibility flags. */
 #define BCDUMP_F_BE		0x01
