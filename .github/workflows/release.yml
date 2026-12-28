@@ -178,8 +178,11 @@ jobs:
           check "installed-version" luajit -v
           check "installed-5.2-surface" luajit -e \
             'assert(type(rawlen) == "function" and type(table.pack) == "function")'
-          check "installed-idiv" luajit -e \
-            'if pcall(function() return 1 // 1 end) then assert(7 // 2 == 3, "7//2") end'
+          # The strongest stage-independent check: run the published tree's own
+          # suite with the *installed* binary, so the package itself is
+          # exercised. (An inline `1 // 1` would be a syntax error on stages
+          # older than 4, which is why the suite is used instead.)
+          check "installed-suite" luajit "$verify/luajit-2.1-${TAG}/test/run.lua"
 
       - name: Keep the artifacts as workflow files too
         uses: actions/upload-artifact@v4
