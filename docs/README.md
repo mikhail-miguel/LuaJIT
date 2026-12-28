@@ -20,6 +20,7 @@ Branch de trabalho: `arena/021ad84a-luajit`.
 | **compilar** para cada arquitetura, cross-build, flags | [`build.md`](build.md) |
 | **rodar, testar, depurar, publicar** release com `.deb`, e o que fazer quando algo quebra | [`operations.md`](operations.md) |
 | ver **o que falta**, com evidência e prioridade | [`audit/technical-debt.md`](audit/technical-debt.md) |
+| ver **como a auditoria foi feita** (contagens, top 10, o que não deu para verificar) e **qual issue trata cada débito** | [`audit/6c-report.md`](audit/6c-report.md) |
 | ver **o estado por etapa** (o que foi entregue, com números) | [`compat/03-state.md`](compat/03-state.md) |
 | ver **por que** uma decisão foi tomada | [`compat/04-decisions.md`](compat/04-decisions.md) |
 | ver **o que fazer a seguir** (fila curta) | [`compat/05-pending.md`](compat/05-pending.md) |

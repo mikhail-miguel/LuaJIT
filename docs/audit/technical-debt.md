@@ -12,6 +12,11 @@ git checkout e50b019
 make -j"$(nproc)" && make test        # 217 casos, 434 execuções
 ```
 
+Relatório da etapa, com contagens e mapa débito → issue do Linear:
+[`6c-report.md`](6c-report.md). Cada item abaixo é auto-suficiente: linha
+exata no commit auditado, evidência, impacto, critério, alternativa, custo,
+recomendação e condição de encerramento.
+
 ## Como classificar
 
 Criticidade (o que acontece se ninguém mexer):
@@ -67,6 +72,36 @@ fechados (`[corrigido na 6c]`: DEBT-021, DEBT-023, DEBT-047); contam no total e
 aparecem na lista para deixar o registro do defeito e do que o fechou.
 
 ---
+
+# Itens conhecidos da ordem da etapa, re-verificados
+
+Os quinze desvios que a ordem da etapa mandou re-checar, um a um, no código do
+commit auditado. Veredicto: **confirmado** (o desvio existe e foi medido),
+**resolvido** (existiu e não existe mais), **não reproduzido** (a leitura de
+código e o teste dizem que a afirmação não vale). Nenhum item ficou sem
+veredicto.
+
+| # | item da ordem | veredicto | débito | evidência |
+|---|---------------|-----------|--------|-----------|
+| 1 | `ipairs` honrando `__index` foi revertido após segfault | confirmado | DEBT-005 | `lib_base.c:115` sem consulta a metatabela; sonda: `ipairs` sobre tabela com `__index` → **0 iterações** |
+| 2 | `utf8.charpattern` sem NUL | confirmado | DEBT-013 | `lib_string.c` (padrão sem `\0`); `gsub` não casa o NUL final. A hipótese de o padrão casar NUL por acidente **não se reproduziu** |
+| 3 | inteiros acima de 2^53 em `string.pack` | confirmado | DEBT-012 | `lib_string.c` converte por `double`; sonda: `string.unpack("i16", string.pack("i16", 2^53+1))` -> `9007199254740992`, um a menos |
+| 4 | `math.randomseed` sem valores de retorno | confirmado | DEBT-014 | `math.randomseed(1,2)` devolve **0** valores; a referência devolve semente inicial e final |
+| 5 | `math.random(0)` limitado a 53 bits | confirmado | DEBT-014 | mesma função; `math.random(0)` nunca produz bit 54..64 (`math.maxinteger` é `nil` no fork) |
+| 6 | `collectgarbage("generational")` e `"incremental"` | confirmado | DEBT-009 | ambos são aceitos e caem no mesmo coletor; `collectgarbage("count")` devolve 1 valor onde a referência devolve 2 |
+| 7 | `debug.setcstacklimit` como stub | confirmado | DEBT-010 | `lib_debug.c` devolve `true` sem efeito, não há limite de pilha C configurável |
+| 8 | `__gc` em tabelas recusado | confirmado | DEBT-033 | `setmetatable` com `__gc` em tabela é aceito, mas o finalizador nunca roda (só `cdata` é finalizado) |
+| 9 | `yield` dentro de `__close` | confirmado | DEBT-006 | `lj_meta.c` chama `__close` fora de contexto de corrotina yieldable; tentativa levanta erro |
+| 10 | `coroutine.close` roda `__close` na thread corrente | confirmado | DEBT-007 | `lib_base.c` (`coroutine_close` -> `lj_state_closetbcthread`); sonda: dentro do `__close` chamado por `coroutine.close(co)` a partir do thread principal, `coroutine.running() == co` e **false** |
+| 11 | `BC_TBC` é NYI no gravador de traço | confirmado | DEBT-002 | `lj_record.c:2785-2790`; sonda com `-jv`: **12 tentativas, todas `NYI: bytecode UCLO`**, nenhum traço gravado |
+| 12 | bloco de execução ppc com `continue-on-error` condicional | confirmado | DEBT-040 | `multiarch.yml:123`; run `52260368202` é `success` e contém `::error::` do ppc |
+| 13 | release criada à mão porque o workflow só anexa artefatos | confirmado | DEBT-041 | `release.yml` só faz upload de *assets*; a release de `compat-6b` foi criada por comando manual |
+| 14 | `gh release create --target` põe a tag no head do branch | confirmado | DEBT-041 | aconteceu na `compat-6b`; a tag teve de ser conferida contra o commit `99ee53e` |
+| 15 | áreas onde o guia de estilo/documentação não está aplicado | confirmado | DEBT-050 | `test/README.md` descreve contagem antiga; documentos de etapa divergem do código em três pontos (ver DEBT-050) |
+
+Contagem: **15 confirmados, 0 resolvidos, 0 não reproduzidos**. A única
+hipótese derrubada é a sub-afirmação do item 2 (casamento acidental de NUL), que
+está registrada em "Verificações que não confirmaram débito".
 
 # Débitos introduzidos pelo fork
 
