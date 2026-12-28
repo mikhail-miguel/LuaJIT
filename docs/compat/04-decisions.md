@@ -1346,6 +1346,48 @@ diferencial contra a referência e prova multi-arquitetura.
 
 ---
 
+## ADR-044 — Publicar é seguir uma página, não lembrar de um histórico (DEBT-046)
+
+**Contexto.** O procedimento de publicação foi nascendo por correção: a etapa 6
+descobriu que a release precisava existir antes do upload, a 6b que
+`gh release create --target` movia a tag, a 0.0.9 que a época Debian tinha de
+entrar no `control` e não no nome do arquivo, a 0.0.11 que o workflow podia criar
+a release. Cada uma dessas lições ficou escrita — em ADR, em `docs/releases/
+README.md`, em comentário de workflow — mas o **procedimento executável** estava
+espalhado por três documentos e pela memória de quem publicou. A tabela de estado
+ainda registra "publicado e verificado à mão" para as primeiras releases.
+
+**Decisão.** `docs/operations.md` §4 é o procedimento inteiro, numerado, com o
+comando e o **resultado esperado** em cada passo (quatorze antes e depois do
+run, mais três de registro). Quem o segue não consulta ADR, run antigo nem
+histórico de commit; os documentos de decisão continuam existindo como *porquê*,
+não como passo. Três regras de forma:
+
+* **um passo, um comando observável**, com o resultado que autoriza o próximo —
+  "se não bater, pare ali";
+* **o que o workflow faz por dentro** fica no fim da seção, como conferência;
+* **a recuperação de um run vermelho** é um passo do procedimento
+  (`gh workflow run release.yml -f tag=…`), não uma nota de rodapé.
+
+O script `tools/packaging/release.sh` (alternativa (a) do item) fica de fora: ele
+teria de reimplementar as conferências que hoje são comandos do `gh`, e a
+diferença entre "o doc diz" e "o script faz" é exatamente o tipo de divergência
+que este item existe para eliminar. Um script volta a fazer sentido quando o
+número de passos manuais crescer, não antes.
+
+**Consequências.** O procedimento cita o que existe hoje (`--verify-tag`, o passo
+que confere o commit da tag, o artifact de log) e envelhece junto com eles; um
+passo novo na publicação entra na mesma lista, no lugar em que acontece. A
+conferência de que a página basta é a release seguinte feita só com ela.
+
+**Prova.** A `v2.1-compat55-0.0.13` foi publicada seguindo apenas a §4, passo a
+passo, a partir de uma árvore limpa, sem consultar ADR nem run anterior; os
+resultados de cada passo (tag no commit antes e depois, run verde, título de
+três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
+`docs/releases/README.md` §"Estado da publicação". **Reabrir** se publicar voltar
+a exigir um passo que não esteja na lista — a resposta então é acrescentar o
+passo, não escrever a lição num ADR.
+
 ## ADR-043 — O log do job viaja como artifact; a anotação é uma linha (DEBT-045)
 
 **Contexto.** O log de um job do Actions não é legível do ambiente em que estes

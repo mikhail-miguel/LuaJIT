@@ -68,57 +68,101 @@ declarados, o caso que atribui à variável de controle do `for` (ADR-029).
 
 ## 4. Publicar um release (com `.deb`)
 
-Pré-requisitos: etapa validada (`make compat` verde), `docs/releases/<tag>.md`
-escrito, `docs/compat/matrix.md` regenerado e commitado, `docs/releases/README.md`
-com as duas linhas da release.
+Esta seção é o **procedimento inteiro** (DEBT-046): quem a segue daqui não
+precisa de ADR, de run antigo nem de memória do autor. Cada passo tem o comando e
+o resultado esperado; **se o resultado não bater, pare ali** — o passo seguinte
+assume o anterior cumprido. O que o workflow faz por dentro está no fim da seção,
+para conferência, não como parte do procedimento.
 
-A nomenclatura mudou na etapa 8 (ver
-[`releases/README.md`](releases/README.md#nomenclatura-a-partir-da-etapa-8)):
-tag `v2.1-compat55-0.0.8`, notas em `docs/releases/compat55-0.0.8.md`, anexos
-`luajit-2.1-compat55-0.0.8-*` e pacote `luajit_2.1+compat55-0.0.8-1`. As tags
-`compat-*` antigas continuam válidas e continuam produzindo os nomes antigos.
+Nomenclatura (etapa 8 em diante, [`releases/README.md`](releases/README.md)):
+tag `v2.1-compat55-<versão>`, notas em `docs/releases/compat55-<versão>.md`,
+anexos `luajit-2.1-compat55-<versão>-*` e pacote
+`luajit_2.1+compat55-<versão>-1`. `<versão>` é `X.Y.Z` e anda de um em um.
 
-**Não há passo manual na publicação** (DEBT-041, ADR-042). A tag é a única
-coisa que alguém cria, e o push dela é o gatilho:
+### 4.1 Antes de taguear (na branch de trabalho, árvore limpa)
+
+| # | comando | resultado esperado |
+|---|---------|--------------------|
+| 1 | `git status --porcelain` | vazio |
+| 2 | `make -s compat` | último caso verde e `debt: … open …`; nada de `not ok` |
+| 3 | `ls docs/releases/compat55-<versão>.md` | o arquivo existe e a primeira linha é `# LuaJIT 2.1 compat55-<versão>: <grau>` |
+| 4 | `./src/luajit tools/docs/readme.lua --write` | `readme: … and the LuaJIT 2.1 compat55-<versão> title` |
+| 5 | `git commit -am "notas da release …"` | commit novo com as notas, o `README.md` regerado e `docs/releases/README.md` com a linha da release |
+| 6 | `sh tools/packaging/check-deb-versions.sh` | ordem das versões Debian aceita `<versão>` |
+
+A versão do projeto acompanha a etapa (`0.0.13` é a etapa 12), e o grau é
+"compatibilidade parcial com Lua 5.5" enquanto a matriz tiver qualquer item
+PARTIAL ou ABSENT.
+
+### 4.2 Criar a tag e disparar
 
 ```sh
-tag=v2.1-compat55-0.0.11
-git tag "$tag" <commit> && git push origin "$tag"  # dispara .github/workflows/release.yml
-git ls-remote --tags origin "refs/tags/$tag"       # a tag caiu no <commit>?
-gh run list --workflow=release.yml --limit 1       # o run que a tag disparou
-gh release view "$tag" --json tagName,assets       # título de três blocos + 4 anexos
-sh tools/packaging/check-deb-versions.sh           # ordem das versões Debian
+versao=0.0.13
+tag="v2.1-compat55-$versao"
+commit=$(git rev-parse HEAD)
+git tag "$tag" "$commit"
+git push origin "$tag"
 ```
 
-O `release.yml` faz o resto: confere que o commit construído é o commit que a
-tag aponta no remoto, **cria a release se ela não existir**
-(`gh release create --verify-tag --title <três blocos> --notes-file
-docs/releases/<versão>.md`) e só então constrói, anexa e verifica. `--target`
-não é usado em lugar nenhum: foi ele que moveu a tag da `compat-6b` para o head
-da branch (MIK-83). Se um run morrer no meio, `gh workflow run release.yml
---ref <branch> -f tag=$tag` repete o caminho — release existente ou não.
+| # | comando | resultado esperado |
+|---|---------|--------------------|
+| 7 | `git ls-remote --tags origin "refs/tags/$tag"` | `<commit>	refs/tags/$tag`, **antes** de qualquer outra coisa |
+| 8 | `gh run list --workflow=release.yml --limit 1 --json databaseId,headBranch,status` | um run novo com `headBranch` igual à tag |
 
-O workflow (`.github/workflows/release.yml`) faz, na ordem: confere o commit da
-tag contra o remoto, **cria a release se a tag não tiver uma**, `make`,
-`make test`, regenera o inventário e **falha se estiver defasado**, empacota
-`luajit-2.1-<tag>-linux-x86_64.tar.gz` (tags `compat-*`) ou
-`luajit-2.1-compat55-<versão>-linux-x86_64.tar.gz` (tags `v2.1-compat55-*`),
-`…-src.tar.gz` (`git archive` do commit), chama
-`tools/packaging/make-deb.sh` (ou o *fallback* inline para tags antigas),
-escreve `SHA256SUMS.txt`, emite a atestação de proveniência, anexa à release
-(`gh release upload`, sem `--clobber`: nome já publicado falha o run), **baixa
-o que publicou**, roda `sha256sum -c`, recompila o tarball de fonte, instala o
-`.deb` e roda a suíte com o binário instalado.
+O push da tag é o gatilho; nada mais é digitado para a release existir
+(DEBT-041, ADR-042). `gh release create` **não** é usado: o workflow cria a
+release com `--verify-tag`, que falha se a tag não existir em vez de inventá-la.
 
-### Época Debian a partir da próxima release
+### 4.3 Conferir o que foi publicado
+
+| # | comando | resultado esperado |
+|---|---------|--------------------|
+| 9 | `gh run view <run> --json status,conclusion` | `completed` / `success` |
+| 10 | `gh run view <run> --json jobs --jq '[.jobs[].steps[]\|select(.conclusion!="success")]'` | `[]` — todos os passos verdes, inclusive *Check that the tag is the commit being built*, *Create the release if the tag has none*, *Attest the provenance* e *Verify the published artifacts* |
+| 11 | `gh release view "$tag" --json name,tagName,assets` | `name` no formato de três blocos, `tagName` igual à tag, **quatro** anexos (`…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `…_<versão>-1_amd64.deb`, `SHA256SUMS.txt`) |
+| 12 | `git ls-remote --tags origin "refs/tags/$tag"` | **o mesmo** `<commit>` do passo 7: a tag não se moveu |
+| 13 | `make deb TAG="$tag"` e `dpkg-deb -I dist/*.deb \| grep Version` | `Version: 1:2.1+compat55-<versão>-1` (época na versão, **não** no nome do anexo) |
+| 14 | `gh release view "$tag" --json body --jq .body \| head -3` | o corpo é o arquivo de notas (primeira linha = título) |
+
+Se o run falhar: `gh run view <run> --json jobs` mostra qual passo caiu, a
+anotação dele tem uma linha com o nome do artifact onde está o log inteiro
+(`<job>-logs`, DEBT-045), e o caminho de recuperação é
+`gh workflow run release.yml --ref <branch> -f tag="$tag"` — release existente ou
+não, é o mesmo caminho.
+
+### 4.4 Registrar (depois do run verde)
+
+| # | onde | o que entra |
+|---|------|-------------|
+| 15 | `docs/releases/README.md` §"Estado da publicação" | linha com os quatro anexos e tamanhos, o id do run, e as conferências dos passos 7/12 (a tag não se moveu) |
+| 16 | `docs/releases/README.md` (índice) | linha da release com a tag e o **commit** dela |
+| 17 | `docs/compat/03-state.md` | a release na tabela de releases publicadas e o "próximo passo" |
+
+### Época Debian (a partir da 0.0.9)
 
 `tools/packaging/make-deb.sh` aplica a época `1:` a partir da `0.0.9`
-(`epoch_floor`), então o `control` sai com `Version: 1:2.1+compat55-0.0.9-1` e o
-anexo continua `luajit_2.1+compat55-0.0.9-1_amd64.deb` (a época não entra no nome
-do arquivo — `:` é reescrito pelo GitHub em nome de anexo; ADR-030). A ordem está
-provada por `sh tools/packaging/check-deb-versions.sh`, que também mostra o
+(`epoch_floor`), então o `control` sai com `Version: 1:2.1+compat55-<versão>-1` e
+o anexo continua `luajit_2.1+compat55-<versão>-1_amd64.deb` (a época não entra no
+nome do arquivo — `:` é reescrito pelo GitHub em nome de anexo; ADR-030). A ordem
+está provada por `sh tools/packaging/check-deb-versions.sh`, que também mostra o
 motivo da decisão: `2.1.compat7-1` era **maior** que `2.1+compat55-0.0.8-1` e
-passa a ser menor que qualquer versão com época.
+passa a ser menor que qualquer versão com época. **A tag precisa existir antes da
+compilação do pacote**: a versão vem de `git describe --tags`, e um `make deb`
+rodado antes da tag produz a versão anterior.
+
+### O que o workflow faz (conferência, não procedimento)
+
+`.github/workflows/release.yml`, na ordem: confere o commit da tag contra o remoto
+(`git ls-remote`, com *peel* para tag anotada), **cria a release se a tag não
+tiver uma** (`gh release create --verify-tag --title <três blocos> --notes-file
+docs/releases/<versão>.md`), `make`, `make test`, regenera o inventário e falha
+se estiver defasado, empacota os dois tarballs, chama
+`tools/packaging/make-deb.sh` (ou o *fallback* inline para tags antigas), escreve
+`SHA256SUMS.txt`, emite a atestação de proveniência, anexa (`gh release upload`,
+sem `--clobber`: nome já publicado falha o run), **baixa o que publicou**, roda
+`sha256sum -c`, recompila o tarball de fonte, instala o `.deb` e roda a suíte com
+o binário instalado. Cada passo publica a própria anotação; quando um falha, o
+log inteiro está no artifact `release-verify-logs` (DEBT-045).
 
 ### Armadilhas conhecidas
 
