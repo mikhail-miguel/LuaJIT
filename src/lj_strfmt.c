@@ -453,14 +453,14 @@ int lj_strfmt_putarg(lua_State *L, SBuf *sb, int arg, int retry)
 	  s = sbx->r;
 #endif
 	} else {
-	  if ((sf & STRFMT_T_QUOTED) && tvisnum(o)) {
+	  if ((sf & STRFMT_T_QUOTED) && tvisnumber(o)) {
 	    /* Lua 5.2+: %q of a number must produce a *number* literal, not the
 	    ** quoted strings that tostring() would give ("inf", "3", ...), so
 	    ** that string.format("%q", x) always loads back as the same value.
 	    ** Non-finite values need explicit literals; tostring() would print
 	    ** "inf"/"nan", which are not valid Lua.
 	    */
-	    double n = numV(o);
+	    double n = tvisint(o) ? (double)intV(o) : numV(o);
 	    if (n != n) {  /* NaN. */
 	      s = "(0/0)"; len = 5;
 	    } else if (n != 0 && n == n * 2) {  /* IEEE infinity. */

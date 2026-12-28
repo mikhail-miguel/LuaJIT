@@ -269,6 +269,25 @@ LJLIB_CF(math_randomseed)
 */
 #define MATH_INT_LIMIT 9223372036854775808.0  /* 2^63 */
 
+/* Value of a numeric TValue. Inputs: the TValue and the slot to write to.
+** Output: *out receives the value; the function returns 1 when the TValue
+** holds a number and 0 otherwise. The x86 build keeps a single double
+** representation, the arm64 and ppc builds keep 32-bit integers apart
+** (LJ_DUALNUM), so both subtypes have to be read here.
+*/
+static int math_number_value(cTValue *o, lua_Number *out)
+{
+  if (tvisint(o)) {
+    *out = (lua_Number)intV(o);
+    return 1;
+  }
+  if (tvisnum(o)) {
+    *out = numV(o);
+    return 1;
+  }
+  return 0;
+}
+
 /* Convert an argument to a whole number, the way Lua 5.3 does for its integer
 ** subtype. Inputs: L and the stack slot number. Outputs: *out receives the
 ** value; the function returns 1 on success and 0 when the argument is not a
@@ -278,16 +297,12 @@ LJLIB_CF(math_randomseed)
 static int math_tointeger_value(lua_State *L, int n, lua_Number *out)
 {
   cTValue *o = lj_lib_checkany(L, n);
+  TValue converted;
   lua_Number value;
-  if (tvisnum(o)) {
-    value = numV(o);
-  } else if (tvisstr(o)) {
-    TValue converted;
+  if (!math_number_value(o, &value)) {
     /* lj_strscan_num returns non-zero on success, like lj_strscan_numberobj. */
-    if (!lj_strscan_num(strV(o), &converted)) return 0;
+    if (!tvisstr(o) || !lj_strscan_num(strV(o), &converted)) return 0;
     value = numV(&converted);
-  } else {
-    return 0;
   }
   /* floor(value) == value rejects fractions, NaN and infinities at once. */
   if (!(lj_vm_floor(value) == value) ||
@@ -318,7 +333,7 @@ LJLIB_CF(math_type)
   /* Only numbers have a type: unlike math.tointeger, this function does not
   ** convert strings, and the reference returns nil for them.
   */
-  if (!tvisnum(o)) {
+  if (!tvisnumber(o)) {
     setnilV(L->top++);
     return 1;
   }

@@ -43,7 +43,7 @@ jobs:
           make test > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
-            tail -n 10 suite.out | sed 's/^/::error::/'
+            printf '::error::%s\n' "$(tail -n 40 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
           fi
           exit "$status"
 
@@ -98,6 +98,6 @@ jobs:
             > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
-            tail -n 10 suite.out | sed 's/^/::error::/'
+            printf '::error::%s\n' "$(tail -n 40 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
           fi
           exit "$status"

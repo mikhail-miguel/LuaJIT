@@ -4709,6 +4709,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_TBC:
     |  // RA = TBC register*8, RD = name str const*8
     |  stw PC, SAVE_PC			// May raise a non-closable value error.
+    |   stp BASE, L->base
     |  srwi CARG3, RD, 3			// Plain string constant index.
     |   mr CARG1, L
     |  add CARG2, BASE, RA
