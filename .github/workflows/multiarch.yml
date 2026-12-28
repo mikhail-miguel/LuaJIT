@@ -68,7 +68,7 @@ jobs:
             packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
             sysroot: /usr/powerpc-linux-gnu
-            emulator: qemu-ppc-static
+            emulator: qemu-ppc-static -cpu 7450
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
