@@ -69,20 +69,20 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **21 abertos, 32 fechados**, contados por `tools/docs/debt.lua`
+Estado: **12 abertos, 41 fechados**, contados por `tools/docs/debt.lua`
 (`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
 todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
 DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
 DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
-018, 019, 020, 022, 027, 033, 034, 038, 049, 050 — triagem e evidência de cada
-um na tabela "Fechados nesta etapa" mais abaixo. Item fechado não sai da lista:
-ele guarda o registro do defeito, da evidência e do que o encerrou, como as
-notas de release históricas.
+018, 019, 020, 022, 027, 033, 034, 038, 049, 050. Na **10**: DEBT-003, 005, 028 e
+030 por código e teste, e DEBT-004, 015, 032, 035 e 052 por **decisão
+registrada** (ADR-032 a ADR-036) — o marcador do título diz qual dos dois foi.
+Item fechado não sai da lista: ele guarda o registro do defeito, da evidência e
+do que o encerrou, como as notas de release históricas.
 
 Os dois itens de criticidade **crítica** do catálogo são o DEBT-001 (fechado na
-6d) e o DEBT-053 (fechado na 8): **nenhum item crítico aberto** depois da etapa
-8. Os dez itens de prioridade **P1** ficam em nove abertos (o DEBT-053 saiu da
-conta).
+6d) e o DEBT-053 (fechado na 8): **nenhum item crítico aberto**. Dos dez itens
+**P1**, restam **cinco** abertos.
 
 ---
 
@@ -135,18 +135,18 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 36 |
-| **abertos** | **17** |
+| fechados (marcador no título) | 41 |
+| **abertos** | **12** |
 | abertos: executáveis | 5 |
 | abertos: bloqueados | 3 |
-| abertos: dependem de decisão | 9 |
+| abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 3 |
-| média | 8 |
-| baixa | 6 |
+| alta | 2 |
+| média | 6 |
+| baixa | 4 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -250,8 +250,8 @@ estado: `LUA52-UNPACK-INDEX` PARTIAL→OK; `LUA52-GETLOCAL-VARARG`,
 `LUA53-IPARIS-INDEX` e `LUA55-CALL-CHAIN` ABSENT→OK. Fim da etapa: **88
 verificações — 59 OK, 7 PARTIAL, 22 ABSENT** (início: 87 — 54/8/25).
 
-**Suíte.** De 264 casos / 528 execuções para **302 casos / 604 execuções**, com
-as variantes de flag em 560+44, 572+32, 570+34 e 602+2. O pulo extra de
+**Suíte.** De 264 casos / 528 execuções para **306 casos / 612 execuções**, com
+as variantes de flag em 568+44, 580+32, 578+34 e 610+2. O pulo extra de
 `LUAJIT_DISABLE_LUA52LIB` (38→44) obrigou a corrigir a contagem cravada no job
 `flags` e nos documentos que a citam — o CI reprovou por isso antes de a etapa
 fechar, que é o comportamento desejado.
@@ -404,7 +404,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   saturando; diferencial contra lua5.3.6; `test/cases/53_cdata_idiv.lua`
   (on+off); sonda `LUA53-IDIV` em OK; ASan sem relato.
 
-## DEBT-004 — `//` não tem caminho rápido no interpretador
+## DEBT-004 — `//` não tem caminho rápido no interpretador [desvio declarado na 10]
 
 - **Origem:** fork (etapa 4) · **Categoria:** desempenho · **Criticidade:**
   média · **Prioridade:** P3
@@ -430,6 +430,11 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** carga de benchmark com `//` em laço, número antes/depois
   registrado em `03-state.md`, ou ADR mantendo o desvio.
 - **Triagem (etapa 9):** decisao — a condição pede número antes/depois, e não existe build anterior com `//` (o operador nasceu na etapa 4), então a medição proposta é insatisfazível; o caminho alternativo é um ADR mantendo o desvio. Decisão que falta: aceitar o desvio por ADR ou autorizar o caminho rápido no interpretador.
+- **Fechamento (etapa 10):** desvio aceito por **ADR-032**, sem implementação. O
+  custo é só de desempenho interpretado; o resultado é idêntico ao caminho rápido
+  e a suíte roda inteira com JIT ligado e desligado (`53_idiv.lua`,
+  `53_cdata_idiv.lua`). A condição de reabertura é uma carga interpretada em que
+  `//` domine o tempo — não a medição impossível que o item pedia.
 
 ## DEBT-005 — `ipairs` não honra `__index` (tentativa revertida após segfault) [resolvido na 10]
 
@@ -653,7 +658,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (b).
 - **Encerramento:** ADR (existe, ADR-013/019) e teste que fixa os números.
 
-## DEBT-015 — Vetor de `<close>` com teto fixo e sem encolhimento
+## DEBT-015 — Vetor de `<close>` com teto fixo e sem encolhimento [desvio declarado na 10]
 
 - **Origem:** fork (etapa 6) · **Categoria:** manutenção · **Criticidade:**
   baixa · **Prioridade:** P3
@@ -675,6 +680,11 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** teste do teto com mensagem específica, ou ADR dizendo que
   `lj_err_mem` é aceitável.
 - **Triagem (etapa 9):** decisao — a condição aceita um ADR dizendo que `lj_err_mem` no teto do vetor de `<close>` é aceitável, ou um teste com mensagem específica; as duas alternativas mudam a mensagem de erro que o usuário vê. Decisão que falta: aceitar `out of memory` ou autorizar a mensagem própria.
+- **Fechamento (etapa 10):** desvio aceito por **ADR-033**, sem implementação. O
+  teto é inalcançável pelo parser (250 slots por escopo × 200 níveis de
+  aninhamento), então `out of memory` é a resposta correta e **não há teste
+  possível** — um teste pela C API mediria o alocador. Reabrir só com relato de
+  embedder.
 ## DEBT-016 — Operando D de `BC_TBC` usa truque de sinal [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** manutenção ·
@@ -990,7 +1000,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
     release), com teste dos dois lados do diferencial e ASan limpo.
 - **Triagem (etapa 9):** decisao — fechar exige opcode novo (`ERRNNIL` na PUC-Rio) e `BCDUMP_VERSION` novo: é mudança de bytecode, o oposto do que esta etapa permite. Decisão que falta: autorizar a etapa que mexe em bytecode (a condição foi reavaliada na etapa 7 e mantida).
 
-## DEBT-052 — erro de argumento de função rápida não nomeia a função (`'?'`)
+## DEBT-052 — erro de argumento de função rápida não nomeia a função (`'?'`) [desvio declarado na 10]
 
 - **Origem:** fork (anterior à etapa 7; medido no commit base `b82d612`)
   · **Categoria:** linguagem · **Criticidade:** baixa · **Prioridade:** P3
@@ -1022,6 +1032,13 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `bad argument #1 to 'floor' (...)`, com caso na suíte comparado no diferencial
   contra a 5.5.1.
 - **Triagem (etapa 9):** decisao — medido nesta etapa: o upstream **também** devolve `'?'` (build de `b82d612` em `/tmp/upstream`: `bad argument #1 to '?' (number expected, got string)`), então não é regressão do fork. Corrigir é divergir do upstream no texto de erro. Decisão que falta: aceitar o texto do upstream como declarado ou autorizar a mudança (moldura de função rápida precisaria carregar o slot).
+- **Fechamento (etapa 10):** desvio aceito por **ADR-036**, sem implementação. O
+  texto fica pinado por dois testes novos em `regression/12_deviations.lua`
+  (`pcall` com chamador Lua, inclusive `pcall(math.floor, "x")`, e a mesma forma
+  em `table.insert(nil, 1)`); a metade que **nomeia** a função aparece só quando o
+  erro escapa para o topo (`luajit -e 'math.floor("x")'` → `to 'floor'`) e não é
+  observável de dentro da suíte. Reabrir com ferramenta real que dependa do nome,
+  ou junto de DEBT-027.
 
 ## DEBT-053 — `<close>` em laço quente com o JIT ligado corrompe a moldura e derruba o processo `[resolvido na 8]`
 
@@ -1248,7 +1265,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   casos (tail call, chamada normal, retorno).
 - **Triagem (etapa 9):** decisao — `istailcall` exige que a moldura registre *tail call*, o que toca `lj_frame.h`/`lj_debug.c` e a ABI de moldura do JIT. Decisão que falta: aceitar o desvio ou autorizar a mudança de moldura.
 
-## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio)
+## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio) [desvio declarado na 10]
 
 - **Origem:** upstream (parser 5.1) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2
 - **Local:** `src/lj_parse.c` (nenhum tratamento de `_ENV`), `src/lib_base.c`
@@ -1273,6 +1290,12 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `docs/interfaces.md` (feito); (a) se houver demanda real.
 - **Encerramento:** ADR com a decisão e teste que fixa o comportamento atual.
 - **Triagem (etapa 9):** decisao — `_ENV` é a decisão de compatibilidade grande da 5.2 (semântica léxica de ambiente) e hoje o `load` aceita o quarto argumento e o aplica como `setfenv`, em silêncio. Decisão que falta: declarar `_ENV` fora de escopo por ADR (com o teste que fixa o silêncio) ou autorizar a implementação.
+- **Fechamento (etapa 10):** fora de escopo por **ADR-034**, com o silêncio
+  pinado por dois testes novos em `regression/12_deviations.lua`: `local _ENV =
+  {marker = 1}` não isola nada (a escrita vaza para os globais) e
+  `load(chunk, nome, modo, env)` é o caminho suportado. Matriz `LUA52-ENV` segue
+  ABSENT de propósito. Reabrir com demanda real de código que não possa usar
+  `load(..., env)`.
 ## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 9]
 
 - **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3
@@ -1309,7 +1332,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (b).
 - **Encerramento:** ADR declarando que este item fica como está (falta o ADR).
 
-## DEBT-035 — Etapas 7 e 8: `global`, `for` somente leitura, C API 5.2+
+## DEBT-035 — Etapas 7 e 8: `global`, `for` somente leitura, C API 5.2+ [encerrado como escopo na 10]
 
 - **Origem:** fork (escopo planejado) · **Categoria:** escopo · **Criticidade:** média · **Prioridade:** P1 (é a etapa seguinte)
 - **Local:** matriz, linhas `LUA55-GLOBAL-KW`, `LUA55-GLOBAL-RESERVED`,
@@ -1326,6 +1349,12 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** seguir a ordem do plano; a lista por prioridade está no fim
   deste documento.
 - **Encerramento:** cada item vira OK ou PARTIAL com teste, e sai da matriz.
+- **Fechamento (etapa 10):** encerrado **como escopo** por **ADR-035**, sem
+  destrinchar em itens. A fonte da verdade é `02-plan.md` + a matriz gerada +
+  este catálogo, mantidos em acordo por `make inventory`, `make docscheck` e
+  `make debtcheck`. O que era "29 ABSENT" hoje é **22**, e cada linha restante
+  tem etapa dona ou ADR. Reabrir se uma linha ABSENT ficar sem dono por mais de
+  uma etapa.
 
 ---
 

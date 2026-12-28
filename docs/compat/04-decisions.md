@@ -979,3 +979,169 @@ O `README` da raiz é mostrado antes do `README.md` só enquanto a branch padrã
 outra; na `v2.1-compat55` o `README.md` é a página inicial. A verificação de que
 as três branches estão onde devem estar é uma linha de `git ls-remote`, repetida
 no relatório de cada etapa.
+
+---
+
+## ADR-032 — `//` fica com o caminho polimórfico no interpretador (DEBT-004)
+
+**Contexto.** Na 5.3, `BC_IDIV` é simétrico a `BC_DIV`: o caminho rápido em
+máquina trata dois números e só cai para `lj_meta_arith` quando algum operando
+não é número. No fork, `//` nasceu na etapa 4 já chamando o caminho C em todos os
+casos, e o cabeçalho do `ins_idiv` registra a razão: duplicar a lógica de
+metamétodo (incluindo divisão por zero, sinais e piso) em sete `vm_*.dasc` não se
+pagava, porque o laço quente é compilado e ali o `//` já vira
+`IR_DIV` + `FPMATH FLOOR`.
+
+A condição de encerramento do item pedia um número antes/depois de uma carga de
+`make bench` com `//`. Essa medição **não existe e não pode existir**: o operador
+nasceu no fork, então não há build "antes" com que comparar, e o `make bench` não
+tem carga com `//` (a lacuna é DEBT-038).
+
+**Decisão.** Manter o desvio. O custo é de **desempenho apenas**, e só no código
+interpretado: JIT desligado, função que o trace compiler recusa e builds com
+`LUAJIT_DISABLE_JIT`. O resultado é o mesmo do caminho rápido — a suíte roda
+inteira com o JIT ligado e desligado, e `53_idiv.lua` e `53_cdata_idiv.lua`
+exercitam os dois modos.
+
+**Consequências.**
+* Nada muda de comportamento; `make bench` continua sem carga de `//`, e quem
+  medir desempenho interpretado deve saber que esse `//` é uma chamada C.
+* **Reabrir quando** aparecer carga real interpretada em que `//` domine o tempo,
+  ou quando um `make bench` tiver a carga e mostrar regressão relevante contra
+  `/` + `floor`. Aí o caminho do ADR é por backend, com contraprova de divisão
+  por zero e de sinais nos sete arquivos.
+* O pino do comportamento atual é a suíte em dois modos (`53_idiv.lua`,
+  `53_cdata_idiv.lua`); não há teste separado porque não há nada a pinar além do
+  resultado, e ele já está pinado.
+
+---
+
+## ADR-033 — O teto do vetor de `<close>` responde `out of memory` (DEBT-015)
+
+**Contexto.** O vetor de *to-be-closed* de um estado cresce dobrando até
+`LJ_MAX_TBC` (4 194 304 entradas) e nunca encolhe (`src/lj_state.c:222`,
+`:249-268`). No teto, o erro é o genérico `lj_err_mem` — "not enough memory" —, e
+não uma mensagem específica de "too many to-be-closed variables". O catálogo
+oferecia duas saídas: mensagem própria, ou aceitar `lj_err_mem` por ADR.
+
+**Decisão.** Aceitar `lj_err_mem`. O teto é **inalcançável pelo parser**: cada
+escopo pode declarar no máximo 250 slots (`LJ_MAX_SLOTS`) e o aninhamento
+sintático para em 200 níveis (`LJ_MAX_XLEVEL`), então um chunk gerado à mão
+chegaria a dezenas de milhares de entradas pendentes, três ordens de grandeza
+abaixo do teto. Chegar lá exige C API a partir de um embedder que empilhe
+`<close>` sem fechar — e nesse caso "not enough memory" é a resposta correta,
+porque é literalmente o que aconteceu: o vetor de 4 Mi de offsets não pôde
+crescer.
+
+**Consequências.**
+* Nenhuma mensagem nova, nenhuma superfície nova, nenhum teste — **não é
+  pinável**: nenhum chunk Lua alcança o teto, e um teste que o forçasse pela C
+  API mediria o alocador, não o fork.
+* O vetor continua sem encolher: é o padrão da árvore para vetores de estado
+  (crescer dobrando, liberar no fim do estado), e o pico é limitado pelo uso real,
+  não pelo teto.
+* **Reabrir quando** um embedder relatar o `out of memory` em produção; aí a
+  mensagem dedicada passa a ter destinatário, e o teste passa a ser possível com
+  o cenário dele.
+
+---
+
+## ADR-034 — `_ENV` léxico está fora de escopo; `load` com ambiente é o caminho (DEBT-032)
+
+**Contexto.** `_ENV` é a mudança de ambiente da 5.2: todo acesso a global passa a
+ser `_ENV.nome`, resolvido lexicalmente. No fork (parser 5.1, bytecode 5.1) não
+existe nada disso: `local _ENV = {...}` é uma variável local comum, e as leituras
+e escritas de global continuam indo para o ambiente da função. O efeito é o pior
+tipo — **falha em silêncio**: um sandbox escrito no estilo 5.2 compila, roda e
+vaza globais. Ao mesmo tempo, `load(chunk, nome, modo, env)` **funciona** no fork
+e é o que a maioria do código 5.2+ usa na prática.
+
+Implementar `_ENV` exige reescrever `singlevar` no parser, mudar o significado de
+todo acesso a global, mexer no bytecode e no gravador de traço — custo e risco
+altos, contra um item de criticidade alta mas de uso bem menor que o
+`load(..., env)`.
+
+**Decisão.** `_ENV` fica **fora de escopo**, por decisão registrada. O caminho
+suportado para injetar ambiente é `load` com o quarto argumento (e
+`setfenv`/`getfenv`, que o fork mantém por ser 5.1).
+
+**Consequências.**
+* O comportamento atual fica pinado por dois testes novos em
+  `test/cases/regression/12_deviations.lua`: `local _ENV = {marker = 1}` não
+  isola nada (a escrita vaza para os globais, medido) e `load` com ambiente
+  funciona, inclusive herdando os globais por `__index`.
+* A nota de segurança continua em [`../interfaces.md`](../interfaces.md) §6 e na
+  matriz `LUA52-ENV` como ABSENT: quem escreve sandbox precisa ler isso.
+* **Reabrir quando** houver demanda real de código 5.2+ que não possa usar
+  `load(..., env)` — e aí a implementação vem com o teste de vazamento invertido,
+  matriz `LUA52-ENV` em OK e uma contraprova de que o JIT continua gravando os
+  acessos a global.
+
+---
+
+## ADR-035 — O que a matriz chama de ABSENT é escopo declarado, não débito oculto (DEBT-035)
+
+**Contexto.** DEBT-035 nasceu como um item de "escopo": o plano das etapas 7 e 8
+apontava 29 verificações ABSENT (13 de C API, 2 de linguagem 5.5, 1 de 5.4 e o
+resto distribuído), e a pergunta era se aquilo era dívida escondida. Não era:
+cada linha ABSENT tem uma etapa dona, ou um ADR de desvio, ou um item de catálogo
+com condição de encerramento escrita.
+
+**Decisão.** Encerrar o item **como escopo**, em vez de destrinchá-lo em itens
+verificáveis. A fonte da verdade é [`../compat/02-plan.md`](../compat/02-plan.md)
+(o plano das etapas) mais [`../compat/matrix.md`](../compat/matrix.md) (o estado
+de cada verificação) mais o próprio catálogo (o que é dívida). As três são
+mantidas em acordo por ferramenta: `make inventory` gera a matriz, `make
+docscheck` reconcilia o `README.md` com ela e `make debtcheck` conta o catálogo.
+
+**Consequências.**
+* Não existe lista paralela de ABSENT: quem quiser saber o que falta roda
+  `make inventory` e lê a coluna de estado.
+* O plano pode mudar de ordem sem criar item novo; o que não pode é uma linha
+  ABSENT existir sem etapa dona ou ADR — e `LUA53-IDIV-CDATA` (etapa 10),
+  `LUA52-UNPACK-INDEX` e as demais fechadas nesta etapa mostram o mecanismo
+  funcionando.
+* **Reabrir quando** uma linha ABSENT ficar sem etapa dona e sem ADR por mais de
+  uma etapa — aí vira item de catálogo, com condição de encerramento própria.
+
+---
+
+## ADR-036 — A mensagem de argumento com `'?'` é o texto herdado do upstream (DEBT-052)
+
+**Contexto.** Quando uma função rápida da biblioteca reclama de argumento e o
+chamador é uma função Lua por baixo de um `pcall`, o nome da função sai como
+`'?'`:
+
+```
+> pcall(function() return math.floor("x") end)
+false   bad argument #1 to '?' (number expected, got string)
+```
+
+A 5.3.6 e a 5.4.8 respondem `to 'floor'`. O mesmo texto `'?'` sai do build do
+**commit base `b82d612`** (medido em `/tmp/upstream` na etapa 9): não é regressão
+do fork, é o resolvedor de nome de `lj_debug.c` (`lj_debug_slotname`) não achando
+o slot do chamador quando a moldura de função rápida está entre o erro e a função
+Lua. Fora do `pcall` — erro que escapa para o topo — o nome **é** resolvido
+(`luajit -e 'math.floor("x")'` → `to 'floor'`), então o texto é o da referência no
+caminho direto.
+
+Consertar significa divergir do upstream no texto de erro e mexer na moldura de
+função rápida, que é caminho comum de erro em toda a biblioteca.
+
+**Decisão.** Manter o texto do upstream, declarado. Nenhuma mudança em
+`lj_debug.c` nesta etapa.
+
+**Consequências.**
+* Dois testes novos em `test/cases/regression/12_deviations.lua` pinam o
+  comportamento: `'?'` sob `pcall` com chamador Lua (nas duas formas, com e sem
+  função anônima no meio) e a mesma forma de mensagem para outra função
+  (`table.insert(nil, 1)` → `to '?'` e `table expected`), de modo que a mudança
+  acidental vira teste vermelho. A metade que nomeia a função não é observável de
+  dentro da suíte, porque o `pcall` é justamente o que faz o chamador ser uma
+  moldura Lua; fica medida e registrada aqui e no item do catálogo.
+* Ferramenta que case `to 'nome'` numa mensagem capturada por `pcall` continua
+  precisando normalizar o nome — a mesma normalização que
+  `test/tools/refprobe/table_create.lua` já documenta.
+* **Reabrir quando** aparecer ferramenta real que dependa do nome, ou junto de
+  DEBT-027 (cobertura de C em `lj_debug.c`): aí o conserto vem com o diferencial
+  contra a 5.5.1 e com o teste acima invertido.

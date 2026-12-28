@@ -9,13 +9,13 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos |
 | etapa em andamento | nenhuma: a **etapa 10** está fechada (as cinco mudanças de linguagem), e a próxima release é a que publica o que ela mudou |
 | conformidade total (matriz) | **59/88 OK, 7 partial, 22 absent** (fim da etapa 10; início dela: 54/87, 8, 25) |
-| testes da suíte | **302 casos, 604 execuções** (JIT ligado + desligado) |
+| testes da suíte | **306 casos, 612 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` e `v2.1-compat55-0.0.8` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **17 débitos abertos** de 53 (36 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 9 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | ADRs dos quatro desvios aceitos (DEBT-004, 015, 032, 035, 052), DEBT-042 (proveniência no lugar de assinatura) e a release `v2.1-compat55` com época `1:` |
+| dívida técnica | **12 débitos abertos** de 53 (41 fechados): 5 executáveis adiados, 3 bloqueados com prova de ambiente e 4 dependendo de decisão do dono — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| próximo passo | DEBT-042 (proveniência de build no lugar de assinatura, coberta e não coberta) e a release `v2.1-compat55-0.0.9` com época `1:` |
 
 ## Etapa 10 — linguagem (concluída)
 
@@ -30,9 +30,9 @@ Cinco itens, um commit por item, na ordem aprovada:
 | 4 | `LUA55-CALL-CHAIN` | `lj_meta_call()` segue a cadeia de `__call` até 15 níveis, `LJ_MAX_CALLCHAIN`, 16º recusado |
 | 5 | DEBT-005 | `ipairs` honra `__index`: desvio para o corpo C nos sete `vm_*.dasc`, iterador em C, guarda de metatabela no gravador |
 
-**Números.** Suíte **302 casos / 604 execuções**, verdes; `LUAJIT_DISABLE_LUA52LIB`
-560 (44 pulos), `LUA52META` 572 (32), `LUA54LIB` 570 (34),
-`LUAJIT_ENABLE_LUA55COMPAT` 602 (2), GC64 604/604 e ASan 604/604 sem relato.
+**Números.** Suíte **306 casos / 612 execuções**, verdes; `LUAJIT_DISABLE_LUA52LIB`
+568 (44 pulos), `LUA52META` 580 (32), `LUA54LIB` 578 (34),
+`LUAJIT_ENABLE_LUA55COMPAT` 610 (2), GC64 612/612 e ASan 612/612 sem relato.
 Matriz: **88 verificações — 59 OK, 7 partial, 22 absent** (uma sonda nova,
 `LUA53-IDIV-CDATA`, e quatro que mudaram de estado). Catálogo: **17 abertos** de
 53.

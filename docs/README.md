@@ -46,7 +46,7 @@ Etapas **0 a 8 entregues** (`compat-7` e `v2.1-compat55-0.0.8` publicadas), a
 a primeira que acrescenta funcionalidade de compatibilidade — está **fechada**:
 `//` entre cdata, `table.unpack` honrando `__index`, `debug.getlocal` com índice
 negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`.
-Suíte: **302 casos, 604 execuções** (JIT ligado + desligado).
+Suíte: **306 casos, 612 execuções** (JIT ligado + desligado).
 Matriz: **88 verificações — 59 OK, 7 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,

@@ -119,12 +119,16 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 
 ## Fila depois da etapa 10
 
-1. **ADRs dos desvios aceitos** — DEBT-004, DEBT-015, DEBT-032, DEBT-035 e
-   DEBT-052: decisão registrada, sem implementação.
+1. ~~**ADRs dos desvios aceitos**~~ — **feito**: ADR-032 (DEBT-004), ADR-033
+   (DEBT-015), ADR-034 (DEBT-032), ADR-035 (DEBT-035) e ADR-036 (DEBT-052),
+   cada um com o comportamento pinado por teste quando é pinável e a condição de
+   reabertura. Os quatro testes novos estão em
+   `test/cases/regression/12_deviations.lua`.
 2. **DEBT-042** — proveniência de build do GitHub no lugar de assinatura
    própria, registrando o que ela **não** cobre.
-3. **Release `v2.1-compat55`** com época `1:` no campo `Version:` do pacote e
-   notas declarando a época e o commit exato da base.
+3. **Release `v2.1-compat55-0.0.9`** com época `1:` no campo `Version:` do
+   pacote e notas declarando a época, a ordenação, o commit exato da base
+   (`b82d612`) e as mudanças de comportamento da etapa 10.
 4. **DEBT-051** agrupado com a próxima mudança de bytecode (nunca um bump
    isolado de `BCDUMP_VERSION`), e **DEBT-029/DEBT-031** depois.
 

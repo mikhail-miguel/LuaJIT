@@ -16,9 +16,19 @@
 --      execute on the *current* thread, not on the closed coroutine, so
 --      `coroutine.running()` inside them answers the closer. Lua 5.4 runs them
 --      on the coroutine being closed.
+--   3. DEBT-032 / ADR-034: `_ENV` is an ordinary local name, not the 5.2 lexical
+--      environment, so a chunk that shadows it keeps reading and writing the
+--      function environment; `load(chunk, name, mode, env)` is the supported way
+--      to inject an environment.
+--   4. DEBT-052 / ADR-036: the argument error of a fast function called from a
+--      Lua function answers `to '?'` instead of naming the function. The same
+--      text comes out of the upstream base commit `b82d612`. Outside the suite,
+--      where the error escapes to the top level (`luajit -e 'math.floor("x")'`),
+--      the name **is** resolved -- that half cannot be observed from a test,
+--      because pcall is what makes the caller a Lua frame.
 --
--- Both are inside a loop-free body on purpose: they must not depend on what the
--- trace compiler does with `<close>` (see DEBT-002).
+-- The first two are inside a loop-free body on purpose: they must not depend on
+-- what the trace compiler does with `<close>` (see DEBT-002).
 
 local H = require "harness"
 
@@ -64,3 +74,57 @@ H.test("deviation: coroutine.close runs __close on the closing thread", function
 end)
 
 H.needs()
+
+--------------------------------------------------------------------------
+-- 3. _ENV is a plain local (DEBT-032, ADR-034)
+--------------------------------------------------------------------------
+
+H.test("deviation: `local _ENV` does not isolate globals", function()
+  -- The sandbox that the 5.2 manual advertises does not exist here: `_ENV` is a
+  -- local name like any other, and the assignment below leaks to the real
+  -- globals. Pinned so that a future implementation of the lexical environment
+  -- has to change this test together with the ADR.
+  rawset(_G, "deviation_env_marker", nil)
+  local f = assert(load([[
+    local _ENV = { marker = 1 }
+    deviation_env_marker = 5
+    return _ENV.marker
+  ]]))
+  H.eq(1, (f()))
+  H.eq(5, rawget(_G, "deviation_env_marker"), "the write went to the globals")
+  rawset(_G, "deviation_env_marker", nil)
+end)
+
+H.test("deviation: load() with an explicit environment is the supported path", function()
+  rawset(_G, "deviation_env_marker", 42)
+  local env = setmetatable({marker = 7}, {__index = _G})
+  local f = assert(load("return marker, deviation_env_marker", "c", "t", env))
+  local marker, inherited = f()
+  H.eq(7, marker, "the chunk reads its own environment")
+  H.eq(42, inherited, "and falls back to the globals through the metatable")
+  rawset(_G, "deviation_env_marker", nil)
+end)
+
+--------------------------------------------------------------------------
+-- 4. Argument errors of fast functions (DEBT-052, ADR-036)
+--------------------------------------------------------------------------
+
+H.test("deviation: argument error names '?' under a Lua caller", function()
+  local ok, err = pcall(function() return math.floor("x") end)
+  H.eq(false, ok)
+  H.ok(tostring(err):find("bad argument #1 to '?'", 1, true) ~= nil, tostring(err))
+  -- Even through pcall without a Lua frame around the call.
+  local _, err2 = pcall(math.floor, "x")
+  H.ok(tostring(err2):find("bad argument #1 to '?'", 1, true) ~= nil, tostring(err2))
+end)
+
+H.test("deviation: the '?' follows the chunk, not the library", function()
+  -- A chunk loaded from a string shows the same text, so it is not something
+  -- about the interactive `-e` chunk: it is the Lua frame in between.
+  local f = assert(load("return table.insert(nil, 1)", "c", "t"))
+  local ok, err = pcall(f)
+  H.eq(false, ok)
+  H.ok(tostring(err):find("bad argument #1 to '?'", 1, true) ~= nil, tostring(err))
+  -- The library's own message shape is untouched: caller and number.
+  H.ok(tostring(err):find("table expected", 1, true) ~= nil, tostring(err))
+end)
