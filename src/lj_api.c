@@ -1238,6 +1238,56 @@ LUA_API int lua_resume(lua_State *L, int nargs)
   return LUA_ERRRUN;
 }
 
+/* Lua 5.4 lua_resetthread(): close the pending to-be-closed variables of a
+** thread, put it back in the state a fresh thread has, and report the outcome
+** as a status code. It is the reference's lua_closethread(L, NULL): the object
+** that survives is the one a __close raised, else the error the thread died
+** with, and it is left on top of the stack of L.
+**
+** Two deliberate differences from the reference, both documented:
+**   * the __close metamethods run on the thread that calls, like
+**     coroutine.close() (DEBT-007), instead of on the thread being reset;
+**   * resetting the thread that is calling is refused with LUA_ERRRUN, where
+**     the reference unwinds the frames of its own caller.
+*/
+LUA_API int lua_resetthread(lua_State *L)
+{
+  global_State *g = G(L);
+  /* Who runs the close methods: the thread that is executing right now, if any
+  ** (g->cur_L survives a yield, so a live C frame is the test -- exactly what
+  ** lua_resume() checks to decide whether a thread can run), else the host is
+  ** calling and the main thread is the only candidate. */
+  lua_State *running = gcref(g->cur_L) ? gco2th(gcref(g->cur_L)) : NULL;
+  lua_State *from = (running && running->cframe != NULL) ? running : mainthread(g);
+  int status = L->status > LUA_YIELD ? (int)L->status : LUA_OK;
+  int parked = 0, raised;
+  if (from == L) {  /* Nothing to run the close methods on. */
+    L->top = L->base;
+    setstrV(L, L->top, lj_err_str(L, LJ_ERR_TRESETRUN));
+    incr_top(L);
+    return LUA_ERRRUN;
+  }
+  if (status != LUA_OK && L->top > tvref(L->stack) + 1 + LJ_FR2) {
+    /* The thread died with an error: park its object until the stack is gone. */
+    lua_xmove(L, from, 1);
+    parked = 1;
+  }
+  raised = lj_state_closetbcthread(from, L);
+  if (raised) {
+    status = LUA_ERRRUN;  /* The error a __close raised wins over the old one. */
+    if (parked) {  /* Drop the parked object, keep the newer error. */
+      TValue *top = from->top;
+      copyTV(from, top-2, top-1);
+      from->top = top-1;
+      parked = 0;
+    }
+  }
+  lj_state_coreset(L);
+  if (status != LUA_OK)
+    lua_xmove(from, L, 1);  /* The surviving error, on top of the reset thread. */
+  return status;
+}
+
 /* -- GC and memory management -------------------------------------------- */
 
 LUA_API int lua_gc(lua_State *L, int what, int data)

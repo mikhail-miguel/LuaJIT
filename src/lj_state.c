@@ -384,7 +384,6 @@ int lj_state_closetbcthread(lua_State *L, lua_State *co)
   return status;
 }
 
-#if LJ_54LIB
 /* Moved here from lib_base.c (DEBT-020): the close path needs the interior of
 ** the coroutine -- status, base/top, open upvalues, stack size -- and reaching
 ** into it from the standard library made a library file depend on state
@@ -404,7 +403,7 @@ int lj_state_closetbcthread(lua_State *L, lua_State *co)
 ** reset, because the __close metamethods have to run while the frames of the
 ** coroutine are still intact.
 */
-static void lj_state_coreset(lua_State *co)
+void lj_state_coreset(lua_State *co)
 {
   global_State *g = G(co);
   if (gcref(co->openupval) != NULL) {
@@ -418,6 +417,7 @@ static void lj_state_coreset(lua_State *co)
   lj_state_shrinkstack(co, 1 + LJ_FR2);
 }
 
+#if LJ_54LIB
 /* Lua 5.4 coroutine.close(co), after the argument and self checks: release what
 ** a stopped coroutine still holds.
 **

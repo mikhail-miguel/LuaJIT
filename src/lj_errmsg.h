@@ -83,6 +83,9 @@ ERRDEF(CODEAD,	"cannot resume dead coroutine")
 ** it cannot be closed either (ADR-019). */
 ERRDEF(CCLOSERUN,	"cannot close a running coroutine")
 ERRDEF(CCLOSENORM,	"cannot close a normal coroutine")
+/* lua_resetthread() (Lua 5.4 C API): the reference unwinds the frames of the
+** thread it is called on, which would destroy the caller; this fork refuses. */
+ERRDEF(TRESETRUN,	"cannot reset a running thread")
 ERRDEF(COSUSP,	"cannot resume non-suspended coroutine")
 ERRDEF(PRNGSD,	"PRNG seeding failed")
 ERRDEF(TABINS,	"wrong number of arguments to " LUA_QL("insert"))

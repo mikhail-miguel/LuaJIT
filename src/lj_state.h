@@ -37,6 +37,7 @@ LJ_FUNC int lj_state_closetbcthread(lua_State *L, lua_State *co);
 LJ_FUNC int lj_state_coclose(lua_State *L, lua_State *co);
 #endif
 LJ_FUNC void lj_state_tbcfree(lua_State *L);
+LJ_FUNC void lj_state_coreset(lua_State *co);
 
 LJ_FUNC lua_State *lj_state_new(lua_State *L);
 LJ_FUNC void LJ_FASTCALL lj_state_free(global_State *g, lua_State *L);

@@ -355,6 +355,10 @@ LUA_API lua_Integer lua_tointegerx (lua_State *L, int idx, int *isnum);
 
 /* From Lua 5.3. */
 LUA_API int lua_isyieldable (lua_State *L);
+/* Lua 5.4 C API: close the pending to-be-closed variables of a thread and
+** reset it. Returns LUA_OK or an error status, with the error object on top
+** of the stack of L. */
+LUA_API int lua_resetthread (lua_State *L);
 
 
 struct lua_Debug {

@@ -682,6 +682,7 @@ local capi = {
   {"LUA53API-GETI", "lua_geti/lua_seti", "med"},
   {"LUA53API-ISINTEGER", "lua_isinteger", "high"},
   {"LUA54API-UDUV", "lua_newuserdatauv", "med"},
+  {"LUA54API-RESETTHREAD", "lua_resetthread", "low"},
 }
 for _, capi_item in ipairs(capi) do
   local name, symbol, risk = capi_item[1], capi_item[2], capi_item[3]
