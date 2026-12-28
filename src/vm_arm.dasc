@@ -1165,6 +1165,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  checktp CARG2, LJ_TTAB
   |  checktpeq CARG4, LJ_TISNUM
   |  bne ->fff_fallback
+  |  ldr RB, TAB:CARG1->metatable
+  |  cmp RB, #0
+  |  bne ->fff_fallback
   |  ldr RB, TAB:CARG1->asize
   |   ldr RC, TAB:CARG1->array
   |  add CARG3, CARG3, #1

@@ -1657,6 +1657,9 @@ static void build_subroutines(BuildCtx *ctx)
   |    lfd FARG1, TMPD
   |  toint TMP2, FARG2, f0
   |.endif
+  |   lwz TMP1, TAB:CARG1->metatable
+  |   cmplwi TMP1, 0
+  |  bne ->fff_fallback
   |   lwz TMP0, TAB:CARG1->asize
   |   lwz TMP1, TAB:CARG1->array
   |.if not DUALNUM

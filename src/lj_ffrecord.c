@@ -19,6 +19,7 @@
 #include "lj_buf.h"
 #include "lj_str.h"
 #include "lj_tab.h"
+#include "lj_meta.h"
 #include "lj_frame.h"
 #include "lj_bc.h"
 #include "lj_ff.h"
@@ -523,11 +524,26 @@ static void LJ_FASTCALL recff_ipairs_aux(jit_State *J, RecordFFData *rd)
   RecordIndex ix;
   ix.tab = J->base[0];
   if (tref_istab(ix.tab)) {
+    GCtab *t = tabV(&rd->argv[0]);
+    int32_t i;
     if (!tvisnumber(&rd->argv[1]))  /* No support for string coercion. */
       lj_trace_err(J, LJ_TRERR_BADTYPE);
-    setintV(&ix.keyv, numberVint(&rd->argv[1])+1);
-    settabV(J->L, &ix.tabv, tabV(&rd->argv[0]));
-    ix.val = 0; ix.idxchain = 0;
+    i = numberVint(&rd->argv[1])+1;
+    setintV(&ix.keyv, i);
+    settabV(J->L, &ix.tabv, t);
+    /* Since DEBT-005 the iterator resolves a missing index through __index,
+    ** and an FF recorder cannot post-process a metamethod call: that loop stays
+    ** in the interpreter. A missing index *without* __index still records, with
+    ** a guard that the metatable stays absent (idxchain), so a later
+    ** setmetatable() ends the trace instead of being ignored.
+    */
+    {
+      cTValue *v = lj_tab_getint(t, i);  /* NULL outside the array part. */
+      if ((v == NULL || tvisnil(v)) &&
+	  lj_meta_fast(J->L, tabref(t->metatable), MM_index))
+	lj_trace_err(J, LJ_TRERR_NOMM);
+    }
+    ix.val = 0; ix.idxchain = LJ_MAX_IDXCHAIN;
     ix.key = lj_opt_narrow_toint(J, J->base[1]);
     J->base[0] = ix.key = emitir(IRTI(IR_ADD), ix.key, lj_ir_kint(J, 1));
     J->base[1] = lj_record_idx(J, &ix);

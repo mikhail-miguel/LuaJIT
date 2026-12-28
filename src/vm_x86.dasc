@@ -1771,6 +1771,8 @@ static void build_subroutines(BuildCtx *ctx)
   |.else
   |  jae ->fff_fallback
   |.endif
+  |  mov TAB:RB, [BASE]
+  |  cmp dword TAB:RB->metatable, 0;  jne ->fff_fallback
   |  mov PC, [BASE-4]
   |.if DUALNUM
   |  mov RD, dword [BASE+8]

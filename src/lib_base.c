@@ -112,11 +112,33 @@ LJLIB_ASM(pairs)		LJLIB_REC(xpairs 0)
   return ffh_pairs(L, MM_pairs);
 }
 
+/* Iterator of ipairs(). The VM fast path only answers from the array part, so
+** every table with a metatable is sent here: the reference resolves each index
+** through __index and ends the loop at the first nil, whether the nil came from
+** the table or from the metamethod. The metatable is checked, not __index,
+** because the fast path can only afford one load.
+**
+** Stopping answers no results at all, exactly as the fast path always did; the
+** generic for cannot tell that from one nil (pinned in test/cases/53_ipairs.lua).
+*/
 LJLIB_NOREGUV LJLIB_ASM(ipairs_aux)	LJLIB_REC(.)
 {
-  lj_lib_checktab(L, 1);
-  lj_lib_checkint(L, 2);
-  return FFH_UNREACHABLE;
+  GCtab *t = lj_lib_checktab(L, 1);
+  int32_t i = lj_lib_checkint(L, 2) + 1;
+  cTValue *v = lj_tab_getint(t, i);
+  if (v == NULL || tvisnil(v)) {
+    if (!lj_meta_fast(L, tabref(t->metatable), MM_index))
+      return FFH_RES(0);  /* No __index: same answer as the fast path. */
+    setintV(L->top, i);
+    L->top++;
+    lua_gettable(L, 1);  /* Resolves __index; may call it and move the stack. */
+    v = L->top-1;
+    if (tvisnil(v))
+      return FFH_RES(0);
+  }
+  setintV(L->base-1-LJ_FR2, i);  /* First result: the index. */
+  copyTV(L, L->base-LJ_FR2, v);
+  return FFH_RES(2);
 }
 
 LJLIB_PUSH(lastcl)

@@ -66,10 +66,10 @@ renomeia artefato mantém o grau anterior, declarando isso nas notas.
 |-------------|----|---------|--------|--------------|
 | Lua 5.1 | 4 | 0 | 0 | 4 |
 | Lua 5.2 | 32 | 1 | 12 | 45 |
-| Lua 5.3 | 10 | 3 | 8 | 21 |
+| Lua 5.3 | 11 | 3 | 7 | 21 |
 | Lua 5.4 | 9 | 2 | 2 | 13 |
 | Lua 5.5 | 3 | 1 | 1 | 5 |
-| **total** | **58** | **7** | **23** | **88** |
+| **total** | **59** | **7** | **22** | **88** |
 <!-- matriz:end -->
 
 As verificações são agrupadas pela versão de Lua que cada uma mira (o mesmo

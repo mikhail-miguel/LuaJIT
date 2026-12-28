@@ -1209,6 +1209,8 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |.ffunc_2 ipairs_aux
   |  checktab CARG1, ->fff_fallback
+  |   ldr TAB:TMP0, TAB:CARG1->metatable
+  |  cbnz TAB:TMP0, ->fff_fallback
   |   checkint CARG2, ->fff_fallback
   |  ldr TMP1w, TAB:CARG1->asize
   |   ldr CARG3, TAB:CARG1->array

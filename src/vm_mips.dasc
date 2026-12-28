@@ -1335,6 +1335,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  and AT, CARG3, CARG4
   |  bnez AT, ->fff_fallback
   |.  lw PC, FRAME_PC(BASE)
+  |  lw TMP3, TAB:CARG1->metatable
+  |  bnez TMP3, ->fff_fallback
+  |.  nop
   |  lw TMP2, 8+LO(BASE)
   |   lw TMP0, TAB:CARG1->asize
   |   lw TMP1, TAB:CARG1->array

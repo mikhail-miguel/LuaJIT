@@ -396,9 +396,22 @@ add("5.3", "utf8", "low", "LUA53-UTF8-CHARPTN",
   return n == 3 or "partial"
 end)
 add("5.3", "base", "low", "LUA53-IPARIS-INDEX", "ipairs() honours __index", function()
+  -- Every index is resolved through __index and the loop ends at the first nil,
+  -- from the table or from the metamethod. Raw values still win, and a
+  -- metatable without __index changes nothing.
   local t = setmetatable({}, {__index = function(_, i) if i < 3 then return i end end})
+  local seen = {}
+  for i, v in ipairs(t) do seen[#seen+1] = i .. "=" .. v end
+  if table.concat(seen, " ") ~= "1=1 2=2" then return false end
+  local sum = 0
+  for _, v in ipairs(setmetatable({7, 8}, {__index = function(_, i)
+    if i == 3 then return 9 end
+  end})) do
+    sum = sum + v
+  end
+  if sum ~= 24 then return false end  -- 7 + 8 + the 9 from __index
   local n = 0
-  for _ in ipairs(t) do n = n + 1 end
+  for _ in ipairs(setmetatable({1, 2}, {})) do n = n + 1 end
   return n == 2
 end)
 add("5.3", "base", "low", "LUA53-REMOVED-ALIASES", "deprecated 5.1 aliases still available (compat)", function()

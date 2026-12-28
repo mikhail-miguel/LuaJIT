@@ -1379,6 +1379,8 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_2 ipairs_aux
   |  checktab CARG1, ->fff_fallback
   |   checkint CARG2, ->fff_fallback
+  |  ld TMP3, TAB:CARG1->metatable
+  |  bnez TMP3, ->fff_fallback
   |.  lw TMP0, TAB:CARG1->asize
   |   ld TMP1, TAB:CARG1->array
   |    ld PC, FRAME_PC(BASE)
