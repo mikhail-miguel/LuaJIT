@@ -1346,6 +1346,60 @@ diferencial contra a referência e prova multi-arquitetura.
 
 ---
 
+## ADR-041 — A suíte roda um processo por arquivo de caso (DEBT-026)
+
+**Contexto.** O runner carregava os 30 arquivos de caso num processo só e
+executava as 622 execuções nele. Um caso que entra em laço infinito trava o CI
+até o `timeout-minutes` do job; um caso que derruba o processo (segfault,
+`os.exit`) leva junto o resultado de todos os outros arquivos, e o TAP que sobra
+não diz **qual** arquivo morreu — foi assim que a etapa 6b viu a suíte sumir no
+ppc, e a saída só dizia "Segmentation fault". A suíte é *framework-free* por
+decisão (ADR-018), então a saída não pode ser pytest/busted.
+
+**Decisão.** `test/run.lua` faz o papel de pai: para cada arquivo de caso
+executa `luajit test/run.lua --child <arquivo>` num processo próprio, recolhe o
+TAP que ele conseguiu produzir, renumera as linhas para um contador único e,
+quando o filho não termina, escreve **uma linha de falha com o nome do arquivo**
+e segue para o próximo.
+
+* **Contexto de execução.** Cada arquivo ganha uma VM nova, o que também impede
+  que um caso deixe estado global para o próximo.
+* **Atribuição de modo.** Um arquivo que morre perde o rótulo `[on]`/`[off]` da
+  última execução: o processo morreu, o pai não sabe em que modo estava. A linha
+  de abort não inventa o dado que perdeu.
+* **Buffer.** O filho escreve o TAP sem buffer (`setvbuf("no")`): com buffer, um
+  segfault leva junto as linhas que provam até onde o arquivo chegou.
+* **Limite de tempo.** `--timeout=60` por arquivo (ajustável, `0` desliga),
+  imposto **de fora** por `timeout(1)` quando existe. Um *hook* de contagem
+  cortaria o laço por dentro, mas **qualquer** hook desliga o JIT — metade da
+  suíte mede exatamente isso. Sem a ferramenta, a execução imprime uma linha
+  dizendo que o limite não pode ser imposto, em vez de fingir que tem um.
+* **Falha esperada: não.** O terceiro furo do item (o ppc precisou de
+  `continue-on-error`) não vira `xfail`: o que falha no ppc é o **emulador
+  morrendo em código do sysroot**, não uma asserção, e um mecanismo de "falha
+  esperada" esconderia exatamente o que o isolamento agora mostra. O
+  `continue-on-error` daquele passo segue visível no resumo do run (MIK-86).
+* **Forma da saída.** A de antes: teste que passa só aparece com `--verbose`,
+  pulo e falha sempre, e o resumo continua `N tests, P passed, F failed, S
+  skipped (on+off)`. O que muda é que o `N` continua fechando quando um arquivo
+  morre — a diferença entra como linha de abort.
+* **Custo.** 30 processos por execução: a suíte inteira foi de 0,34 s para
+  0,41 s nesta máquina, e o `make compat` ganhou o `runnertest`.
+
+**Prova.** `test/tools/runner-selftest.lua` (`make runnertest`, dentro do
+`make compat`) gera cinco arquivos num diretório temporário — asserção que
+falha, escrita em ponteiro nulo, laço infinito, `os.exit(9)` e, por último, um
+arquivo saudável — e confere que os quatro primeiros aparecem nomeados, que o
+segfault é relatado como sinal 11, que o laço é cortado e relatado pelo limite
+de 3 s, que o arquivo saudável roda nos dois modos e que o contador e o resumo
+fecham. O mesmo `runnertest` passa num build com AddressSanitizer, onde o
+relato nomeia o sanitizador (`died in AddressSanitizer: SEGV`) em vez do status
+de saída — sem isso a linha diria apenas "exited with status 1".
+
+**Reabrir** se algum dia a suíte precisar de estado compartilhado entre arquivos
+(hoje nenhum caso precisa) ou se o custo dos 30 processos virar problema em CI
+mais lento que o atual.
+
 ## ADR-040 — O gerador de `libdef` consulta uma tabela, não o texto de uma macro (DEBT-017)
 
 **Contexto.** Para que uma função condicional (`#if LJ_52LIB` em volta de um

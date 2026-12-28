@@ -19,21 +19,37 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 306 casos × 2 modos (JIT on/off) = 612 execuções
+make test                     # 311 casos × 2 modos (JIT on/off) = 622 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
-./src/luajit test/run.lua --jit-only              # 306 execuções
+./src/luajit test/run.lua --jit-only              # 311 execuções
 ./src/luajit test/run.lua --list                  # ids
+./src/luajit test/run.lua --timeout=120           # limite por arquivo (padrão 60 s)
+make runnertest               # prova o runner (arquivos que abortam de propósito)
 make inventory                # regenera docs/compat/matrix.md + baseline.txt
 make docscheck                # README.md x matriz x título da última release
 make debtcheck                # catálogo de débitos x triagem x 03-state
 make coverage                 # cobertura de C (--coverage + gcov; não é gate)
-make compat                   # test + inventory + docscheck + debtcheck
+make compat                   # test + inventory + docscheck + debtcheck + runnertest
 make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`612 tests, 612 passed, 0 failed, 0 skipped (on+off)`. **"612 tests" são 612
-execuções**: 306 casos rodados com JIT ligado e desligado (DEBT-023). Um build
+`622 tests, 622 passed, 0 failed, 0 skipped (on+off)`. **"622 tests" são 622
+execuções**: 311 casos rodados com JIT ligado e desligado (DEBT-023).
+
+Cada **arquivo** de caso roda em processo próprio (DEBT-026, ADR-041): um caso
+que estoura a pilha, escreve em ponteiro nulo ou entra em laço infinito custa
+**uma linha**, não a execução inteira, e a linha diz qual arquivo foi:
+
+```
+not ok 5 - cases/02_crash.lua: the case file did not finish
+  # the process died on signal 11
+```
+
+O limite por arquivo é imposto por `timeout(1)` quando ele existe (`--timeout=N`,
+padrão 60 s, `0` desliga); sem a ferramenta, a execução avisa que o limite não
+pode ser imposto. Um arquivo que morre perde o rótulo `[on]`/`[off]` da última
+execução — o processo morreu, então o runner não sabe em que modo estava. Um build
 com `LUAJIT_DISABLE_*` reporta 570/590/588 com 52/32/34 pulos no lugar de falhas
 (ADR-026); o build com `LUAJIT_ENABLE_LUA55COMPAT` reporta 620 com 2 pulos
 declarados, o caso que atribui à variável de controle do `for` (ADR-029).

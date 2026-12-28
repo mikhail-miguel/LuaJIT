@@ -6,7 +6,8 @@ pins existing behaviour and measures progress towards Lua 5.2-5.5 compatibility.
 ```sh
 make test        # everything, with the JIT enabled and disabled
 make inventory   # regenerate docs/compat/matrix.md
-make compat      # test + inventory + docscheck (the gate for every stage)
+make runnertest  # prove the runner itself (files that abort on purpose)
+make compat      # test + inventory + docscheck + debtcheck + runnertest
 ```
 
 ## Layout
@@ -14,10 +15,37 @@ make compat      # test + inventory + docscheck (the gate for every stage)
 | path | purpose |
 |------|---------|
 | `harness.lua` | assertions and test registration (no dependencies) |
-| `run.lua` | runner: discovery, both JIT modes, TAP-like output |
+| `run.lua` | runner: discovery, both JIT modes, TAP-like output, one process per case file |
+| `tools/runner-selftest.lua` | generates files that die (segfault, hung loop, `os.exit`) and checks the runner's report |
 | `cases/regression/` | behaviour that must never change (Lua 5.1 contract) |
 | `cases/52_*.lua`, `53_*`, `54_*`, `55_*` | one file per compatibility stage |
 | `tools/inventory.lua` | probes the binary, writes the compatibility matrix (probe forms: file header) |
+
+## What happens when a case aborts
+
+`run.lua` executes every case file in its own process (`--child`), so a file
+that segfaults, calls `os.exit()` or loops forever costs one line, not the run:
+
+```
+not ok 5 - cases/02_crash.lua: the case file did not finish
+  # the process died on signal 11
+ok 7 - [on] cases/04_exit.lua:passes before the exit
+```
+
+The line names the file and the cause (signal, exit status, or `--timeout=N`,
+default 60 s per file, enforced with `timeout(1)` when the system has it).
+Everything the dying file reported before it died is kept. A build instrumented
+with AddressSanitizer catches the fault itself and exits 1, so there the cause is
+`the process died in AddressSanitizer: SEGV` with the report quoted below it.
+Two consequences for whoever writes a case:
+
+* a dying file loses the `[on]`/`[off]` label of its last execution — the
+  process is gone, so the runner will not invent the mode;
+* each file starts in a fresh VM, so a case must not depend on state left
+  behind by another file. Nothing needs to today; do not start.
+
+`make runnertest` is the proof that the report keeps this shape, and it runs
+inside `make compat`.
 
 ## Conventions
 

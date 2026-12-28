@@ -7,6 +7,7 @@
 --   luajit test/run.lua --filter=match  only run tests whose "file:name" matches
 --   luajit test/run.lua --verbose       print every test, not just failures
 --   luajit test/run.lua --list          list test ids and exit
+--   luajit test/run.lua --timeout=SEC   per-file limit (default 60, 0 = none)
 --   luajit test/run.lua cases/52_base.lua ...   run specific case files
 --
 -- Exit status: 0 if every test passed (skips are not failures), 1 otherwise.
@@ -14,6 +15,19 @@
 -- The suite is intentionally framework-free: LuaJIT ships no tests, and an
 -- external framework would add a dependency that users of this fork cannot be
 -- expected to install. Output is TAP-like so it can be consumed by CI.
+--
+-- Every case file runs in *its own process* (DEBT-026). The parent starts
+-- `luajit test/run.lua --child <file>` once per file, keeps the TAP that file
+-- produced up to that point and, when the child dies or is cut by the timeout,
+-- writes a failing test that names the file instead of losing the whole run.
+-- A case that segfaults, calls os.exit() or loops forever therefore costs one
+-- line of output, not the result of the other twenty-nine files. The price is
+-- that a file which dies loses the [on]/[off] label of its last test: the
+-- process is gone, so the runner cannot know which mode it was in.
+--
+-- `--child` is the internal half of that: it runs a single file in the modes
+-- asked for and prints TAP numbered from 1. Nothing outside this file is
+-- expected to pass it.
 
 local script = arg[0]:gsub("\\", "/")
 local testdir = script:match("^(.*)/[^/]*$") or "."
@@ -33,8 +47,12 @@ local H = require "harness"
 -- Options
 --------------------------------------------------------------------------
 
-local opts = { jit_modes = {}, dofiles = {} }
-for i = 1, #arg do
+local opts = { jit_modes = {}, dofiles = {}, timeout = 60 }
+-- A while loop, not a for loop: under LUAJIT_ENABLE_LUA55COMPAT the control
+-- variable of a for is read-only (ADR-029), and the `--child` option below
+-- consumes the next argument.
+local i = 1
+while i <= #arg do
   local a = arg[i]
   if a == "--no-jit" then
     opts.jit_modes = {"off"}
@@ -46,12 +64,24 @@ for i = 1, #arg do
     opts.list = true
   elseif a:match("^%-%-filter=") then
     opts.filter = a:match("^%-%-filter=(.*)$")
+  elseif a:match("^%-%-timeout=") then
+    local n = tonumber(a:match("^%-%-timeout=(.*)$"))
+    if not n or n < 0 then
+      io.stderr:write("bad --timeout: ", a, "\n")
+      os.exit(2)
+    end
+    opts.timeout = n
+  elseif a == "--child" then
+    -- Internal: set by the parent below, never by a user.
+    opts.child = arg[i+1]
+    i = i + 1
   elseif a:match("^%-%-") then
     io.stderr:write("unknown option: ", a, "\n")
     os.exit(2)
   else
     opts.dofiles[#opts.dofiles+1] = a
   end
+  i = i + 1
 end
 if #opts.jit_modes == 0 then opts.jit_modes = {"on", "off"} end
 if #opts.dofiles == 0 then opts.dofiles = {"cases"} end
@@ -165,7 +195,7 @@ end
 H.features = probe_features()
 
 --------------------------------------------------------------------------
--- Execution
+-- Execution: one case file, one process (the --child half)
 --------------------------------------------------------------------------
 
 local total, passed, failed, skipped = 0, 0, 0, 0
@@ -173,6 +203,10 @@ local failures = {}
 
 local function matches(id)
   return not opts.filter or id:find(opts.filter, 1, true) ~= nil
+end
+
+local function relative(file)
+  return (file:gsub("^" .. testdir:gsub("%p", "%%%0") .. "/", ""))
 end
 
 local function run_mode(mode)
@@ -186,8 +220,7 @@ local function run_mode(mode)
   -- Reload the case files so that each mode gets fresh closures.
   H.tests = {}
   for _, file in ipairs(files) do
-    local rel = file:gsub("^" .. testdir:gsub("%p", "%%%0") .. "/", "")
-    H.set_source(rel)
+    H.set_source(relative(file))
     local chunk, err = (loadfile or loadstring)(file)
     if not chunk then
       io.write(string.format("Bail out! cannot load %s: %s\n", file, tostring(err)))
@@ -242,13 +275,195 @@ local function run_mode(mode)
   end
 end
 
-if opts.list then
-  run_mode(opts.jit_modes[1])
+if opts.child then
+  files = { opts.child }
+  -- Unbuffered: a file that dies takes the libc buffer with it, and the whole
+  -- point of running it in its own process is to keep what it managed to say.
+  io.stdout:setvbuf("no")
+  if opts.list then
+    run_mode(opts.jit_modes[1])
+    os.exit(0)
+  end
+  for _, mode in ipairs(opts.jit_modes) do
+    run_mode(mode)
+  end
+  io.write(string.format(
+    "\n%d tests, %d passed, %d failed, %d skipped (%s)\n",
+    total, passed, failed, skipped, table.concat(opts.jit_modes, "+")))
+  if failed > 0 then
+    for _, f in ipairs(failures) do
+      io.write(string.format("  # failed: [%s] %s: %s\n", f.mode, f.id, tostring(f.err)))
+    end
+    os.exit(1)
+  end
   os.exit(0)
 end
 
-for _, mode in ipairs(opts.jit_modes) do
-  run_mode(mode)
+--------------------------------------------------------------------------
+-- Execution: one process per file (the parent half)
+--------------------------------------------------------------------------
+
+local function shell_quote(s)
+  return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
+local interp = arg[-1] or "luajit"
+
+-- `timeout(1)` is the only portable way to cut a child that is stuck in
+-- compiled code: a count hook would do it from inside, but setting any hook
+-- turns the JIT engine off, which is exactly what half of the suite measures.
+-- So the limit is applied from outside and, on a system without the utility,
+-- the run says so instead of pretending to have one.
+local timeout_bin
+local function find_timeout()
+  if timeout_bin == nil then
+    local r = os.execute("command -v timeout >/dev/null 2>&1")
+    timeout_bin = (r == 0 or r == true)
+  end
+  return timeout_bin
+end
+
+-- os.execute returns the raw wait status in the 5.1 mode this fork keeps for
+-- library code (exit status << 8, or the signal number when the child died),
+-- and (ok, "exit"|"signal", code) under the 5.2 semantics. Both are decoded
+-- here so the report can name the cause.
+local function decode_status(...)
+  local ok, how, code = ...
+  if how ~= nil then
+    if ok then return 0, nil, 0 end
+    return nil, how == "signal" and "signal" or "exit", code
+  end
+  local status = ok
+  if type(status) ~= "number" then return nil, "exit", 0 end
+  if status == 0 then return 0, nil, 0 end
+  if status <= 255 then return nil, "signal", status end
+  return nil, "exit", math.floor(status / 256)
+end
+
+local function read_all(path)
+  local f = io.open(path, "r")
+  if not f then return "" end
+  local s = f:read("*a") or ""
+  f:close()
+  return s
+end
+
+local function run_child(file)
+  local out = os.tmpname()
+  local parts = { shell_quote(interp), shell_quote(script), "--child", shell_quote(file) }
+  if opts.filter then parts[#parts+1] = "--filter=" .. shell_quote(opts.filter) end
+  if opts.list then parts[#parts+1] = "--list" end
+  -- The child always speaks: the parent counts what it cannot see.
+  if not opts.list then parts[#parts+1] = "--verbose" end
+  if #opts.jit_modes == 1 then
+    parts[#parts+1] = opts.jit_modes[1] == "on" and "--jit-only" or "--no-jit"
+  end
+  local cmd = table.concat(parts, " ")
+  if opts.timeout > 0 and find_timeout() then
+    cmd = string.format("timeout -k 5 %d %s", opts.timeout, cmd)
+  end
+  local r1, r2, r3 = os.execute(cmd .. " >" .. shell_quote(out) .. " 2>&1")
+  local text = read_all(out)
+  os.remove(out)
+  return text, decode_status(r1, r2, r3)
+end
+
+-- One line of TAP per test that the child managed to report, renumbered so the
+-- stream the caller reads has a single counter across files; the child's own
+-- summary is dropped, the parent writes the only one.
+local function merge(text)
+  local tail, failed_here = {}, 0
+  for line in text:gmatch("[^\r\n]+") do
+    local verdict = line:match("^(not ok) ") or line:match("^(ok) ")
+    if verdict then
+      total = total + 1
+      local skip = line:find(" # SKIP ", 1, true) ~= nil
+      -- Same shape as a single-process run: a passing test is only printed
+      -- under --verbose, a skip and a failure always.
+      local show = opts.verbose or skip or verdict == "not ok"
+      if verdict == "not ok" then
+        failed = failed + 1
+        failed_here = failed_here + 1
+      elseif skip then
+        skipped = skipped + 1
+      else
+        passed = passed + 1
+      end
+      if show then
+        local rest = line:match("^not ok%s+%d+ %- (.*)$") or
+          line:match("^ok%s+%d+ %- (.*)$") or line
+        io.write(string.format("%s %d - %s\n", verdict, total, rest))
+      end
+    elseif line:match("^%s+# ") and not line:match("^%s+# failed: ") then
+      -- Diagnostics of a failing test (and the file:line of the case).
+      io.write(line, "\n")
+    elseif line:match("^Bail out!") then
+      tail.bail = line:match("^Bail out!%s*(.*)$")
+    elseif line ~= "" and not line:match("^%d+ tests, ") then
+      tail.sanitizer = tail.sanitizer or
+        line:match("SUMMARY: (%a+Sanitizer: %a+)")
+      tail[#tail+1] = line
+    end
+  end
+  return tail, failed_here
+end
+
+-- A child that did not finish is a failing test of its own: the run keeps
+-- going, and the line names the file that has to be looked at.
+local function report_abort(rel, tail, failed_here, exit, kind, code)
+  local reason
+  if tail.bail then
+    reason = "the file refused to run: " .. tail.bail
+  elseif code == 124 or code == 137 then
+    reason = string.format("the file did not finish within %d s", opts.timeout)
+  elseif kind == "signal" or (code and code > 128) then
+    -- The shell turns the signal into 128 + n; both spellings are the same
+    -- accident and the report names the signal either way.
+    local sig = kind == "signal" and code or code - 128
+    reason = string.format("the process died on signal %d", sig)
+  elseif tail.sanitizer then
+    -- An instrumented build turns the crash into exit 1 with a report; saying
+    -- "exited with status 1" there would hide the only useful word in it.
+    reason = "the process died in " .. tail.sanitizer
+  elseif exit ~= 0 and failed_here == 0 then
+    reason = string.format("the process exited with status %d without " ..
+      "reporting a failing test", code)
+  else
+    return false
+  end
+  total = total + 1
+  failed = failed + 1
+  io.write(string.format("not ok %d - %s: the case file did not finish\n", total, rel))
+  io.write(string.format("  # %s\n", reason))
+  for i = #tail, math.max(1, #tail - 5), -1 do
+    io.write(string.format("  # | %s\n", tail[i]))
+  end
+  return true
+end
+
+if opts.list then
+  -- The list is the ids, one per test; it comes from the children, unchanged.
+  for _, file in ipairs(files) do
+    local text = run_child(file)
+    for line in text:gmatch("[^\r\n]+") do
+      if line:match("^ok%s") and not line:find(" # SKIP ", 1, true) then
+        io.write(line, "\n")
+      end
+    end
+  end
+  os.exit(0)
+end
+
+if opts.timeout > 0 and not find_timeout() then
+  io.write("# timeout(1) not found: --timeout=", opts.timeout,
+    " cannot be enforced, a hung case file will hang this run\n")
+end
+
+for _, file in ipairs(files) do
+  local rel = relative(file)
+  local text, exit, kind, code = run_child(file)
+  local tail, failed_here = merge(text)
+  report_abort(rel, tail, failed_here, exit, kind, code)
 end
 
 --------------------------------------------------------------------------
@@ -260,10 +475,8 @@ io.write(string.format(
   total, passed, failed, skipped, table.concat(opts.jit_modes, "+")))
 
 if failed > 0 then
-  io.write("\nFailures:\n")
-  for _, f in ipairs(failures) do
-    io.write(string.format("  - [%s] %s\n      %s\n", f.mode, f.id, tostring(f.err)))
-  end
+  io.write("\nLook at the file named above first:\n")
+  io.write("  luajit test/run.lua --filter=<case> --verbose\n")
   os.exit(1)
 end
 

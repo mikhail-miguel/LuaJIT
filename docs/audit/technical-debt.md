@@ -137,9 +137,9 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 45 |
-| **abertos** | **8** |
-| abertos: executáveis | 4 |
+| fechados (marcador no título) | 46 |
+| **abertos** | **7** |
+| abertos: executáveis | 3 |
 | abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 1 |
 
@@ -147,7 +147,7 @@ existe — a prova reproduzível.
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
-| média | 4 |
+| média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -1137,7 +1137,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `<close>` com o JIT ligado. Evidência em
   [`8-evidence.md`](8-evidence.md).
 
-## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
+## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada [resolvido na 12]
 
 - **Origem:** fork (etapa 0) · **Categoria:** cobertura de teste ·
   **Criticidade:** média · **Prioridade:** P2
@@ -1161,6 +1161,28 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** `make test` continua produzindo TAP completo com um caso
   que aborta, apontando o arquivo.
 - **Triagem (etapa 9):** execucao — harness com timeout, isolamento e caso de falha esperada: `test/harness.lua` + `test/run.lua`. Executável aqui, adiado nesta etapa (mexe no runner que todo o CI usa; precisa de caso que aborta para provar).
+- **Fechamento (etapa 12):** `test/run.lua` passou a rodar **um processo por
+  arquivo de caso**. O filho é `luajit test/run.lua --child <arquivo>`, escreve
+  TAP sem buffer e é renumerado pelo pai, que continua a execução quando ele
+  morre: segfault, `os.exit` e laço infinito viram **uma linha** que nomeia o
+  arquivo (`not ok N - cases/x.lua: the case file did not finish` seguida da
+  causa: sinal 11, status 9, limite de 60 s). O limite é `--timeout=N` por
+  arquivo, imposto por `timeout(1)` — um *hook* cortaria o laço por dentro mas
+  desligaria o JIT, que é metade do que a suíte mede — e, sem a ferramenta, a
+  execução declara que o limite não pode ser imposto. Contraprova: um arquivo
+  com `ffi.cast("int *", 0)[0] = 1` levava a suíte inteira e o TAP ficava pela
+  metade, sem o nome do arquivo. Prova: `test/tools/runner-selftest.lua`
+  (`make runnertest`, entrou no `make compat` e portanto no CI) gera cinco
+  arquivos — asserção que falha, ponteiro nulo, laço infinito, `os.exit(9)` e um
+  saudável, nesta ordem alfabética — e confere cada relato, que o arquivo
+  saudável roda nos dois modos e que contador e resumo fecham. Suíte 622/622,
+  `--list` 311, `--filter`/`--jit-only`/`--no-jit`/arquivo único inalterados.
+  **Escopo reduzido, com evidência:** o terceiro furo do item (falha esperada)
+  **não** foi implementado — o caso que o motivou é o ppc, cujo defeito é o
+  emulador morrendo dentro do sysroot, não uma asserção falhando; um `xfail`
+  esconderia justamente o que o isolamento agora publica, e o
+  `continue-on-error` do ppc segue à vista no resumo do run (MIK-86). Decisão em
+  ADR-041.
 ## DEBT-027 — Cobertura medida não existe [resolvido na 9]
 
 - **Origem:** fork · **Categoria:** cobertura de teste · **Criticidade:** baixa ·

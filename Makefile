@@ -196,6 +196,14 @@ docscheck: $(INSTALL_DEP)
 debtcheck: $(INSTALL_DEP)
 	$(LUAJIT_TEST) tools/docs/debt.lua
 
+# The runner is part of the gate (DEBT-026, ADR-041): every case file runs in
+# its own process, so a file that aborts costs one line of output instead of the
+# whole run. This generates a crash, a hung loop, an os.exit and a plain failing
+# assertion in a temporary directory and checks that each is named in the report
+# and that the run goes on to the healthy file after them.
+runnertest: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/runner-selftest.lua
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -226,11 +234,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck
+compat: test inventory docscheck debtcheck runnertest
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest coverage bench compat deb asan
 
 ##############################################################################
