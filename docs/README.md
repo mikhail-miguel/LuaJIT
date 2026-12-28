@@ -33,6 +33,7 @@ trabalho, atualizada a cada etapa ou correção publicada); `arena/021ad84a-luaj
 | ver **o estado por etapa** (o que foi entregue, com números) | [`compat/03-state.md`](compat/03-state.md) |
 | ver **por que** uma decisão foi tomada | [`compat/04-decisions.md`](compat/04-decisions.md) |
 | ver **o que fazer a seguir** (fila curta) | [`compat/05-pending.md`](compat/05-pending.md) |
+| decidir **o que trazer de outros forks** (inventário e fila de incorporação) | [`inventory/forks.md`](inventory/forks.md) |
 | ver **onde as diretrizes de estilo já foram aplicadas** | [`compat/06-style.md`](compat/06-style.md) |
 | ver o **plano por etapas** e o inventário de conformidade | [`compat/02-plan.md`](compat/02-plan.md), [`compat/01-inventory.md`](compat/01-inventory.md) |
 | ver a **matriz gerada** item por item | [`compat/matrix.md`](compat/matrix.md) |

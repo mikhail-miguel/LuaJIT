@@ -162,3 +162,37 @@ x86/x64" (afirmações antigas **erradas**: o limite era **1 nível** até a eta
 10, e agora são 15, o da 5.5 — ver DEBT-005 vizinho, `LUA55-CALL-CHAIN`; e os
 sete back-ends têm o atalho). Detalhe e comandos em
 [`../audit/technical-debt.md`](../audit/technical-debt.md), última seção.
+
+## Frente aberta: inventário de forks (2026-12-27)
+
+O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
+**sem importar código**. A conclusão que muda o plano: **nenhuma correção devida
+foi encontrada** nos forks. Das 18 sondas de `test/tools/forkscan.lua`, 9
+confirmam que as correções que os forks carregam já estão na base e as 9
+restantes são recurso novo (extensão de fork, API C, porte de arquitetura).
+
+A fila recomendada está na §8 do inventário. As decisões que dependem do dono,
+na ordem em que a fila as coloca:
+
+1. **Verificar o defeito arm64 do fork MAD** (`aecfd466`: `math.floor`/`ceil` em
+   trace perdem o sinal do zero no modo dual-number) — é a única alegação de
+   defeito em aberto. Um caso rodado no job `arm64` (runner nativo) decide; se
+   reproduzir, entra no catálogo com sonda e prioridade; se não, vira linha
+   "verificado e coberto".
+2. **`lua_resetthread`** (API C da 5.4, openresty `dd18e26b`, 3 arquivos, 54
+   linhas) — aditivo, baixo risco; é o único recurso ausente que mapeia para uma
+   linha de matriz (`LUA54-CAPI-RESETTHREAD`, **não** registrada: a matriz
+   continua 60/6/22 de propósito, §7 do inventário).
+3. **Limite de upvalues 60 → 120** (openresty `b6f2c457`, uma linha em
+   `lj_def.h`): a camada de compatibilidade consome upvalues extras, então o
+   limite morde antes aqui do que no upstream.
+4. **`table.clone`/`isempty`/`nkeys`/`isarray`** (extensão OpenResty): valor
+   médio, mas toca a gravação de trace (`lj_ffrecord.c` + `lj_ircall.h`) — uma
+   função por commit, com sonda e caso.
+5. **`thread.exdata` e os portes** (RISC-V, s390x, LoongArch64): por último; os
+   portes são etapa própria, com CI e hardware.
+
+Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
+(`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do
+`LuaJITMT`, redesenho do RaptorJIT, `moonjit` (arquivado), ofuscador, a sintaxe
+própria do MAD e os espelhos sem patch (`corsix`, `fsfod`, `linux-on-ibm-z`).
