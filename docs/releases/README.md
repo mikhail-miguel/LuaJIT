@@ -23,7 +23,7 @@ Regra (ADR-015): a release só sai depois de
 | `compat55-0.0.5` | 0 a 6b | `compat-6b` | `99ee53e` | [`compat-6b.md`](compat-6b.md) |
 | `compat55-0.0.6` | 0 a 6d | `compat-6d` | `ccf4cac` | [`compat-6d.md`](compat-6d.md) |
 | `compat55-0.0.7` | 0 a 7 | `compat-7` | `df0ea15` | [`compat-7.md`](compat-7.md) |
-| `compat55-0.0.8` | 0 a 8 | `v2.1-compat55-0.0.8` | (esta etapa) | [`compat55-0.0.8.md`](compat55-0.0.8.md) |
+| `compat55-0.0.8` | 0 a 8 | `v2.1-compat55-0.0.8` | `a83f9d1` | [`compat55-0.0.8.md`](compat55-0.0.8.md) |
 
 
 ## Nomenclatura (a partir da etapa 8)
@@ -115,6 +115,7 @@ convivendo e não há `Provides`/`Replaces`.
 | `compat-6b` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat6b-1_amd64.deb`, `SHA256SUMS.txt` | run `52259763765` — verde, disparado pelo push da própria tag (anexos, `sha256sum -c`, tarball de fonte recompilado e `.deb` instalado rodando a suíte) |
 | `compat-6d` | `luajit-2.1-compat-6d-linux-x86_64.tar.gz`, `luajit-2.1-compat-6d-src.tar.gz`, `luajit_2.1.compat6d-1_amd64.deb`, `SHA256SUMS.txt` | run `52267439432` — verde. Tag criada no commit exato (`ccf4cac`) pela própria `gh release create --target <sha>`, a release antes do push da tag (ADR/DEBT-041): o workflow achou a release existente e anexou; verificação baixou os quatro anexos, `sha256sum -c` ok, fonte recompilada com a suíte e `.deb` instalado rodando a suíte |
 | `compat-7` | `luajit-2.1-compat-7-linux-x86_64.tar.gz` (710 926 B), `luajit-2.1-compat-7-src.tar.gz` (1 334 733 B), `luajit_2.1.compat7-1_amd64.deb` (425 276 B), `SHA256SUMS.txt` (306 B) | run `52300686493` — verde. Tag criada **localmente** em `df0ea15` e empurrada antes da release (`git tag compat-7 df0ea15 && git push origin compat-7`), então `gh release create` pelo DEBT-041: `git ls-remote --tags` confirma `refs/tags/compat-7 = df0ea15`. Os quatro anexos foram baixados de volta, `sha256sum -c` ok, a fonte foi recompilada e a suíte rodada com o `.deb` instalado, tudo **dentro do workflow** (o `gh release download` não funciona neste ambiente — `EOF`, mesma limitação do `gh run download`, então a verificação local dos anexos não foi feita aqui e está declarada como tal) |
+| `v2.1-compat55-0.0.8` | `luajit-2.1-compat55-0.0.8-linux-x86_64.tar.gz` (712 875 B), `luajit-2.1-compat55-0.0.8-src.tar.gz` (1 352 542 B), `luajit_2.1+compat55-0.0.8-1_amd64.deb` (427 648 B), `SHA256SUMS.txt` (325 B) | run `52305216228` — verde, e é a primeira release do esquema novo de nomes: a tag (`v2.1-compat55-0.0.8` em `a83f9d1`) foi criada localmente e empurrada **antes** da release (`git tag v2.1-compat55-0.0.8 a83f9d1 && git push origin v2.1-compat55-0.0.8`), então `gh release create` achou a tag no commit certo (`git ls-remote` confirma `refs/tags/v2.1-compat55-0.0.8 = a83f9d1`). O passo novo *Resolve artifact names from the tag* derivou `2.1-compat55-0.0.8` do nome da tag e os quatro anexos saíram com o nome novo; a verificação foi feita **dentro do workflow** (download dos quatro anexos, `sha256sum -c`, fonte recompilada com a suíte rodada, `.deb` instalado rodando a suíte), passo a passo verde. O `gh release download` continua falhando neste ambiente (`EOF`), então não houve conferência local dos anexos — declarado, como nas releases anteriores |
 
 As releases `compat-3b` e `compat-4` ficaram **sem anexos** por algumas horas depois de
 publicadas.
