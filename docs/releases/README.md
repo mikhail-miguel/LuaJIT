@@ -18,6 +18,7 @@ Regra (ADR-015): a release só sai depois de
 |---------|-------|-----|--------|-------|
 | `2.1-compat.3b` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
 | `2.1-compat.4` | 0 a 4 | `compat-4` | `3cf3697` | [`compat-4.md`](compat-4.md) |
+| `2.1-compat.5` | 0 a 5 | `compat-5` | (ver tag) | [`compat-5.md`](compat-5.md) |
 
 ## Estado da publicação
 
