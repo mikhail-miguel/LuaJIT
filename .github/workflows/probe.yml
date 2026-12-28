@@ -5,6 +5,7 @@ name: probe
 
 on:
   workflow_dispatch:
+  push:
 
 jobs:
   probe:
