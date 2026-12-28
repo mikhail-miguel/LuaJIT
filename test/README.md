@@ -37,6 +37,15 @@ make compat      # test + inventory (the gate for every stage)
   that caused it, and `Makefile`/`ci.yml` pin the expected count per flag
   (38/32/32): a build that removes a group runs the rest of the suite and fails
   on anything that is not an expected skip (ADR-026).
+* The opposite case — a build that **adds** a restriction — is handled by a
+  probe instead of a feature request: `run.lua` compiles
+  `for i = 1, 2 do i = 1 end` and exposes the answer as
+  `H.features.for_readonly`, so a case can assert the rule the build actually
+  ships. `cases/regression/10_for_assign.lua` uses it: the 5.1 assignment
+  idioms live in source strings compiled at run time, and the case that runs
+  them is skipped — with `LUAJIT_ENABLE_LUA55COMPAT` named in the reason — only
+  when the build refuses them. That is the entire skip budget of the flag: 1
+  case, 2 executions, pinned as `skipped: 2` in `ci.yml` (ADR-029).
 * A case that needs an artifact of another build (a bytecode dump, for instance)
   carries it as hex inside the case file, not as a binary file in the tree:
   `cases/regression/08_bcdump.lua` is the example, and the header of that case
@@ -56,8 +65,11 @@ cd /tmp/lua551 && make all          # produces ./lua
 
 The probes that produced the numbers in that document live in
 `test/tools/refprobe/` (`scope.lua` for `global`, `table_create.lua` for
-`table.create`); they run unchanged under both binaries and the diff of the two
-outputs is the evidence.
+`table.create`, `for_readonly.lua` for the read-only control variable of a
+`for`); they run unchanged under both binaries and the diff of the two outputs
+is the evidence. `for_readonly.lua` has to be run against a fork **built with**
+`LUAJIT_ENABLE_LUA55COMPAT`, because the rule is off by default: that is the
+diff that proves the two implementations agree.
 
 A case file that depends only on the harness can be loaded by both binaries:
 
@@ -69,8 +81,10 @@ A case file that depends only on the harness can be loaded by both binaries:
 Where the two disagree, the disagreement is the finding: it goes into the ADR
 or the evidence log with the exact input, and the suite pins whichever side the
 fork chose. A case whose *syntax* the reference rejects (the read-only control
-variable of a `for`, for instance) cannot be loaded there at all — that refusal
-is itself the recorded evidence.
+variable of a `for`) cannot be loaded there at all, so the snippets that the
+reference refuses are kept as strings compiled at run time — that is what makes
+`cases/regression/10_for_assign.lua` runnable in all three builds: the fork by
+default, the fork with `LUAJIT_ENABLE_LUA55COMPAT` and the reference itself.
 
 ## Useful invocations
 

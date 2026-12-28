@@ -167,9 +167,11 @@ mostrou que `global` **não** é palavra reservada na 5.5, e o fork segue a
 referência), `table.create(narr, nrec)`, `collectgarbage("param")`, limite de
 cadeia `__call` para 15.
 
-**Entregue até aqui.** Parte 1: `global` (ADR-027, `79284c6`). Parte 2:
-`table.create` (ADR-028). Falta a flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for`
-somente leitura.
+**Entregue (etapa fechada na `compat-7`).** Parte 1: `global` (ADR-027,
+`79284c6`). Parte 2: `table.create` (ADR-028). Parte 3:
+`LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura, desligada por padrão
+(ADR-029). Fora do escopo entregue, continuam ABSENT na matriz
+`collectgarbage("param")` e o limite de cadeia `__call` de 15.
 
 ## Etapa 8 — C API 5.2+ (uso 2, risco 2)
 

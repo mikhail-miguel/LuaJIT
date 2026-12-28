@@ -199,6 +199,116 @@ custa **781,3 KB** no fork (8 bytes por slot) e **879,0 KB** na referência (16)
 com `#` = 0 nos dois; um `{}` custa 0,1 KB. A suíte fixa o fato com limiar
 folgado (> 100 KB) para não virar teste de alocador.
 
+### 5.3 A variável de controle do `for` (parte 3) e o diferencial
+
+Implementação em `src/lj_parse.c`: a variável visível do `for` numérico e a
+primeira do `for` genérico recebem `VSTACK_RO` no `var_new`, antes do corpo ser
+compilado, quando `LJ_55COMPAT` (`LUAJIT_ENABLE_LUA55COMPAT`, desligada por
+padrão) está ligado. O erro sai do `var_assign` que já tratava `<const>`.
+
+Nove sondas, rodadas nos dois binários com a regra ativa — **saída idêntica**:
+
+| sonda | 5.5.1 e fork com a flag |
+|-------|-------------------------|
+| `for i = 1, 2 do i = i + 1 end` | CERR `attempt to assign to const variable 'i'` |
+| `for i = 1, 2 do i, x = 1, 2 end` | CERR `… const variable 'i'` |
+| `for i = 1, 2 do local f = function() i = 1 end end` | CERR `… const variable 'i'` (upvalue) |
+| `for i = 1, 2 do local i = 1; i = 2 end` | compila (sombreamento não é atribuição) |
+| `for k, v in pairs({}) do k = 1 end` | CERR `… const variable 'k'` |
+| `for k, v in pairs({}) do v = 1 end` | compila |
+| `for a, b, c in pairs({}) do c = 1 end` | compila |
+| `for i = 1, 2 do local x = i end` | compila |
+| `for i = 1, 2 do if i == 1 then local y = i end end` | compila |
+
+O arquivo de conflito é executável nos três runtimes:
+
+```sh
+$ ./src/luajit test/run.lua --filter=for_assign          # build padrão
+8 tests, 8 passed, 0 failed, 0 skipped (on+off)
+$ make clean && make XCFLAGS=-DLUAJIT_ENABLE_LUA55COMPAT
+$ ./src/luajit test/run.lua --filter=for_assign          # com a regra ativa
+8 tests, 6 passed, 0 failed, 2 skipped (on+off)
+$ /tmp/lua551/lua test/run.lua --filter=for_assign       # referência 5.5.1
+8 tests, 6 passed, 0 failed, 2 skipped (on+off)
+```
+
+Os dois pulos são o mesmo teste nas duas passagens de JIT, com a flag nomeada no
+motivo — é o que o job `flags` do CI pina (`skipped: 2`).
+
+**Bytecode idêntico.** O dump de um laço numérico e de um `for` genérico
+(`luajit -bl`, endereços removidos) é igual byte a byte entre a build padrão e a
+build com `LUAJIT_ENABLE_LUA55COMPAT`: a regra só decide se o programa compila.
+A build com a flag também devolve OK para a sonda `LUA54-FOR-READONLY` do
+inventário (`test/tools/inventory.lua --stdout`), contra PARTIAL na build
+padrão.
+
+### 5.4 DEBT-051: o custo da checagem de execução, medido
+
+A regra combinada: corrigir nesta etapa **só** se for uma checagem em execução
+no ponto da declaração que (a) não mude o bytecode de código sem declaração e
+(b) não custe nada para quem não usa `global`; se exigir mudança estrutural,
+manter o desvio declarado com justificativa medida.
+
+**O que a referência faz.** Não existe instrução, na VM da 5.5, capaz de levantar
+`global 'x' already defined`: a PUC-Rio **acrescentou um opcode** para isso.
+`lparser.c:checkglobal` → `lcode.c:luaK_codecheckglobal`, que emite
+`OP_ERRNNIL A=<registrador> Bx=<índice do nome>`, e `ldebug.c:luaG_errnnil`
+produz a mensagem. Ou seja: a checagem é de execução porque depende do conteúdo
+da tabela de globais, e cobra uma instrução nova.
+
+**O que custaria aqui.** O último opcode que este fork acrescentou foi `BC_TBC`
+(etapa 6, commit `c8c166c`): `29 arquivos, +1051 −45`, incluindo os **sete**
+`src/vm_*.dasc`, `lj_record.c`, `lj_snap.c`, o livro-caixa em `lj_state.c` e os
+testes. Um `BC_ERRNNIL` equivalente teria a mesma forma (definição em
+`lj_bc.h`, sete back-ends, gravador de traços, parser, testes) — e três
+arquiteturas (`x86`, `mips`, `mips64`) não têm execução de suíte neste projeto
+(DEBT-036, DEBT-037), então o handler entraria sem prova de execução nelas.
+No ponto da declaração, cada nome declarado ganharia duas instruções
+(`GETTABUP` + a checagem).
+
+**Veredicto: manter o desvio.** A condição (a) seria cumprida e a (b) também
+(nada executa em código que não usa `global`), mas o preço é uma **mudança
+estrutural na camada de bytecode** — opcode novo, sete back-ends, gravador e o
+contrato de dump das notas de release —, não uma checagem local barata. O
+critério da regra (“se exigir mudança estrutural, manter com justificativa
+medida”) é o que se aplica. `LUA55-GLOBAL-KW` continua **PARTIAL** e o item
+continua aberto, agora com o custo medido e condição de encerramento revisada
+(ver `docs/audit/technical-debt.md`).
+
+O alcance do desvio é pequeno e está delimitado: só um chunk que **declara** um
+nome que já existe na tabela de globais em tempo de execução (`global print =
+1`) diverge; declarar um nome novo, ou redeclarar dentro do próprio chunk,
+continua coberto (o segundo é erro de compilação com o mesmo texto).
+
+### 5.5 `make bench`: antes e depois da etapa 7
+
+`test/tools/bench.lua` ganhou quatro cargas nesta etapa — compilação de um chunk
+(parser, onde as regras 5.4/5.5 vivem), laço numérico no interpretador, e as
+cargas de `//` e `<close>` que já existiam ou faltavam (DEBT-038). O arquivo
+passou a rodar também em builds antigas: `//`, `rawlen` e `<close>` ficam em
+strings protegidas, então a mesma medição serve de *antes*.
+
+Mediana de 5 execuções (cada uma já é o melhor de 5), sandbox x86-64, JIT
+ligado, `--repeat=25` na carga de parser:
+
+| carga | `b82d612` (base) | `79284c6` (parte 1) | agora (parte 3) | agora/base |
+|-------|------------------|---------------------|-----------------|------------|
+| compile small chunk | 6,443 ms | 6,562 ms | 6,592 ms | **1,023** |
+| numeric loop | 13,630 ms | 13,745 ms | 13,619 ms | 0,999 |
+| numeric for, interpreter | 1,176 ms | 1,178 ms | 1,180 ms | 1,003 |
+| function calls | 2,400 ms | 2,472 ms | 2,399 ms | 1,000 |
+| pairs on plain table | 3,420 ms | 3,341 ms | 3,330 ms | 0,974 |
+| string concat buffer | 18,126 ms | 18,182 ms | 18,057 ms | 0,996 |
+
+Leitura: a parte 1 custa **~2 % na compilação** (a checagem contextual de
+`global` por comando; +37 ns por chunk de ~20 comandos) e **nada** nos caminhos
+de VM; a parte 3 fica dentro do ruído (1,005 contra `79284c6`, faixas
+sobrepostas). Números absolutos são deste sandbox; o que vale é a razão.
+
+A carga de `<close>` por iteração roda com `jit.off()` de propósito: com o JIT
+ligado ela é **miscompilada** hoje — defeito anterior a esta etapa, registrado
+como DEBT-053 (ver §6).
+
 ## 6. O que esta medição **não** cobre
 
 * `lua.org` (tarball oficial) não é alcançável daqui; a referência é a tag do
@@ -213,6 +323,17 @@ folgado (> 100 KB) para não virar teste de alocador.
   só o array é fixado na suíte; e falha de alocação (memória esgotada) não foi
   provocada em nenhum dos dois lados — os dois tetos param antes disso, em
   `INT_MAX`.
+* **Defeito aberto, encontrado nesta etapa e anterior a ela:** com o JIT ligado,
+  um `<close>` dentro de um laço que esquenta corrompe a moldura — `local x
+  <close> = t` com o mesmo objeto devolve contagem errada e `local x <close> =
+  nil` **derruba o processo** (SIGSEGV; `hotloop=1000` não reproduz, `jit.off()`
+  dá o resultado certo). Reproduzido nesta árvore, em `79284c6` e no commit da
+  etapa 6 (`c8c166c`), então vem da compat-6, não da etapa 7. Registrado como
+  DEBT-053 com a reprodução; a suíte fixa o caminho interpretado e o `bench`
+  mede com o JIT desligado até a correção.
+* A regra do `for` **com a flag** não foi medida em arm/arm64/ppc: as sondas
+  acima são de x86-64; o job `multiarch` executa a suíte (que inclui o arquivo
+  de conflito) mas os números por arquitetura não são legíveis fora do runner.
 * A tabela da seção 2 mede o que a referência **faz**, não o que o manual diz;
   onde as duas divergirem, o manual ganha e a divergência vira nota.
 
@@ -234,6 +355,16 @@ cd /home/user/LuaJIT && make -j"$(nproc)"
 /tmp/lua551/lua test/tools/refprobe/table_create.lua > /tmp/ref_tc.txt
 ./src/luajit    test/tools/refprobe/table_create.lua > /tmp/fork_tc.txt
 diff -u /tmp/ref_tc.txt /tmp/fork_tc.txt             # vazio
+
+# 5. parte 3: a regra do `for` com a flag, e o mesmo arquivo nos dois runtimes
+make clean && make XCFLAGS=-DLUAJIT_ENABLE_LUA55COMPAT
+./src/luajit test/run.lua --filter=for_assign        # 6 passam, 2 pulos
+make clean && make
+./src/luajit test/run.lua --filter=for_assign        # 8 passam, 0 pulos
+/tmp/lua551/lua test/run.lua --filter=for_assign     # 6 passam, 2 pulos
+
+# 6. bench antes/depois (a mesma árvore de benchmark nas três builds)
+make bench
 ```
 
 Os três casos de `global` como identificador do arquivo

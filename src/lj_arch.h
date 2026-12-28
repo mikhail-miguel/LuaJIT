@@ -777,6 +777,20 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_54LIB		0
 #endif
 
+/* LJ_55COMPAT  the Lua 5.5 language restriction that *breaks* valid Lua 5.1
+**             code: the control variable of a for statement is read-only, so
+**             the classic hand-rolled step (`i = i + 2` inside the loop body)
+**             stops compiling. Opt-in via LUAJIT_ENABLE_LUA55COMPAT, off by
+**             default; the conflict is pinned by
+**             test/cases/regression/09_ident_global.lua (ADR-029). It changes
+**             no bytecode: it only rejects a program that used to compile.
+*/
+#ifdef LUAJIT_ENABLE_LUA55COMPAT
+#define LJ_55COMPAT		1
+#else
+#define LJ_55COMPAT		0
+#endif
+
 /* -- VM security --------------------------------------------------------- */
 
 /* Don't make any changes here. Instead build with:

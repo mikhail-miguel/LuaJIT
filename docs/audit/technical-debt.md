@@ -43,20 +43,20 @@ concreto: os casos verificados e descartados estão na última seção.
 
 ## Resumo
 
-52 itens: `DEBT-001` a `DEBT-052`, contados por leitura mecânica do próprio
+53 itens: `DEBT-001` a `DEBT-053`, contados por leitura mecânica do próprio
 catálogo (o script de contagem está no relatório da etapa,
 [`6c-report.md`](6c-report.md)).
 
 | origem | itens | crítica | alta | média | baixa |
 |--------|-------|---------|------|-------|-------|
-| fork | 36 | 1 | 4 | 13 | 18 |
+| fork | 37 | 2 | 4 | 13 | 18 |
 | upstream (com impacto demonstrado) | 4 | 0 | 3 | 0 | 1 |
 | processo, CI e publicação | 12 | 0 | 2 | 6 | 4 |
-| **total** | **52** | **1** | **9** | **19** | **23** |
+| **total** | **53** | **2** | **9** | **19** | **23** |
 
 | categoria | itens |
 |-----------|-------|
-| linguagem (inclui ABI) | 20 |
+| linguagem (inclui ABI) | 21 |
 | cobertura de teste | 7 |
 | CI | 6 |
 | publicação | 4 |
@@ -67,9 +67,9 @@ catálogo (o script de contagem está no relatório da etapa,
 | formato/integridade | 1 |
 | escopo (etapas 7/8) | 1 |
 
-Prioridade: **P1** 9 itens, **P2** 19, **P3** 24.
+Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
 
-Estado: **42 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
+Estado: **43 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
 `[resolvido na 6d]` ou `[corrigido na 6c]`). Fechados na **6c**: DEBT-021,
 DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025, DEBT-039,
 DEBT-040, DEBT-044, DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
@@ -789,6 +789,27 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (b) agora, (a) se aparecer código real que dependa do erro.
 - **Encerramento:** `global print = 1` levanta `global 'print' already defined`
   em execução, como na referência, com caso na suíte comparado no diferencial.
+- **Avaliação de custo (etapa 7, parte 3).** Regra aplicada: corrigir só se for
+  checagem em execução no ponto da declaração, sem mudar o bytecode de código
+  sem declaração e sem custo para quem não usa `global`; se exigir mudança
+  estrutural, manter o desvio declarado com justificativa medida.
+  * A referência **acrescentou um opcode** para essa checagem: não existe
+    instrução na 5.5 capaz de levantar `global 'x' already defined`
+    (`lparser.c:checkglobal` → `lcode.c:luaK_codecheckglobal` emite
+    `OP_ERRNNIL`; a mensagem sai de `ldebug.c:luaG_errnnil`).
+  * Custo medido aqui: o último opcode do fork, `BC_TBC` (etapa 6, `c8c166c`),
+    custou `29 arquivos, +1051 −45`, com os **sete** `vm_*.dasc`, `lj_record.c`,
+    `lj_snap.c` e `lj_state.c`; um `BC_ERRNNIL` teria a mesma forma e entraria
+    sem execução de suíte em `x86`/`mips`/`mips64` (DEBT-036, DEBT-037).
+  * As condições (a) e (b) seriam cumpridas, mas o preço é mudança estrutural na
+    camada de bytecode (opcode novo, sete back-ends, gravador e contrato de
+    dump), não uma checagem local barata.
+  * **Veredicto: manter o desvio**, com o custo medido acima; `LUA55-GLOBAL-KW`
+    continua PARTIAL. Alcance delimitado: só um chunk que declara um nome que já
+    existe na tabela de globais em tempo de execução.
+  * **Encerramento revisado:** a checagem entra junto da próxima mudança que já
+    tiver de mexer em bytecode (ADR-024 exige bump de `BCDUMP_VERSION` e nota de
+    release), com teste dos dois lados do diferencial e ASan limpo.
 
 ## DEBT-052 — erro de argumento de função rápida não nomeia a função (`'?'`)
 
@@ -821,6 +842,53 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** `pcall(function() return math.floor("x") end)` devolve
   `bad argument #1 to 'floor' (...)`, com caso na suíte comparado no diferencial
   contra a 5.5.1.
+
+## DEBT-053 — `<close>` em laço quente com o JIT ligado corrompe a moldura e derruba o processo
+
+- **Origem:** fork (etapa 6; medido nesta árvore, em `79284c6` e em `c8c166c`)
+  · **Categoria:** linguagem · **Criticidade:** crítica · **Prioridade:** P1
+- **Local:** o caminho de aborto de traço com variáveis pendentes —
+  `src/lj_record.c:2785-2790` (`BC_TBC`/`BC_UCLO` → `LJ_TRERR_NYIBC`),
+  `src/lj_snap.c:299` (slot de `BC_TBC`), `src/lj_err.c` (`lj_err_throw` →
+  `err_unwind` → `unwindstack` → `lj_state_closetbc_protected`) e
+  `src/lj_trace.c:38-43` (`lj_trace_err` usa `lj_err_throw(L, LUA_ERRRUN)`).
+- **Problema:** com o JIT ligado, um `<close>` declarado dentro de um laço que
+  esquenta corrompe a moldura. Reproduções (x86-64, JIT ligado):
+  * `for i = 1, 100 do local x <close> = nil end` → **SIGSEGV** (rc 139);
+  * objeto reutilizado com `__close` que conta: devolve `s = 14` e
+    `closes = 100` onde o correto é `100`/`100`;
+  * objeto novo por iteração: o laço executa **266** iterações em vez de 100.
+  Com `jit.off()` os três dão o resultado certo; com `hotloop=1000` (o laço não
+  esquenta) também. Ou seja: o defeito está no caminho de gravação/aborto de
+  traço, não no interpretador.
+- **Contexto:** a etapa 6 fez `BC_TBC` ser NYI no gravador (isto é, o traço é
+  abortado) e ligou o fechamento de variáveis pendentes ao *unwinding* de erro.
+  O aborto de traço também é um `lj_err_throw`, então o unwinding que fecha as
+  variáveis pendentes pode rodar no meio de uma moldura que **continua** viva —
+  hipótese registrada, não confirmada; o que está confirmado é o comportamento
+  acima e que o defeito não é da etapa 7.
+- **Evidência:** os três programas acima, executados nesta árvore, em
+  `79284c6` (fim da parte 1) e em `c8c166c` (etapa 6): mesma saída nos três.
+  `test/cases/54_tbc.lua` passou a fixar o caminho interpretado (contagem
+  correta em laço de 200 iterações) e `test/tools/bench.lua` mede a carga de
+  `<close>` com o JIT desligado, com o motivo escrito no arquivo.
+- **Relacionados:** DEBT-002 (traço abortado por `<close>`), DEBT-006,
+  `docs/audit/7-evidence.md` §5.5 e §6.
+- **Impacto:** crítico — derruba o processo com entrada plausível (um laço com
+  `local x <close> = nil`) e devolve resultado errado em silêncio nos outros
+  casos, e é silencioso: a suíte não pegou porque nenhum caso tinha `<close>`
+  dentro de laço quente.
+- **Alternativas:** (a) investigar e corrigir o aborto de traço para não passar
+  pelo fechamento de TBC da moldura viva (custo médio, risco médio, mexe em
+  `lj_trace.c`/`lj_err.c`); (b) desligar a gravação de traço nas funções com
+  TBC — já acontece e não basta; (c) documentar e conviver (inaceitável para
+  crítica).
+- **Recomendação:** (a), imediatamente após a etapa 7, com ASan e a suíte nos
+  dois modos; a etapa 7 fecha sem esperar por este item porque o defeito é
+  anterior a ela (regra do DEBT-051).
+- **Encerramento:** laço quente com `local x <close> = nil` e com objeto
+  fechável, JIT ligado, devolvendo os valores corretos e sem crash, com caso na
+  suíte rodando nos dois modos e `make asan` limpo.
 
 ## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
 
@@ -1113,6 +1181,12 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (a) junto da etapa 7.
 - **Encerramento:** `make bench` com carga de `//`/`<close>` e saída comparada
   entre dois commits.
+- **Atualização (etapa 7, parte 3):** as cargas de `//` e `<close>` existem, e o
+  arquivo ganhou *parser* e laço interpretado; a comparação entre três commits
+  (base, fim da parte 1, agora) está em `docs/audit/7-evidence.md` §5.5. O
+  arquivo passou a rodar também em builds antigas (`//`, `rawlen` e `<close>`
+  ficam em strings protegidas), que é o que permite a comparação. Falta o que
+  fecha o item: um job de CI que rode `make bench` (informativo).
 
 ---
 
@@ -1464,9 +1538,11 @@ Registradas para não serem refeitas.
 
 # Ordem recomendada
 
-Aberto na 7: DEBT-051 (checagem de runtime de `global` já definido, ADR-027);
-DEBT-052 (nome da função nas mensagens de argumento, aberto na parte 2 de
-`table.create` mas anterior à etapa).
+Aberto na 7: **DEBT-053** (crítico, P1: `<close>` em laço quente com o JIT
+ligado derruba o processo — primeira coisa depois da release), DEBT-051
+(checagem de runtime de `global` já definido, ADR-027, mantida com custo
+medido), DEBT-052 (nome da função nas mensagens de argumento, aberto na parte 2
+de `table.create` mas anterior à etapa), DEBT-038 (falta `make bench` no CI).
 
 Feito na 6c: DEBT-021/023/047/050 (contagens, catálogo, porta de entrada,
 comentários). Feito na 6d: DEBT-001 (bytecode), DEBT-039/044 (suíte x86-64 e

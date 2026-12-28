@@ -139,11 +139,15 @@ end, 2e5)
 --------------------------------------------------------------------------
 -- 10. rawlen, added in stage 1.
 --------------------------------------------------------------------------
+-- Guarded like the division workloads: rawlen arrives with the Lua 5.2 stage,
+-- and this file has to run on a build that predates it.
+if rawlen then
 run("rawlen on table", function()
   local s = 0
   for i = 1, 1e6 do s = s + rawlen(plain) end
   if s < 0 then os.exit(1) end
 end, 1e6)
+end
 
 --------------------------------------------------------------------------
 -- 11. math.random with an integer range: the recorder emits guards for the
@@ -162,17 +166,86 @@ end, 1e6)
 --     same run: if the trace compiler handles the new bytecode the two are in
 --     the same ballpark; if it bailed out, this is an order of magnitude slower.
 --------------------------------------------------------------------------
-run("integer division //", function()
-  local s = 0
-  for i = 1, 1e6 do s = s + i // 3 end
-  if s < 0 then os.exit(1) end
-end, 1e6)
+-- Guarded *and* kept inside strings: this file must stay runnable on an older
+-- build (it is the "before" side of a comparison), and `//` written as source
+-- would make that build refuse the whole file, not just this workload.
+if load("return 1 // 1") then
+  run("integer division //", assert(load([[
+    local s = 0
+    for i = 1, 1e6 do s = s + i // 3 end
+    if s < 0 then os.exit(1) end
+  ]])), 1e6)
 
-run("plain division /", function()
+  run("plain division /", assert(load([[
+    local s = 0
+    for i = 1, 1e6 do s = s + i / 3 end
+    if s < 0 then os.exit(1) end
+  ]])), 1e6)
+end
+
+--------------------------------------------------------------------------
+-- 12b. A <close> variable created and closed inside a loop (Lua 5.4, stage
+--      6). This is the workload that DEBT-002 says aborts trace recording, so
+--      it measures the interpreted path: if it collapses, the bookkeeping got
+--      slower. Guarded and in a string for the same reason as `//`.
+--------------------------------------------------------------------------
+local close_chunk = load([[
+  local mt = {__close = function() end}
+  local t = setmetatable({}, mt)
   local s = 0
-  for i = 1, 1e6 do s = s + i / 3 end
+  for i = 1, 2e4 do
+    local x <close> = t
+    s = s + 1
+  end
+  return s
+]])
+if close_chunk then
+  -- Interpreted on purpose: with the JIT on this loop is *miscompiled* today
+  -- (wrong results with a reused object, SIGSEGV with `nil`), a defect of the
+  -- <close> stage registered as DEBT-053. Measuring the interpreted path is
+  -- what the TBC bookkeeping costs; the compiled one is not measurable until
+  -- the defect is fixed.
+  if jit then jit.off() end
+  run("close per iteration", function()
+    if close_chunk() ~= 2e4 then os.exit(1) end
+  end, 2e4)
+  if jit then jit.on() end
+end
+
+--------------------------------------------------------------------------
+-- 13. Parser: compile one chunk many times. This is where the 5.4/5.5 rules
+--     live (`<const>`, `global` declarations, the read-only for control
+--     variable), so a parser change has to show up here as a ratio instead of
+--     a feeling (DEBT-038). The chunk is plain Lua 5.1 on purpose: it has to
+--     compile on the base build too, or the before/after comparison would be
+--     comparing two different programs.
+--------------------------------------------------------------------------
+local CHUNK = [[
+  local function f(a, b)
+    local t = {a, b}
+    for i = 1, 3 do t[i] = t[i] + i end
+    return t[1] + t[2]
+  end
+  return f(1, 2)
+]]
+run("compile small chunk", function()
+  for i = 1, 2e3 do
+    if not load(CHUNK) then os.exit(1) end
+  end
+end, 2e3)
+
+--------------------------------------------------------------------------
+-- 14. Numeric for loop in the interpreter. The read-only rule is a
+--     compile-time check and emits no extra bytecode, but the loop itself is
+--     the thing 5.5 restricts: pin that its interpreted cost did not move.
+--------------------------------------------------------------------------
+if jit then jit.off() end
+run("numeric for, interpreter", function()
+  local s = 0
+  for i = 1, 2e5 do s = s + i % 7 end
   if s < 0 then os.exit(1) end
-end, 1e6)
+end, 2e5)
+if jit then jit.on() end
 
 if as_json then
   io.write("{\n")

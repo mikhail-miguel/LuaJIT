@@ -221,3 +221,43 @@ H.test("<close> and <const> coexist with closures and error handlers", function(
   H.ok(type(getter()) == "table", "the value is still reachable via the closure")
   H.eq("w/nil", table.concat(log, " "))
 end)
+
+-- DEBT-053: with the JIT on, a `<close>` variable declared inside a loop that
+-- becomes hot corrupts the frame -- `local x <close> = t` with a reused object
+-- returns a wrong count, and `local x <close> = nil` segfaults (measured on
+-- this tree and on the stage-6 commit, so the defect predates the Lua 5.5
+-- work). The reproduction is in the catalogue. What is correct today is the
+-- interpreted path, pinned here: the bookkeeping per iteration (register,
+-- close, repeat) has to survive a hot-count loop, and a fix must not change
+-- these numbers.
+H.test("<close> inside a loop: the interpreted result is correct (DEBT-053)",
+function()
+  local jiton = jit and jit.status()
+  local function body(n)
+    local closes = 0
+    local t = setmetatable({}, {__close = function() closes = closes + 1 end})
+    local s = 0
+    for i = 1, n do
+      local x <close> = t
+      s = s + 1
+    end
+    return s, closes
+  end
+  local function nilbody(n)
+    local s = 0
+    for i = 1, n do
+      local x <close> = nil
+      s = s + 1
+    end
+    return s
+  end
+  if jit then jit.off(); jit.flush() end
+  local s, closes = body(200)
+  H.eq(200, s)
+  H.eq(200, closes)
+  H.eq(200, nilbody(200))
+  if jit then
+    jit.flush()
+    if jiton then jit.on() else jit.off() end
+  end
+end)

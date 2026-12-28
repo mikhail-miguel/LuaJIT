@@ -18,7 +18,11 @@
 # the contract of ADR-026: zero failures, and exactly the documented number of
 # skipped tests, each with the flag named in the output. The count is pinned on
 # purpose: a suite that goes green because it stopped testing would pass the
-# failure check and fail here.
+# failure check and fail here. The fourth entry is the opposite kind of switch:
+# LUAJIT_ENABLE_LUA55COMPAT *adds* a restriction (the read-only for control
+# variable, ADR-029), so the only test it removes is the one that assigns to
+# that variable -- two executions, JIT on and off. Everything else must still
+# run, which is what the pinned count of 2 proves.
 #
 # The `asan` job is `make asan`, the recipe of docs/build.md §5 as a target
 # (DEBT-025).
@@ -83,6 +87,8 @@ jobs:
             skipped: 32
           - flag: LUAJIT_DISABLE_LUA54LIB
             skipped: 32
+          - flag: LUAJIT_ENABLE_LUA55COMPAT
+            skipped: 2
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4

@@ -848,3 +848,63 @@ comportamento é anterior à etapa 7 e vale para toda função de biblioteca
 de ABI). A linha `LUA55-TABLE-CREATE` da matriz passa a OK com sonda de contrato,
 não só de presença. A suíte ganha `test/cases/55_table_create.lua` (9 casos, 18
 execuções) e o probe do diferencial passa a ter 28 casos.
+
+## ADR-029 — A flag do `for` 5.5: `LUAJIT_ENABLE_LUA55COMPAT`, desligada
+
+**Contexto.** A ADR-027 decidiu o *princípio*: a única mudança da etapa 7 que
+restringe código válido hoje é a variável de controle do `for` ser somente
+leitura na 5.5, e ela entra atrás de uma flag, desligada por padrão. Faltava
+implementar e decidir a forma.
+
+**O que a medição mostrou** (detalhe em
+[`../audit/7-evidence.md`](../audit/7-evidence.md) §5.3).
+
+1. A regra é **só a primeira variável**: no `for` numérico, `i`; no genérico,
+   `k`. `for k, v in pairs(t) do v = 0 end` continua válido, e um `local` de
+   mesmo nome no corpo continua sombreando.
+2. O texto é o da referência, `attempt to assign to const variable 'i'`, e vale
+   também para atribuição a partir de função aninhada (upvalue).
+3. Nove sondas (numérico, genérico, terceira variável, sombreamento, upvalue,
+   `i, x = …`) dão **saída idêntica** nos dois binários com a flag ligada.
+4. **Nenhum bytecode muda**: o dump de um laço com `-bl` é idêntico entre a
+   build padrão e a build com a flag (comparado nesta etapa), porque a regra é
+   uma marcação `VSTACK_RO` no `VarInfo` em tempo de compilação.
+5. O arquivo de conflito `test/cases/regression/10_for_assign.lua` roda **nos
+   dois runtimes**: no fork padrão (8 execuções, 0 pulos), no fork com a flag
+   (6 passam, 2 pulos — o mesmo teste nos dois modos de JIT) e na 5.5.1 (6
+   passam, os mesmos 2 pulos). É o teste que prova o conflito pedido na etapa.
+
+**Decisão.**
+
+* **`LUAJIT_ENABLE_LUA55COMPAT` → `LJ_55COMPAT`** em `src/lj_arch.h`, **desligada
+  por padrão**, com o mesmo formato das outras (`make XCFLAGS=-D…`). O cabeçalho
+  diz explicitamente que é a única flag do fork que *restringe* código válido.
+* **Implementação no parser**: a variável visível do `for` numérico e a primeira
+  do genérico recebem `VSTACK_RO` em `var_new`, antes do corpo ser compilado; o
+  erro sai do `var_assign` que já existia (mesmo caminho do `<const>`), com o
+  texto da referência. Nada de opcode novo, nada de mudança no dump.
+* **Os testes de atribuição saíram de `regression/09_ident_global.lua`** para um
+  arquivo próprio, porque na build com a flag o arquivo 09 não carregaria — o
+  código que atribui à variável de controle não compila. Os trechos ficam em
+  strings compiladas em tempo de execução, então o arquivo carrega nas três
+  builds e o teste é marcado como pulado, com a flag no motivo.
+* **A contagem de pulos é pinada no CI** (`flags`, item
+  `LUAJIT_ENABLE_LUA55COMPAT`, `skipped: 2`): só o caso que atribui à variável
+  de controle é pulado, nas duas passagens de JIT. Um teste novo que dependa da
+  regra (ou que a viole) quebra o job até a contagem ser atualizada — a fricção
+  é o que mantém o número verdadeiro (ADR-026).
+* **A linha da matriz** `LUA54-FOR-READONLY` passa a PARTIAL com o nome da flag
+  no título: a superfície existe, mas não na build padrão. Com a flag ligada a
+  sonda devolve OK (medido).
+
+**Por que a flag não muda bytecode.** A marcação é de compilação: o registro do
+`for` continua sendo `FORI/FORL` com a cópia visível em `FORL_EXT`, e o
+`string.dump` de uma função com laço é idêntico nas duas builds (comparado com
+`-bl`, saída sem endereços). Quem carrega um dump feito com a flag carrega em
+qualquer build — só o *código que deixou de compilar* é que não existe.
+
+**Consequências.** A build padrão fica exatamente como estava (504 execuções,
+zero pulos); a build com a flag tem 502 passando e os 2 pulos declarados. As
+notas da release declaram a flag, o padrão desligado e a ausência de mudança de
+bytecode. A regra do `for` deixa de ser promessa de plano e vira item de matriz
+com teste nos dois runtimes.

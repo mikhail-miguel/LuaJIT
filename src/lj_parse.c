@@ -3089,7 +3089,15 @@ static void parse_for_num(LexState *ls, GCstr *varname, BCLine line)
   var_new_fixed(ls, FORL_STOP, VARNAME_FOR_STOP);
   var_new_fixed(ls, FORL_STEP, VARNAME_FOR_STEP);
   /* Visible copy of index variable. */
+#if LJ_55COMPAT
+  /* Lua 5.5: the control variable is read-only (ADR-029). Marked before the
+  ** body is parsed, so every assignment path -- local or upvalue -- is caught
+  ** by var_assign() and reports the message of the reference.
+  */
+  ls->vstack[var_new(ls, FORL_EXT, varname)].info |= VSTACK_RO;
+#else
   var_new(ls, FORL_EXT, varname);
+#endif
   lex_check(ls, '=');
   expr_next(ls);
   lex_check(ls, ',');
@@ -3166,7 +3174,14 @@ static void parse_for_iter(LexState *ls, GCstr *indexname)
   var_new_fixed(ls, nvars++, VARNAME_FOR_STATE);
   var_new_fixed(ls, nvars++, VARNAME_FOR_CTL);
   /* Visible variables returned from iterator. */
+#if LJ_55COMPAT
+  /* Lua 5.5: only the first variable of a generic for is read-only (ADR-029);
+  ** the others keep the 5.1 behaviour.
+  */
+  ls->vstack[var_new(ls, nvars++, indexname)].info |= VSTACK_RO;
+#else
   var_new(ls, nvars++, indexname);
+#endif
   while (lex_opt(ls, ','))
     var_new(ls, nvars++, lex_str(ls));
   lex_check(ls, TK_in);

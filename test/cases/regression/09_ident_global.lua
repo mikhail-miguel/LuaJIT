@@ -17,8 +17,11 @@
 --
 -- The for-loop control variable is different: 5.5 rejects an assignment to it
 -- at compile time ("attempt to assign to const variable 'i'"), and code that
--- does so is valid today. The tests below are the tripwire for that conflict;
--- see ADR-027 (docs/compat/04-decisions.md) and docs/audit/7-evidence.md.
+-- does so is valid today. That conflict has its own file,
+-- `regression/10_for_assign.lua`, because this one has to stay loadable in a
+-- build with LUAJIT_ENABLE_LUA55COMPAT: there the assignment does not compile
+-- at all. See ADR-027/ADR-029 (docs/compat/04-decisions.md) and
+-- docs/audit/7-evidence.md.
 
 local H = require "harness"
 
@@ -73,45 +76,4 @@ H.test("global as loop variable, label and call target", function()
   H.eq("x", global("x"))
   H.eq("y", global "y")
   H.eq(2, (function(t) return #t end) {1, 2})
-end)
-
--- BEHAVIOUR-PIN(5.5): Lua 5.5 rejects `i = ...` inside a numeric for at compile
--- time. This test asserts the 5.1 behaviour the fork ships today; if the 5.5
--- rule is ever enabled by default, this is the case that must change, and it is
--- the proof that such a change breaks existing code.
-H.test("assigning to the numeric for control variable is allowed", function()
-  local seen = {}
-  for i = 1, 3 do
-    seen[#seen + 1] = i
-    i = i + 10           -- rebinds the loop-local copy only
-    seen[#seen + 1] = -i
-  end
-  H.eq("1,-11,2,-12,3,-13", table.concat(seen, ","))
-
-  -- The same idiom used to skip iterations: the classic hand-rolled step.
-  local visited = {}
-  for i = 1, 6 do
-    visited[#visited + 1] = i
-    if i == 2 then i = i + 2 end
-  end
-  H.eq("1,2,3,4,5,6", table.concat(visited, ","))
-end)
-
-H.test("assigning to for variables of a generic for", function()
-  -- 5.5 makes the first (control) variable const and leaves the others
-  -- writable; 5.1 lets you write both. Pinned as shipped.
-  local keys = 0
-  for k, v in pairs({a = 1}) do
-    k = "rewritten"
-    v = 99
-    keys = keys + 1
-  end
-  H.eq(1, keys)
-
-  local sum = 0
-  for _, v in ipairs({1, 2, 3}) do
-    v = v * 10
-    sum = sum + v
-  end
-  H.eq(60, sum)
 end)

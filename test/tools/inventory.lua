@@ -403,8 +403,27 @@ add("5.4", "lang", "high", "LUA54-CONST", "<const> attribute", function()
   free = 3
   return fixed == 1 and free == 3
 end)
-add("5.4", "lang", "low", "LUA54-FOR-READONLY", "for-loop control variable is read only", function()
-  return not compiles("for i = 1, 1 do i = 2 end return true")
+add("5.4", "lang", "low", "LUA54-FOR-READONLY",
+    "for-loop control variable is read only (behind LUAJIT_ENABLE_LUA55COMPAT)",
+    function()
+  -- The rule is implemented but off by default, because it rejects valid Lua
+  -- 5.1 code: the conflict test is regression/10_for_assign.lua (ADR-029).
+  -- Either way a partial answer is right: without the flag the surface is not
+  -- there, and with it the row turns OK.
+  local function rejects(src) return not compiles(src) end
+  if not rejects("for i = 1, 1 do i = 2 end return true") then
+    return "partial"  -- implemented behind the flag, off in this build
+  end
+  -- With the rule active, check the shape of the reference: first variable
+  -- only, numeric and generic, message with the name.
+  if rejects("for k, v in pairs({}) do v = 1 end return true") then return "partial" end
+  if not rejects("for k, v in pairs({}) do k = 1 end return true") then return "partial" end
+  if not compiles("for i = 1, 1 do local i = 1; i = 2 end return true") then return "partial" end
+  local _, err = load("for i = 1, 1 do i = 2 end")
+  if not err or not err:find("attempt to assign to const variable 'i'", 1, true) then
+    return "partial"
+  end
+  return true
 end)
 -- The stage plan expected error(nil) to become a string in 5.4; the reference
 -- (5.4.9) keeps nil as the error object, and so does this fork. The check pins

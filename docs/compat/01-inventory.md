@@ -19,14 +19,17 @@ executável durante a implementação.
 | 5.1 (superfície legada) | 4 | 0 | 0 | 4 |
 | 5.2 | 30 | 2 | 13 | 45 |
 | 5.3 | 9 | 3 | 8 | 20 |
-| 5.4 | 9 | 1 | 3 | 13 |
+| 5.4 | 9 | 2 | 2 | 13 |
 | 5.5 | 2 | 1 | 2 | 5 |
-| **total** | **54** | **7** | **26** | **87** |
+| **total** | **54** | **8** | **25** | **87** |
 
 (Atualizado na Etapa 7 (partes 1 e 2), contado por seção de [`matrix.md`](matrix.md).
 Na parte 2, `LUA55-TABLE-CREATE` passou de ABSENT a OK: a sonda agora mede o
 contrato (tabela vazia, aridade, coerção de string, `no integer representation`
-e `out of range`), não só a presença da função.
+e `out of range`), não só a presença da função. Na parte 3, `LUA54-FOR-READONLY`
+passou de ABSENT a **PARTIAL**, com a flag no título: a regra existe, mas atrás
+de `LUAJIT_ENABLE_LUA55COMPAT`, desligada por padrão porque restringe código
+válido hoje (ADR-029); a mesma sonda devolve OK numa build com a flag.
 A linha `LUA55-GLOBAL-RESERVED` foi **removida** na etapa 7: medindo a
 referência, `global` não é palavra reservada na 5.5, então a lacuna não existia;
 no lugar entrou `LUA55-GLOBAL-CONST`, e o total de verificações continua 87. O total
@@ -102,6 +105,7 @@ prontas e só precisam de **teste de fixação**.
 | `math.type/tointeger/ult/maxinteger` | 5.3 | alto | alto | sem subtipo inteiro, é emulação |
 | `math.random` inteiro e `randomseed` com 2 sementes | 5.4 | alto | baixo | aditivo |
 | `table.create` | 5.5 | baixo | nenhum | **feito na 7.2**: aditivo; `n` inteiro ≥ 0 com teto `INT_MAX`, segundo argumento opcional, um resultado, tabela vazia pré-alocada (medido na 5.5.1) |
+| `for` com controle somente leitura | 5.4/5.5 | baixo | **alto** (restringe código válido) | **feito na 7.3** atrás de `LUAJIT_ENABLE_LUA55COMPAT`: só a primeira variável; a build padrão continua aceitando `i = i + 2` no corpo (ADR-029) |
 | `warn` | 5.4 | médio | baixo | precisa de registro de mensagens |
 | `coroutine.close` | 5.4 | médio | médio | fechar pilha de corrotina suspensa |
 | `debug.setcstacklimit` | 5.4 | baixo | baixo | pode ser stub documentado |

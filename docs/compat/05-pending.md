@@ -31,14 +31,25 @@ catálogo é P2/P3 e depende de etapa ou de hardware (lista abaixo).
 1. ~~`global` e `global <const>`~~ — **feito** (comando contextual, modo estrito
    por protótipo, `<const>`/`<close>`, matriz `LUA55-GLOBAL-KW` PARTIAL por causa
    de DEBT-051 e `LUA55-GLOBAL-CONST` OK; casos em `test/cases/55_global.lua`).
-2. `for` com variável de controle somente leitura **atrás de
-   `LUAJIT_ENABLE_LUA55COMPAT`** (desligada por padrão; matriz
-   `LUA54-FOR-READONLY` marcada como atrás de flag), com o teste de conflito já
-   pinado.
+2. ~~`for` com variável de controle somente leitura atrás de
+   `LUAJIT_ENABLE_LUA55COMPAT`~~ — **feito** (só a primeira variável, texto da
+   referência, nenhum bytecode; matriz `LUA54-FOR-READONLY` PARTIAL com a flag no
+   título, job `flags` com 2 pulos pinados; ADR-029).
 3. ~~`table.create`~~ — **feito** (checagem de argumento da 5.5, mensagem nova
    `out of range`, matriz `LUA55-TABLE-CREATE` OK com sonda de contrato; casos
    em `test/cases/55_table_create.lua`, ADR-028).
-4. Medir com `make bench` e acrescentar carga de parser/laço (DEBT-038).
+4. ~~Medir com `make bench` e acrescentar carga de parser/laço~~ — **feito**
+   (cargas de parser, laço interpretado, `//` e `<close>`; comparação em
+   `7-evidence.md` §5.5), excepto rodar `make bench` no CI, que fica em DEBT-038.
+
+## Fila imediata (depois da release `compat-7`)
+
+| ordem | item | por quê |
+|-------|------|---------|
+| 1 | **DEBT-053** — `<close>` em laço quente com o JIT ligado | crítico: derruba o processo (`local x <close> = nil`) e devolve resultado errado em silêncio; vem da compat-6 |
+| 2 | **DEBT-051** — checagem de execução de `global` já definido | depende de opcode novo; entra junto da próxima mudança que mexer em bytecode |
+| 3 | **DEBT-038** — `make bench` no CI | as cargas existem; falta o job informativo |
+| 4 | `collectgarbage("param")` e limite de cadeia `__call` | itens da 5.5 que a etapa 7 não cobriu (ainda ABSENT na matriz) |
 
 ## Depois da etapa 7, por custo crescente
 

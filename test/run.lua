@@ -154,6 +154,11 @@ local function probe_features()
     return tostring(setmetatable({}, {__name = "flag_probe"})):
       find("flag_probe", 1, true) ~= nil
   end)()
+  -- Language rule that a build can switch on: with LUAJIT_ENABLE_LUA55COMPAT
+  -- the for-loop control variable is read-only (ADR-029), so this chunk does
+  -- not compile. Probed by compiling, not by asking the build: the answer that
+  -- matters is the one the parser gives.
+  f.for_readonly = (loadstring or load)("for i = 1, 2 do i = 1 end") == nil
   f.jit = jit and jit.version or "none"
   return f
 end

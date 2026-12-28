@@ -7,12 +7,13 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
-| etapa em andamento | 7 — linguagem 5.5: partes 1 (`global`) e 2 (`table.create`) entregues; falta a flag `LUAJIT_ENABLE_LUA55COMPAT` com a regra de `for`, a medição com `make bench` e a release com `.deb` |
-| conformidade total (matriz) | 54/87 OK, 7 partial, 26 absent |
-| testes da suíte | 249 casos, 498 execuções (JIT ligado + desligado) |
+| etapa em andamento | 7 — linguagem 5.5: **fechada** nesta release (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); falta só publicar (`compat-7`) |
+| conformidade total (matriz) | 54/87 OK, 8 partial, 25 absent |
+| testes da suíte | 252 casos, 504 execuções (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados) e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 7, item 2 da [`05-pending.md`](05-pending.md) (flag `LUAJIT_ENABLE_LUA55COMPAT` e `for` somente leitura); 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
+| defeito conhecido crítico | **DEBT-053**: com o JIT ligado, `<close>` dentro de laço quente corrompe a moldura (`local x <close> = nil` derruba o processo). Vem da compat-6, não da etapa 7; reprodução e plano no catálogo — é o primeiro item depois desta release |
+| próximo passo | **DEBT-053** (crítico): `<close>` em laço quente com o JIT ligado; 43 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -560,14 +561,59 @@ passou de ABSENT a OK com sonda de contrato. Catálogo em 52 itens (42 abertos,
 `LUAJIT_DISABLE_LUA52LIB` 460 (38 pulos), `52META` 466 (32), `54LIB` 466 (32),
 zero falhas em todos.
 
-**O que falta.** A flag `LUAJIT_ENABLE_LUA55COMPAT` com a regra de `for` e o job
-de CI que roda a suíte com ela ligada; medir com `make bench`; release da etapa
-com `.deb`.
+**Parte 3 entregue: a flag e o `for` somente leitura.** `LUAJIT_ENABLE_LUA55COMPAT`
+→ `LJ_55COMPAT` em `src/lj_arch.h`, desligada por padrão; o parser marca
+`VSTACK_RO` na variável visível do `for` numérico e na primeira do genérico, e o
+erro sai do `var_assign` que já existia, com o texto da referência
+(`attempt to assign to const variable 'i'`). **Nenhum bytecode muda**: o dump de
+um laço é idêntico entre as duas builds. Os casos de atribuição saíram de
+`regression/09_ident_global.lua` para `regression/10_for_assign.lua` (o 09 não
+carregaria com a flag), com os trechos em strings compiladas em tempo de
+execução: o arquivo roda nos três runtimes — fork padrão 8/8, fork com a flag e
+5.5.1 com 6 passando e **os mesmos 2 pulos**, um por modo de JIT, com a flag
+nomeada no motivo. O job `flags` do CI ganhou o item com `skipped: 2` pinado.
+Matriz: `LUA54-FOR-READONLY` passou a PARTIAL (a superfície existe atrás da
+flag; com a flag a sonda devolve OK). Decisão e medições: ADR-029 e
+[`../audit/7-evidence.md`](../audit/7-evidence.md) §5.3.
+
+**DEBT-051 avaliado e mantido.** A checagem de execução de `global 'x' already
+defined` exigiria um opcode novo — a própria PUC-Rio criou `OP_ERRNNIL` para
+isso —, e o último opcode deste fork custou 29 arquivos/+1051 linhas com os sete
+back-ends, sem execução em x86/mips/mips64. Fora da regra de "checagem local
+barata": desvio mantido, `LUA55-GLOBAL-KW` continua PARTIAL, item aberto com
+custo medido (§5.4).
+
+**`make bench` antes/depois.** Quatro cargas novas (parser, laço interpretado,
+`//` e `<close>` protegidas por string para o arquivo rodar em builds antigas):
+parte 1 custa ~2 % na compilação e nada na VM; parte 3 fica no ruído (§5.5).
+
+**Números do fechamento.** 252 casos, 504 execuções, verdes; build com
+`LUAJIT_ENABLE_LUA55COMPAT` 502 passando e 2 pulos declarados; as três
+`LUAJIT_DISABLE_*` em 466 (38 pulos), 472 (32) e 472 (32); GC64 504/504;
+`make asan` 504/504. Matriz 87 verificações (54 OK, 8 partial, 25 absent);
+catálogo 53 itens (43 abertos, 10 fechados), com **DEBT-053** crítico aberto.
+
+**O que falta.** Publicar a release `compat-7` e atacar o DEBT-053. Ficam para
+depois, por decisão: `collectgarbage("param")` e o limite de cadeia `__call`
+(itens da 5.5 que a etapa não cobriu, ainda ABSENT na matriz).
 
 ## Medições
 
-Ainda não há comparação antes/depois porque nenhuma etapa tocou a VM. O alvo
-`make bench` entra na Etapa 2, junto com a primeira mudança em caminho quente.
+`make bench` (`test/tools/bench.lua`), mediana de 5 execuções, cada uma já o
+melhor de 5, sandbox x86-64, JIT ligado. A tabela completa, com as cargas novas
+e a leitura, está em [`../audit/7-evidence.md`](../audit/7-evidence.md) §5.5:
+
+| carga | `b82d612` | `79284c6` | `compat-7` | razão |
+|-------|-----------|-----------|------------|-------|
+| compile small chunk | 6,443 ms | 6,562 ms | 6,592 ms | 1,023 |
+| numeric loop | 13,630 ms | 13,745 ms | 13,619 ms | 0,999 |
+| numeric for, interpreter | 1,176 ms | 1,178 ms | 1,180 ms | 1,003 |
+| function calls | 2,400 ms | 2,472 ms | 2,399 ms | 1,000 |
+| close per iteration (JIT off, DEBT-053) | — | — | 0,51 ms | — |
+
+Leitura: a única carga que se moveu foi a de compilação (+2 %, custo da
+checagem contextual de `global` da parte 1); nenhum caminho de VM mudou, e a
+parte 3 não moveu nada fora do ruído. Números absolutos são deste sandbox.
 
 ## Como reproduzir
 
