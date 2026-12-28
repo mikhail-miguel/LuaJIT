@@ -133,8 +133,15 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
    época no nome, notas declarando a época, a ordenação acima do pacote da
    distribuição, o commit da base `b82d612` e as cinco mudanças de comportamento
    da etapa 10, com atestação de proveniência no lugar de assinatura própria.
-4. **DEBT-051** agrupado com a próxima mudança de bytecode (nunca um bump
-   isolado de `BCDUMP_VERSION`), e **DEBT-029/DEBT-031** depois.
+4. ~~**DEBT-029 e DEBT-031**~~ — **feito na etapa 11**: o uservalor da 5.2 virou
+   um `TValue` próprio em `GCudata` e aceita qualquer valor (ADR-038), e
+   `istailcall` ficou como desvio declarado com custo medido (ADR-039). Release
+   `v2.1-compat55-0.0.10`.
+5. **DEBT-051** agrupado com a próxima mudança de bytecode (nunca um bump
+   isolado de `BCDUMP_VERSION`); ele **leva o DEBT-031 junto** se essa mudança
+   mexer no formato de moldura.
+6. O que sobra no catálogo são 5 executáveis adiados (DEBT-017, 026, 041, 045,
+   046) e 3 bloqueados com prova de ambiente (DEBT-036, 037, 043).
 
 ## Riscos abertos
 
