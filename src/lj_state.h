@@ -33,6 +33,9 @@ LJ_FUNC void LJ_FASTCALL lj_state_closetbc(lua_State *L, TValue *level);
 LJ_FUNCA void LJ_FASTCALL lj_state_close(lua_State *L, TValue *level);
 LJ_FUNC void lj_state_closetbc_protected(lua_State *L, TValue *level);
 LJ_FUNC int lj_state_closetbcthread(lua_State *L, lua_State *co);
+#if LJ_54LIB
+LJ_FUNC int lj_state_coclose(lua_State *L, lua_State *co);
+#endif
 LJ_FUNC void lj_state_tbcfree(lua_State *L);
 
 LJ_FUNC lua_State *lj_state_new(lua_State *L);

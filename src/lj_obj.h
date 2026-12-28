@@ -580,6 +580,25 @@ MMDEF(MMENUM)
   MM_FAST = MM_len
 } MMS;
 
+/* The two metamethod groups above are load-bearing and their spacing is not
+** obvious from the list, so the invariants are checked by the compiler
+** (DEBT-019):
+**
+**  - MM_add..MM_unm is the ORDER ARITH run: lj_vm_foldarith() is indexed with
+**    (mm - MM_add) and the recorder emits one IR opcode per entry, so the run
+**    must stay contiguous and dense. A new metamethod inserted in the middle
+**    would silently shift every arithmetic IR.
+**  - MM_idiv and MM_close are appended *after* the run on purpose; they are
+**    handled explicitly (lj_meta_arith(), the close path) and must never move
+**    into it.
+**  - The negative-cached metamethods are the first eight.
+*/
+LJ_STATIC_ASSERT((int)MM_sub == (int)MM_add + 1);
+LJ_STATIC_ASSERT((int)MM_unm == (int)MM_add + 6);
+LJ_STATIC_ASSERT((int)MM_idiv > (int)MM_unm);
+LJ_STATIC_ASSERT((int)MM_close == (int)MM__MAX - 1);
+LJ_STATIC_ASSERT((int)MM_len < 8);
+
 /* GC root IDs. */
 typedef enum {
   GCROOT_MMNAME,	/* Metamethod names. */

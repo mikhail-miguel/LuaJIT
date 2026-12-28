@@ -707,34 +707,6 @@ LJLIB_CF(coroutine_create)
 }
 
 #if LJ_54LIB
-/* Put a coroutine back into the state a never-started one has, so that it
-** reports "dead", refuses to be resumed and stops keeping its frames alive.
-**
-** Inputs:  co, a coroutine that is neither running nor normal.
-** Effects: closes its open upvalues, aborts the trace that was executing in it
-**          (the trace chain of the VM is per-global, so the abort is what keeps
-**          the metadata sound), releases the function it was created with and
-**          shrinks the stack back to the initial size.
-**
-** Lua 5.4 also runs the pending to-be-closed variables of the thread; that is
-** done by the caller (coroutine_close -> lj_state_closetbcthread) before this
-** reset, because the __close metamethods have to run while the frames of the
-** coroutine are still intact.
-*/
-static void compat_coroutine_reset(lua_State *co)
-{
-  global_State *g = G(co);
-  if (gcref(co->openupval) != NULL) {
-    lj_func_closeuv(co, tvref(co->stack));
-    lj_trace_abort(g);
-    lj_assertG(gcref(co->openupval) == NULL, "stale open upvalues");
-  }
-  setnilV(tvref(co->stack) + 1 + LJ_FR2);  /* Drop the start function. */
-  co->status = LUA_OK;
-  co->base = co->top = tvref(co->stack) + 1 + LJ_FR2;
-  lj_state_shrinkstack(co, 1 + LJ_FR2);
-}
-
 /* Lua 5.4 coroutine.close(co): release what a stopped coroutine still holds.
 **
 ** Results, matching the reference exactly:
@@ -760,31 +732,11 @@ LJLIB_CF(coroutine_close)
   co = threadV(L->base);
   if (co == L)
     lj_err_caller(L, LJ_ERR_CCLOSERUN);
-  /* Same test as coroutine_status(): a live frame above the base of a thread
-  ** that has not yielded means it is the parent of the current coroutine. */
-  if (co->status == LUA_OK && co->base > tvref(co->stack)+1+LJ_FR2)
-    lj_err_caller(L, LJ_ERR_CCLOSENORM);
-  L->top = L->base;  /* Drop the argument; results are pushed from here. */
-  if (co->status > LUA_YIELD && co->top > tvref(co->stack)+1+LJ_FR2) {
-    /* The coroutine died with an error, which it left on top of its stack.
-    ** Pending to-be-closed variables were already closed while unwinding. */
-    setboolV(L->top++, 0);
-    copyTV(L, L->top++, co->top-1);
-    compat_coroutine_reset(co);
-    return 2;
-  }
-  if (lj_state_closetbcthread(L, co)) {
-    /* A __close raised: report it like the reference, with the error object
-    ** pushed above the false by the helper. */
-    copyTV(L, L->base+1, L->base);
-    setboolV(L->base, 0);
-    L->top = L->base+2;
-    compat_coroutine_reset(co);
-    return 2;
-  }
-  compat_coroutine_reset(co);
-  setboolV(L->top++, 1);
-  return 1;
+  /* Everything that reads the interior of the coroutine -- its status, its
+  ** base/top, its open upvalues and its stack size -- lives in lj_state.c
+  ** (lj_state_coclose): lib_base.c keeps only the argument and self checks.
+  ** DEBT-020. */
+  return lj_state_coclose(L, co);
 }
 #endif
 
