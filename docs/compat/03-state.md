@@ -30,7 +30,7 @@ item que revelar bloqueio real é reclassificado com evidência e a fila segue.
 |-------|------|-------------|-------|
 | 1 | DEBT-017 | o `buildvm` consulta `libdef_macros[]` em vez de comparar o texto de três `#if`; nome de flag do fork fora da tabela **falha o build** | os quatro arquivos gerados saem byte a byte idênticos em quatro builds; as três variantes de flag compilam e rodam a suíte (570/590/588); `#if LJ_52LBI` e `#if LJ_55LIB` passam de silêncio a erro nomeado (ADR-040) |
 | 2 | DEBT-026 | `test/run.lua` roda **um processo por arquivo de caso**: arquivo que aborta vira uma linha que o nomeia e a execução segue; `--timeout=N` por arquivo via `timeout(1)` | `test/tools/runner-selftest.lua` (`make runnertest`, dentro do `make compat`): segfault, laço infinito, `os.exit` e asserção que falha, com um arquivo saudável depois dos quatro; suíte 622/622 (ADR-041) |
-| 3 | DEBT-041 | a fazer — automação da release | fecha em duas releases verificadas |
+| 3 | DEBT-041 | a release nasce da tag: `git tag` + push, e o workflow confere o commit da tag contra o remoto, cria a release (`gh release create --verify-tag`, nunca `--target`) e anexa | `v2.1-compat55-0.0.11` publicada sem passo manual (run `52370046918`, tag `79cccb3` conferida antes e depois); **1 de 2** — fecha com a `0.0.12` (ADR-042) |
 | 4 | DEBT-045 | a fazer — log de job como artifact | precisa de falha reproduzível |
 | 5 | DEBT-046 | a fazer — publicação sem passo manual | depende do 3 e da mesma prova |
 
