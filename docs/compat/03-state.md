@@ -65,7 +65,10 @@ barreira; é liberado quando o userdata morre).
 **Fora do x86-64.** Como a etapa mexeu no layout de userdata, a prova
 multi-arquitetura é obrigatória: `multiarch` roda arm64 nativo e arm 32 bits sob
 qemu (as duas formas de ponteiro, `GCRef` de 8 e de 4 bytes) e é o que valida o
-alinhamento do payload fora do x86-64. Release: `v2.1-compat55-0.0.10`.
+alinhamento do payload fora do x86-64. Release `v2.1-compat55-0.0.10` **publicada**
+(tag em `8c6a76f`, run `52352182928` verde): pacote com
+`Version: 1:2.1+compat55-0.0.10-1` e anexo sem época no nome, notas declarando a
+época, a ordenação, a base `b82d612` e as válvulas de comportamento da etapa.
 
 ## Etapa 10 — linguagem (concluída)
 
