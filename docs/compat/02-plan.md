@@ -162,9 +162,14 @@ em `pcall` apenas, com desvio documentado.
 
 ## Etapa 7 — Linguagem 5.5 (uso 2, risco 4)
 
-**Escopo.** `global` como palavra reservada e declarações `global nome = ...`,
-`table.create(narr, nrec)`, `collectgarbage("param")`, limite de cadeia
-`__call` para 15.
+**Escopo.** O comando contextual `global nome = ...` (a medição da ADR-027
+mostrou que `global` **não** é palavra reservada na 5.5, e o fork segue a
+referência), `table.create(narr, nrec)`, `collectgarbage("param")`, limite de
+cadeia `__call` para 15.
+
+**Entregue até aqui.** Parte 1: `global` (ADR-027, `79284c6`). Parte 2:
+`table.create` (ADR-028). Falta a flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for`
+somente leitura.
 
 ## Etapa 8 — C API 5.2+ (uso 2, risco 2)
 

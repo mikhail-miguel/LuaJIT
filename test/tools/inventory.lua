@@ -510,7 +510,19 @@ add("5.5", "lang", "med", "LUA55-CALL-CHAIN", "__call chain of 15 callable objec
   return ok and v == "end"
 end)
 add("5.5", "table", "low", "LUA55-TABLE-CREATE", "table.create()", function()
-  return present(table, "create")
+  if not present(table, "create") then return false end
+  -- Empty but preallocated result, exactly one value, and the two argument
+  -- errors of the reference ("no integer representation" / "out of range").
+  local ok, t = pcall(table.create, 3, 2)
+  local _, e1 = pcall(table.create, 2.5)
+  local _, e2 = pcall(table.create, -1)
+  local _, e3 = pcall(table.create)
+  local base = ok and type(t) == "table" and #t == 0 and
+    select("#", table.create(1)) == 1 and #table.create("3") == 0
+  local errs = e1 and e1:find("no integer representation", 1, true) ~= nil and
+    e2 and e2:find("out of range", 1, true) ~= nil and
+    e3 and e3:find("number expected", 1, true) ~= nil
+  return base and errs and true or "partial"
 end)
 add("5.5", "base", "low", "LUA55-GC-PARAM", "collectgarbage('param') (5.5 parameter API)", function()
   return pcall(collectgarbage, "param", "minormul")

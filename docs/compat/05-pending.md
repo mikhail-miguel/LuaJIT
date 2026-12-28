@@ -35,7 +35,9 @@ catálogo é P2/P3 e depende de etapa ou de hardware (lista abaixo).
    `LUAJIT_ENABLE_LUA55COMPAT`** (desligada por padrão; matriz
    `LUA54-FOR-READONLY` marcada como atrás de flag), com o teste de conflito já
    pinado.
-3. `table.create` (biblioteca; matriz `LUA55-TABLE-CREATE`).
+3. ~~`table.create`~~ — **feito** (checagem de argumento da 5.5, mensagem nova
+   `out of range`, matriz `LUA55-TABLE-CREATE` OK com sonda de contrato; casos
+   em `test/cases/55_table_create.lua`, ADR-028).
 4. Medir com `make bench` e acrescentar carga de parser/laço (DEBT-038).
 
 ## Depois da etapa 7, por custo crescente

@@ -85,7 +85,7 @@ lista é defeito de documentação. A etapa 6c conferiu os 35 não-OK um a um
 | **5.2** | `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com dois resultados, `debug.get/setuservalue`, metatabela de tabela, `load` com ambiente | `_ENV` léxico (DEBT-032), `__gc` em tabela (DEBT-033), `select(-1)` (DEBT-034), C API 5.2 (etapa 8) |
 | **5.3** | `//` e `__idiv`, `math.type`/`tointeger`/`ult`, `floor`/`ceil` inteiros, `string.pack`/`unpack`, `utf8` completo, `math.random` inteiro | inteiros de 64 bits (por desenho), `ipairs` com `__index` (DEBT-005), `//` em cdata (DEBT-003), operadores bit a bit de 64 bits e seus metamétodos |
 | **5.4** | `<const>`, `<close>`/`__close`, `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`, `table.move`, `math.maxinteger` ausente por decisão | `yield` em `__close` (DEBT-006), `__close` na thread certa (DEBT-007), `istailcall` (DEBT-031), `for` com controle somente leitura (etapa 7) |
-| **5.5** | nada ainda | `global` (etapa 7), `table.create`, C API 5.5 |
+| **5.5** | `global` (comando contextual, modo estrito por chunk, `<const>`), `table.create` | `for` com controle somente leitura (atrás de `LUAJIT_ENABLE_LUA55COMPAT`, etapa 7), `collectgarbage("param")`, limite de cadeia `__call` de 15, C API 5.5 |
 
 ## 7. Como acrescentar compatibilidade (procedimento)
 

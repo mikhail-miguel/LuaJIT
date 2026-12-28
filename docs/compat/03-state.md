@@ -7,12 +7,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
-| etapa em andamento | 7 — linguagem 5.5: evidência e ADR-027 fechadas (conflito do `for` provado); implementação de `global`, `table.create` e da flag `LUAJIT_ENABLE_LUA55COMPAT` em curso |
-| conformidade total (matriz) | 53/87 OK, 7 partial, 27 absent |
-| testes da suíte | 240 casos, 480 execuções (JIT ligado + desligado) |
+| etapa em andamento | 7 — linguagem 5.5: partes 1 (`global`) e 2 (`table.create`) entregues; falta a flag `LUAJIT_ENABLE_LUA55COMPAT` com a regra de `for`, a medição com `make bench` e a release com `.deb` |
+| conformidade total (matriz) | 54/87 OK, 7 partial, 26 absent |
+| testes da suíte | 249 casos, 498 execuções (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados) e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 7, item 1 da [`05-pending.md`](05-pending.md) (parser de `global`); 40 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| próximo passo | Etapa 7, item 2 da [`05-pending.md`](05-pending.md) (flag `LUAJIT_ENABLE_LUA55COMPAT` e `for` somente leitura); 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -532,15 +532,37 @@ declarados: sem checagem de runtime de "já definido" (DEBT-051) e declaração
 duplicada no chunk falhando em compilação em vez de execução. `setfenv`,
 `string.dump` e JIT medidos (§5.1 de [`../audit/7-evidence.md`](../audit/7-evidence.md)).
 
-**Números.** 240 casos, 480 execuções, verdes (20 execuções novas); matriz em
-87 verificações (53 OK, 7 partial, 27 absent) — `LUA55-GLOBAL-KW` passou a
-PARTIAL e `LUA55-GLOBAL-RESERVED` saiu: a 5.5 não reserva a palavra, então a
-lacuna que ela descrevia não existia; no lugar entrou `LUA55-GLOBAL-CONST`.
-Catálogo em 51 itens (41 abertos, 10 fechados) com DEBT-051.
+**Números da parte 1.** 240 casos, 480 execuções, verdes (20 execuções novas);
+matriz em 87 verificações (53 OK, 7 partial, 27 absent) — `LUA55-GLOBAL-KW`
+passou a PARTIAL e `LUA55-GLOBAL-RESERVED` saiu: a 5.5 não reserva a palavra,
+então a lacuna que ela descrevia não existia; no lugar entrou
+`LUA55-GLOBAL-CONST`. Catálogo em 51 itens (41 abertos, 10 fechados) com
+DEBT-051.
 
-**O que falta.** `table.create` (biblioteca), a flag `LUAJIT_ENABLE_LUA55COMPAT`
-com a regra de `for` e o job de CI que roda a suíte com ela ligada; medir com
-`make bench`; release da etapa com `.deb`.
+**Parte 2 entregue: `table.create`.** `src/lib_table.c` ganhou
+`table_create_checkint` (as duas condições de `tcreate` do `ltablib.c`:
+representação inteira de 64 bits e teto `INT_MAX`) e `LJLIB_CF(table_create)`
+registrado pelo `libdef` comum; `src/lj_errmsg.h` ganhou `AOUTRANGE`
+(`"out of range"`), porque nenhuma mensagem existente tem o texto da referência.
+O probe `test/tools/refprobe/table_create.lua` tem 28 casos e a saída é **byte a
+byte idêntica** nos dois binários; o único ajuste é o nome da função na
+mensagem, que sai `'?'` quando a chamada passa por um frame Lua — desvio
+anterior à etapa, medido no commit base, registrado como DEBT-052 (chamada
+direta imprime `'create'`, com o texto da referência). A pré-alocação foi medida
+(781,3 KB no fork, 879,0 KB na referência, para 100000 slots) e fixada na suíte
+com limiar folgado. Casos em `test/cases/55_table_create.lua` (9 casos, 18
+execuções); decisão em ADR-028.
+
+**Números da parte 2.** 249 casos, 498 execuções, verdes (18 execuções novas);
+matriz em 87 verificações (54 OK, 7 partial, 26 absent) — `LUA55-TABLE-CREATE`
+passou de ABSENT a OK com sonda de contrato. Catálogo em 52 itens (42 abertos,
+10 fechados) com DEBT-052. Builds medidos: nativo 498/498, GC64 498/498,
+`LUAJIT_DISABLE_LUA52LIB` 460 (38 pulos), `52META` 466 (32), `54LIB` 466 (32),
+zero falhas em todos.
+
+**O que falta.** A flag `LUAJIT_ENABLE_LUA55COMPAT` com a regra de `for` e o job
+de CI que roda a suíte com ela ligada; medir com `make bench`; release da etapa
+com `.deb`.
 
 ## Medições
 

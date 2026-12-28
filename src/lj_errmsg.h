@@ -217,6 +217,7 @@ ERRDEF(BUFFER_LEFTOV,	"left-over data in buffer")
 ** versions keep their expectations (ADR-007).
 */
 ERRDEF(NOINT,	"number has no integer representation")
+ERRDEF(AOUTRANGE,	"out of range")
 ERRDEF(INTVL,	"interval is empty")
 
 #undef ERRDEF

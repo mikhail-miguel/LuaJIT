@@ -43,20 +43,20 @@ concreto: os casos verificados e descartados estão na última seção.
 
 ## Resumo
 
-51 itens: `DEBT-001` a `DEBT-051`, contados por leitura mecânica do próprio
+52 itens: `DEBT-001` a `DEBT-052`, contados por leitura mecânica do próprio
 catálogo (o script de contagem está no relatório da etapa,
 [`6c-report.md`](6c-report.md)).
 
 | origem | itens | crítica | alta | média | baixa |
 |--------|-------|---------|------|-------|-------|
-| fork | 35 | 1 | 4 | 13 | 17 |
+| fork | 36 | 1 | 4 | 13 | 18 |
 | upstream (com impacto demonstrado) | 4 | 0 | 3 | 0 | 1 |
 | processo, CI e publicação | 12 | 0 | 2 | 6 | 4 |
-| **total** | **51** | **1** | **9** | **19** | **22** |
+| **total** | **52** | **1** | **9** | **19** | **23** |
 
 | categoria | itens |
 |-----------|-------|
-| linguagem (inclui ABI) | 18 |
+| linguagem (inclui ABI) | 20 |
 | cobertura de teste | 7 |
 | CI | 6 |
 | publicação | 4 |
@@ -67,9 +67,9 @@ catálogo (o script de contagem está no relatório da etapa,
 | formato/integridade | 1 |
 | escopo (etapas 7/8) | 1 |
 
-Prioridade: **P1** 9 itens, **P2** 19, **P3** 23.
+Prioridade: **P1** 9 itens, **P2** 19, **P3** 24.
 
-Estado: **41 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
+Estado: **42 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
 `[resolvido na 6d]` ou `[corrigido na 6c]`). Fechados na **6c**: DEBT-021,
 DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025, DEBT-039,
 DEBT-040, DEBT-044, DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
@@ -790,6 +790,38 @@ está registrada em "Verificações que não confirmaram débito".
 - **Encerramento:** `global print = 1` levanta `global 'print' already defined`
   em execução, como na referência, com caso na suíte comparado no diferencial.
 
+## DEBT-052 — erro de argumento de função rápida não nomeia a função (`'?'`)
+
+- **Origem:** fork (anterior à etapa 7; medido no commit base `b82d612`)
+  · **Categoria:** linguagem · **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** nenhum ponto novo — o caminho é `src/lj_err.c` (`err_argmsg` →
+  `lj_debug_funcname` → `lj_debug_slotname`), comum a toda função de biblioteca.
+- **Problema:** a mensagem de argumento de uma função rápida chamada **de dentro
+  de uma função Lua** sai com o nome `'?'` no lugar do nome da função:
+  `pcall(function() return math.floor("x") end)` →
+  `bad argument #1 to '?' (number expected, got string)`. A 5.5 sempre resolve o
+  nome (`to 'floor'`), e a própria chamada direta no fork resolve
+  (`luajit -e 'math.floor("x")'` → `to 'floor'`), então o texto é o da
+  referência fora do caminho de `pcall`/função Lua.
+- **Contexto:** a etapa 7 parte 2 (`table.create`) topou com isso ao comparar o
+  probe: as 28 linhas do diferencial ficaram idênticas só depois de normalizar
+  `to '<nome>'`. Não é regressão da parte 2 — `math.floor` e `table.insert`
+  mostram o mesmo na base —, e o custo de consertar não é do `table.create`.
+- **Evidência:** `test/tools/refprobe/table_create.lua` (normalização no
+  comentário do topo), `docs/audit/7-evidence.md` §5.2; build da base
+  `b82d612` em `/tmp/basechk` produzindo a mesma saída.
+- **Relacionados:** DEBT-027, ADR-028, `7-evidence.md` §5.2.
+- **Impacto:** texto de mensagem de erro (ferramentas que casam `to 'nome'`);
+  nenhum efeito de execução.
+- **Alternativas:** (a) investigar por que `lj_debug_slotname` não acha o slot no
+  frame chamador sob `pcall` e corrigir no `lj_debug.c` — custo médio, mexe em
+  caminho comum de erro; (b) manter e documentar — custo ~0.
+- **Recomendação:** (b) agora; (a) se aparecer ferramenta real que dependa do
+  nome, ou junto de DEBT-027 (cobertura de C em `lj_debug.c`).
+- **Encerramento:** `pcall(function() return math.floor("x") end)` devolve
+  `bad argument #1 to 'floor' (...)`, com caso na suíte comparado no diferencial
+  contra a 5.5.1.
+
 ## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
 
 - **Origem:** fork (etapa 0) · **Categoria:** cobertura de teste ·
@@ -1432,7 +1464,9 @@ Registradas para não serem refeitas.
 
 # Ordem recomendada
 
-Aberto na 7: DEBT-051 (checagem de runtime de `global` já definido, ADR-027).
+Aberto na 7: DEBT-051 (checagem de runtime de `global` já definido, ADR-027);
+DEBT-052 (nome da função nas mensagens de argumento, aberto na parte 2 de
+`table.create` mas anterior à etapa).
 
 Feito na 6c: DEBT-021/023/047/050 (contagens, catálogo, porta de entrada,
 comentários). Feito na 6d: DEBT-001 (bytecode), DEBT-039/044 (suíte x86-64 e

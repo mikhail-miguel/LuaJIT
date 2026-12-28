@@ -20,6 +20,7 @@
 #include "lj_tab.h"
 #include "lj_ff.h"
 #include "lj_lib.h"
+#include "lj_strscan.h"
 
 /* ------------------------------------------------------------------------ */
 
@@ -284,6 +285,45 @@ LJLIB_CF(table_pack)
   return 1;
 }
 #endif
+
+/* Integer argument of table.create(), with the checks and messages of the
+** reference (ltablib.c: tcreate): the value has to have a 64-bit integer
+** representation and then to fit the unsigned range checked against INT_MAX,
+** so negatives report "out of range" and not a range of their own. Numeric
+** strings are accepted, like the rest of the C library in this tree.
+*/
+static int32_t table_create_checkint(lua_State *L, int narg)
+{
+  TValue *o = L->base + narg-1;
+  lua_Number d;
+  int32_t i;
+  if (!(o < L->top && lj_strscan_numberobj(o)))
+    lj_err_argt(L, narg, LUA_TNUMBER);
+  d = tvisint(o) ? (lua_Number)intV(o) : numV(o);
+  /* NaN and values outside the 64-bit integer range have no representation. */
+  if (d != d || !(d > -9223372036854775808.0 && d < 9223372036854775808.0))
+    lj_err_arg(L, narg, LJ_ERR_NOINT);
+  if (d < 0 || d > 2147483647.0)  /* Reference checks the unsigned value. */
+    lj_err_arg(L, narg, LJ_ERR_AOUTRANGE);
+  i = (int32_t)d;
+  if ((lua_Number)i != d)  /* Fractional part, e.g. 2.5. */
+    lj_err_arg(L, narg, LJ_ERR_NOINT);
+  return i;
+}
+
+/* table.create(n [, m]) -- Lua 5.5: an empty table preallocated for n array
+** slots and m hash slots. Returns exactly one value and fills nothing, so
+** `#table.create(3)` is 0 (measured on the reference).
+*/
+LJLIB_CF(table_create)
+{
+  int32_t n = table_create_checkint(L, 1);
+  int32_t m = 0;
+  if (L->top > L->base+1 && !tvisnil(L->base+1))
+    m = table_create_checkint(L, 2);
+  lua_createtable(L, n, m);
+  return 1;
+}
 
 LJLIB_NOREG LJLIB_CF(table_new)		LJLIB_REC(.)
 {

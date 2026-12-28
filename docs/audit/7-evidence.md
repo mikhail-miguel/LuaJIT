@@ -106,8 +106,14 @@ decisão está na ADR-027.
 | `table.create(2.5)` | erro: `(number has no integer representation)` |
 | `table.create(-1)` | erro: `(out of range)` |
 | `table.create("3")` | ok (coerção de string, como nos demais argumentos numéricos) |
+| `table.create("2.5")` | erro: `(number has no integer representation)` |
+| `table.create(2^31)` | erro: `(out of range)` — o teto é `INT_MAX`, medido também em `2^32-1` e `1e10` |
+| `table.create(-1e40)`, `create(0/0)`, `create(math.huge)` | erro: `(number has no integer representation)` |
+| `table.create(1, -1)` / `(1, 2^31)` | erro em **#2**: `(out of range)` |
+| `table.create(1, nil)` | ok: segundo argumento ausente e `nil` são tratados igual (`luaL_optinteger`) |
 | número de resultados | 1 |
-| no fork | `nil` (não existe) |
+| pré-alocação | observável: `create(100000)` custa 879,0 KB (16 bytes/slot), `#` = 0 |
+| no fork, até `79284c6` | `nil` (não existia) — implementado na parte 2, contrato em §5.2 |
 
 ## 5. Implementação da parte 1 (`global`) e o que o diferencial mediu
 
@@ -145,6 +151,54 @@ de traços ou ao dump. Por isso não há NYI nem queda para o interpretador nest
 parte — e o dump prova isso (se a sintaxe vazasse para o bytecode, o teste de
 dump acharia a palavra).
 
+### 5.2 `table.create` (parte 2) e o diferencial
+
+Implementado em `src/lib_table.c` (`table_create_checkint` + `LJLIB_CF(table_create)`,
+registrado no `libdef` pelo mesmo caminho de `table.sort`) e uma mensagem nova em
+`src/lj_errmsg.h` — `AOUTRANGE`, `"out of range"` — porque a mais próxima do
+fork (`NUMRNG`, `"number out of range"`) não tem o texto da referência. Os casos
+estão em `test/cases/55_table_create.lua`.
+
+A checagem copia `tcreate` de `ltablib.c`: o valor tem de ter representação
+inteira de 64 bits (`luaL_checkinteger`) e, **depois**, convertido para sem
+sinal, caber em `INT_MAX` — é por isso que `-1` é `out of range`, e não uma faixa
+negativa própria. O fork não tem inteiro de 64 bits, então as duas condições são
+reproduzidas em `double`: fora de `(-2^63, 2^63)` ou NaN → `no integer
+representation`; `d < 0` ou `d > 2^31-1` → `out of range`; parte fracionária
+(que só é possível abaixo de 2^52) → `no integer representation`. O teto é o
+**mesmo** dos dois binários (`INT_MAX`), apesar de os modelos de inteiro serem
+diferentes: não há desvio de faixa a declarar.
+
+Probe `test/tools/refprobe/table_create.lua`, 28 casos, os dois binários:
+**saída byte a byte idêntica** — `create()`, `(nil)`, `(true)`, `("x")`,
+`(2.5)`, `(-1)`, `(-1.0)`, `("3")`, `("2.5")`, `(2^31)`, `(2^32-1)`, `(1e10)`,
+`(-1e40)`, `(0/0)`, `(math.huge)`, `(1,-1)`, `(1,2.5)`, `(1,2^31)`, `(1,nil)`,
+`(1,2,3)`, `(3)`, `(3,2)`, `(0)`, aridade, tipo, primeira chave e preenchimento
+posterior.
+
+O único ajuste do `diff` é o **nome** da função dentro da mensagem: o probe
+normaliza `to '<nome>'` nos dois lados porque uma função rápida chamada de
+dentro de uma função Lua reporta `'?'` neste fork, enquanto a 5.5 sempre resolve
+o nome. Isso não vem desta parte: medido no commit base `b82d612`,
+`pcall(function() return math.floor("x") end)` já imprime `bad argument #1 to
+'?'`, e vale para toda função de biblioteca. Chamada direta, o texto é o da
+referência:
+
+```sh
+$ ./src/luajit -e 'table.create("x")'
+luajit: (command line):1: bad argument #1 to 'create' (number expected, got string)
+$ /tmp/lua551/lua -e 'table.create("x")'
+lua: (command line):1: bad argument #1 to 'create' (number expected, got string)
+```
+
+O desvio fica registrado como DEBT-052 (pré-existente, fora do escopo da etapa
+7), com condição de encerramento.
+
+A pré-alocação é observável e foi medida dos dois lados: `table.create(100000)`
+custa **781,3 KB** no fork (8 bytes por slot) e **879,0 KB** na referência (16),
+com `#` = 0 nos dois; um `{}` custa 0,1 KB. A suíte fixa o fato com limiar
+folgado (> 100 KB) para não virar teste de alocador.
+
 ## 6. O que esta medição **não** cobre
 
 * `lua.org` (tarball oficial) não é alcançável daqui; a referência é a tag do
@@ -154,9 +208,11 @@ dump acharia a palavra).
   catálogo com condição de encerramento.
 * Nada foi medido em arm/arm64/ppc para a etapa 7: as sondas acima rodaram só em
   x86-64, e as duas referências (fork e 5.5.1) são builds x86-64.
-* Semântica de `global` em `load()` com ambiente trocado (`_ENV`/`setfenv`), em
-  `string.dump`/`loadstring` de chunk com declaração, e a interação com o JIT
-  ainda não foram sondadas — ficam para a implementação, com teste.
+* De `table.create`, o que **não** foi medido: a pré-alocação da parte *hash*
+  (`m`) não é observável por `collectgarbage("count")` de forma estável, então
+  só o array é fixado na suíte; e falha de alocação (memória esgotada) não foi
+  provocada em nenhum dos dois lados — os dois tetos param antes disso, em
+  `INT_MAX`.
 * A tabela da seção 2 mede o que a referência **faz**, não o que o manual diz;
   onde as duas divergirem, o manual ganha e a divergência vira nota.
 
@@ -172,6 +228,12 @@ cd /home/user/LuaJIT && make -j"$(nproc)"
 
 # 3. fatos fixados na suíte
 ./src/luajit test/run.lua --filter=ident_global      # 10 execuções, verdes
+./src/luajit test/run.lua --filter=55_table_create   # 18 execuções, verdes
+
+# 4. diferencial da parte 2 (28 linhas em cada lado)
+/tmp/lua551/lua test/tools/refprobe/table_create.lua > /tmp/ref_tc.txt
+./src/luajit    test/tools/refprobe/table_create.lua > /tmp/fork_tc.txt
+diff -u /tmp/ref_tc.txt /tmp/fork_tc.txt             # vazio
 ```
 
 Os três casos de `global` como identificador do arquivo

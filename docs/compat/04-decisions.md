@@ -797,3 +797,54 @@ casos que ela muda, e entra no job `flags` como as outras — build com a flag
 roda os casos que dependem dela e o resto não muda. Nenhum bytecode muda: as
 duas regras são de compilação e de checagem de nome, não de formato — se isso
 deixar de ser verdade, ADR-024 exige bump de `BCDUMP_VERSION` e release.
+
+## ADR-028 — `table.create`: checagem de argumento da 5.5 e uma mensagem nova
+
+**Contexto.** A ADR-027 decidiu que `table.create(n [, m])` entra ligado por
+padrão, por ser aditivo. Faltava decidir *como* validar os argumentos: o fork
+não tem inteiro de 64 bits, e as mensagens de erro existentes não têm o texto da
+referência. A medição está em [`../audit/7-evidence.md`](../audit/7-evidence.md)
+§5.2 (28 casos, `test/tools/refprobe/table_create.lua`, saída idêntica).
+
+**O que a medição mostrou.**
+
+1. `tcreate` de `ltablib.c` faz `(lua_Unsigned)luaL_checkinteger(L, 1)` e depois
+   `sizeseq <= INT_MAX` — ou seja, **duas** condições: representação inteira e
+   teto `INT_MAX`, com a negativa virando valor sem sinal. Por isso `-1` é
+   `out of range` e `2.5` é `number has no integer representation`.
+2. O teto é `INT_MAX` e não o espaço de inteiro da 5.5: `2^31`, `2^32-1` e `1e10`
+   dão `out of range` na referência, e `1e40`, `math.huge` e `0/0` dão
+   `number has no integer representation`.
+3. O segundo argumento aceita `nil` como ausente (`luaL_optinteger`) e é checado
+   com as mesmas duas condições, nomeando `#2`.
+4. O resultado é uma tabela vazia **pré-alocada** — `#` = 0 e a memória do array
+   aparece em `collectgarbage("count")` — e a chamada devolve exatamente um
+   valor, mesmo com argumentos extras.
+
+**Decisão.**
+
+* **Checagem própria, em `double`, com as duas condições da referência**
+  (`table_create_checkint` em `src/lib_table.c`): representação inteira em 64
+  bits, depois faixa `[0, 2^31-1]`. Como o teto da referência é `INT_MAX`, não
+  há desvio de faixa: o resultado é o mesmo nos dois binários para todo valor
+  medido.
+* **Mensagem nova `AOUTRANGE` (`"out of range"`)** em `src/lj_errmsg.h`. A
+  alternativa era reusar `NUMRNG` (`"number out of range"`), que muda o texto
+  do diferencial; uma string nova custa um `enum` e o `buildvm` já a regenera.
+* **String numérica é aceita**, como em todos os argumentos numéricos deste fork
+  (e como na referência, que passa por `luaL_checkinteger`): `create("3")` é ok,
+  `create("2.5")` é erro de representação.
+* **Registro `libdef` pelo caminho comum** (`LJLIB_CF` + `buildvm_lib.c`), como
+  `table.sort`, e não pelo `lj_lib_prereg` de `table.new` — não há upvalue nem
+  pré-registro a fazer.
+
+**Desvio declarado (não desta parte).** Com a chamada por dentro de uma função
+Lua, o nome da função na mensagem sai como `'?'` no fork e como `'create'` na
+5.5. Medido no commit base `b82d612` com `math.floor` e `table.insert`: o
+comportamento é anterior à etapa 7 e vale para toda função de biblioteca
+(DEBT-052). Chamada direta, o texto é idêntico ao da referência.
+
+**Consequências.** Uma mensagem de erro nova (sem mudança de bytecode, de dump ou
+de ABI). A linha `LUA55-TABLE-CREATE` da matriz passa a OK com sonda de contrato,
+não só de presença. A suíte ganha `test/cases/55_table_create.lua` (9 casos, 18
+execuções) e o probe do diferencial passa a ter 28 casos.
