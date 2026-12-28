@@ -150,9 +150,16 @@ mexe em formato já tinha ADR (ADR-024), e o resto é CI.
 
 ## 8. Release
 
-A 6d muda bytecode (`BCDUMP_VERSION`), então fecha com release:
-`compat-6d`, com tarball de binário, tarball de código-fonte, `.deb` e
-`SHA256SUMS.txt`, construídos e verificados por `.github/workflows/release.yml`.
+A 6d muda bytecode (`BCDUMP_VERSION`), então fecha com release: **`compat-6d`**,
+publicada no run `52267439432` (verde, todos os passos), com tarball de binário
+(707 411 B), tarball de código-fonte (1 288 833 B), `.deb`
+(`luajit_2.1.compat6d-1_amd64.deb`, 423 956 B) e `SHA256SUMS.txt`. A tag foi
+criada no commit exato (`ccf4cac`) com `gh release create --target <sha>` sobre
+um commit, e a release existia antes do push da tag — a ordem que faz o passo de
+anexar funcionar (DEBT-041 continua aberto para automatizar isso). A verificação
+do workflow baixou os quatro anexos, conferiu `sha256sum -c`, recompilou o
+tarball de código-fonte com a suíte e instalou o `.deb` para rodar a suíte com o
+binário instalado.
 O efeito visível para quem usa o fork está nas notas: **chunks pré-compilados
 por builds anteriores deixam de carregar** — é o objetivo, e é a mensagem que o
 teste fixa.

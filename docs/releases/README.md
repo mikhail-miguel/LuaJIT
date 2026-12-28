@@ -21,7 +21,7 @@ Regra (ADR-015): a release só sai depois de
 | `2.1-compat.5` | 0 a 5 | `compat-5` | `e87740f` | [`compat-5.md`](compat-5.md) |
 | `2.1-compat.6` | 0 a 6 | `compat-6` | `c8c166c` | [`compat-6.md`](compat-6.md) |
 | `2.1-compat.6b` | 0 a 6b | `compat-6b` | `99ee53e` | [`compat-6b.md`](compat-6b.md) |
-| `2.1-compat.6d` | 0 a 6d | `compat-6d` | ver a linha de publicação abaixo | [`compat-6d.md`](compat-6d.md) |
+| `2.1-compat.6d` | 0 a 6d | `compat-6d` | `ccf4cac` | [`compat-6d.md`](compat-6d.md) |
 
 
 > **Etapa 6c não tem release.** É auditoria de débitos e documentação de
@@ -40,6 +40,7 @@ Regra (ADR-015): a release só sai depois de
 | `compat-5` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat5-1_amd64.deb`, `SHA256SUMS.txt` | run `52192991287` — verde (publicada já com `.deb` e verificação) |
 | `compat-6` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat6-1_amd64.deb`, `SHA256SUMS.txt` | run `52198040994` — verde (anexos e verificação pela ação; a release precisou existir antes, criada com `gh release create`) |
 | `compat-6b` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat6b-1_amd64.deb`, `SHA256SUMS.txt` | run `52259763765` — verde, disparado pelo push da própria tag (anexos, `sha256sum -c`, tarball de fonte recompilado e `.deb` instalado rodando a suíte) |
+| `compat-6d` | `luajit-2.1-compat-6d-linux-x86_64.tar.gz`, `luajit-2.1-compat-6d-src.tar.gz`, `luajit_2.1.compat6d-1_amd64.deb`, `SHA256SUMS.txt` | run `52267439432` — verde. Tag criada no commit exato (`ccf4cac`) pela própria `gh release create --target <sha>`, a release antes do push da tag (ADR/DEBT-041): o workflow achou a release existente e anexou; verificação baixou os quatro anexos, `sha256sum -c` ok, fonte recompilada com a suíte e `.deb` instalado rodando a suíte |
 
 As releases `compat-3b` e `compat-4` ficaram **sem anexos** por algumas horas depois de
 publicadas.
