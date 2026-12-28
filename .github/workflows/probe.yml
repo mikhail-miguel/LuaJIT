@@ -41,3 +41,24 @@ jobs:
           } > probe.out
           cat probe.out
           tail -n 5 probe.out | sed 's/^/::notice::/'
+
+  arm64-diag:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)" 2>&1 | tail -5
+
+      - name: Version and startup
+        run: |
+          {
+            echo "version:"; src/luajit -v || echo "exit=$?"
+            echo "hello-jit:"; src/luajit -e 'print("hello")' || echo "exit=$?"
+            echo "hello-nojit:"; src/luajit -joff -e 'print("hello")' || echo "exit=$?"
+            echo "arith:"; src/luajit -e 'print(1+2, 2^10, 7%3)' || echo "exit=$?"
+            echo "for-loop:"; src/luajit -joff -e 'local s=0 for i=1,10 do s=s+i end print(s)' || echo "exit=$?"
+          } > diag.out 2>&1
+          cat diag.out
+          tail -n 10 diag.out | sed 's/^/::error::/'
