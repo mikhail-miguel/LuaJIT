@@ -137,9 +137,9 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 47 |
-| **abertos** | **6** |
-| abertos: executáveis | 2 |
+| fechados (marcador no título) | 48 |
+| **abertos** | **5** |
+| abertos: executáveis | 1 |
 | abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 1 |
 
@@ -148,7 +148,7 @@ existe — a prova reproduzível.
 | crítica | 0 |
 | alta | 2 |
 | média | 2 |
-| baixa | 2 |
+| baixa | 1 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -1721,7 +1721,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   push que mude comportamento sem regerar a matriz falha o check
   (`.github/workflows/ci.yml:48`). Run `52266162724`, commit `1d67512`.
 
-## DEBT-045 — Log de job ilegível e anotação por escape manual
+## DEBT-045 — Log de job ilegível e anotação por escape manual [resolvido na 12]
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** baixa ·
   **Prioridade:** P3
@@ -1741,6 +1741,39 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (a) quando o diagnóstico voltar a doer.
 - **Encerramento:** falha reproduzível com log completo acessível por artifact.
 - **Triagem (etapa 9):** execucao — log do job como artifact (`actions/upload-artifact` com `if: failure()`) no lugar do escape manual. Executável aqui, adiado: a condição exige uma falha reproduzível com o artifact baixado.
+- **Fechamento (etapa 12):** os três workflows deixaram de montar a anotação
+  com escape manual e passaram a **entregar o log como artifact**. Cada job tem
+  o seu, com tudo o que ele escreveu: `x86-64-logs` (`compat.out`),
+  `flags-<FLAG>-logs` (`suite.out`), `asan-logs` (`asan.out`),
+  `clean-clone-logs` (`clean.out`, que vivia em `$RUNNER_TEMP` e morria com o
+  runner), `<arch>-logs` (`apt.out`, `build.out`, `suite.out`, `trace.txt`) e
+  `release-verify-logs` (`verify.out`, que cada check do passo de verificação
+  agora anexa, mais `dist/SHA256SUMS.txt`). Nenhum `%0A` sobrou nos três
+  arquivos. A anotação passou a ser **uma linha** que diz o que falhou e onde
+  está o log — `::error::make compat failed; the whole log is the artifact
+  x86-64-logs. First failure: not ok 623 - …` — em vez do log inteiro escapado,
+  que truncava nos 700 bytes do `release.yml` e em qualquer quebra de linha.
+  **Falha reproduzível (a prova exigida):** um commit temporário (`eeae7e02`)
+  com um caso que falha de propósito pôs o run `52388311232` vermelho e, junto
+  com ele, dois passos de prova no job `x86-64` que **baixam o artifact de volta**
+  e comparam com o arquivo do runner (`cmp`): os dois passos terminaram verdes,
+  isto é, o artifact é **byte a byte** o `compat.out` que o job escreveu. A
+  listagem pela API mostra seis artifacts naquele run — `x86-64-logs` (445 B),
+  `asan-logs` (1 258 B), `flags-LUAJIT_DISABLE_LUA52LIB-logs` (1 279 B),
+  `flags-LUAJIT_DISABLE_LUA52META-logs` (912 B),
+  `flags-LUAJIT_DISABLE_LUA54LIB-logs` (1 052 B) e
+  `flags-LUAJIT_ENABLE_LUA55COMPAT-logs` (517 B), todos com digest —; o job
+  `clean-clone` passou e por isso não subiu nada, que é o desenho (`if: failure()`
+  no `ci.yml`, `always()` no `multiarch.yml` porque ali o `suite.out` do ppc é
+  diagnóstico mesmo verde). As anotações daquele run foram lidas pela API de
+  check-runs: uma linha cada, nomeando o artifact e a primeira falha. O probe e
+  os dois passos de prova foram **removidos no commit seguinte**: a árvore fica
+  com a suíte em 622/622 e nenhum caso quebrado. **Limite declarado:** baixar o
+  `.zip` do artifact neste ambiente falha como as releases (`gh api
+  …/artifacts/<id>/zip` redireciona para
+  `productionresultssa9.blob.core.windows.net`, fora da allowlist → `EOF`), então
+  a conferência do conteúdo aqui é a que o próprio run fez com `cmp`; a leitura
+  humana do artifact é pela interface do run ou por um runner.
 
 ## DEBT-046 — Publicação depende de um passo manual não versionado
 

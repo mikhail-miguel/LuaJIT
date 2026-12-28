@@ -134,8 +134,12 @@ passa a ser menor que qualquer versão com época.
   `git tag` + `git push origin <tag>`; `--target` está fora do procedimento.
 * Workflow novo (`gh workflow run`) só existe no remoto depois de estar na
   branch padrão.
-* O log de job do Actions não é legível neste ambiente: a evidência de falha é a
-  **anotação** (`::error::`) que os passos montam, e o resumo do run.
+* O log de job do Actions não é legível neste ambiente (o `gh` busca o log em
+  `productionresultssa*.blob.core.windows.net`, fora da allowlist), e o `.zip` de
+  um artifact sai pelo mesmo host. O que se lê daqui é a **anotação** — uma
+  linha, com o nome do artifact onde está o log inteiro (DEBT-045) — e o resumo
+  do run; o log completo fica no artifact `<job>-logs` daquele run, que é a
+  única cópia depois que o runner é descartado (`$RUNNER_TEMP` some com ele).
 
 ## 5. Recuperação de falhas conhecidas
 

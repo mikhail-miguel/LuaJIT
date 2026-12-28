@@ -56,8 +56,9 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # One line, no manual escaping of the whole log (DEBT-045): the
             # annotation says what failed, the artifact says why.
-            first=$(head -n 1 compat.out | sed 's/%/%25/g')
-            printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First line: %s\n' "$first"
+            first=$(grep -m 1 '^not ok' compat.out || head -n 1 compat.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First failure: %s\n' "$first"
           fi
           exit "$status"
 
@@ -96,37 +97,6 @@ jobs:
           path: compat.out
           if-no-files-found: warn
           retention-days: 30
-
-      # TEMPORARY (DEBT-045 proof, removed in the next commit): downloads the
-      # artifact just uploaded and compares it with the file on the runner, so
-      # the run itself shows the artifact is the whole log and not a copy of the
-      # annotation.
-      - name: PROBE download the log artifact back
-        if: failure()
-        uses: actions/download-artifact@v4
-        with:
-          name: x86-64-logs
-          path: probe-download
-
-      - name: PROBE compare the artifact with the log it came from
-        if: failure()
-        run: |
-          set -eu
-          ls -l probe-download
-          bytes=$(wc -c < probe-download/compat.out)
-          local_bytes=$(wc -c < compat.out)
-          cmp compat.out probe-download/compat.out
-          first=$(grep -m 1 '^not ok' probe-download/compat.out)
-          last=$(tail -n 1 probe-download/compat.out)
-          echo "artifact compat.out: ${bytes} bytes (local: ${local_bytes}), byte-identical"
-          echo "first failure: ${first}"
-          echo "last line: ${last}"
-          {
-            echo "### DEBT-045 probe"
-            echo
-            echo "- artifact round-trip: \`compat.out\` ${bytes} bytes, \`cmp\` identical to the log the job wrote (${local_bytes} bytes)"
-            echo "- first failure read back from the artifact: \`${first}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
 
   flags:
     runs-on: ubuntu-24.04
@@ -270,8 +240,9 @@ jobs:
           } > "$RUNNER_TEMP/clean.out" 2>&1 || status=$?
           tail -n 6 "$RUNNER_TEMP/clean.out"
           if [ "$status" -ne 0 ]; then
-            first=$(head -n 1 "$RUNNER_TEMP/clean.out" | sed 's/%/%25/g')
-            printf '::error::the clean clone failed the documented commands; the whole log is the artifact clean-clone-logs. First line: %s\n' "$first"
+            first=$(grep -m 1 -E '^not ok|Error|error:' "$RUNNER_TEMP/clean.out" || head -n 1 "$RUNNER_TEMP/clean.out")
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the clean clone failed the documented commands; the whole log is the artifact clean-clone-logs. First failure: %s\n' "$first"
           fi
           exit "$status"
 

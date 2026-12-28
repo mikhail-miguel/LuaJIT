@@ -1346,6 +1346,54 @@ diferencial contra a referência e prova multi-arquitetura.
 
 ---
 
+## ADR-043 — O log do job viaja como artifact; a anotação é uma linha (DEBT-045)
+
+**Contexto.** O log de um job do Actions não é legível do ambiente em que estes
+releases são publicados (o `gh` busca o log em
+`productionresultssa*.blob.core.windows.net`, fora da allowlist de rede). A
+única coisa que sobrava era a **anotação** do passo, montada com escape manual
+de `%` e de quebra de linha (`sed 's/%/%25/g'`, `tr '\n' '\v'`,
+`sed 's/\v/%0A/g'`) e truncada nos 700 bytes do `release.yml`. Nas etapas 6/6b
+foi exatamente isso que se perdeu: a mensagem cortada no meio.
+
+**Decisão.** Duas coisas, e a divisão entre elas é a decisão:
+
+1. **O log inteiro vai como artifact**, um por job, com tudo o que aquele job
+   escreveu (`compat.out`, `suite.out`, `asan.out`, `clean.out`, `apt.out`,
+   `build.out`, `trace.txt`, `verify.out`). `retention-days: 30`.
+   `if: failure()` no `ci.yml` e no `release.yml` — run verde não precisa de
+   log — e `always()` no `multiarch.yml`, porque ali o `suite.out` do ppc é
+   diagnóstico mesmo quando o job passa.
+2. **A anotação é uma linha**: o que falhou, em qual job, e o nome do artifact
+   (`… the whole log is the artifact x86-64-logs. First failure: not ok 623 - …`).
+   A linha é escolhida (`grep -m 1 '^not ok'`, com o começo do arquivo como
+   reserva), não é o log inteiro: o detalhe está no artifact.
+
+**Consequências.**
+
+* A anotação deixa de depender de escape correto de `%`/quebra de linha e de
+  caber em 700 bytes — e continua legível no resumo do run, que é o que se vê
+  sem sair do GitHub.
+* `verify.out` acumula cada check do passo *Verify the published artifacts*,
+  então uma falha ali deixa o log dos quatro checks (download, checksums,
+  fonte, `.deb`), não só a primeira linha.
+* O artifact é a única cópia do log depois do run: `$RUNNER_TEMP` é apagado com
+  o runner, e o log do job não é alcançável daqui.
+* Nada muda no que é verificado: os passos de verificação continuam os mesmos,
+  e a prova de que o artifact contém o log é o próprio run (abaixo).
+
+**Prova.** Run `52388311232`, com um caso que falha de propósito num commit
+temporário (`eeae7e02`): seis artifacts publicados (um por job vermelho, com
+tamanho e digest na API), e dois passos de prova no job `x86-64` que **baixam o
+artifact** e comparam com o arquivo do runner (`cmp`) — verdes, portanto o
+artifact é byte a byte o log. As anotações do mesmo run, lidas pela API de
+check-runs, são de uma linha cada e nomeiam o artifact. O probe e os passos de
+prova foram removidos no commit seguinte; a suíte fica 622/622 sem caso quebrado.
+
+**Reabrir** se o custo de retenção dos artifacts virar problema, ou se o GitHub
+passar a oferecer leitura de log compatível com a allowlist deste ambiente — aí
+o artifact pode deixar de ser a única cópia.
+
 ## ADR-042 — A release nasce da tag, e quem a cria é o workflow (DEBT-041)
 
 **Contexto.** Publicar exigia um passo humano por um motivo técnico: `gh release
