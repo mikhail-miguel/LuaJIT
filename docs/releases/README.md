@@ -30,8 +30,10 @@ Regra (ADR-015): a release só sai depois de
 | `compat-4` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat4-1_amd64.deb`, `SHA256SUMS.txt` | run `52192169793` — verde |
 | `compat-5` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat5-1_amd64.deb`, `SHA256SUMS.txt` | run `52192991287` — verde (publicada já com `.deb` e verificação) |
 | `compat-6` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat6-1_amd64.deb`, `SHA256SUMS.txt` | run `52198040994` — verde (anexos e verificação pela ação; a release precisou existir antes, criada com `gh release create`) |
+| `compat-6b` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat6b-1_amd64.deb`, `SHA256SUMS.txt` | run `52259763765` — verde, disparado pelo push da própria tag (anexos, `sha256sum -c`, tarball de fonte recompilado e `.deb` instalado rodando a suíte) |
 
-As duas releases ficaram **sem anexos** por algumas horas depois de publicadas.
+As releases `compat-3b` e `compat-4` ficaram **sem anexos** por algumas horas depois de
+publicadas.
 Causa, correção e prova:
 
 ### Causa (duas falhas encadeadas)
