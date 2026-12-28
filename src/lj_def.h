@@ -66,7 +66,15 @@ typedef unsigned int uintptr_t;
 #define LJ_MAX_BCINS	(1<<26)		/* Max. # of bytecode instructions. */
 #define LJ_MAX_SLOTS	250		/* Max. # of slots in a Lua func. */
 #define LJ_MAX_LOCVAR	200		/* Max. # of local variables. */
-#define LJ_MAX_UPVAL	60		/* Max. # of upvalues. */
+/* Max. # of upvalues. 120, not 255: the trace compiler packs the upvalue
+** number and a hash into 16 bits ("effectively limits LJ_MAX_UPVAL to 127",
+** src/lj_record.c), so a prototype above 127 would not record. The parser
+** checks this limit (src/lj_parse.c) and io.lines() sizes its format list by
+** it (src/lib_io.c); bytecode is not re-checked on load (src/lj_bcread.c), as
+** before, so a hand-made dump can still carry more. Was 60; the fork inventory
+** (docs/inventory/forks.md, F3) carries the origin: openresty/luajit2
+** b6f2c457. */
+#define LJ_MAX_UPVAL	120		/* Max. # of upvalues. */
 
 #define LJ_MAX_IDXCHAIN	100		/* __index/__newindex chain limit. */
 /* __call chain limit: how many __call levels one call may follow. Lua 5.5
