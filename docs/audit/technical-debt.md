@@ -43,20 +43,20 @@ concreto: os casos verificados e descartados estão na última seção.
 
 ## Resumo
 
-53 itens: `DEBT-001` a `DEBT-053`, contados por leitura mecânica do próprio
+54 itens: `DEBT-001` a `DEBT-054`, contados por leitura mecânica do próprio
 catálogo (o script de contagem está no relatório da etapa,
 [`6c-report.md`](6c-report.md)).
 
 | origem | itens | crítica | alta | média | baixa |
 |--------|-------|---------|------|-------|-------|
-| fork | 37 | 2 | 4 | 13 | 18 |
+| fork | 38 | 2 | 5 | 13 | 18 |
 | upstream (com impacto demonstrado) | 4 | 0 | 3 | 0 | 1 |
 | processo, CI e publicação | 12 | 0 | 2 | 6 | 4 |
-| **total** | **53** | **2** | **9** | **19** | **23** |
+| **total** | **54** | **2** | **10** | **19** | **23** |
 
 | categoria | itens |
 |-----------|-------|
-| linguagem (inclui ABI) | 21 |
+| linguagem (inclui ABI) | 22 |
 | cobertura de teste | 7 |
 | CI | 6 |
 | publicação | 4 |
@@ -67,9 +67,9 @@ catálogo (o script de contagem está no relatório da etapa,
 | formato/integridade | 1 |
 | escopo (etapas 7/8) | 1 |
 
-Prioridade: **P1** 10 itens, **P2** 19, **P3** 24.
+Prioridade: **P1** 11 itens, **P2** 19, **P3** 24.
 
-Estado: **9 abertos, 44 fechados**, contados por `tools/docs/debt.lua`
+Estado: **4 abertos, 50 fechados**, contados por `tools/docs/debt.lua`
 (`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
 todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
 DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
@@ -78,13 +78,14 @@ DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
 030 por código e teste, DEBT-004, 015, 032, 035 e 052 por **decisão registrada**
 (ADR-032 a ADR-036) e DEBT-042 por código e decisão (ADR-037) — o marcador do
 título diz qual dos dois foi. Na **11**: DEBT-029 por código (ADR-038) e
-DEBT-031 por decisão declarada (ADR-039).
+DEBT-031 por decisão declarada (ADR-039). Na **13**: DEBT-054 por código e
+contraprova em duas arquiteturas de CI.
 Item fechado não sai da lista: ele guarda o registro do defeito, da evidência e
 do que o encerrou, como as notas de release históricas.
 
 Os dois itens de criticidade **crítica** do catálogo são o DEBT-001 (fechado na
-6d) e o DEBT-053 (fechado na 8): **nenhum item crítico aberto**. Dos dez itens
-**P1**, restam **cinco** abertos.
+6d) e o DEBT-053 (fechado na 8): **nenhum item crítico aberto**. Nenhum dos **onze** itens
+**P1** está aberto: os quatro abertos são todos **P2**.
 
 ---
 
@@ -136,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 53 |
-| fechados (marcador no título) | 49 |
+| itens no catálogo | 54 |
+| fechados (marcador no título) | 50 |
 | **abertos** | **4** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 3 |
@@ -1136,6 +1137,68 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   padrão e nas *flags*; `test/tools/bench.lua` voltou a medir a carga de
   `<close>` com o JIT ligado. Evidência em
   [`8-evidence.md`](8-evidence.md).
+
+## DEBT-054 — `math.floor`/`math.ceil` mudam o sinal do zero dentro de um traço `[resolvido na 13]`
+
+- **Origem:** fork (MAD, `aecfd466`, alegação de defeito; verificada e ampliada
+  nesta árvore) · **Categoria:** linguagem (modelo de número) ·
+  **Criticidade:** alta · **Prioridade:** P1
+- **Local:** `src/lj_ffrecord.c` (`recff_math_round`, o estreitamento para
+  inteiro), `src/lj_opt_fold.c` (`shortcut_conv_num_int`, o atalho de conversão
+  de ida e volta) e `src/lj_arch.h` (`LJ_FPRND_NARROW`, derivado de quem
+  estreita). As funções rápidas de cada arquitetura foram **lidas**, não
+  alteradas: `vm_arm.dasc` e `vm_x86.dasc`/`vm_x64.dasc`/`vm_ppc.dasc`/
+  `vm_mips.dasc`/`vm_mips64.dasc` devolvem o *tag* de inteiro (`->fff_resi`, e o
+  `math_round` de `vm_arm.dasc` monta o inteiro à mão), `vm_arm64.dasc` termina
+  em `b ->fff_resn` e devolve número.
+- **Problema:** `-0.0` é um inteiro exato (`lj_num2int_ok(-0.0)` é verdade, e o
+  comentário de `lj_obj.h` diz isso: "-0 is OK, too"), então o gravador
+  estreitava o resultado de `math.floor`/`math.ceil` para inteiro e a conversão
+  de volta para número, feita pelo otimizador, era substituída pelo próprio
+  valor original — o atalho `num(int(x)) ==> x` de `lj_opt_fold.c` é a
+  identidade para todo valor inteiro **menos** `-0.0`. Resultado: dentro de um
+  traço `1/math.floor(-0.0)` dava `-inf` e no interpretador dava `+inf`. Havia
+  uma segunda divergência, independente: onde a função rápida da arquitetura
+  devolve **número** (`arm64`), o interpretador preserva `-0.0` e o traço
+  devolvia o inteiro `0`.
+- **Evidência (antes):** CI do `52d30b7c6`, job `arm64-native`: `floor(-0):
+  interpreter -0 (1/r = -inf), trace 0 (1/r = inf)`; job `qemu (arm)`:
+  `interpreter sum inf (1/s = 0), trace sum nan (1/s = nan)` — o `NaN` é a
+  assinatura de uma soma que misturou `+inf` e `-inf`, isto é, os dois caminhos
+  dentro do mesmo laço gravado. Local, x86-64 em modo dual
+  (`XCFLAGS="-DLUAJIT_NUMMODE=2"`), laço de 200 iterações alternando `-0.0` e
+  `-0.5`: interpretado `inf`, traçado `nan`; por termo, no traço, `inf` em 28
+  iterações e `-inf` em 72 onde o interpretado dava `inf` nas 100 do slot.
+- **Correção (duas partes, uma por divergência):**
+  1. `recff_math_round` só estreita onde a função rápida da arquitetura
+     estreita (`LJ_FPRND_NARROW`, falso só em `arm64`), então o traço devolve
+     `-0.0` onde o interpretador devolve `-0.0`;
+  2. `shortcut_conv_num_int` não troca mais a ida e volta por `x` quando a
+     conversão vigiada vem de um `IR_FPMATH`: `floor`, `ceil`, `trunc` e `sqrt`
+     devolvem `-0.0` para `-0.0`, e nesse caso a conversão explícita
+     `num(int(x))` (que produz `+0`) é o que o interpretador faz.
+- **Custo:** nulo no build padrão x86-64: `LJ_DUALNUM` é falso, o bloco de
+  estreitamento não é compilado e o atalho do otimizador não tem esse padrão
+  para casar. Nos alvos dual, o atalho deixa de valer para resultados de
+  `math.floor`/`math.ceil`/`trunc`/`sqrt` convertidos de volta para número —
+  uma instrução `cvtsi2sd` a mais por conversão, com o mesmo valor numérico para
+  todo `x` diferente de zero. Tamanho do binário medido no build dual: idêntico
+  (613.976 bytes em `libluajit.so` antes e depois).
+- **Encerramento (cumprido na etapa 13):** `test/cases/regression/13_math_round_sign.lua`
+  (4 testes, dois modos) fixa o contrato "o traço devolve o que o interpretador
+  devolve, por entrada" para `floor` e `ceil` com `-0.0`, `0.0`, `±0.5`, `±3.5`
+  e `±1e10`, mais o laço que alterna `-0.0`/`-0.5` por uma tabela. Contraprova:
+  o mesmo arquivo falha em `arm64-native` e em `qemu (arm)` no commit anterior
+  (`52d30b7c6`) e passa nos dois depois desta correção; no x86-64 dual
+  reproduzido aqui, o laço alternado sai `inf`/`inf` depois e `inf`/`nan` antes.
+- **Relacionados:** DEBT-002 (traço abortado), DEBT-011 e ADR-002/ADR-021
+  (modelo de número), `docs/inventory/forks.md` F10 e item 1 da §8.
+- **Fora do escopo, declarado:** o *tipo* do resultado em `arm64` continua
+  divergente por desenho do modelo (lá o interpretador devolve número onde os
+  outros alvos devolvem inteiro); o caso fixa valor e sinal do zero, não o
+  tipo. `mips`/`mips64` não são executados por nenhum job (DEBT-036/037): a
+  leitura do `.dasc` diz que estreitam como x86 e ppc, e ficam cobertos pela
+  mesma correção, mas sem execução.
 
 ## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada [resolvido na 12]
 

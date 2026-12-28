@@ -134,5 +134,5 @@ não geravam assembly).
 | `test/README.md` | visão da suíte para quem só mexe em teste |
 
 Números de referência: 311 casos, 622 execuções, 30 arquivos de caso. A matriz
-tem 88 verificações com identificador único (DEBT-021 corrigiu quatro
+tem 89 verificações com identificador único (DEBT-021 corrigiu quatro
 identificadores duplicados que a inflavam para 91).

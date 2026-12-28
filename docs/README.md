@@ -43,12 +43,15 @@ trabalho, atualizada a cada etapa ou correção publicada); `arena/021ad84a-luaj
 ## Estado em uma linha
 
 Etapas **0 a 8 entregues** (`compat-7` e `v2.1-compat55-0.0.8` publicadas), a
-**etapa 9** fechou por prova a dívida que já estava resolvida, e a **etapa 10** —
-a primeira que acrescenta funcionalidade de compatibilidade — está **fechada**:
-`//` entre cdata, `table.unpack` honrando `__index`, `debug.getlocal` com índice
-negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`.
-Suíte: **311 casos, 622 execuções** (JIT ligado + desligado).
-Matriz: **88 verificações — 60 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
+**etapa 9** fechou por prova a dívida que já estava resolvida, a **etapa 10** —
+a primeira que acrescenta funcionalidade de compatibilidade — está **fechada**
+(`//` entre cdata, `table.unpack` honrando `__index`, `debug.getlocal` com
+índice negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`),
+e a **etapa 13** incorporou os três primeiros itens da fila do inventário de
+forks: o defeito do sinal do zero em `math.floor`/`math.ceil` (DEBT-054),
+`lua_resetthread` e o limite de upvalues 120.
+Suíte: **322 casos, 644 execuções** (JIT ligado + desligado).
+Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
 arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do

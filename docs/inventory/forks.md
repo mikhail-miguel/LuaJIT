@@ -292,37 +292,46 @@ O que segue **não** entra na fila, com o motivo, para não ser reproposto:
 
 ## 7. Candidatos de matriz (registrados aqui, não na matriz)
 
-A matriz vigente fica **intocada** (`test/tools/inventory.lua` e
-`docs/compat/matrix.md` não foram alterados; os totais continuam 60 OK / 6
-partial / 22 absent). O motivo: dos 9 recursos ausentes, **oito não são
+Durante o inventário a matriz ficou **intocada** (`test/tools/inventory.lua` e
+`docs/compat/matrix.md` não foram alterados; os totais continuaram 60 OK / 6
+partial / 22 absent). Depois dele, a etapa 13 registrou **uma** linha ao
+incorporar `lua_resetthread` — `LUA54API-RESETTHREAD`, 61 OK / 6 / 22 — pelo
+mesmo critério abaixo: é o único candidato que mapeia para uma versão de
+referência. O motivo de os outros ficarem de fora: dos 9 recursos ausentes, **oito não são
 compatibilidade de versão** — `table.clone/isempty/isarray/nkeys` e
 `thread.exdata` não existem em nenhuma versão de referência do Lua, e
 `jit.prngstate`, `-bl` com constantes e `lua_hashstring` são ferramenta/API do
 próprio LuaJIT. Registrá-los na matriz faria o número subir sem que a
 conformidade com o Lua tenha mudado.
 
-O único candidato que mapeia para uma versão é:
+O único candidato que mapeia para uma versão era:
 
-| ID sugerido | versão | área | status hoje | origem | custo |
-|-------------|--------|------|-------------|--------|-------|
-| `LUA54-CAPI-RESETTHREAD` | 5.4 | `capi` | ausente (`src/lua.h` não declara) | openresty `dd18e26b` | S |
+| ID | versão | área | status hoje | origem | custo |
+|----|--------|------|-------------|--------|-------|
+| `LUA54API-RESETTHREAD` | 5.4 | `api` | **OK** desde a etapa 13 | openresty `dd18e26b` | S |
 
-Se o dono quiser a linha na matriz, é um `add("5.4", "capi", "low", ...)` de
-três linhas em `test/tools/inventory.lua` com a sonda óbvia (o símbolo existe em
-`src/lua.h`), mais `make inventory` e `tools/docs/readme.lua --write` para os
-números do `README.md`. Fica como decisão explícita, não como efeito colateral
-de importar a F2.
+A linha entrou em `test/tools/inventory.lua` (sonda: o símbolo está em
+`src/lua.h`, que é contra o que quem embute compila), com `make inventory` e
+`tools/docs/readme.lua --write` para os números do `README.md`. O contrato de
+execução não fica na sonda da matriz: está no caso
+`test/cases/54_resetthread.lua` e na sonda diferencial
+`test/tools/refprobe/resetthread.c` (ADR-045).
 
 ## 8. Fila recomendada, uma incorporação por vez
 
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
+**Estado (etapa 13):** os itens **1, 2 e 3 estão incorporados** — ver
+[`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 e DEBT-054. A tabela
+abaixo continua sendo a ordem do que resta; os três primeiros ficam com o
+registro de por que estavam ali.
+
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
-| 1 | **verificar o defeito arm64 do MAD** (F10, `aecfd466`) | alto se real | nenhum (é teste) | S | é a única alegação de **defeito** ainda não decidida; um caso no job arm64 resolve, e se reproduzir entra no catálogo com sonda e prioridade |
-| 2 | `lua_resetthread` (F2) | médio | baixo | S | aditivo, 3 arquivos, fecha API C da 5.4 no ponto em que já fechamos `coroutine.close` |
-| 3 | limite de upvalues 60 → 120 (F3) | médio | baixo-médio | S | o custo é uma linha; o risco é de contrato (alarga o que compila), coberto por caso + nota |
+| 1 | ~~verificar o defeito arm64 do MAD~~ **feito: virou DEBT-054, corrigido** (F10, `aecfd466`) | alto se real | nenhum (é teste) | S | é a única alegação de **defeito** ainda não decidida; um caso no job arm64 resolve, e se reproduzir entra no catálogo com sonda e prioridade |
+| 2 | ~~`lua_resetthread`~~ **feito** (F2) | médio | baixo | S | aditivo, 3 arquivos, fecha API C da 5.4 no ponto em que já fechamos `coroutine.close` |
+| 3 | ~~limite de upvalues 60 → 120~~ **feito** (F3) | médio | baixo-médio | S | o custo é uma linha; o risco é de contrato (alarga o que compila), coberto por caso + nota |
 | 4 | `table.clone` (F1, só o clone) | médio | médio | S | 32 linhas e o menor dos quatro; serve de ensaio para a gravação em trace |
 | 5 | `table.isempty` + `table.nkeys` (F1) | médio | médio | M | mesmos arquivos do 4, agora com contrato de iteração do `lj_tab.c` |
 | 6 | `table.isarray` (F1) | baixo-médio | médio | M | 402 linhas, o maior dos quatro; por último, com 4 e 5 já provados |

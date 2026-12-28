@@ -121,6 +121,16 @@ A C API do LuaJIT cobre parte do que a 5.2 introduziu (`luaL_newlib`,
 `luaL_len`, `luaL_getsubtable`. Mais caros e dependentes do subtipo inteiro:
 `lua_geti/seti`, `lua_isinteger`, `lua_newuserdatauv`.
 
+A 5.4 trouxe ainda `lua_resetthread`, que é `lua_closethread(L, NULL)`: fecha
+as variáveis pendentes de uma thread, devolve-a ao estado de nova e reporta o
+resultado como status. Entrou na etapa 13 (linha `LUA54API-RESETTHREAD` da
+matriz), com duas divergências deliberadas declaradas em ADR-045, o contrato
+provado contra o Lua 5.4.9 em `test/tools/refprobe/resetthread.c` e um caso que
+o exercita pela API C em todas as arquiteturas do CI
+(`test/cases/54_resetthread.lua`). Na mesma etapa o limite de upvalues subiu de
+60 para 120 (inventário de forks, F3): isso muda o que **compila**, não o que
+existe em tempo de execução.
+
 O uso disso é diferente do uso da biblioteca padrão: quem embute LuaJIT em C
 sofre com a ausência; quem escreve Lua puro, não. Por isso a C API vem depois
 da biblioteca padrão no plano.

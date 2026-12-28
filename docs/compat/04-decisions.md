@@ -1388,6 +1388,61 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-045 — `lua_resetthread` roda `__close` na thread chamadora e recusa resetar a corrente
+
+**Contexto.** A 5.4 separa duas operações que a 5.1 API não tinha como expressar:
+`lua_closethread(L, from)` fecha as variáveis pendentes de uma thread e
+`lua_resetthread(L)` (que é `lua_closethread(L, NULL)`) faz o mesmo e devolve a
+thread ao estado de nova, reportando o resultado como status. O pedido veio do
+inventário de forks (openresty `dd18e26b`, item 2 da §8 de
+[`../inventory/forks.md`](../inventory/forks.md)) e fecha o ponto que
+`coroutine.close()` já cobria em Lua (DEBT-007).
+
+**Decisão.** A função existe, com a assinatura de uma thread só
+(`int lua_resetthread(lua_State *L)`), e com duas divergências **deliberadas** em
+relação à referência, ambas declaradas na linha `LUA54API-RESETTHREAD` da matriz,
+no cabeçalho de `test/cases/54_resetthread.lua` e no item DEBT-007:
+
+1. **`__close` roda na thread que chama**, não na thread sendo resetada
+   (`lj_state_closetbcthread(from, L)` com `from` = thread corrente, ou a
+   principal quando quem chama é o hospedeiro). É a mesma escolha de
+   `coroutine.close()` (DEBT-007): na API 5.1 a moldura de uma corrotina não é
+   descrita por uma lista de variáveis pendentes que o *unwinding* possa
+   percorrer, então quem executa os fechamentos é quem tem uma moldura viva.
+2. **Resetar a thread corrente é recusado** com `LUA_ERRRUN` e a mensagem
+   "cannot reset a running thread", deixando a pilha do chamador intacta. A
+   referência, nesse caso, desenrola as molduras do próprio chamador — precisa
+   do modelo de molduras da 5.4, e o efeito observável (a função que chamou não
+   continua) não é reproduzível aqui.
+
+O resto do contrato é o da referência, e foi medido contra ela: thread nova
+devolve `LUA_OK`; thread suspensa com variáveis pendentes devolve `LUA_OK`,
+fecha cada uma com `err = nil`, deixa a pilha vazia e o status em `LUA_OK`; o
+erro de uma thread morta é devolvido como status e **sobrevive** na pilha da
+thread resetada (estacionado em quem chama com `lua_xmove` durante o fechamento,
+porque a pilha da thread é descartada); um erro levantado por `__close` **vence**
+o erro antigo; e uma thread resetada não tem mais função para rodar
+(`lua_resume` devolve erro).
+
+**Custo.** Nenhum no caminho existente: `coroutine.close()` continua com a
+mesma implementação e as mesmas garantias; a função nova são 54 linhas em
+`src/lj_api.c`, uma mensagem em `src/lj_errmsg.h`, uma declaração em
+`src/lua.h` e um `lj_state_closetbcthread()` reaproveitado.
+
+**Prova.** `test/tools/refprobe/resetthread.c` é um programa compilado duas
+vezes — contra o Lua 5.4.9 e contra esta árvore — cujas saídas coincidem nas
+cinco primeiras linhas de resultado (a única diferença é o texto do erro que a
+API 5.1 deixa na pilha da corrotina, não na do chamador); o caso 6, exclusivo do
+fork, prova a recusa. `test/cases/54_resetthread.lua` repete o mesmo contrato
+pela API C do próprio binário (via FFI) em todas as arquiteturas do CI.
+
+**Consequência.** Quem porta código 5.4 que reseta a própria thread precisa
+tratar o status de erro em vez de contar com o desenrolar do chamador; quem usa
+`__close` para liberar recursos vê a mesma thread corrente de `coroutine.close`.
+**Reabrir** se aparecer um caso de uso real de `lua_resetthread(L)` na própria
+thread (aí a decisão é sobre portar o desenrolar de molduras da 5.4, não sobre
+esta função).
+
 ## ADR-043 — O log do job viaja como artifact; a anotação é uma linha (DEBT-045)
 
 **Contexto.** O log de um job do Actions não é legível do ambiente em que estes

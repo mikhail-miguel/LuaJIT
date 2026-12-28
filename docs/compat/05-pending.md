@@ -163,34 +163,31 @@ x86/x64" (afirmações antigas **erradas**: o limite era **1 nível** até a eta
 sete back-ends têm o atalho). Detalhe e comandos em
 [`../audit/technical-debt.md`](../audit/technical-debt.md), última seção.
 
-## Frente aberta: inventário de forks (2026-12-27)
+## Etapa 13 — fila do inventário de forks, itens 1 a 3 (executada)
 
 O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
-**sem importar código**. A conclusão que muda o plano: **nenhuma correção devida
-foi encontrada** nos forks. Das 18 sondas de `test/tools/forkscan.lua`, 9
-confirmam que as correções que os forks carregam já estão na base e as 9
-restantes são recurso novo (extensão de fork, API C, porte de arquitetura).
+**sem importar código**, e a etapa 13 executou os três primeiros itens da fila da
+§8, um por vez, cada um com prova e contraprova próprias (registro em
+[`03-state.md`](03-state.md) §Etapa 13):
 
-A fila recomendada está na §8 do inventário. As decisões que dependem do dono,
-na ordem em que a fila as coloca:
+| # | item | estado |
+|---|------|--------|
+| 1 | defeito do sinal do zero em `math.floor`/`math.ceil` (MAD `aecfd466`) | **DEBT-054**, reproduzido no `arm64` **e** uma segunda divergência no `arm`, as duas corrigidas; caso `13_math_round_sign.lua` |
+| 2 | `lua_resetthread` (openresty `dd18e26b`) | **feito**; ADR-045 (duas divergências deliberadas), sonda diferencial contra o Lua 5.4.9 e caso `54_resetthread.lua`; linha `LUA54API-RESETTHREAD` na matriz |
+| 3 | limite de upvalues 60 → 120 (openresty `b6f2c457`) | **feito**; caso `14_upvalue_limit.lua`, custo medido (binário idêntico) |
 
-1. **Verificar o defeito arm64 do fork MAD** (`aecfd466`: `math.floor`/`ceil` em
-   trace perdem o sinal do zero no modo dual-number) — é a única alegação de
-   defeito em aberto. Um caso rodado no job `arm64` (runner nativo) decide; se
-   reproduzir, entra no catálogo com sonda e prioridade; se não, vira linha
-   "verificado e coberto".
-2. **`lua_resetthread`** (API C da 5.4, openresty `dd18e26b`, 3 arquivos, 54
-   linhas) — aditivo, baixo risco; é o único recurso ausente que mapeia para uma
-   linha de matriz (`LUA54-CAPI-RESETTHREAD`, **não** registrada: a matriz
-   continua 60/6/22 de propósito, §7 do inventário).
-3. **Limite de upvalues 60 → 120** (openresty `b6f2c457`, uma linha em
-   `lj_def.h`): a camada de compatibilidade consome upvalues extras, então o
-   limite morde antes aqui do que no upstream.
-4. **`table.clone`/`isempty`/`nkeys`/`isarray`** (extensão OpenResty): valor
-   médio, mas toca a gravação de trace (`lj_ffrecord.c` + `lj_ircall.h`) — uma
-   função por commit, com sonda e caso.
-5. **`thread.exdata` e os portes** (RISC-V, s390x, LoongArch64): por último; os
-   portes são etapa própria, com CI e hardware.
+A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
+
+4. `table.clone` (F1, só o clone) — 32 linhas, o menor dos quatro `table.*`, e o
+   ensaio para a gravação em trace.
+5. `table.isempty` + `table.nkeys` (F1) — mesmos arquivos do item 4.
+6. `table.isarray` (F1) — 402 linhas, o maior dos quatro.
+7. `-bl` com constantes + opção `L` (F5) — só ferramenta.
+8. `jit.prngstate` (F4) — determinismo de trace para as sondas diferenciais.
+9. `lua_hashstring` (F6) — vira contrato público; decidir com calma.
+10. `luajit-gdb.py` (F7) — utilitário, manutenção contínua.
+11. `thread.exdata` (F8) — só se formos alvo do ecossistema OpenResty.
+12. portes RISC-V → s390x → LoongArch (F9) — etapa própria, com CI e hardware.
 
 Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
 (`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do

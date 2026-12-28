@@ -6,16 +6,16 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos |
-| etapa em andamento | nenhuma: a **etapa 12** está fechada (os cinco itens executáveis do catálogo, um por vez, cada um com a condição de encerramento provada) |
-| conformidade total (matriz) | **60/88 OK, 6 partial, 22 absent** (fim da etapa 11; início dela: 59/87, 7, 25) |
-| testes da suíte | **311 casos, 622 execuções** (JIT ligado + desligado) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120) |
+| etapa em andamento | nenhuma: a **etapa 13** está fechada (os três primeiros itens da fila do inventário de forks, um por vez, cada um com prova e contraprova) |
+| conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
+| testes da suíte | **322 casos, 644 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.12` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.14` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **4 débitos abertos** de 53 (49 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | os 4 abertos restantes não são executáveis hoje: 3 dependem de ambiente/decisão de terceiro e DEBT-051 espera a próxima mudança de bytecode (levando o DEBT-031 junto se ela tocar a moldura) |
+| dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| próximo passo | a fila do inventário de forks, do item 4 em diante (`table.clone`, `isempty`/`nkeys`, `isarray`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -878,6 +878,68 @@ do ruído (0,99–1,02 contra a `compat-7`). Evidência completa em
 regravar com a build nova); a ordem Debian do esquema antigo (`2.1.compat7-1`)
 é **maior** que a do esquema novo, então instalar por cima de um pacote antigo
 é *downgrade* para o dpkg; nada foi medido em arm/arm64/ppc nesta etapa.
+
+## Etapa 13 — fila do inventário de forks, itens 1 a 3 (concluída)
+
+A etapa executou os três primeiros itens da fila recomendada em
+[`../inventory/forks.md`](../inventory/forks.md) §8, na ordem em que ela os
+coloca, **um por vez**: cada um fechou com a própria prova e contraprova e
+nenhum dependeu do seguinte. Nada foi importado além do que estes três itens
+pedem, e a `v2.1` continua no `b82d612`.
+
+**1. DEBT-054 — `math.floor`/`math.ceil` mudavam o sinal do zero dentro de um
+traço.** Era a única alegação de **defeito** do inventário ainda não decidida
+(MAD, `aecfd466`). O caso `test/cases/regression/13_math_round_sign.lua` foi o
+que decidiu: rodando no job `arm64-native` ele reproduziu a alegação **e** achou
+uma segunda divergência, independente, no job `qemu (arm)`.
+
+* `arm64`: `floor(-0): interpreter -0 (1/r = -inf), trace 0 (1/r = inf)` — o
+  gravador estreitava para inteiro onde a função rápida da arquitetura devolve
+  número.
+* `arm`: `interpreter sum inf (1/s = 0), trace sum nan (1/s = nan)` — o `NaN` é
+  a assinatura de uma soma que misturou `+inf` e `-inf`. Causa: o atalho
+  `num(int(x)) ==> x` de `lj_opt_fold.c`, válido para todo inteiro **menos**
+  `-0.0`, apagava o sinal que o estreitamento tinha posto.
+
+Correção em duas partes (`LJ_FPRND_NARROW` em `src/lj_arch.h` e a guarda do
+atalho em `src/lj_opt_fold.c`), sem tocar nas funções rápidas de nenhuma
+arquitetura. Contraprova: os dois jobs ficam vermelhos no `52d30b7c6` e verdes
+aqui; localmente, no x86-64 em modo dual
+(`XCFLAGS="-DLUAJIT_NUMMODE=2"`), o laço alternado sai `inf`/`inf` depois e
+`inf`/`nan` antes. Custo: **binário idêntico** (613.976 bytes) e nenhuma
+mudança no build padrão x86-64, onde `LJ_DUALNUM` é falso.
+
+**2. `lua_resetthread` (API C da 5.4, item 2).** 54 linhas em `src/lj_api.c`,
+uma mensagem e uma declaração; `coroutine.close()` não mudou. Prova diferencial
+em [`../../test/tools/refprobe/resetthread.c`](../../test/tools/refprobe/resetthread.c),
+compilado contra o Lua 5.4.9 e contra esta árvore: as saídas coincidem nas cinco
+primeiras linhas de resultado e o caso 6 (recusa de resetar a thread corrente,
+fork-only) prova a divergência declarada. O caso `test/cases/54_resetthread.lua`
+leva o mesmo contrato para todas as arquiteturas do CI, pela API C do próprio
+binário. Duas divergências deliberadas, em ADR-045 e na linha
+`LUA54API-RESETTHREAD` da matriz: `__close` roda na thread chamadora (como
+`coroutine.close`, DEBT-007) e resetar a thread corrente é recusado.
+
+**3. Limite de upvalues 60 → 120 (item 3).** Uma linha em `src/lj_def.h`,
+abaixo do teto de 127 que o gravador impõe na prática. Custo medido: binário
+idêntico; nada muda para quem usa menos de 60 upvalues (o limite é do parser, não
+aloca nada); um `string.dump` com 120 upvalues mede 4.675 bytes contra 2.310 com
+60. Caso `test/cases/regression/14_upvalue_limit.lua` (4 testes, dois modos):
+no limite compila, carrega 120 upvalues e roda em traço; um acima é recusado com
+o número na mensagem; o limite viaja no bytecode.
+
+**Números do fechamento.** 322 casos, 644 execuções, verdes nos dois modos.
+Matriz 89 verificações (61 OK, 6 partial, 22 absent), uma linha nova. Catálogo
+54 itens (4 abertos, 50 fechados), **nenhum P1 aberto**. `make compat` verde
+(`test`, `inventory`, `docscheck`, `debtcheck`, `runnertest`).
+
+**Desvios declarados.** O *tipo* do resultado de `math.floor` em `arm64`
+continua divergente por desenho do modelo de número (lá o interpretador devolve
+número onde os outros alvos devolvem inteiro); o caso fixa valor e sinal do
+zero, não o tipo. `mips`/`mips64` não são executados por nenhum job
+(DEBT-036/037). A leitura de bytecode continua sem checar o limite de upvalues,
+como antes: um dump feito à mão pode carregar mais de 120. `LUA54-ISTAILCALL`
+segue ABSENT e os 6 PARTIAL não mudaram.
 
 ## Como reproduzir
 

@@ -90,7 +90,7 @@ anexos `luajit-2.1-compat55-<versão>-*` e pacote
 | 5 | `git commit -am "notas da release …"` | commit novo com as notas, o `README.md` regerado e `docs/releases/README.md` com a linha da release |
 | 6 | `sh tools/packaging/check-deb-versions.sh` | ordem das versões Debian aceita `<versão>` |
 
-A versão do projeto acompanha a etapa (`0.0.13` é a etapa 12), e o grau é
+A versão do projeto acompanha a etapa (`0.0.13` é a etapa 12, `0.0.14` é a 13), e o grau é
 "compatibilidade parcial com Lua 5.5" enquanto a matriz tiver qualquer item
 PARTIAL ou ABSENT.
 
