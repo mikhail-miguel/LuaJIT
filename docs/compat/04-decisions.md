@@ -1346,6 +1346,63 @@ diferencial contra a referência e prova multi-arquitetura.
 
 ---
 
+## ADR-042 — A release nasce da tag, e quem a cria é o workflow (DEBT-041)
+
+**Contexto.** Publicar exigia um passo humano por um motivo técnico: `gh release
+upload` falha quando a release não existe, então a release tinha de existir
+antes do run que anexa. O atalho usado para isso, `gh release create --target
+<branch>`, **cria a tag** no head da branch quando ela não existe no remoto — e
+foi assim que a `compat-6b` foi publicada com a tag em `99ee53e` em vez de
+`06af530` (MIK-83): os artefatos eram do commit certo, mas a tag que os ancora
+apontava para outro. O `release.yml` foi escrito para anexar a uma release
+existente; criar a release nunca foi dele.
+
+**Decisão.** Três regras, e a ordem entre elas é a decisão:
+
+1. **A tag só nasce de `git tag <tag> <sha>` + `git push origin <tag>`.** É o
+   push da tag que dispara o build, e nada mais cria tag. `--target` deixa de
+   existir no procedimento.
+2. **O workflow cria a release quando a tag não tem uma**, com
+   `gh release create "$TAG" --verify-tag --title <título de três blocos>
+   --notes-file docs/releases/<versão>.md`. `--verify-tag` falha se a tag não
+   existir: é o que impede o acidente de voltar, porque a release é ancorada
+   numa tag que já existe e não pode ser inventada. O título de três blocos
+   (ADR-015) é derivado do nome da tag; as notas são obrigatórias no commit da
+   tag, e a falta delas falha o run com anotação em vez de publicar uma página
+   sem conteúdo.
+3. **Antes de construir, o run confere que a tag aponta para o commit que ele
+   construiu**, lendo o remoto (`git ls-remote --tags`, com o *peel* `^{}` para
+   tag anotada). Commit construído ≠ commit da tag é erro, não aviso, e o par
+   fica no resumo do run. As duas checagens cobrem lados diferentes: (2) impede
+   o workflow de criar tag; (3) impede o workflow de publicar artefato de um
+   commit que a tag não nomeia.
+
+**Consequências.**
+
+* O procedimento de publicação passa a ser **três comandos e uma conferência**
+  (`docs/operations.md` §4): `git tag`, `git push origin <tag>`, `git ls-remote`
+  para ver o commit, e nada de `gh release create`.
+* `workflow_dispatch` continua existindo e passa pelo mesmo caminho: se a tag já
+  tem release, o run anexa o que faltar; se não tem, ele a cria. É a recuperação
+  de um run que morreu no meio, não um caminho paralelo.
+* O passo *Verify the published artifacts* não mudou: quem confere continua
+  sendo o run, baixando o que publicou.
+* Uma família de tag nova (outro esquema de nome) exigiria título calculado de
+  outro jeito. Hoje só `v2.1-compat55-*` tem título derivado; uma tag antiga
+  (`compat-*`) que chegasse sem release avisa e usa o nome da tag como título,
+  porque a versão de projeto daquelas releases não está no nome delas.
+
+**Prova.** Duas publicações pelo caminho novo, cada uma com a tag conferida por
+`git ls-remote` **antes** e **depois** do run, e cada uma com o passo de
+verificação verde dentro do próprio run: `v2.1-compat55-0.0.11` (primeira, cria
+a release do zero) e `v2.1-compat55-0.0.12` (segunda, repete o caminho em outro
+commit). O registro — commit da tag, id do run, anexos e verificação — está em
+`docs/releases/README.md`, seção "Estado da publicação".
+
+**Reabrir** se a criação da release voltar a precisar de dado que só o humano
+tem (uma nota que não pode estar no commit da tag, por exemplo), ou se o título
+deixar de ser derivável do nome da tag.
+
 ## ADR-041 — A suíte roda um processo por arquivo de caso (DEBT-026)
 
 **Contexto.** O runner carregava os 30 arquivos de caso num processo só e

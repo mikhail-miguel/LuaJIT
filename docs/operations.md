@@ -77,25 +77,37 @@ tag `v2.1-compat55-0.0.8`, notas em `docs/releases/compat55-0.0.8.md`, anexos
 `luajit-2.1-compat55-0.0.8-*` e pacote `luajit_2.1+compat55-0.0.8-1`. As tags
 `compat-*` antigas continuam válidas e continuam produzindo os nomes antigos.
 
+**Não há passo manual na publicação** (DEBT-041, ADR-042). A tag é a única
+coisa que alguém cria, e o push dela é o gatilho:
+
 ```sh
-tag=v2.1-compat55-0.0.8
+tag=v2.1-compat55-0.0.11
 git tag "$tag" <commit> && git push origin "$tag"  # dispara .github/workflows/release.yml
-gh release create "$tag" --title "LuaJIT 2.1 compat55-0.0.8: compatibilidade parcial com Lua 5.5" \
-  --notes-file docs/releases/compat55-0.0.8.md
-gh release view "$tag" --json assets               # devem existir 4 anexos
+git ls-remote --tags origin "refs/tags/$tag"       # a tag caiu no <commit>?
+gh run list --workflow=release.yml --limit 1       # o run que a tag disparou
+gh release view "$tag" --json tagName,assets       # título de três blocos + 4 anexos
 sh tools/packaging/check-deb-versions.sh           # ordem das versões Debian
 ```
 
-O workflow (`.github/workflows/release.yml`) faz, na ordem: `make`, `make test`,
-regenera o inventário e **falha se estiver defasado**, empacota
+O `release.yml` faz o resto: confere que o commit construído é o commit que a
+tag aponta no remoto, **cria a release se ela não existir**
+(`gh release create --verify-tag --title <três blocos> --notes-file
+docs/releases/<versão>.md`) e só então constrói, anexa e verifica. `--target`
+não é usado em lugar nenhum: foi ele que moveu a tag da `compat-6b` para o head
+da branch (MIK-83). Se um run morrer no meio, `gh workflow run release.yml
+--ref <branch> -f tag=$tag` repete o caminho — release existente ou não.
+
+O workflow (`.github/workflows/release.yml`) faz, na ordem: confere o commit da
+tag contra o remoto, **cria a release se a tag não tiver uma**, `make`,
+`make test`, regenera o inventário e **falha se estiver defasado**, empacota
 `luajit-2.1-<tag>-linux-x86_64.tar.gz` (tags `compat-*`) ou
 `luajit-2.1-compat55-<versão>-linux-x86_64.tar.gz` (tags `v2.1-compat55-*`),
 `…-src.tar.gz` (`git archive` do commit), chama
 `tools/packaging/make-deb.sh` (ou o *fallback* inline para tags antigas),
-escreve `SHA256SUMS.txt`, anexa à release
-(`gh release upload --clobber`), **baixa o que publicou**, roda
-`sha256sum -c`, recompila o tarball de fonte, instala o `.deb` e roda a suíte
-com o binário instalado.
+escreve `SHA256SUMS.txt`, emite a atestação de proveniência, anexa à release
+(`gh release upload`, sem `--clobber`: nome já publicado falha o run), **baixa
+o que publicou**, roda `sha256sum -c`, recompila o tarball de fonte, instala o
+`.deb` e roda a suíte com o binário instalado.
 
 ### Época Debian a partir da próxima release
 
@@ -109,13 +121,16 @@ passa a ser menor que qualquer versão com época.
 
 ### Armadilhas conhecidas
 
-* **A release precisa existir antes do upload** (`gh release upload` falha se
-  não existir). Se a tag foi empurrada antes, rode o workflow à mão:
-  `gh workflow run release.yml --ref <branch> -f tag=compat-XX`.
+* **A release precisa existir antes do upload** — resolvido na 0.0.11
+  (DEBT-041): o workflow cria a release quando a tag não tem uma. Se a tag foi
+  empurrada e o run falhou, `gh workflow run release.yml --ref <branch> -f
+  tag=<tag>` repete; release existente ou não, o caminho é o mesmo.
 * **`gh release create --target <branch>` cria a tag no head da branch**, não no
-  SHA tagueado localmente se a tag ainda não existir no remoto (`compat-6b`
-  ficou em `99ee53e` em vez de `06af530`, ver MIK-83). Crie a tag com
-  `git tag` + `git push origin <tag>` **primeiro**.
+  SHA tagueado localmente (`compat-6b` ficou em `99ee53e` em vez de `06af530`,
+  MIK-83). O workflow agora usa `--verify-tag`, que **falha** se a tag não
+  existir em vez de criá-la, e confere `git ls-remote` contra o commit
+  construído antes de construir qualquer coisa. Continue criando a tag com
+  `git tag` + `git push origin <tag>`; `--target` está fora do procedimento.
 * Workflow novo (`gh workflow run`) só existe no remoto depois de estar na
   branch padrão.
 * O log de job do Actions não é legível neste ambiente: a evidência de falha é a

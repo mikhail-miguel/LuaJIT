@@ -30,6 +30,27 @@ Regra (ADR-015): a release só sai depois de
 | `compat55-0.0.10` | 0 a 11 | `v2.1-compat55-0.0.10` | `8c6a76f` | [`compat55-0.0.10.md`](compat55-0.0.10.md) |
 
 
+## Publicação automática (a partir da 0.0.11)
+
+A publicação exigia um passo humano por um motivo técnico: `gh release upload`
+falha quando a release não existe, então a release tinha de existir antes do run
+que anexa os arquivos — e o atalho usado para isso, `gh release create --target
+<branch>`, criava a **tag** no head da branch quando ela não existia no remoto,
+que é como a `compat-6b` acabou tagueada em `99ee53e` em vez de `06af530`
+(MIK-83). A partir da 0.0.11 (DEBT-041, ADR-042):
+
+* a **tag** é criada por `git tag <tag> <sha>` + `git push origin <tag>`, e nada
+  mais cria tag; é o push que dispara o build;
+* o **workflow cria a release** quando a tag não tem uma, com
+  `gh release create --verify-tag` — tag inexistente faz o run falhar em vez de
+  ser inventada — e o título de três blocos é derivado do nome da tag;
+* antes de construir, o run compara o commit que ele fez check-out com o commit
+  que a tag aponta **no remoto**, e falha se discordarem; o par vai para o
+  resumo do run.
+
+Publicar, então, é: criar a tag, empurrar, e ler o run. `--target` saiu do
+procedimento, e [`../operations.md`](../operations.md) §4 tem os três comandos.
+
 ## Nomenclatura (a partir da etapa 8)
 
 Todo título de release tem **três blocos, nesta ordem**: a versão base do

@@ -51,6 +51,41 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
 
+      # The tag and the release are two different objects, and this is where the
+      # difference is checked (DEBT-041). The tag was created on the developer
+      # machine with `git tag <tag> <sha>` and pushed, which is what started this
+      # run; the release is created here, from that tag. Before anything is
+      # built, the commit this run checked out is compared with the commit the
+      # remote tag points to: a release that carries artifacts of a commit the
+      # tag does not name is exactly the accident this check exists to stop.
+      #
+      # An annotated tag has two refs; the peeled one (`^{}`) is the commit.
+      - name: Check that the tag is the commit being built
+        run: |
+          set -eu
+          out=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+          tagged=$(printf '%s\n' "$out" |
+            awk -v t="refs/tags/${TAG}^{}" '$2 == t { print $1 }')
+          if [ -z "$tagged" ]; then
+            tagged=$(printf '%s\n' "$out" |
+              awk -v t="refs/tags/${TAG}" '$2 == t { print $1 }')
+          fi
+          built=$(git rev-parse HEAD)
+          if [ -z "$tagged" ]; then
+            echo "::error::tag ${TAG} does not exist in this repository; create it with 'git tag' and push it (docs/operations.md 4)"
+            exit 1
+          fi
+          if [ "$tagged" != "$built" ]; then
+            echo "::error::tag ${TAG} points at ${tagged}, but this run built ${built}"
+            exit 1
+          fi
+          echo "tag ${TAG} -> ${built} (checked against the remote)"
+          {
+            echo "### release ${TAG}"
+            echo
+            echo "- tag and built commit agree: \`${built}\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
       # Two tag schemes produce two artifact name families (docs/releases/
       # README.md, "Nomenclatura"): the legacy `compat-*` tags keep the names
       # they were published with, and the current `v2.1-compat55-X.Y.Z` tags
@@ -75,6 +110,39 @@ jobs:
           } >>"$GITHUB_ENV"
           echo "artifact base: ${base}"
           echo "notes: docs/releases/${notes}.md"
+
+      # Publishing used to need a human: `gh release upload` fails if the
+      # release does not exist, so the release had to be created first — and
+      # `gh release create --target <branch>` then created the *tag* at the head
+      # of the branch when it was missing, which moved `compat-6b` from `06af530`
+      # to `99ee53e` (MIK-83). Both halves are fixed here (DEBT-041, ADR-042):
+      # the release is created by this workflow when the tag has none, and
+      # `--verify-tag` makes that creation fail rather than invent a tag.
+      - name: Create the release if the tag has none
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release ${TAG} already exists; this run attaches its artifacts to it"
+            exit 0
+          fi
+          notes="docs/releases/${NOTES}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::tag ${TAG} has no release and no notes at ${notes}; the notes are part of the release, write and commit them before tagging"
+            exit 1
+          fi
+          case "$TAG" in
+            v2.1-compat55-*)
+              title="LuaJIT 2.1 compat55-${TAG#v2.1-compat55-}: compatibilidade parcial com Lua 5.5"
+              ;;
+            *)
+              title="$TAG"
+              echo "::warning::legacy tag ${TAG}: created without the three-block title (docs/releases/README.md)"
+              ;;
+          esac
+          gh release create "$TAG" --verify-tag --title "$title" --notes-file "$notes"
+          echo "created release ${TAG} on the commit its tag names, title: ${title}"
 
       - name: Build
         run: make -j"$(nproc)"
