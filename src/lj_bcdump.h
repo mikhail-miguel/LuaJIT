@@ -35,8 +35,16 @@
 
 /* If you perform *any* kind of private modifications to the bytecode itself
 ** or to the dump format, you *must* set BCDUMP_VERSION to 0x80 or higher.
+**
+** This fork does: stage 4 inserted IDIVVN/IDIVNV/IDIVVV in the middle of BCDEF
+** (src/lj_bc.h), which renumbers every opcode after them. The version was left
+** at 2 until stage 6d, so dumps from earlier builds were accepted and run with
+** the wrong numbering (segmentation fault) instead of being refused. Any
+** further change to the opcode table or to the dump layout must bump the last
+** byte again (0x81, 0x82, ...) and keep the fixtures in
+** test/cases/regression/08_bcdump.lua failing to load.
 */
-#define BCDUMP_VERSION		2
+#define BCDUMP_VERSION		0x80
 
 /* Compatibility flags. */
 #define BCDUMP_F_BE		0x01
