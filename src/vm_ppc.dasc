@@ -4318,6 +4318,12 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     // Floor division: no machine-code fast path, every case goes through
     // lj_meta_arith(), which floors numbers and looks up __idiv.
     ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
+    |  add RB, BASE, RB
+    ||if (vk == 1) {
+    |  add RC, KBASE, RC
+    ||} else {
+    |  add RC, BASE, RC
+    ||}
     |  ins_arithfallback b
     break;
   case BC_MODVN:

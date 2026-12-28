@@ -108,15 +108,19 @@ jobs:
       - name: Numbers and formatting, JIT and interpreter
         run: |
           cat > probe.lua <<'LUA'
-          print("math.type(3)", math.type(3), "math.type(3.0)", math.type(3.0))
-          print("type", type(3), type(3.0), "eq", 3 == 3.0)
-          print("q-int", string.format("%q", 3), "q-float", string.format("%q", 0.5))
-          print("tointeger", math.tointeger(3), pcall(math.ult, 1, 2))
-          print("idiv-const", pcall(function() return 7 // 2 end))
-          print("idiv-vars", pcall(function() local a, b = 7, 2 return a // b end))
-          print("idiv-neg", pcall(function() local a, b = -7, 2 return a // b end))
-          print("mod", 7 % 2, -7 % 2)
-          print("tostring", tostring(3), tostring(0.5))
+          io.stdout:setvbuf("no")
+          local function show(name, ...) print(name, ...) end
+          show("math.type", math.type(3), math.type(3.0), type(3), 3 == 3.0)
+          show("q-int", string.format("%q", 3))
+          show("q-float", string.format("%q", 0.5))
+          show("tostring", tostring(3), tostring(0.5))
+          show("tointeger", math.tointeger(3))
+          show("ult", pcall(math.ult, 1, 2))
+          show("idiv-const", pcall(function() return 7 // 2 end))
+          show("idiv-vars", pcall(function() local a, b = 7, 2 return a // b end))
+          show("idiv-mixed", pcall(function() local a = 7 return a // 2, 7 // a end))
+          show("mod", 7 % 2, -7 % 2)
+          show("unm", -3, -0.5)
           LUA
           for mode in "" "-joff"; do
             echo "=== mode '${mode:-jit}'"
