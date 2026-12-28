@@ -90,11 +90,17 @@ jobs:
 
       - name: Build
         run: |
+          status=0
           make -j"$(nproc)" \
             CC="${{ matrix.cc }}" \
             HOST_CC=i686-linux-gnu-gcc \
             TARGET_SYS=Linux \
-            TARGET_STRIP=:
+            TARGET_STRIP=: > build.out 2>&1 || status=$?
+          cat build.out
+          if [ "$status" -ne 0 ]; then
+            printf '::error::%s\n' "$(tail -n 25 build.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+          fi
+          exit "$status"
 
       - name: Run the suite (JIT on and off)
         run: |
