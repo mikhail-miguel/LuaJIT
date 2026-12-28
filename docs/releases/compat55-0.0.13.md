@@ -45,8 +45,12 @@ igual. O caso e os passos de prova foram removidos no commit seguinte.
 procedimento numerado, com o comando e o resultado esperado em cada passo: antes
 de taguear (árvore limpa, `make compat`, notas, `readme.lua`, `check-deb-versions`),
 criar a tag e disparar, conferir o que foi publicado (tag no commit, run verde,
-título, quatro anexos, época do pacote) e registrar. Esta release foi produzida
-seguindo exatamente essa lista, sem consultar histórico.
+título, quatro anexos, época do pacote) e registrar — e o passo da época só fecha
+com `sh tools/packaging/check-deb-versions.sh` verde, cuja escada de versões
+dentro da época passou a listar `0.0.11`, `0.0.12` e `0.0.13` (antes ela ia de
+`0.0.10` direto para `0.1.0`, e as versões publicadas no meio não apareciam).
+Esta release foi produzida seguindo exatamente essa lista, sem consultar
+histórico.
 
 ## Por que uma release sem mudança de comportamento
 

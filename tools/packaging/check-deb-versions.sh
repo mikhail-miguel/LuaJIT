@@ -99,7 +99,7 @@ lt "2.1" "1:2.1+compat55-0.0.9-1"
 echo
 echo "== inside the epoch the project version still decides"
 prev="1:2.1+compat55-0.0.8-1"
-for v in 0.0.9 0.0.10 0.1.0 1.0.0; do
+for v in 0.0.9 0.0.10 0.0.11 0.0.12 0.0.13 0.1.0 1.0.0; do
   cur="1:2.1+compat55-$v-1"
   lt "$prev" "$cur"
   prev="$cur"
