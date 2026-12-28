@@ -69,6 +69,11 @@ typedef unsigned int uintptr_t;
 #define LJ_MAX_UPVAL	60		/* Max. # of upvalues. */
 
 #define LJ_MAX_IDXCHAIN	100		/* __index/__newindex chain limit. */
+/* __call chain limit: how many __call levels one call may follow. Lua 5.5
+** documents 15 levels of callable objects; LuaJIT answered exactly one before
+** this, because lj_meta_call() did a single lookup.
+*/
+#define LJ_MAX_CALLCHAIN	15
 #define LJ_STACK_EXTRA	(5+3*LJ_FR2)	/* Extra stack space (metamethods). */
 
 #define LJ_NUM_CBPAGE	1		/* Number of FFI callback pages. */

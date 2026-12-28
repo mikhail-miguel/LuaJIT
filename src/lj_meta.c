@@ -521,13 +521,32 @@ void lj_meta_istype(lua_State *L, BCReg ra, BCReg tp)
   else lj_err_argtype(L, ra, lj_obj_itypename[tp]);
 }
 
-/* Helper for calls. __call metamethod. */
+/* Resolve a call to a non-function through __call, following a chain of
+** callable objects (Lua 5.5 allows 15 levels; LuaJIT answered one).
+**
+** The chain is resolved here instead of by re-entering the VM: after this
+** helper returns, the VM jumps into the value as if it were a function, with
+** one extra argument slot and no frame in which to retry. Following the chain
+** costs a metatable lookup per level, which is what the reference does too.
+**
+** Deviation, pinned by test/cases/55_callchain.lua: the reference passes every
+** intermediate callable object as an extra first argument, because its frame
+** loop shifts one slot per level (a two-level chain calls f(a, t, ...)). Here
+** the object the program tried to call is the single extra argument, so the
+** same call arrives as f(t, ...). Passing the intermediates would need one
+** stack slot per level, and LJ_STACK_EXTRA is what the VM reserves for the
+** whole metamethod detour.
+*/
 void lj_meta_call(lua_State *L, TValue *func, TValue *top)
 {
-  cTValue *mo = lj_meta_lookup(L, func, MM_call);
+  cTValue *mo = func;  /* Current candidate: the object the program called. */
   TValue *p;
-  if (!tvisfunc(mo))
-    lj_err_optype_call(L, func);
+  int hop;
+  for (hop = 0; !tvisfunc(mo); hop++) {
+    mo = lj_meta_lookup(L, mo, MM_call);
+    if (tvisnil(mo) || hop >= LJ_MAX_CALLCHAIN)
+      lj_err_optype_call(L, func);
+  }
   for (p = top; p > func+2*LJ_FR2; p--) copyTV(L, p, p-1);
   if (LJ_FR2) copyTV(L, func+2, func);
   copyTV(L, func, mo);

@@ -571,13 +571,24 @@ add("5.5", "lang", "low", "LUA55-GLOBAL-CONST", "`global <const>` and `global *`
   return true
 end)
 add("5.5", "lang", "med", "LUA55-CALL-CHAIN", "__call chain of 15 callable objects", function()
-  -- A chain where each __call target is itself a callable table. Lua 5.5
-  -- documents a limit of 15; this build aborts earlier.
+  -- A chain where each __call target is itself a callable table, the depth Lua
+  -- 5.5 documents. It used to abort at the second level; now the 15th resolves
+  -- and the 16th is refused, so the check also guards the new bound.
+  local function chain(depth, f)
+    local cur = f
+    for _ = 1, depth do cur = setmetatable({}, {__call = cur}) end
+    return cur
+  end
   local f = function() return "end" end
-  local cur = f
-  for _ = 1, 15 do cur = setmetatable({}, {__call = cur}) end
-  local ok, v = pcall(cur)
-  return ok and v == "end"
+  for depth = 1, 15 do
+    local ok, v = pcall(chain(depth, f))
+    if not ok or v ~= "end" then return false end
+  end
+  if pcall(chain(16, f)) then return false end
+  local t = setmetatable({}, {})
+  getmetatable(t).__call = t
+  if pcall(t) then return false end
+  return true
 end)
 add("5.5", "table", "low", "LUA55-TABLE-CREATE", "table.create()", function()
   if not present(table, "create") then return false end
