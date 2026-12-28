@@ -20,10 +20,13 @@ executável durante a implementação.
 | 5.2 | 30 | 2 | 13 | 45 |
 | 5.3 | 9 | 3 | 8 | 20 |
 | 5.4 | 9 | 1 | 3 | 13 |
-| 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **52** | **6** | **29** | **87** |
+| 5.5 | 1 | 1 | 3 | 5 |
+| **total** | **53** | **7** | **27** | **87** |
 
-(Atualizado na Etapa 6c, contado por seção de [`matrix.md`](matrix.md). O total
+(Atualizado na Etapa 7 (parte 1), contado por seção de [`matrix.md`](matrix.md).
+A linha `LUA55-GLOBAL-RESERVED` foi **removida** na etapa 7: medindo a
+referência, `global` não é palavra reservada na 5.5, então a lacuna não existia;
+no lugar entrou `LUA55-GLOBAL-CONST`, e o total de verificações continua 87. O total
 anterior, 55/7/29 de 91, contava quatro verificações **duplicadas** — `LUA53-IDIV`, `LUA53-TABLE-MOVE`,
 `LUA53-MATH-RANDOM` e `LUA53-MATH-TYPE` estavam registradas duas vezes em
 `test/tools/inventory.lua`; a duplicação foi removida e a matriz regenerada
@@ -66,7 +69,7 @@ prontas e só precisam de **teste de fixação**.
 | `//` e `__idiv` | 5.3 | **altíssimo** — todo código 5.3+ usa | médio | exige opcode novo ou desugaring; toca parser, meta, fold e JIT |
 | `<const>`, `<close>`, `__close` | 5.4 | alto (resource safety) | alto | `__close` precisa de estado por escopo na VM |
 | `_ENV` léxico | 5.2 | médio | **altíssimo** | o LuaJIT usa modelo de upvalues 5.1; incompatível sem reescrever o frontend |
-| `global` (declarações) | 5.5 | baixo hoje | médio | **não** é palavra reservada: `global` só é palavra em posição de comando seguida de Nome ou `*`, e a declaração liga o modo "todos os globais declarados" **naquele chunk**. Medido contra a Lua 5.5.1: `local global = 1`, `global = 1`, `t.global` continuam válidos (ver [`../audit/7-evidence.md`](../audit/7-evidence.md) e ADR-027) |
+| `global` (declarações) | 5.5 | baixo hoje | médio | **feito na etapa 7**, e **não** é palavra reservada: `global` só é palavra em posição de comando seguida de Nome ou `*`, e a declaração liga o modo "todos os globais declarados" **naquele chunk**. Medido contra a Lua 5.5.1: `local global = 1`, `global = 1`, `t.global` continuam válidos (ver [`../audit/7-evidence.md`](../audit/7-evidence.md) e ADR-027) |
 | subtipo `integer` 64 bits | 5.3 | altíssimo (semântica) | inviável | números são `double`; mudar isso reescreve a VM e o GC |
 | bit a bit de 64 bits | 5.3 | médio | alto | hoje trunca em 32 bits, silenciosamente |
 | metamétodos bit a bit (`__band`…) | 5.3 | baixo | baixo | aditivo, mas mexe na tabela de metamétodos |

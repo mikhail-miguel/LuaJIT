@@ -477,11 +477,28 @@ add("5.4", "base", "low", "LUA54-GC-GENERATIONAL", "collectgarbage('generational
 end)
 
 ------------------------------------------------------------------ Lua 5.5
-add("5.5", "lang", "high", "LUA55-GLOBAL-KW", "`global` declarations", function()
-  return compiles("global x = 1 return x")
+add("5.5", "lang", "high", "LUA55-GLOBAL-KW", "`global` declarations and strict-globals mode", function()
+  -- PARTIAL: the declaration, the per-chunk strict mode and <const> are in
+  -- place, but 5.5 also rejects at run time a declaration of a global that
+  -- already exists (`global print = 1`), and this build does not (DEBT-051).
+  if not compiles("global x = 1 return x") then return false end
+  if compiles("global a = 1 return undeclared") then return false end
+  if not compiles("global * return undeclared") then return false end
+  if compiles("global a <const> = 1 a = 2") then return false end
+  local f = (loadstring or load)("global p = 1 return p")
+  local ok, v = pcall(f)
+  if not ok or v ~= 1 then return false end
+  return "partial"
 end)
-add("5.5", "lang", "low", "LUA55-GLOBAL-RESERVED", "`global` is a reserved word", function()
-  return not compiles("local global = 1 return global")
+-- Replaces the old LUA55-GLOBAL-RESERVED row: 5.5 does *not* reserve `global`
+-- (measured on the reference, see docs/audit/7-evidence.md), so the gap the
+-- row described did not exist. The check below pins what 5.5 actually adds.
+add("5.5", "lang", "low", "LUA55-GLOBAL-CONST", "`global <const>` and `global *`", function()
+  if compiles("global a <const> = 1 a = 2") then return false end
+  if not compiles("global a <const> = 1 return a") then return false end
+  if not compiles("global * nope = 1 return nope") then return false end
+  if not compiles("local global = 1 return global") then return false end
+  return true
 end)
 add("5.5", "lang", "med", "LUA55-CALL-CHAIN", "__call chain of 15 callable objects", function()
   -- A chain where each __call target is itself a callable table. Lua 5.5

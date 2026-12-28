@@ -774,6 +774,22 @@ graça: `local global = 1` é usado por código real (inclusive por geradores qu
 prefixam variáveis) e a própria 5.5 o aceita. Contextual é o que a referência
 faz; seguir a referência aqui é mais barato que divergir dela.
 
+**Adendo — implementação da parte 1 (`global`).** O parser reconhece a
+declaração só em posição de comando seguida de Nome ou `*`, guarda os nomes
+declarados em cada protótipo (visíveis aos protótipos aninhados compilados
+depois, invisíveis ao que vem antes e ao chunk seguinte) e emite, para
+`global a, b = e1, e2`, exatamente o bytecode de `a, b = e1, e2` — a declaração
+não deixa rastro no bytecode, no `string.dump` ou no gravador de traços. Três
+mensagens novas, com o texto da referência: `variable 'x' not declared`,
+`global 'x' already defined`, `global variables cannot be to-be-closed`.
+
+Dois desvios, medidos e registrados em [`../audit/7-evidence.md`](../audit/7-evidence.md):
+
+1. **Sem checagem de runtime** de "global já definido": `global print = 1` é
+   aceito aqui e erra na 5.5 (`DEBT-051`, com condição de encerramento).
+2. **Declaração duplicada no mesmo chunk** falha em compilação (mesmo texto),
+   onde a 5.5 falha em execução — falha mais cedo, nunca mais tarde.
+
 **Consequências.** A matriz ganha três linhas novas (`global`, `for` read-only
 como "atrás de flag", `table.create`) e a coluna 5.5 deixa de contar `global`
 como reserva. A flag nova é documentada em `docs/build.md` §3 com o número de

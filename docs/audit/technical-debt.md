@@ -43,16 +43,16 @@ concreto: os casos verificados e descartados estão na última seção.
 
 ## Resumo
 
-50 itens: `DEBT-001` a `DEBT-050`, contados por leitura mecânica do próprio
+51 itens: `DEBT-001` a `DEBT-051`, contados por leitura mecânica do próprio
 catálogo (o script de contagem está no relatório da etapa,
 [`6c-report.md`](6c-report.md)).
 
 | origem | itens | crítica | alta | média | baixa |
 |--------|-------|---------|------|-------|-------|
-| fork | 34 | 1 | 4 | 13 | 16 |
+| fork | 35 | 1 | 4 | 13 | 17 |
 | upstream (com impacto demonstrado) | 4 | 0 | 3 | 0 | 1 |
 | processo, CI e publicação | 12 | 0 | 2 | 6 | 4 |
-| **total** | **50** | **1** | **9** | **19** | **21** |
+| **total** | **51** | **1** | **9** | **19** | **22** |
 
 | categoria | itens |
 |-----------|-------|
@@ -67,9 +67,9 @@ catálogo (o script de contagem está no relatório da etapa,
 | formato/integridade | 1 |
 | escopo (etapas 7/8) | 1 |
 
-Prioridade: **P1** 9 itens, **P2** 18, **P3** 23.
+Prioridade: **P1** 9 itens, **P2** 19, **P3** 23.
 
-Estado: **40 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
+Estado: **41 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
 `[resolvido na 6d]` ou `[corrigido na 6c]`). Fechados na **6c**: DEBT-021,
 DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025, DEBT-039,
 DEBT-040, DEBT-044, DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
@@ -761,6 +761,35 @@ está registrada em "Verificações que não confirmaram débito".
   `ldd` do binário mostra `libasan`, então o alvo não pode "passar" por não ter
   instrumentado nada.
 
+## DEBT-051 — `global` não checa em execução se o global já existia
+
+- **Origem:** fork (etapa 7) · **Categoria:** linguagem · **Criticidade:** baixa
+  · **Prioridade:** P2
+- **Local:** `src/lj_parse.c` (`parse_gdecl`, `gdecl_add`).
+- **Problema:** a 5.5 recusa, **em execução**, declarar um global que já existe —
+  `global print = 1` levanta `global 'print' already defined`, e o mesmo vale
+  para `_G` e para qualquer nome vindo do ambiente. Este fork aceita e
+  sobrescreve. Medido nos dois binários: referência `rt  global 'print' already
+  defined`, fork `ok 1` (`test/tools/refprobe/scope.lua`, caso "decl of a name
+  present in _G"; tabela em [`7-evidence.md`](7-evidence.md) §5).
+- **Contexto:** a checagem da 5.5 é de execução porque depende do conteúdo da
+  tabela de globais, que só existe em tempo de execução. Reproduzi-la exige
+  emitir, antes do `GSET` de cada nome declarado, uma leitura do global e um
+  salto condicional para um erro — ou seja, bytecode novo para um caso de uso
+  raro (declarar de novo um nome que já existe é quase sempre erro do autor).
+- **Evidência:** ver o parágrafo acima; também `test/cases/55_global.lua`
+  (caso "global <close>, unknown attributes and duplicate declarations") fixa o
+  comportamento atual do lado da duplicata **dentro** do chunk, que já é erro.
+- **Relacionados:** ADR-027, DEBT-027 (mensagens de erro), `7-evidence.md` §5.
+- **Impacto:** divergência de semântica em código que usa `global` de forma
+  errada; código correto não é afetado.
+- **Alternativas:** (a) emitir a checagem em bytecode (custo médio, mexe no
+  gerador e no dump); (b) deixar como está e documentar (custo ~0); (c) fazer a
+  checagem só quando o nome já é constante do protótipo (não cobre `_G`).
+- **Recomendação:** (b) agora, (a) se aparecer código real que dependa do erro.
+- **Encerramento:** `global print = 1` levanta `global 'print' already defined`
+  em execução, como na referência, com caso na suíte comparado no diferencial.
+
 ## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
 
 - **Origem:** fork (etapa 0) · **Categoria:** cobertura de teste ·
@@ -1402,6 +1431,8 @@ Registradas para não serem refeitas.
 ---
 
 # Ordem recomendada
+
+Aberto na 7: DEBT-051 (checagem de runtime de `global` já definido, ADR-027).
 
 Feito na 6c: DEBT-021/023/047/050 (contagens, catálogo, porta de entrada,
 comentários). Feito na 6d: DEBT-001 (bytecode), DEBT-039/044 (suíte x86-64 e

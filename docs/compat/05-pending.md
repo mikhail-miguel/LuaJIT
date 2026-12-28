@@ -28,9 +28,9 @@ catálogo é P2/P3 e depende de etapa ou de hardware (lista abaixo).
    de controle do `for` compila hoje. A referência (Lua 5.5.1) passa os casos de
    `global` e **recusa compilar** o arquivo por causa da atribuição à variável de
    controle: a quebra está provada e localizada.
-1. `global` e `global <const>` (parser: comando contextual `global Nome…`,
-   `global *`, modo "todos os globais declarados" por chunk; matriz
-   `LUA55-GLOBAL`, `LUA55-GLOBAL-CONST`). Sem reserva de palavra.
+1. ~~`global` e `global <const>`~~ — **feito** (comando contextual, modo estrito
+   por protótipo, `<const>`/`<close>`, matriz `LUA55-GLOBAL-KW` PARTIAL por causa
+   de DEBT-051 e `LUA55-GLOBAL-CONST` OK; casos em `test/cases/55_global.lua`).
 2. `for` com variável de controle somente leitura **atrás de
    `LUAJIT_ENABLE_LUA55COMPAT`** (desligada por padrão; matriz
    `LUA54-FOR-READONLY` marcada como atrás de flag), com o teste de conflito já

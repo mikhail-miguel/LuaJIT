@@ -19,7 +19,7 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 230 casos × 2 modos (JIT on/off) = 460 execuções
+make test                     # 240 casos × 2 modos (JIT on/off) = 480 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
 ./src/luajit test/run.lua --jit-only              # 222 execuções
 ./src/luajit test/run.lua --list                  # ids
@@ -29,8 +29,8 @@ make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`460 tests, 460 passed, 0 failed, 0 skipped (on+off)`. **"460 tests" são 460
-execuções**: 230 casos rodados com JIT ligado e desligado (DEBT-023). Um build
+`480 tests, 480 passed, 0 failed, 0 skipped (on+off)`. **"480 tests" são 480
+execuções**: 240 casos rodados com JIT ligado e desligado (DEBT-023). Um build
 com `LUAJIT_DISABLE_*` reporta 422/428/428 com 38/32/32 pulos no lugar de falhas
 (ADR-026).
 

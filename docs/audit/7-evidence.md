@@ -109,10 +109,49 @@ decisão está na ADR-027.
 | número de resultados | 1 |
 | no fork | `nil` (não existe) |
 
-## 5. O que esta medição **não** cobre
+## 5. Implementação da parte 1 (`global`) e o que o diferencial mediu
+
+Implementado em `src/lj_parse.c` (`parse_gdecl`, `gdecl_find`, `gdecl_strict`,
+`gdecl_all`, `gdecl_add`, `gdecl_check_decl`, `gdecl_assign`) e três mensagens
+novas em `src/lj_errmsg.h`. Os casos estão em `test/cases/55_global.lua`.
+
+Mesmo probe (`test/tools/refprobe/scope.lua`), rodado nos dois binários,
+`diff` das saídas — o que sobra são as divergências:
+
+| caso | 5.5.1 | fork | veredicto |
+|------|-------|------|-----------|
+| leitura, chamada, atribuição e nome de biblioteca não declarados | CERR `variable 'x' not declared` | CERR **texto idêntico** | igual |
+| `global *`, `global a, b = …`, `global a <const>`, `<close>`, atributo desconhecido | iguais | iguais | igual |
+| declaração em bloco, função aninhada, código antes da declaração, chunk seguinte | iguais | iguais | igual |
+| `global print = 1` (nome que já existe em `_G`) | erro **em execução** `global 'print' already defined` | aceito (sobrescreve) | **desvio declarado** (DEBT-051) |
+| mesma declaração duas vezes no chunk | erro **em execução** | erro **em compilação**, texto igual | **desvio declarado**: falha mais cedo |
+| indexar um global `nil` (`t:m()` com `t` declarado) | `attempt to index a nil value (global 't')` | `attempt to index global 't' (a nil value)` | **desvio pré-existente**, é o formato de mensagem de erro da 5.5, não o `global` |
+
+Os dois primeiros desvios são “falha mais cedo”/“falha ausente” em código que
+usa a palavra nova; nenhum deles afeta código 5.1. O terceiro é anterior a esta
+etapa e vale para qualquer `nil` indexado.
+
+### 5.1 `setfenv`, `string.dump` e JIT
+
+| sonda | resultado |
+|-------|-----------|
+| chunk com `global g = 1`, `setfenv` para uma tabela nova | `f()` devolve 42 e `env.g == 42`: a declaração não muda o caminho de acesso — o global continua sendo o `_ENV` da função, como em 5.1 (a 5.5 não tem `setfenv`, então não há lado de referência) |
+| `string.dump` de um chunk com declaração | recarrega e roda (`11`); os bytes **não** contêm `global`; o chunk que carrega o dump **não** entra em modo estrito |
+| laço quente somando num global declarado, `jit.on()` | 2 traces gravados, valor correto (100 000); com `jit.off()` o mesmo laço dá o valor correto |
+| `global a <const> = 1; a = 2` | erro de compilação, então não existe caminho JIT para violar a const |
+
+A checagem de nomes é de compilação: nada novo chega ao bytecode, ao gravador
+de traços ou ao dump. Por isso não há NYI nem queda para o interpretador nesta
+parte — e o dump prova isso (se a sintaxe vazasse para o bytecode, o teste de
+dump acharia a palavra).
+
+## 6. O que esta medição **não** cobre
 
 * `lua.org` (tarball oficial) não é alcançável daqui; a referência é a tag do
   espelho, como registrado acima.
+* A checagem de runtime de `global 'x' already defined` não foi implementada
+  (DEBT-051): medimos a referência, registramos o desvio e deixamos o item no
+  catálogo com condição de encerramento.
 * Nada foi medido em arm/arm64/ppc para a etapa 7: as sondas acima rodaram só em
   x86-64, e as duas referências (fork e 5.5.1) são builds x86-64.
 * Semântica de `global` em `load()` com ambiente trocado (`_ENV`/`setfenv`), em
@@ -121,7 +160,7 @@ decisão está na ADR-027.
 * A tabela da seção 2 mede o que a referência **faz**, não o que o manual diz;
   onde as duas divergirem, o manual ganha e a divergência vira nota.
 
-## 6. Como reproduzir
+## 7. Como reproduzir
 
 ```sh
 # 1. referência (rede necessária para o clone)

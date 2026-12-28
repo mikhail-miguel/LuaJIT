@@ -54,6 +54,11 @@ git clone --depth 1 --branch v5.5.1 https://github.com/lua/lua /tmp/lua551
 cd /tmp/lua551 && make all          # produces ./lua
 ```
 
+The probes that produced the numbers in that document live in
+`test/tools/refprobe/` (`scope.lua` for `global`, `table_create.lua` for
+`table.create`); they run unchanged under both binaries and the diff of the two
+outputs is the evidence.
+
 A case file that depends only on the harness can be loaded by both binaries:
 
 ```sh

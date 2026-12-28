@@ -32,8 +32,8 @@ Branch de trabalho: `arena/021ad84a-luajit`.
 ## Estado em uma linha
 
 Etapas **0 a 6d entregues** (`compat-6d` publicada), **etapa 7** (linguagem 5.5)
-está em andamento. Suíte: **230 casos, 460 execuções** (JIT ligado + desligado).
-Matriz: **87 verificações — 52 OK, 6 PARTIAL, 29 ABSENT**. Arquiteturas: x86-64,
+está em andamento. Suíte: **240 casos, 480 execuções** (JIT ligado + desligado).
+Matriz: **87 verificações — 53 OK, 7 PARTIAL, 27 ABSENT**. Arquiteturas: x86-64,
 arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do
 emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ver
 [`audit/technical-debt.md`](audit/technical-debt.md), DEBT-037).
@@ -41,7 +41,7 @@ emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ve
 ## Verificar tudo em um comando
 
 ```sh
-make compat      # make test (460 execuções) + make inventory (matriz)
+make compat      # make test (480 execuções) + make inventory (matriz)
 ```
 
 O mesmo comando, e a comparação da matriz com a versão commitada, rodam a cada

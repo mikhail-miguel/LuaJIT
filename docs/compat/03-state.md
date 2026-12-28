@@ -8,8 +8,8 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
 | etapa em andamento | 7 — linguagem 5.5: evidência e ADR-027 fechadas (conflito do `for` provado); implementação de `global`, `table.create` e da flag `LUAJIT_ENABLE_LUA55COMPAT` em curso |
-| conformidade total (matriz) | 52/87 OK, 6 partial, 29 absent |
-| testes da suíte | 230 casos, 460 execuções (JIT ligado + desligado) |
+| conformidade total (matriz) | 53/87 OK, 7 partial, 27 absent |
+| testes da suíte | 240 casos, 480 execuções (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados) e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
 | próximo passo | Etapa 7, item 1 da [`05-pending.md`](05-pending.md) (parser de `global`); 40 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
@@ -522,13 +522,25 @@ de referência (tag `v5.5.1` do espelho `github.com/lua/lua`, commit `7579fc9`,
    um resultado, `#` = 0; `2.5` → `number has no integer representation`,
    `-1` → `out of range`.
 
-**Números.** 230 casos, 460 execuções, verdes (10 execuções novas); as três
-variantes de flag seguem 422/428/428 com 38/32/32 pulos — os casos novos não
-dependem de superfície desligável.
+**Parte 1 entregue: `global` no parser.** Comando contextual (`global Nome…`,
+`global *`, `<const>`), modo estrito por protótipo que começa na declaração e
+vale para os protótipos aninhados compilados depois, e três mensagens com o texto
+da referência. O bytecode de `global a, b = e1, e2` é o de `a, b = e1, e2`, então
+não há rastro no dump nem no gravador de traços (`test/cases/55_global.lua`,
+20 execuções; `test/tools/refprobe/scope.lua` para o diferencial). Dois desvios
+declarados: sem checagem de runtime de "já definido" (DEBT-051) e declaração
+duplicada no chunk falhando em compilação em vez de execução. `setfenv`,
+`string.dump` e JIT medidos (§5.1 de [`../audit/7-evidence.md`](../audit/7-evidence.md)).
 
-**O que falta.** Implementar `global`/`global *`/`<const>` no parser, `table.create`
-na biblioteca e a flag `LUAJIT_ENABLE_LUA55COMPAT` com a regra de `for`; atualizar
-matriz e catálogo no mesmo commit; medir com `make bench`.
+**Números.** 240 casos, 480 execuções, verdes (20 execuções novas); matriz em
+87 verificações (53 OK, 7 partial, 27 absent) — `LUA55-GLOBAL-KW` passou a
+PARTIAL e `LUA55-GLOBAL-RESERVED` saiu: a 5.5 não reserva a palavra, então a
+lacuna que ela descrevia não existia; no lugar entrou `LUA55-GLOBAL-CONST`.
+Catálogo em 51 itens (41 abertos, 10 fechados) com DEBT-051.
+
+**O que falta.** `table.create` (biblioteca), a flag `LUAJIT_ENABLE_LUA55COMPAT`
+com a regra de `for` e o job de CI que roda a suíte com ela ligada; medir com
+`make bench`; release da etapa com `.deb`.
 
 ## Medições
 
