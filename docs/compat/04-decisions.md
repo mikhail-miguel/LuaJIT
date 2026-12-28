@@ -1388,6 +1388,50 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-046 — Extensão de fork entra na biblioteca, na suíte e numa sonda; a matriz fica só com versão de referência
+
+**Contexto.** A fila do inventário de forks traz itens que **não existem em
+nenhuma versão de referência do Lua**: `table.clone`, `table.isempty`,
+`table.nkeys`, `table.isarray` (extensão do OpenResty), `jit.prngstate`,
+`lua_hashstring` (`lua_hashstring` é API do LuaJIT). A matriz de conformidade
+mede uma coisa só — o que o Lua de referência faz e este fork não faz. Registrá-
+los ali faria o número subir (61 OK hoje) sem que a conformidade com o Lua
+tivesse mudado, que é o oposto do que a matriz serve para dizer. Isso já valia
+para `table.new` e `table.clear`, que estão na árvore sem linha de matriz desde
+que entraram.
+
+**Decisão.** Extensão de fork — recurso que o Lua de referência não tem — entra
+assim:
+
+1. **semântica copiada da origem**, medida por uma sonda diferencial em
+   `test/tools/refprobe/` quando existir uma árvore para comparar (para as
+   `table.*`, o fork do OpenResty compilado do `refs/remotes/fork/`), e não
+   inventada a partir da documentação dele;
+2. **registro como submódulo pré-carregado** (`lj_lib_prereg`), como
+   `table.new`, `table.clear` e a própria origem: `require "table.clone"`
+   devolve a função e o campo aparece em `table` depois do `require`. Não é
+   campo sempre presente, e isso é a escolha da origem, não um acidente;
+3. **caso na suíte** (`test/cases/ext_<nome>.lua`), rodando nos dois modos do JIT
+   e em todas as arquiteturas do CI, fixando o contrato que a sonda mediu;
+4. **nenhuma linha na matriz**; o registro fica em
+   [`01-inventory.md`](01-inventory.md) §"Extensões do fork", na etapa de
+   [`03-state.md`](03-state.md) e na nota da release;
+5. **divergência da origem é declarada** em ADR própria e no cabeçalho do caso,
+   com a linha correspondente na sonda — o mesmo padrão dos desvios de
+   compatibilidade.
+
+**Custo.** Baixo e localizado: a implementação segue a da origem (para
+`table.clone`, um parâmetro a mais no duplicador de tabela de `lj_tab.c`, uma
+chamada de IR e um gravador de traço de três linhas), a sonda é um script que
+roda nas duas árvores e a matriz não se mexe.
+
+**Consequência.** O que é do fork fica visível como fork; o que é de versão
+continua na matriz, com número honesto. Quem procura "o que falta do Lua 5.4"
+não encontra ali ruído de extensão; quem procura "o que este fork acrescenta"
+encontra a lista com a origem e a sonda. **Reabrir** se alguma dessas extensões
+for adotada por uma versão de referência futura do Lua (aí ela vira linha de
+matriz na etapa que a incorporar, com caso próprio).
+
 ## ADR-045 — `lua_resetthread` roda `__close` na thread chamadora e recusa resetar a corrente
 
 **Contexto.** A 5.4 separa duas operações que a 5.1 API não tinha como expressar:

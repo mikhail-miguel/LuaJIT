@@ -47,10 +47,11 @@ Etapas **0 a 8 entregues** (`compat-7` e `v2.1-compat55-0.0.8` publicadas), a
 a primeira que acrescenta funcionalidade de compatibilidade — está **fechada**
 (`//` entre cdata, `table.unpack` honrando `__index`, `debug.getlocal` com
 índice negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`),
-e a **etapa 13** incorporou os três primeiros itens da fila do inventário de
-forks: o defeito do sinal do zero em `math.floor`/`math.ceil` (DEBT-054),
-`lua_resetthread` e o limite de upvalues 120.
-Suíte: **321 casos, 642 execuções** (JIT ligado + desligado).
+a **etapa 13** incorporou os três primeiros itens da fila do inventário de
+forks (o defeito do sinal do zero em `math.floor`/`math.ceil`, DEBT-054;
+`lua_resetthread`; o limite de upvalues 120) e a **etapa 14** trouxe
+`table.clone()`.
+Suíte: **329 casos, 658 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,

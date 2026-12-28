@@ -6,16 +6,16 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120) |
-| etapa em andamento | nenhuma: a **etapa 13** está fechada (os três primeiros itens da fila do inventário de forks, um por vez, cada um com prova e contraprova) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone` |
+| etapa em andamento | nenhuma: a **etapa 14** está fechada (item 4 da fila do inventário, `table.clone`, com sonda diferencial contra a origem) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **321 casos, 642 execuções** (JIT ligado + desligado) |
+| testes da suíte | **329 casos, 658 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.14` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.15` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 4 em diante (`table.clone`, `isempty`/`nkeys`, `isarray`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | a fila do inventário de forks, do item 5 em diante (`isempty`/`nkeys`, `isarray`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -940,6 +940,42 @@ zero, não o tipo. `mips`/`mips64` não são executados por nenhum job
 (DEBT-036/037). A leitura de bytecode continua sem checar o limite de upvalues,
 como antes: um dump feito à mão pode carregar mais de 120. `LUA54-ISTAILCALL`
 segue ABSENT e os 6 PARTIAL não mudaram.
+
+## Etapa 14 — fila do inventário de forks, item 4: `table.clone` (concluída)
+
+Item 4 da §8 do inventário, isolado como os anteriores: uma função nova, um
+caso, uma sonda. É a primeira **extensão de fork** da fila — `table.clone` não
+existe em nenhuma versão de referência do Lua —, então ela não entra na matriz e
+o registro é o da ADR-046.
+
+**O que entrou.** `src/lj_tab.c` ganhou `lj_tab_clone()`, que compartilha o
+duplicador com `lj_tab_dup()` (o do `BC_TDUP`) por um parâmetro: a cópia de
+template marca valor de tabela na parte hash como chave morta, a cópia de
+execução tem de preservar o valor. `src/lib_table.c` registra a função como
+submódulo pré-carregado (`require "table.clone"` devolve a função e o campo
+aparece em `table` depois), igual a `table.new`/`table.clear` e à origem.
+`src/lj_ffrecord.c` + `src/lj_ircall.h` gravam a chamada dentro do traço
+(`IRCALL_lj_tab_clone`, com `L` no argumento porque a cópia aloca).
+
+**Prova diferencial.** `test/tools/refprobe/table_clone.lua` roda **igual** sob o
+fork do OpenResty compilado do `refs/remotes/fork/openresty_luajit2`
+(`617f1183`, LuaJIT 2.1.1796874287) e sob esta árvore: 13 linhas idênticas,
+cobrindo cópia rasa, metatabela **não** copiada, conteúdo de parte array e hash,
+tabela vazia, valor de tabela na parte hash, independência da cópia, mensagens de
+erro de argumento, o campo `table.clone` depois do `require` e um laço quente.
+O caso `test/cases/ext_table_clone.lua` fixa os mesmos pontos na suíte (8
+testes, dois modos, todas as arquiteturas do CI), incluindo "o traço compila e o
+resultado é o mesmo com o JIT ligado e desligado".
+
+**Números do fechamento.** 329 casos, 658 execuções, verdes nos dois modos.
+Matriz **inalterada** (89 verificações: 61 OK, 6 partial, 22 absent — extensão de
+fork não vira linha, ADR-046). Catálogo **inalterado** (54 itens, 4 abertos,
+nenhum P1). `make compat` verde.
+
+**Desvios declarados.** Nenhum em relação à origem: as 13 linhas da sonda batem.
+A mensagem de erro de argumento sai com `'?'` no nome da função, que é o
+DEBT-052 (desvio declarado na etapa 10) e vale igual na origem. `table.clone`
+não copia a metatabela — é o comportamento da origem, medido, não um esquecimento.
 
 ## Como reproduzir
 

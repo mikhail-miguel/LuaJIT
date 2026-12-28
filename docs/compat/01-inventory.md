@@ -135,6 +135,23 @@ O uso disso é diferente do uso da biblioteca padrão: quem embute LuaJIT em C
 sofre com a ausência; quem escreve Lua puro, não. Por isso a C API vem depois
 da biblioteca padrão no plano.
 
+### Extensões do fork (fora da matriz)
+
+Recursos que **não existem em nenhuma versão de referência do Lua** e que este
+fork carrega; por definição eles não medem conformidade e ficam fora da matriz
+(ADR-046). Cada um tem caso na suíte e, quando há uma árvore para comparar,
+sonda diferencial em `test/tools/refprobe/`.
+
+| extensão | origem | contrato | estado |
+|----------|--------|----------|--------|
+| `table.new(n [, m])` | OpenResty | tabela vazia pré-alocada | presente desde a camada legada |
+| `table.clear(t)` | OpenResty | esvazia a tabela no lugar | idem |
+| `table.clone(t)` | OpenResty `617f1183` | cópia rasa, **sem** metatabela, valor de tabela na parte hash preservado | etapa 14, sonda `refprobe/table_clone.lua` |
+| `string.buffer` | OpenResty | buffer de string com API própria | presente desde a camada legada |
+
+`jit.prngstate` e `lua_hashstring`, que estão na fila do inventário, entram na
+mesma categoria quando chegarem.
+
 ## Desvios encontrados durante o inventário
 
 São comportamentos que **parecem** certos mas não são, e que ficaram

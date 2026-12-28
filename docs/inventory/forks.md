@@ -322,17 +322,17 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapa 13):** os itens **1, 2 e 3 estão incorporados** — ver
-[`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 e DEBT-054. A tabela
-abaixo continua sendo a ordem do que resta; os três primeiros ficam com o
-registro de por que estavam ali.
+**Estado (etapas 13 e 14):** os itens **1 a 4 estão incorporados** — ver
+[`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
+DEBT-054) e §Etapa 14 (item 4). A tabela abaixo continua sendo a ordem do que
+resta; os quatro primeiros ficam com o registro de por que estavam ali.
 
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
 | 1 | ~~verificar o defeito arm64 do MAD~~ **feito: virou DEBT-054, corrigido** (F10, `aecfd466`) | alto se real | nenhum (é teste) | S | é a única alegação de **defeito** ainda não decidida; um caso no job arm64 resolve, e se reproduzir entra no catálogo com sonda e prioridade |
 | 2 | ~~`lua_resetthread`~~ **feito** (F2) | médio | baixo | S | aditivo, 3 arquivos, fecha API C da 5.4 no ponto em que já fechamos `coroutine.close` |
 | 3 | ~~limite de upvalues 60 → 120~~ **feito** (F3) | médio | baixo-médio | S | o custo é uma linha; o risco é de contrato (alarga o que compila), coberto por caso + nota |
-| 4 | `table.clone` (F1, só o clone) | médio | médio | S | 32 linhas e o menor dos quatro; serve de ensaio para a gravação em trace |
+| 4 | ~~`table.clone`~~ **feito** (F1, openresty `617f1183`) | médio | médio | S | 32 linhas e o menor dos quatro; serve de ensaio para a gravação em trace |
 | 5 | `table.isempty` + `table.nkeys` (F1) | médio | médio | M | mesmos arquivos do 4, agora com contrato de iteração do `lj_tab.c` |
 | 6 | `table.isarray` (F1) | baixo-médio | médio | M | 402 linhas, o maior dos quatro; por último, com 4 e 5 já provados |
 | 7 | `-bl` com constantes + opção `L` (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
