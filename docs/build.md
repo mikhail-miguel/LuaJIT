@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 222 casos × 2 modos = 444 execuções
+make test             # 225 casos × 2 modos = 450 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory (o gate de cada etapa)
@@ -41,11 +41,11 @@ achar que o binário mudou.
 
 | flag | efeito | testado no CI? |
 |------|--------|----------------|
-| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 444/444 verde na 6d (434/434 na 6c) |
+| `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 verde na 6d (444/444 antes dos portões) |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
-| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | **não**, e a suíte falha (36 falhas — DEBT-024) |
-| `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | não, 18 falhas |
-| `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | não, 26 falhas |
+| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **38 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **32 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | sim, job `flags`: **32 pulados**, 0 falhas |
 | `-DLUAJIT_DISABLE_JIT` | sem compilador de traço | não (a suíte testa `jit.off()` em tempo de execução, o que é diferente) |
 | `-DLUAJIT_DISABLE_FFI` | sem FFI | não |
 | `-DLUAJIT_NUMMODE=0/1/2` | `LJ_DUALNUM`/modelo de número | indiretamente: arm/arm64/ppc são `LJ_DUALNUM` e rodam no CI |
@@ -53,6 +53,49 @@ achar que o binário mudou.
 `-DLUAJIT_ENABLE_GC64` é o caso mais importante: muda `LJ_FR2`, o layout de
 frame e o caminho de `lj_state.c` para `<close>` (`if (LJ_FR2) setnilV(base+1)`);
 até a etapa 6c nenhum job o compilava.
+
+### 3.1 As três flags de compatibilidade (comportamento esperado)
+
+As flags `LUAJIT_DISABLE_LUA52LIB`, `LUAJIT_DISABLE_LUA52META` e
+`LUAJIT_DISABLE_LUA54LIB` **ficam**: são a válvula de escape de quem precisa de
+um binário menor ou de uma superfície mais próxima de 5.1 (ADR-026). O que foi
+corrigido é o contrato com a suíte — um build com a flag não é mais "suíte
+quebrada": ele roda os casos aplicáveis, pula os que dependem do que foi
+desligado (dizendo qual flag desligou o quê) e falha em qualquer outra coisa.
+
+O contrato é o mesmo nas três: **tudo ou nada por grupo**. A flag remove o grupo
+inteiro de nomes/construções da linha "superfície desligada" ou não remove nada
+— `test/cases/00_flags.lua` verifica isso primeiro, porque um build meio-desligado
+(metade do grupo presente) seria pior que qualquer uma das duas pontas.
+
+| flag | superfície desligada | o que continua valendo | esperado na suíte |
+|------|----------------------|------------------------|-------------------|
+| `LUAJIT_DISABLE_LUA52LIB` | `rawlen`, `table.pack`, `table.unpack`, `package.searchers`, `debug.getuservalue`/`setuservalue`, o 2º resultado de `coroutine.running()` | todo o resto de 5.1, 5.3 e 5.4 e o `package.loaders` de 5.1 | 38 pulos, 0 falhas |
+| `LUAJIT_DISABLE_LUA52META` | `__len`, `__pairs`, `__ipairs` em tabela (`#` volta a ser `rawlen`) | `__index`, `__newindex`, `__eq`, `__call`, `__tostring`, `__gc`, `__mode` | 32 pulos, 0 falhas |
+| `LUAJIT_DISABLE_LUA54LIB` | `warn`, `coroutine.close`, `debug.setcstacklimit`, os modos `incremental`/`generational`/`param` de `collectgarbage`, `__name` em `tostring` | toda a superfície 5.1/5.2/5.3 | 32 pulos, 0 falhas |
+
+Três regras valem para qualquer build com flag:
+
+1. **`make clean` primeiro, e a flag em `XCFLAGS`**: `make clean && make
+   XCFLAGS=-D<FLAG>`. `XCFLAGS` entra em `CCOPTIONS`, que está nos dois lados do
+   build (host e alvo), então o `buildvm` que gera as tabelas de biblioteca e os
+   objetos do alvo veem a mesma macro — medido numa árvore limpa: 38/32/32 pulos
+   e zero falhas, um build por flag. `TARGET_CFLAGS` sozinho é a forma quebrada
+   (o `buildvm` mantém a superfície cheia e o alvo não: para em `lj_err.c:502
+   #error "Broken build system"`). E o `make clean` não é opcional: o `make` não
+   acompanha mudança de flag, então uma árvore já construída sem ela mantém os
+   objetos antigos e a execução reporta **0 pulos** (medido: 450/450). Foi essa
+   armadilha que fez a primeira tentativa de medir as flags parecer "meio
+   desligada".
+2. **Pulo só com motivo**: a saída tem de dizer `# SKIP LUAJIT_DISABLE_<X>
+   removes <feature>`. Pulo sem motivo, ou motivo sem a flag, é falha do job.
+3. **Qualquer outra falha reprova o build.** O número de pulos é fixo por flag
+   (38/32/32); um caso novo que dependa da superfície sem portão aparece como
+   falha, não como diferença de contagem.
+
+`test/cases/00_flags.lua` fixa o contrato no nível da linguagem: cada flag tem
+de remover o grupo inteiro ou nada — um build meio-desligado (metade de um grupo
+presente) reprova antes de qualquer outro caso rodar.
 
 ## 4. Cross-build e as sete arquiteturas
 
@@ -63,7 +106,16 @@ obrigatório um `HOST_CC` de 32 bits.
 ### 4.1 O que o CI faz (reproduzível)
 
 Dois workflows, ambos a cada push: `ci.yml` (x86-64, o gate da arquitetura de
-desenvolvimento) e `multiarch.yml` (arm64 nativo, arm e ppc sob qemu).
+desenvolvimento; as três variantes `LUAJIT_DISABLE_*`; AddressSanitizer; clone
+limpo) e `multiarch.yml` (arm64 nativo, arm e ppc sob qemu).
+
+```sh
+# ci.yml, job flags — uma variante por execução
+make clean && make -j"$(nproc)" XCFLAGS=-D<FLAG>
+./src/luajit test/run.lua          # 0 falhas e o número de pulos documentado
+# ci.yml, job asan
+make asan                          # build com ASan + suíte
+```
 
 ```sh
 # ci.yml, job x86-64
@@ -108,10 +160,10 @@ hard-float do arquivo (foi o que motivou `gcc-i686-linux-gnu`).
 
 | arquitetura | build | execução da suíte | onde |
 |-------------|-------|-------------------|------|
-| x86-64 (`vm_x64.dasc`) | sim | **sim**, 444/444 | job `x86-64` de `ci.yml`, a cada push |
-| x86-64 + GC64 | sim | sim, 444/444 (6d) | nenhum job (lacuna declarada em DEBT-037) |
-| arm64 (`vm_arm64.dasc`) | sim | sim, 444/444 nativo | job `arm64-native` |
-| arm 32 bits (`vm_arm.dasc`) | sim | sim, 444/444 sob `qemu-arm-static` | job `qemu (arm)` |
+| x86-64 (`vm_x64.dasc`) | sim | **sim**, 450/450 | job `x86-64` de `ci.yml`, a cada push |
+| x86-64 + GC64 | sim | sim, 450/450 (6d, à mão) | nenhum job (lacuna declarada em DEBT-037) |
+| arm64 (`vm_arm64.dasc`) | sim | sim, 444/444 nativo (6d; o run da suíte de 450 foi verde, contagem não legível fora do runner) | job `arm64-native` |
+| arm 32 bits (`vm_arm.dasc`) | sim | sim, 444/444 sob `qemu-arm-static` (6d; idem) | job `qemu (arm)` |
 | ppc 32 bits (`vm_ppc.dasc`) | sim | **não**: `Illegal instruction` (`exit 132`, `fold_kfold_fpcall1`) no emulador | job `qemu (ppc)`, não bloqueante mas publicado no resumo do run (DEBT-040/037) |
 | x86 (`vm_x86.dasc`) | **não neste ambiente**: `-Warray-bounds` no `buildvm` (DEBT-036) | não | nenhum |
 | mips / mips64 | geração de `lj_vm.S` afirmada na 6b, **sem comando registrado** (DEBT-037) | não | nenhum |
@@ -138,7 +190,7 @@ make -j"$(nproc)" \
 ASAN_OPTIONS=detect_leaks=0 ./src/luajit test/run.lua
 ```
 
-Resultado no commit `e50b019`: build ok, **434/434 verdes**, nenhum relatório. Repetido na 6d (commit `69f81a9`, depois do bump de bytecode): **444/444 verdes**, nenhum relatório — confira com `ldd src/luajit | grep asan` antes de acreditar, porque copiar a árvore já construída não produz um build ASan.
+Resultado no commit `e50b019`: build ok, **434/434 verdes**, nenhum relatório. Repetido na 6d (commit `69f81a9`, depois do bump de bytecode): **444/444 verdes**, nenhum relatório; com `make asan` e os portões de flag: **450/450**, exit 0 — confira com `ldd src/luajit | grep asan` antes de acreditar, porque copiar a árvore já construída não produz um build ASan.
 
 Três detalhes que custam tempo se descobertos na marra:
 
@@ -151,4 +203,6 @@ Três detalhes que custam tempo se descobertos na marra:
 * O interpretador gerado (`.S`) não é instrumentado; o que se procura são
   estouros nas partes C. UBSan (`-fsanitize=undefined`) nunca foi rodado.
 
-Transformar isso em `make asan` + job de CI é o DEBT-025.
+O mesmo build, com a mesma receita, é o alvo `make asan` (que também roda a
+suíte) e o job `asan` do `.github/workflows/ci.yml` — DEBT-025, fechado na 6d.
+`make asan` mede **450/450** no commit `185313f` (o do fechamento de DEBT-024/025).

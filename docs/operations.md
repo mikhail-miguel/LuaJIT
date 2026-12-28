@@ -19,7 +19,7 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 222 casos × 2 modos (JIT on/off) = 444 execuções
+make test                     # 225 casos × 2 modos (JIT on/off) = 450 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
 ./src/luajit test/run.lua --jit-only              # 222 execuções
 ./src/luajit test/run.lua --list                  # ids
@@ -29,8 +29,9 @@ make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`444 tests, 444 passed, 0 failed, 0 skipped (on+off)`. **"444 tests" são 444
-execuções**: 222 casos rodados com JIT ligado e desligado (DEBT-023).
+`450 tests, 450 passed, 0 failed, 0 skipped (on+off)`. **"450 tests" são 450
+execuções**: 225 casos rodados com JIT ligado e desligado (DEBT-023). Um build
+com `LUAJIT_DISABLE_*` reporta pulos no lugar de falhas (38/32/32; ADR-026).
 
 ## 3. Depurar
 
@@ -89,7 +90,8 @@ com o binário instalado.
 | `lj_err.c:502: #error "Broken build system"` | build com flags de sanitizador sem `-DLUAJIT_UNWIND_EXTERNAL` | force a flag e mantenha `-Wl,-E` (receita em `build.md` §5) |
 | inventário defasado no release | `make inventory` não rodado | `make inventory` e commitar; o workflow recusa publicar |
 | `.deb` com `.so` ausente | build estático (`BUILDMODE=static`) | `make deb` usa o que `make install` produz; confira `BUILDMODE` |
-| suíte falha com `LUAJIT_DISABLE_*` | flags não cobertas (DEBT-024) | não use as flags para validar; elas são incompatíveis com a suíte hoje |
+| suíte passa com `LUAJIT_DISABLE_*` e **0 pulos** | a árvore já estava construída sem a flag; `make` não vê mudança de flag e reusa os objetos | `make clean` antes de trocar de flag (nada de `TARGET_CFLAGS` sozinho: quebra o build) — ver `build.md` §3.1 e ADR-026 |
+| suíte falha com `LUAJIT_DISABLE_*` | um caso novo toca a superfície desligada sem `H.needs`, ou o build ficou misturado | veja o caso que falhou e o número de pulos documentado (38/32/32) em `build.md` §3.1 |
 | `make deb` sem tag | `git describe` falha em clone sem tags | `make deb TAG=compat-XX` (DEBT-049) |
 
 ## 6. Manutenção

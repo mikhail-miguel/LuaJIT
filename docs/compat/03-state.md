@@ -7,12 +7,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
-| etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura), aguardando aprovação da 6d |
+| etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura), autorizada |
 | conformidade total (matriz) | 52/87 OK, 6 partial, 29 absent |
-| testes da suíte | 222 casos, 444 execuções (JIT ligado + desligado) |
-| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push; ppc constrói e a execução segue pendente, publicada no resumo do run |
+| testes da suíte | 225 casos, 450 execuções (JIT ligado + desligado) |
+| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados) e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 7 depois da aprovação da 6d (ver [`05-pending.md`](05-pending.md)); 42 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)); 40 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -473,9 +473,24 @@ catálogo, cada um fechado pela condição de encerramento dele:
    de [`../operations.md`](../operations.md) §7, falhando se a árvore não ficar
    limpa.
 
-**Números.** 222 casos, 444 execuções (JIT ligado e desligado), verdes; matriz
-inalterada em 87 verificações (52 OK, 6 partial, 29 absent) — o bump não muda
-comportamento observável por sonda. GC64 444/444 e ASan 444/444, sem relatório.
+5. **DEBT-024** — as três flags `LUAJIT_DISABLE_*` ficam e a suíte aprende a
+   pular o que o build desligou (ADR-026): `H.needs(feature|{features})` marca os
+   casos, `test/run.lua` sonda as doze superfícies e imprime cada pulo como
+   `# SKIP LUAJIT_DISABLE_<X> removes <feature>`; job `flags` do `ci.yml` roda
+   um build por flag (`make clean && make XCFLAGS=-D<FLAG>`) e reprova em
+   falha, contagem fora do documentado ou pulo sem motivo. Medido: 52LIB **38**
+   pulos, 52META **32**, 54LIB **32**, zero falhas; `test/cases/00_flags.lua`
+   fixa que cada flag remove o grupo inteiro ou nada.
+6. **DEBT-025** — `make asan` (receita de [`../build.md`](../build.md) §5 como
+   alvo, com `make clean` embutido) e job `asan` no `ci.yml`: 450/450, exit 0,
+   sem relatório.
+
+**Números.** 225 casos, 450 execuções (JIT ligado e desligado), verdes; matriz
+inalterada em 87 verificações (52 OK, 6 partial, 29 absent) — nem o bump de
+bytecode nem os portões mudam comportamento observável por sonda. GC64 450/450,
+ASan 450/450 e as três flags 412/418/418 com 38/32/32 pulos, zero falhas.
+Runs `52270939247` (ci: `x86-64`, `flags` ×3, `asan`, `clean-clone`) e
+`52270939185` (multiarch: arm64, arm, ppc) verdes.
 
 **Detalhe que o formato obriga.** Qualquer mudança futura na tabela de opcodes
 ou no layout do dump tem de subir o último byte da versão outra vez: os fixtures

@@ -111,3 +111,16 @@ luajit -v
 
 O `.deb` conflita e substitui o pacote `luajit` da distribuição, e provê
 `luajit` e `libluajit-5.1-2`.
+
+## Nota pós-publicação
+
+Os dois itens que esta etapa deixou de fora por dependerem de decisão —
+`DEBT-024` (as flags `LUAJIT_DISABLE_*` versus a suíte) e `DEBT-025` (`make
+asan`) — fecharam depois da publicação, no commit `185313f`, com a decisão em
+ADR-026: as flags ficam e a suíte passa a declarar o que o build desligou
+(225 casos / 450 execuções; job `flags` com 38/32/32 pulos e job `asan`).
+
+Isso **não muda** o binário desta release: bytecode, ABI e superfície de
+biblioteca são os de `ccf4cac`. Quem usa a release continua na mesma; quem
+compila do branch passa a ter suíte verde também nas três variantes de flag e sob
+AddressSanitizer. As duas entradas entram nas notas da próxima release.

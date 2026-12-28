@@ -652,3 +652,58 @@ nestes documentos", `multiarch` significa "nas outras arquiteturas".
 que muda a receita de build sem atualizar `docs/` falha. Custo: dois jobs curtos
 (~25 s cada no run `52266573883`). Em troca, DEBT-039, DEBT-044 e DEBT-048
 fecham, e a fila do catálogo antes da etapa 7 fica em DEBT-024 e DEBT-025.
+
+## ADR-026 — As flags `LUAJIT_DISABLE_*` ficam; a suíte é que aprende a pular
+
+**Contexto.** `DEBT-024` registrava três flags de build documentadas
+(`LUAJIT_DISABLE_LUA52LIB`, `LUAJIT_DISABLE_LUA52META`,
+`LUAJIT_DISABLE_LUA54LIB`, em `src/lj_arch.h`) que compilavam e **quebravam a
+suíte**: 36, 18 e 26 falhas de 444 no build da 6d. A documentação de
+[`../build.md`](../build.md) §3 as apresentava como opção de build; na prática,
+quem as usasse não conseguia distinguir "desliguei de propósito" de "quebrei o
+build". O relatório da 6c deixou duas saídas: governar os casos por uma noção
+de features, ou remover as flags.
+
+**Decisão.** As três flags ficam. A suíte passa a **declarar** de que superfície
+cada caso depende, e a declarar não é o mesmo que tolerar:
+
+1. `H.needs(feature)` / `H.needs({f1, f2})` no `test/harness.lua` marca os casos
+   registrados em seguida; `H.needs()` limpa. O motivo do pulo é **gerado** da
+   tabela fechada `FEATURE_FLAG` (feature → flag + nome humano), então a saída
+   diz sempre `# SKIP LUAJIT_DISABLE_<X> removes <feature>`, nunca "skip" seco.
+2. `test/run.lua` sonda cada superfície no início da execução e falha com
+   `Bail out!` se um caso pedir uma feature que não existe na tabela — nome
+   errado é erro do runner, não pulo silencioso.
+3. O número de pulos é **fixo por flag** e verificado no CI: 38 (52LIB), 32
+   (52META), 32 (54LIB). O job `flags` do `ci.yml` roda uma variante por
+   execução e reprova se houver qualquer falha, se a contagem divergir do
+   documentado ou se um pulo não citar a flag que o causou.
+4. `test/cases/00_flags.lua` fixa o contrato de **tudo ou nada por grupo**: cada
+   flag remove a superfície inteira do seu grupo ou não remove nada. Um build
+   meio-desligado (metade do grupo presente) reprova antes de tudo.
+
+O `DEBT-025` (alvo de sanitizador) entra junto como `make asan`, com a receita
+que já estava validada em [`../build.md`](../build.md) §5, e job `asan` no CI.
+
+**Por que não remover as flags.** Remover a válvula para que a suíte passe
+inverte a prioridade: o produto (um binário configurável, com a superfície 5.2+
+desligável para quem quer ficar perto de 5.1) existiria para servir a suíte. As
+flags são também a única forma barata de medir o custo de cada superfície sem
+mexer no código. O problema nunca foi a existência das flags — foi a suíte não
+saber o que o build tinha.
+
+**Por que não uma lista de falhas esperadas.** Uma lista de "estas falhas são
+normais" seria um segundo conjunto de testes que apodrece em silêncio: um caso
+que passa a falhar por regressão entraria na lista sem ninguém ver. Pulo
+declarado é diferente: ele diz *por que* não rodou, e a contagem fixa faz o erro
+de gating aparecer como falha de job, não como diferença de número.
+
+**Custo aceito.** Três builds a mais por push (≈1 min somados no runner) e
+fricção deliberada: um caso novo que toque superfície desligável **sem** portão
+aparece como falha, e um caso novo **com** portão exige atualizar a contagem
+documentada. Essa fricção é a garantia de que a contagem continua verdadeira.
+
+**Limite declarado.** Num build com a flag, o pulo não prova nada sobre a
+superfície desligada — ela não é compilada, logo não é testada ali. A cobertura
+dela continua sendo o build padrão e as releases. As flags também continuam sem
+cobertura em arm/ppc; só x86-64 as exercita.

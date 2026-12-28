@@ -30,7 +30,9 @@ programa 5.1 que anexe esses metamétodos a uma tabela e conte com a ignorância
 deles (ADR-009). `docs/compat/matrix.md` mede o resultado, item por item.
 
 > **Atenção operacional:** os três `LUAJIT_DISABLE_*` compilam, mas **quebram a
-> suíte** (DEBT-024: 36/18/26 falhas). Quem precisar deles tem de passar a
+> suíte cobre as três flags desde a 6d (ADR-026): cada build roda os casos
+> aplicáveis e **pula, com o motivo na saída**, os que dependem da superfície
+> desligada (38/32/32 pulos, 0 falhas). Quem precisar deles tem de passar a
 > governar os casos por `H.features` antes (o harness já expõe o mecanismo).
 
 ## 3. O modelo de número (a regra que mais confunde)

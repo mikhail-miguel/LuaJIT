@@ -28,6 +28,15 @@ make compat      # test + inventory (the gate for every stage)
   tracks it (`docs/compat/01-inventory.md`).
 * Compatibility tests are named after the behaviour, not the implementation, so
   they keep working if the implementation is replaced.
+* A case whose surface a build flag can remove declares the dependency instead of
+  failing: `H.needs("rawlen")`, or `H.needs({"coroutine_close", "running_extra"})`
+  when the body reads more than one surface, before the cases that need it;
+  `H.needs()` clears. The feature names are a closed list — `FEATURE_FLAG` in
+  `harness.lua`, one entry per `LUAJIT_DISABLE_*` flag — so a typo bails the run
+  out instead of skipping silently. `run.lua` prints every skip with the flag
+  that caused it, and `Makefile`/`ci.yml` pin the expected count per flag
+  (38/32/32): a build that removes a group runs the rest of the suite and fails
+  on anything that is not an expected skip (ADR-026).
 * A case that needs an artifact of another build (a bytecode dump, for instance)
   carries it as hex inside the case file, not as a binary file in the tree:
   `cases/regression/08_bcdump.lua` is the example, and the header of that case

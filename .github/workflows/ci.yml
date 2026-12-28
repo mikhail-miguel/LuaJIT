@@ -87,14 +87,18 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v4
 
-      # The flag reaches the host tools (XCFLAGS builds buildvm, which decides
-      # which library functions exist) and the target files (TARGET_CFLAGS
-      # builds the interpreter and the libraries), so the two halves of the
-      # build cannot disagree about what was switched off.
+      # XCFLAGS reaches both halves of the build (it is part of CCOPTIONS, so
+      # the host tools that generate the library tables and the target objects
+      # see the same macro) — that is what the tree needs. TARGET_CFLAGS alone
+      # is the broken form: buildvm keeps the full surface while the target
+      # drops it, and the build dies at lj_err.c:502 "Broken build system".
+      # `make clean` is not optional: make does not track flag changes, so a
+      # tree already built without the flag silently keeps the old objects and
+      # the run reports 0 skips (measured: 450/450, 0 skipped).
       - name: Build with the flag
         run: |
           make clean
-          make -j"$(nproc)" XCFLAGS=-D${{ matrix.flag }} TARGET_CFLAGS=-D${{ matrix.flag }}
+          make -j"$(nproc)" XCFLAGS=-D${{ matrix.flag }}
 
       - name: Run the suite and check what was skipped
         run: |

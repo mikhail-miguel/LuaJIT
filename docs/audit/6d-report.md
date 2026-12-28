@@ -103,7 +103,7 @@ Contadas por parse mecânico dos documentos, não à mão:
 | casos da suíte | `src/luajit test/run.lua --list \| wc -l` | **222** (eram 217; +5 da 6d) |
 | execuções | saída do runner | **444/444** (JIT ligado e desligado) |
 | matriz | `make inventory` | **87 verificações — 52 OK, 6 partial, 29 absent** (inalterada) |
-| débitos | parse dos títulos do catálogo | **50 itens, 42 abertos, 8 fechados** — fechados na 6c: 021, 023, 047; na 6d: 001, 039, 040, 044, 048 |
+| débitos | parse dos títulos do catálogo | **50 itens, 42 abertos, 8 fechados** — fechados na 6c: 021, 023, 047; na 6d: 001, 039, 040, 044, 048 (depois da release: +024, +025 → 40/10; ver apêndice) |
 
 Verificações extras desta etapa: GC64 **444/444**; ASan **444/444** sem
 relatório (build conferido com `ldd` mostrando `libasan`, porque a primeira
@@ -166,7 +166,34 @@ teste fixa.
 
 ## 9. Próximo passo
 
-Etapa 7 (linguagem 5.5) depois de aprovação. Antes dela sobraram, por escolha,
-dois itens baratos da fila: DEBT-024 (decidir o destino das três flags
-`LUAJIT_DISABLE_*`, que exige decisão de compatibilidade) e DEBT-025 (transformar
-a receita de ASan em alvo e job). Nenhum dos dois bloqueia a 7.
+Etapa 7 (linguagem 5.5), autorizada com a 6d aceita. Os dois itens baratos que
+esta etapa deixou na fila por dependerem de decisão — DEBT-024 (destino das três
+flags `LUAJIT_DISABLE_*`) e DEBT-025 (ASan como alvo e job) — foram fechados
+**depois** da publicação de `compat-6d`, no commit `185313f`, e entram na próxima
+release; ver o apêndice abaixo.
+
+## Apêndice — fechamento de DEBT-024 e DEBT-025 (pós-`compat-6d`)
+
+As tabelas acima medem o commit `69f81a9`, que é o que a release `compat-6d`
+contém; este apêndice registra o que mudou depois, no commit `185313f`, sem
+reescrever a medição da release.
+
+| item | decisão / entrega | medição |
+|------|-------------------|---------|
+| DEBT-024 | flags ficam (ADR-026); a suíte declara a dependência via `H.needs` e a tabela fechada `FEATURE_FLAG`, `test/run.lua` sonda as doze superfícies e imprime `# SKIP LUAJIT_DISABLE_<X> removes <feature>`; job `flags` no `ci.yml`; `test/cases/00_flags.lua` fixa o contrato de tudo-ou-nada por grupo | 225 casos / 450 execuções; 52LIB **412 passaram, 38 pulados**, 52META **418/32**, 54LIB **418/32**, zero falhas nas três |
+| DEBT-025 | alvo `make asan` (receita de `docs/build.md` §5, com `make clean`) e job `asan` | **450/450**, exit 0, sem relatório; `ldd` mostra `libasan` |
+
+Verificações desta rodada: `make asan` 450/450; GC64 à mão 450/450; as três
+flags em árvores limpas 412/418/418; runs `52270939247` (ci: `x86-64`, `flags`
+×3, `asan`, `clean-clone`, todos `success`) e `52270939185` (multiarch: arm64,
+arm, ppc, todos `success` — o ppc passou nesta execução, o que não muda o
+registro "pendente, não resolvido": o emulador continua instável e a issue
+MIK-93 segue aberta).
+
+**Armadilha registrada.** A primeira tentativa de medir as flags usou árvores já
+construídas: o `make` não acompanha mudança de flag, então os objetos antigos
+ficaram e o resultado foi um build misturado (falhas parciais, e noutro caso
+zero pulos). A receita correta, medida em árvore limpa, é `make clean && make
+XCFLAGS=-D<FLAG>` — `XCFLAGS` chega ao host e ao alvo via `CCOPTIONS`.
+`TARGET_CFLAGS` sozinho não constrói (`lj_err.c:502 #error "Broken build
+system"`). Está em `docs/build.md` §3.1.

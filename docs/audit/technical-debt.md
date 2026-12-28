@@ -69,10 +69,10 @@ catálogo (o script de contagem está no relatório da etapa,
 
 Prioridade: **P1** 9 itens, **P2** 18, **P3** 23.
 
-Estado: **42 abertos, 8 fechados**, contados pelo mesmo parse (títulos com
+Estado: **40 abertos, 10 fechados**, contados pelo mesmo parse (títulos com
 `[resolvido na 6d]` ou `[corrigido na 6c]`). Fechados na **6c**: DEBT-021,
-DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-039, DEBT-040, DEBT-044,
-DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
+DEBT-023, DEBT-047. Fechados na **6d**: DEBT-001, DEBT-024, DEBT-025, DEBT-039,
+DEBT-040, DEBT-044, DEBT-048. Item fechado não sai da lista: ele guarda o registro do defeito, da
 evidência e do que o encerrou, como as notas de release históricas.
 
 ---
@@ -679,7 +679,7 @@ está registrada em "Verificações que não confirmaram débito".
   `docs/operations.md`; as notas de release antigas ficam como registro
   histórico e não são reescritas.
 
-## DEBT-024 — Flags `LUAJIT_DISABLE_*` compilam mas quebram a suíte
+## DEBT-024 — Flags `LUAJIT_DISABLE_*` compilam mas quebram a suíte `[resolvido na 6d]`
 
 - **Origem:** fork (etapas 2/5) · **Categoria:** cobertura de teste ·
   **Criticidade:** alta · **Prioridade:** P2
@@ -699,9 +699,8 @@ está registrada em "Verificações que não confirmaram débito".
   XCFLAGS=-DLUAJIT_DISABLE_LUA52META -> 434 tests, 416 passed, 18 failed
   XCFLAGS=-DLUAJIT_DISABLE_LUA52LIB  -> 434 tests, 398 passed, 36 failed
 
-  (Medido na 6c, com 434 execuções; a 6d acrescentou cinco casos, então as
-  mesmas três flags hoje partem de 444 e falham 5 a mais — a proporção e a
-  conclusão não mudam, e medir de novo faz parte do encerramento do item.)
+  (Medido na 6c, com 434 execuções. Refeito no encerramento, com 450: zero
+  falhas e 38/32/32 pulos declarados — ver "Resolução (6d)" abaixo.)
   ```
 
 - **Relacionados:** DEBT-017, ADR-008, ADR-009.
@@ -715,8 +714,21 @@ está registrada em "Verificações que não confirmaram débito".
   outras duas podem seguir (b) se ninguém as pedir.
 - **Encerramento:** `make test` verde com cada flag, num job de CI, ou flags
   removidas com ADR.
+- **Resolução (6d):** as flags **não** foram removidas — a decisão e o motivo
+  estão em ADR-026. A suíte passou a declarar a dependência em vez de falhar:
+  `H.needs(feature|{features})` em `test/harness.lua`, alimentado pela tabela
+  fechada `FEATURE_FLAG` (doze features → flag + nome humano), e `test/run.lua`
+  sonda cada superfície e imprime cada pulo como `# SKIP LUAJIT_DISABLE_<X>
+  removes <feature>`. Nome de feature fora da tabela é `Bail out!`, não pulo.
+  `test/cases/00_flags.lua` fixa o contrato de tudo-ou-nada por grupo (cada flag
+  remove a superfície inteira ou nada). Job `flags` do `ci.yml` roda as três
+  variantes — `make clean && make XCFLAGS=-D<FLAG>`, medido em árvore limpa — e
+  reprova se houver falha,
+  se a contagem de pulos divergir ou se o motivo não citar a flag. Medido
+  (450 execuções): 52LIB **38 pulados**, 52META **32**, 54LIB **32**, zero
+  falhas nas três. Custo: três builds a mais por push (≈1 min somado).
 
-## DEBT-025 — Sem alvo de sanitizador nem comando reproduzível
+## DEBT-025 — Sem alvo de sanitizador nem comando reproduzível `[resolvido na 6d]`
 
 - **Origem:** fork · **Categoria:** cobertura de teste · **Criticidade:** média
   · **Prioridade:** P2
@@ -739,6 +751,15 @@ está registrada em "Verificações que não confirmaram débito".
 - **Recomendação:** (b) nesta etapa (feito) e (a) depois do DEBT-001.
 - **Encerramento:** `make asan` roda a suíte inteira sem relatório, e o comando
   está em `docs/operations.md`.
+- **Resolução (6d):** alvo `asan` no `Makefile` (entra em `.PHONY`), com a
+  receita que já estava validada em `docs/build.md` §5: `make clean` →
+  `TARGET_CFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address
+  -fno-omit-frame-pointer" TARGET_LDFLAGS="-Wl,-E -fsanitize=address"` →
+  `ASAN_OPTIONS=detect_leaks=0 ./src/luajit test/run.lua`. Medido: 450
+  execuções, 450 passaram, exit 0, sem relatório do sanitizador. Job `asan` no
+  `ci.yml` roda o mesmo alvo por push e põe o resultado no resumo do run. O
+  `ldd` do binário mostra `libasan`, então o alvo não pode "passar" por não ter
+  instrumentado nada.
 
 ## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
 
@@ -1384,14 +1405,12 @@ Registradas para não serem refeitas.
 
 Feito na 6c: DEBT-021/023/047/050 (contagens, catálogo, porta de entrada,
 comentários). Feito na 6d: DEBT-001 (bytecode), DEBT-039/044 (suíte x86-64 e
-matriz por push), DEBT-040 (ppc visível), DEBT-048 (clone limpo no CI).
+matriz por push), DEBT-040 (ppc visível), DEBT-048 (clone limpo no CI),
+DEBT-024 (flags com pulo declarado + job por flag), DEBT-025 (`make asan` + job).
 
-Antes da etapa 7, o que sobrou de barato e bloqueante:
-
-1. **DEBT-024** — decidir o destino das três flags `LUAJIT_DISABLE_*`: governar
-   os casos por `H.features` e criar job por flag, ou removê-las com ADR.
-2. **DEBT-025** — alvo de sanitizador no Makefile e no CI (a receita existe em
-   `build.md` §5 e roda 444/444 sob ASan).
+Fila antes da etapa 7: **vazia** — os dois itens baratos e bloqueantes (DEBT-024,
+DEBT-025) fecharam, e o P1 que restava era o DEBT-001. O que sobra é P2/P3 e
+depende de etapa ou de hardware.
 
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003

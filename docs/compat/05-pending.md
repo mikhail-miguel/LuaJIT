@@ -8,16 +8,16 @@ entregue está em [`03-state.md`](03-state.md).
 
 ## Bloqueantes da etapa 7
 
-Nenhum. A fila recomendada pela 6c foi executada na 6d (DEBT-001, DEBT-039,
-DEBT-044, DEBT-040, DEBT-048): o gate de CI cobre x86-64, a matriz, o ppc como
-pendente declarado e a documentação. A etapa 7 depende só de aprovação.
+Nenhum. A fila recomendada pela 6c foi executada na 6d: DEBT-001, DEBT-039,
+DEBT-044, DEBT-040, DEBT-048 (gate de CI: x86-64, matriz, ppc como pendente
+declarado, clone limpo) e, no fechamento da etapa, DEBT-024 (flags com pulo
+declarado e job `flags`, ADR-026) e DEBT-025 (`make asan` e job `asan`). A etapa
+7 está autorizada.
 
 ## Antes da etapa 7 (o que sobrou de barato)
 
-| # | item | por quê | decisão necessária |
-|---|------|---------|--------------------|
-| 1 | **DEBT-024** — flags `LUAJIT_DISABLE_LUA52LIB/52META/54LIB` | compilam e quebram a suíte (36/18/26 falhas de 444); a documentação promete um build que não existe | governar os casos por `H.features` e criar job por flag, **ou** remover as flags com ADR |
-| 2 | **DEBT-025** — alvo de sanitizador | a receita existe em [`../build.md`](../build.md) §5 e roda 444/444 sob ASan; falta virar `make asan` e job | nenhuma |
+Vazio. Os dois últimos itens baratos fecharam junto com a 6d; o que sobra no
+catálogo é P2/P3 e depende de etapa ou de hardware (lista abaixo).
 
 ## Fila da etapa 7
 
