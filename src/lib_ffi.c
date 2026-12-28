@@ -339,6 +339,17 @@ static int ffi_pairs(lua_State *L, MMS mm)
   return lj_meta_tailcall(L, tv);
 }
 
+/* Floor division on cdata (DEBT-003). Unlike the operators above it cannot use
+** ffi_arith(): that helper maps the ffid of the function onto MMS with
+** (ffid - FF_ffi_meta___eq + MM_eq), which only holds for the contiguous run
+** eq..unm. MM_idiv sits outside that run on purpose (see lj_obj.h), so the
+** metamethod names its operator explicitly.
+*/
+LJLIB_CF(ffi_meta___idiv)	LJLIB_REC(cdata_arith MM_idiv)
+{
+  return lj_carith_op(L, MM_idiv);
+}
+
 LJLIB_CF(ffi_meta___pairs)
 {
   return ffi_pairs(L, MM_pairs);

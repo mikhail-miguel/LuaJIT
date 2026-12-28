@@ -220,6 +220,16 @@ ERRDEF(NOINT,	"number has no integer representation")
 ERRDEF(AOUTRANGE,	"out of range")
 ERRDEF(INTVL,	"interval is empty")
 
+/* Integer division by zero, for the cdata operator only (DEBT-003).
+**
+** The reference raises instead of producing a value: 5.3.6 and 5.4.8 both print
+** "attempt to divide by zero" for `7 // 0` (measured). The float path of this
+** fork keeps the IEEE result, because without an integer subtype `1//0` is
+** `1.0//0.0` (ADR-002); cdata int64 is the one place where an integer divisor
+** exists, so it is the one place that raises.
+*/
+ERRDEF(DIVZERO,	"attempt to divide by zero")
+
 #undef ERRDEF
 
 /* Detecting unused error messages:

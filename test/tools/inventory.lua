@@ -270,6 +270,20 @@ add("5.3", "lang", "med", "LUA53-IDIV", "floor division operator //", function()
   if run("1 // 0.0") ~= run("1 / 0") then return "partial" end
   return true
 end)
+add("5.3", "lang", "med", "LUA53-IDIV-CDATA", "floor division on cdata int64 (FFI)", function()
+  -- DEBT-003: the operator existed for numbers since stage 4 but not for the
+  -- FFI's 64-bit integers, which raised "attempt to perform arithmetic on a
+  -- cdata value". Both the floor rule and the zero-divisor error are probed,
+  -- because a probe that only divides 7LL by 2LL would accept a truncating
+  -- implementation (7LL // -2LL is -4LL, not -3LL).
+  local ok, v = pcall(function() return 7LL // 2LL end)
+  if not ok or tonumber(v) ~= 3 then return false end
+  if tonumber(-7LL // 2LL) ~= -4 or tonumber(7LL // -2LL) ~= -4 then return false end
+  if tonumber(7ULL // 2ULL) ~= 3 then return false end
+  local okz, err = pcall(function() return 7LL // 0LL end)
+  if okz or not tostring(err):find("divide by zero", 1, true) then return false end
+  return true
+end)
 add("5.3", "lang", "med", "LUA53-IDIV-MM", "__idiv metamethod", function()
   if not compiles("return 1 // 1") then return false end
   return run("setmetatable({}, {__idiv = function() return 'D' end}) // 2") == "D"
