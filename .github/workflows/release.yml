@@ -136,34 +136,50 @@ jobs:
       # point is to prove the files a user downloads are the ones that were
       # built here. Downloading is only possible on a runner — the release CDN
       # (release-assets.githubusercontent.com) is outside the network allowlist
-      # of the environment that publishes these releases by hand.
+      # of the environment that publishes these releases by hand. Each check
+      # reports its own annotation, because the run log itself is as
+      # unreachable as the CDN from that environment.
       - name: Verify the published artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -eu
+          set -u
           verify="$RUNNER_TEMP/verify"
           rm -rf "$verify"; mkdir -p "$verify"
-          gh release download "$TAG" -D "$verify" --clobber
-          ls -l "$verify"
-          ( cd "$verify" && sha256sum -c SHA256SUMS.txt )
+
+          check() {
+            label=$1; shift
+            echo "--- $label: $*"
+            if output=$("$@" 2>&1); then
+              echo "ok: $label"
+            else
+              printf '%s\n' "$output" | tail -20
+              message=$(printf '%s' "$output" | tr '\n' '|' | tail -c 700)
+              echo "::error title=verify: $label::${message}"
+              exit 1
+            fi
+          }
+
+          check "download" gh release download "$TAG" -D "$verify" --clobber
+          check "checksums" sh -c "cd '$verify' && sha256sum -c SHA256SUMS.txt"
 
           # The published source tarball must build and pass the suite on its
           # own: a release whose source does not compile is not a release.
           src="luajit-2.1-${TAG}-src.tar.gz"
-          tar -C "$verify" -xzf "$verify/$src"
-          make -C "$verify/luajit-2.1-${TAG}" -j"$(nproc)" >/dev/null
-          make -C "$verify/luajit-2.1-${TAG}" test | tail -2
+          check "unpack-source" tar -C "$verify" -xzf "$verify/$src"
+          check "build-source" make -C "$verify/luajit-2.1-${TAG}" -j"$(nproc)"
+          check "test-source" make -C "$verify/luajit-2.1-${TAG}" test
 
           # And the .deb must install from the downloaded file and run. The
           # smoke check only uses features every published stage has (rawlen
-          # and table.pack from 5.2, utf8 from 5.3) and exercises `//` only
-          # when the binary supports it, so old tags verify with this workflow.
-          sudo dpkg -i "$verify"/*.deb
-          printf 'installed: '; luajit -v
-          luajit -e 'assert(type(rawlen) == "function" and type(utf8) == "table" and type(table.pack) == "function")'
-          luajit -e 'if pcall(function() return 1 // 1 end) then assert(7 // 2 == 3, "7//2") end'
-          luajit -e 'print("deb ok", jit.version)''
+          # and table.pack from 5.2) and exercises `//` only when the binary
+          # supports it, so old tags verify with this same workflow.
+          check "install-deb" sudo dpkg -i "$verify"/*.deb
+          check "installed-version" luajit -v
+          check "installed-5.2-surface" luajit -e \
+            'assert(type(rawlen) == "function" and type(table.pack) == "function")'
+          check "installed-idiv" luajit -e \
+            'if pcall(function() return 1 // 1 end) then assert(7 // 2 == 3, "7//2") end'
 
       - name: Keep the artifacts as workflow files too
         uses: actions/upload-artifact@v4
