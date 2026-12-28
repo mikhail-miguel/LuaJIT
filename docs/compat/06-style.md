@@ -62,6 +62,7 @@ destruiria a revisão por diff e arriscaria o desempenho. O que vale é
 | `src/lib_math.c` — `math_number_value`; `src/lj_strfmt.c` — `%q` de inteiro (Etapa 6b) | ajudante novo com cabeçalho de finalidade e comentário do motivo (os dois modelos numéricos, ADR-021); um só ponto de decisão em vez de repetir `tvisnum()`/`tvisnumber()` em cada função |
 | `src/lib_utf8.c`, `src/lib_strpack.c` — estreitamento e limite de 32 bits (Etapa 6b) | variável com nome próprio (`size_of_size_t`) e comentário no ponto onde a largura de ponteiro importa |
 | `test/cases/{53_strpack,53_utf8,54_lib,54_tbc}.lua` (Etapa 6b) | casos que assumiam 64 bits receberam comentário dizendo o que vale em ponteiro de 32 bits; a divisão em dois testes (Lua e `size_t`) evita esconder a falha dentro de um `pcall` |
+| `docs/README.md`, `docs/{architecture,semantics,interfaces,build,operations}.md`, `docs/audit/*` (Etapa 6c) | cabeçalho dizendo para que serve e para quem; cada afirmação aponta arquivo:linha, commit, issue ou teste; sem repetir o que já está em `compat/` (a única duplicação aceita é o resumo de estado) |
 | `.github/workflows/multiarch.yml` (novo, Etapa 6b) | cada passo anota o próprio resultado (`::error::` com a cauda do log), porque o log de job do Actions não é legível; o passo que isola o emulador existe para não culpar o repositório por defeito da ferramenta |
 
 ## 3. Onde ainda falta aplicar

@@ -1,9 +1,14 @@
 # Compatibilidade Lua 5.2 → 5.5 no LuaJIT
 
-Este diretório é a memória do projeto: o que falta, o que foi feito, por que
-cada decisão foi tomada e o que vem a seguir. Tudo aqui é versionado junto com
-o código, para que o estado do fork seja auditável sem depender de ferramentas
-externas.
+Este diretório guarda o **histórico por etapa**: o que foi entregue, com que
+números, por que cada decisão foi tomada e o que vem a seguir. Tudo aqui é
+versionado junto com o código, para que o estado do fork seja auditável sem
+depender de ferramentas externas.
+
+> Porta de entrada única da documentação: [`../README.md`](../README.md).
+> A lista viva de débitos técnicos (com evidência e prioridade) é
+> [`../audit/technical-debt.md`](../audit/technical-debt.md); este diretório
+> registra o que **foi feito**, não o que **está quebrado**.
 
 | documento | conteúdo |
 |-----------|----------|
@@ -11,10 +16,11 @@ externas.
 | [`02-plan.md`](02-plan.md) | plano por etapas, ordenado por uso × risco, com critérios de aceite |
 | [`03-state.md`](03-state.md) | estado atual: etapas concluídas, testes, números do binário |
 | [`04-decisions.md`](04-decisions.md) | decisões de arquitetura (ADRs) e o raciocínio por trás delas |
-| [`05-pending.md`](05-pending.md) | pendências, riscos abertos e próximos passos |
+| [`05-pending.md`](05-pending.md) | fila curta da próxima etapa e riscos abertos (a lista completa de débitos está em [`../audit/technical-debt.md`](../audit/technical-debt.md)) |
 | [`06-style.md`](06-style.md) | diretrizes de documentação e estilo de código, com a tabela de onde já foram aplicadas e onde ainda faltam |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
+| [`../audit/`](../audit/technical-debt.md) | catálogo de débitos técnicos e relatório da auditoria 6c |
 | [`../releases/`](../releases/README.md) | índice das releases publicadas e as notas que foram para o GitHub |
 
 ## Como medir progresso

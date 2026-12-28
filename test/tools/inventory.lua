@@ -326,54 +326,6 @@ add("5.3", "math", "high", "LUA53-MATH-TYPE", "math.type / math.tointeger / math
   if math.type(2 ^ 60) ~= "float" then return "partial" end
   return true
 end)
-add("5.3", "table", "low", "LUA53-TABLE-MOVE", "table.move()", function()
-  return present(table, "move")
-end)
-add("5.3", "math", "med", "LUA53-MATH-RANDOM", "math.random with the 5.3 integer semantics", function()
-  -- Whole-number arguments, an empty interval refused and math.random(0)
-  -- drawing all bits. The 64-bit width of random(0) is limited by the double
-  -- representation, hence the partial verdict for that form.
-  if type(math.random) ~= "function" then return false end
-  local ok = pcall(math.random, 5, 1)
-  if ok then return false end
-  if pcall(math.random, 1.5) then return false end
-  local value = math.random(3)
-  if math.floor(value) ~= value or value < 1 or value > 3 then return false end
-  local allbits = math.random(0)
-  if math.floor(allbits) ~= allbits then return false end
-  if allbits == 1 then return "partial" end
-  return true
-end)
-add("5.3", "math", "high", "LUA53-MATH-TYPE", "math.type / math.tointeger / math.ult", function()
-  if not (present(math, "type") and present(math, "tointeger") and present(math, "ult")) then
-    return false
-  end
-  if math.type(3) ~= "integer" or math.type(3.5) ~= "float" or math.type("10") ~= nil then
-    return false
-  end
-  if math.tointeger(3) ~= 3 or math.tointeger(3.5) ~= nil or math.tointeger("4") ~= 4 then
-    return false
-  end
-  if math.ult(2, -1) ~= true or math.ult(-1, 2) ~= false then return false end
-  if pcall(math.ult, 1.5, 2) then return false end
-  -- No integer subtype: a whole number written as a float still reports
-  -- "integer" here, which is the declared PARTIAL of this runtime.
-  if math.type(2 ^ 60) ~= "float" then return "partial" end
-  return true
-end)
-add("5.3", "language", "high", "LUA53-IDIV", "floor division operator //", function()
-  if 7 // 2 ~= 3 then return false end
-  if -7 // 2 ~= -4 then return false end
-  -- The metamethod must be honoured, which is what separates a real operator
-  -- from a call to math.floor.
-  local mt = {__idiv = function() return "mm" end}
-  local object = setmetatable({}, mt)
-  if (object // 2) ~= "mm" then return false end
-  -- Float division by zero gives inf in the reference; the integer-only
-  -- "attempt to perform 'n//0'" error is unreachable here (PARTIAL).
-  if (1 // 0.0) ~= (1 / 0) then return "partial" end
-  return true
-end)
 add("5.3", "math", "med", "LUA53-MATH-FLOOR-INT", "math.floor/ceil return the integer subtype", function()
   if not math.type then return false end
   return math.type(math.floor(3.7)) == "integer" and math.type(math.ceil(3.2)) == "integer"

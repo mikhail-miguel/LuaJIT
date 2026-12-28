@@ -1,0 +1,121 @@
+# Operação: instalar, testar, depurar, publicar e recuperar
+
+Receitas executadas no commit `e50b019`. Cada comando assume a raiz do
+repositório como diretório corrente.
+
+## 1. Instalar e rodar
+
+```sh
+make -j"$(nproc)"
+./src/luajit -v                     # LuaJIT 2.1.<relver>
+./src/luajit -e 'print(("x"):rep(3), 7 // 2, math.type(3))'
+sudo make install PREFIX=/usr      # /usr/bin/luajit + lib + headers + jit/*.lua
+```
+
+`make install` depende de `src/luajit`; `DESTDIR` é absoluto por dentro
+(`make install DESTDIR=/tmp/root`), porque o alvo entra em `src/` antes de
+escrever.
+
+## 2. Testar
+
+```sh
+make test                     # 217 casos × 2 modos (JIT on/off) = 434 execuções
+./src/luajit test/run.lua --filter=53_strpack     # um arquivo
+./src/luajit test/run.lua --jit-only              # 217 execuções
+./src/luajit test/run.lua --list                  # ids
+make inventory                # regenera docs/compat/matrix.md + baseline.txt
+make compat                   # os dois; é o gate de etapa
+make bench                    # micro-benchmarks (sem CI)
+```
+
+Saída TAP-like (`ok`/`not ok`); o resumo final é
+`434 tests, 434 passed, 0 failed, 0 skipped (on+off)`. **"434 tests" são 434
+execuções**: 217 casos rodados com JIT ligado e desligado (DEBT-023).
+
+## 3. Depurar
+
+| sintoma | como investigar |
+|---------|-----------------|
+| divergência entre interpretador e JIT | rode o caso com `--jit-only` e `--no-jit`; a suíte já faz os dois |
+| trace não compila | `LUA_PATH=./src/?.lua;; ./src/luajit -jv script.lua` (mostra `NYI: bytecode …`) |
+| quer ver o bytecode | `./src/luajit -bl script.lua` ou `-jdump` (módulos em `src/jit/`) |
+| suspeita de estouro de memória | build com ASan: receita em [`build.md`](build.md) §5 |
+| crash no interpretador | `gdb` não ajuda no código gerado; use ASan, e no CI o job qemu reexecuta com `-d in_asm -D trace.txt` |
+| pilha de Lua | `debug.traceback`, `jit.util.traceinfo` (via `require "jit.util"`) |
+
+## 4. Publicar um release (com `.deb`)
+
+Pré-requisitos: etapa validada (`make compat` verde), `docs/releases/<tag>.md`
+escrito, `docs/compat/matrix.md` regenerado e commitado, `docs/releases/README.md`
+com as duas linhas da release.
+
+```sh
+git tag compat-XX && git push origin compat-XX     # dispara .github/workflows/release.yml
+gh release create compat-XX --title "…" --notes-file docs/releases/compat-XX.md
+gh release view compat-XX --json assets            # devem existir 4 anexos
+```
+
+O workflow (`.github/workflows/release.yml`) faz, na ordem: `make`, `make test`,
+regenera o inventário e **falha se estiver defasado**, empacota
+`luajit-2.1-<tag>-linux-x86_64.tar.gz`, `…-src.tar.gz` (`git archive` do
+commit), chama `tools/packaging/make-deb.sh` (ou o *fallback* inline para tags
+antigas), escreve `SHA256SUMS.txt`, anexa à release
+(`gh release upload --clobber`), **baixa o que publicou**, roda
+`sha256sum -c`, recompila o tarball de fonte, instala o `.deb` e roda a suíte
+com o binário instalado.
+
+### Armadilhas conhecidas
+
+* **A release precisa existir antes do upload** (`gh release upload` falha se
+  não existir). Se a tag foi empurrada antes, rode o workflow à mão:
+  `gh workflow run release.yml --ref <branch> -f tag=compat-XX`.
+* **`gh release create --target <branch>` cria a tag no head da branch**, não no
+  SHA tagueado localmente se a tag ainda não existir no remoto (`compat-6b`
+  ficou em `99ee53e` em vez de `06af530`, ver MIK-83). Crie a tag com
+  `git tag` + `git push origin <tag>` **primeiro**.
+* Workflow novo (`gh workflow run`) só existe no remoto depois de estar na
+  branch padrão.
+* O log de job do Actions não é legível neste ambiente: a evidência de falha é a
+  **anotação** (`::error::`) que os passos montam, e o resumo do run.
+
+## 5. Recuperação de falhas conhecidas
+
+| falha | causa | o que fazer |
+|-------|-------|-------------|
+| `make` falha no `buildvm` com `pointer size mismatch in cross-build` | alvo de 32 bits com host de 64 | `HOST_CC="i686-linux-gnu-gcc -static"` (ver `build.md` §4) |
+| `unknown statement '||vk'` no DynASM | linha do `.dasc` com *swallow* a mais (`|  ||…`) | uma linha por arquivo; foi o MIK-82 |
+| `gcc-multilib` conflita com `gcc-arm-linux-gnueabihf` | pacotes mutuamente exclusivos | use `gcc-i686-linux-gnu` para o host de 32 bits |
+| suíte vermelha no CI só no ppc com `Illegal instruction` | emulador `qemu-ppc-static` não decodifica `0xfc17048e` (código do sysroot, com e sem JIT) | job não bloqueante, traço `-d in_asm` anexado; pendência aberta (`compat/05-pending.md`) |
+| `lj_err.c:502: #error "Broken build system"` | build com flags de sanitizador sem `-DLUAJIT_UNWIND_EXTERNAL` | force a flag e mantenha `-Wl,-E` (receita em `build.md` §5) |
+| inventário defasado no release | `make inventory` não rodado | `make inventory` e commitar; o workflow recusa publicar |
+| `.deb` com `.so` ausente | build estático (`BUILDMODE=static`) | `make deb` usa o que `make install` produz; confira `BUILDMODE` |
+| suíte falha com `LUAJIT_DISABLE_*` | flags não cobertas (DEBT-024) | não use as flags para validar; elas são incompatíveis com a suíte hoje |
+| `make deb` sem tag | `git describe` falha em clone sem tags | `make deb TAG=compat-XX` (DEBT-049) |
+
+## 6. Manutenção
+
+* **Ciclo de etapa**: implementar → `make compat` → atualizar
+  `compat/03-state.md` + catálogo + (se houver desvio) ADR → commit → release.
+  O procedimento detalhado está em [`semantics.md`](semantics.md) §7.
+* **Ao tocar a VM**: medir com `make bench` e registrar em
+  `compat/03-state.md`; rodar um build com GC64 (`build.md` §3) quando a
+  mudança tocar frame ou pilha.
+* **Ao tocar o gravador**: lembrar que `BC_TBC`/`BC_UCLO`/`BC_FNEW` abortam o
+  traço (DEBT-002) e que as guardas de `math.random` são obrigatórias
+  (ADR-014).
+* **Ao tocar `lj_obj.h`**: ABI interna e `BCDUMP_F_FR2`; ver
+  [`interfaces.md`](interfaces.md) §2 e §3.5.
+* **Dívida técnica**: a lista viva com evidência, prioridade e condição de
+  encerramento é [`audit/technical-debt.md`](audit/technical-debt.md). A fila
+  curta da próxima etapa é [`compat/05-pending.md`](compat/05-pending.md).
+
+## 7. Verificação de clone limpo (o teste da própria documentação)
+
+```sh
+git clone <repo> /tmp/check && cd /tmp/check
+make -j"$(nproc)" && make test && make inventory && git diff --stat   # vazio
+```
+
+Se algum passo exigir informação que não está em `docs/`, isso é defeito de
+documentação: abra item no catálogo. A etapa 6c fez esta verificação e o
+resultado está em [`audit/6c-report.md`](audit/6c-report.md).

@@ -22,6 +22,11 @@ Regra (ADR-015): a release só sai depois de
 | `2.1-compat.6` | 0 a 6 | `compat-6` | `c8c166c` | [`compat-6.md`](compat-6.md) |
 | `2.1-compat.6b` | 0 a 6b | `compat-6b` | `99ee53e` | [`compat-6b.md`](compat-6b.md) |
 
+
+> **Etapa 6c não tem release.** É auditoria de débitos e documentação de
+> continuidade: não muda comportamento, então não gera tag nem artefatos. O
+> registro dela está em [`../audit/6c-report.md`](../audit/6c-report.md).
+
 ## Estado da publicação
 
 | release | anexos | verificação |

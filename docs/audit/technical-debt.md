@@ -1,0 +1,1309 @@
+# 07 — Catálogo de débitos técnicos (etapa 6c)
+
+Auditoria de código e de processo do fork, feita **sem alterar comportamento**:
+os únicos commits de código desta etapa corrigem o que impedia a própria
+contagem (dois itens, marcados `[corrigido na 6c]`).
+
+Commit auditado: `e50b019` (head da branch no início da auditoria). Todas as
+linhas citadas são desse commit. Reprodução de qualquer evidência:
+
+```sh
+git checkout e50b019
+make -j"$(nproc)" && make test        # 217 casos, 434 execuções
+```
+
+## Como classificar
+
+Criticidade (o que acontece se ninguém mexer):
+
+| nível | critério |
+|-------|----------|
+| **crítica** | corrompe execução ou derruba o processo com entrada plausível, ou invalida o resultado de uma etapa já entregue |
+| **alta** | divergência de semântica que quebra código de usuário, ou lacuna que impede o CI de ver uma regressão em caminho declarado suportado |
+| **média** | limitação declarada com impacto mensurável (desempenho, manutenção, fragilidade de ferramenta) ou processo que atrasa a detecção |
+| **baixa** | cosmético, manutenção local, documentação de detalhe |
+
+Prioridade (quando resolver):
+
+| nível | critério |
+|-------|----------|
+| **P1** | antes da etapa 7: é barato e protege o que já foi entregue |
+| **P2** | junto da etapa que toca o subsistema; ou quando o custo de carregar o item passa a crescer |
+| **P3** | quando houver hardware, ferramenta ou oportunidade; o desvio está declarado e testado |
+
+Origem: **fork** (introduzido por este projeto), **upstream** (herdado, com
+impacto demonstrado neste fork) e **processo** (compilação, CI, publicação,
+documentação). Desenho intencional do upstream só entra se houver impacto
+concreto: os casos verificados e descartados estão na última seção.
+
+## Resumo
+
+50 itens: `DEBT-001` a `DEBT-050`, contados por leitura mecânica do próprio
+catálogo (o script de contagem está no relatório da etapa,
+[`6c-report.md`](6c-report.md)).
+
+| origem | itens | crítica | alta | média | baixa |
+|--------|-------|---------|------|-------|-------|
+| fork | 34 | 1 | 4 | 13 | 16 |
+| upstream (com impacto demonstrado) | 4 | 0 | 3 | 0 | 1 |
+| processo, CI e publicação | 12 | 0 | 2 | 6 | 4 |
+| **total** | **50** | **1** | **9** | **19** | **21** |
+
+| categoria | itens |
+|-----------|-------|
+| linguagem (inclui ABI) | 18 |
+| cobertura de teste | 7 |
+| CI | 6 |
+| publicação | 4 |
+| manutenção/robustez | 4 |
+| build | 3 |
+| desempenho | 3 |
+| documentação | 3 |
+| formato/integridade | 1 |
+| escopo (etapas 7/8) | 1 |
+
+Prioridade: **P1** 9 itens, **P2** 18, **P3** 23. Três itens já nascem
+fechados (`[corrigido na 6c]`: DEBT-021, DEBT-023, DEBT-047); contam no total e
+aparecem na lista para deixar o registro do defeito e do que o fechou.
+
+---
+
+# Débitos introduzidos pelo fork
+
+## DEBT-001 — Dump de bytecode é aceito entre versões incompatíveis e derruba o processo
+
+- **Origem:** fork (etapa 4) · **Categoria:** formato ·
+  **Criticidade:** crítica · **Prioridade:** P1
+- **Local:** `src/lj_bc.h:103-125` (três opcodes `IDIV*` inseridos **no meio** do
+  bloco aritmético), `src/lj_bc.h:206-215` (`TBC` no fim), `src/lj_bcdump.h:39`
+  (`BCDUMP_VERSION` continua `2`).
+- **Problema:** inserir opcodes no meio renumera todos os seguintes. O
+  `BCDUMP_VERSION` não mudou, e é o único campo que o carregador compara
+  (`lj_bcread.c`, `bcread_header`): um dump gerado por qualquer build anterior
+  à etapa 4 — inclusive o upstream 2.1 puro — passa na checagem de versão e é
+  interpretado com a numeração errada.
+- **Contexto:** a etapa 4 precisava de três opcodes aritméticos novos e os
+  colocou junto dos irmãos (`ADDVN/SUBVN/...`), o que é o lugar legível. O
+  comentário de `BC_TBC` mostra que a consequência foi percebida depois: aquele
+  opcode foi anexado ao fim "on purpose" para não renumerar nada. O item ficou
+  registrado como risco em `docs/compat/05-pending.md` ("Riscos abertos"), sem
+  correção.
+- **Evidência:** dump produzido pelo binário da base `b82d612`
+  (`/tmp/upstream.dump`, 170 bytes) carregado pelo binário deste commit:
+
+  ```
+  $ ./src/luajit /tmp/loadchunk.lua
+  LOADED (dump accepted)
+  Segmentation fault (exit 139)
+  $ /tmp/base/src/luajit /tmp/loadchunk.lua
+  LOADED (dump accepted)
+  run: true 22 3 xx
+  ```
+
+  Script em `/tmp/loadchunk.lua` (reproduzível: `loadfile` + `pcall`). O mesmo
+  vale para dumps de `compat-3b`/`compat-4` carregados por `compat-6b`.
+- **Relacionados:** DEBT-019 (`MM_idiv` fora da ordem aritmética, mesma etapa),
+  `docs/compat/05-pending.md` seção "Riscos abertos".
+- **Impacto:** funcional (crash), segurança (um `.luac` de terceiro executa
+  bytecode reinterpretado), compatibilidade (`string.dump` entre versões do
+  próprio fork).
+- **Alternativas:** (a) `BCDUMP_VERSION = 0x80` — uma linha, dumps antigos
+  passam a ser recusados com "bad byte-code format", custo ~0, risco ~0; (b)
+  mover `IDIV*` para o fim do `BCDEF`, mantendo a numeração da base — custo
+  pequeno, mas não resolve dumps já gerados por `compat-4/5/6`; (c) campo de
+  versão próprio por opcode — custo alto, sem ganho sobre (a).
+- **Recomendação:** (a), agora. A decisão está em ADR-024.
+- **Encerramento:** `BCDUMP_VERSION` diferente de `2`; teste na suíte que
+  carrega um dump embutido (base64) e exige recusa; `compat-6b` → próximo
+  release recusando dumps antigos com mensagem, documentado nas notas.
+
+## DEBT-002 — `<close>` desliga a gravação de traço na função inteira
+
+- **Origem:** fork (etapa 6) · **Categoria:** desempenho · **Criticidade:**
+  alta · **Prioridade:** P2
+- **Local:** `src/lj_record.c:2785-2790` (`BC_UCLO`, `BC_FNEW`, `BC_TBC` →
+  `LJ_TRERR_NYIBC`).
+- **Problema:** qualquer função que declare uma variável `<close>` aborta a
+  gravação do traço, então o corpo dela roda sempre no interpretador — inclusive
+  laços quentes que nada têm a ver com o fechamento.
+- **Contexto:** os três opcodes exigem cooperação do gravador (estado do
+  `ntbc`, fechamento de upvalues) que não foi implementada; abortar é correto e
+  seguro, e está registrado em ADR-020.
+- **Evidência:** mesmo laço, com e sem `<close>` (`/tmp/t1.lua`, `/tmp/t2.lua`):
+
+  ```
+  $ LUA_PATH="./src/?.lua;;" ./src/luajit -jv /tmp/t1.lua 2>&1 | grep -c '^\[TRACE'
+  2
+  $ LUA_PATH="./src/?.lua;;" ./src/luajit -jv /tmp/t2.lua 2>&1 | grep -c '^\[TRACE'
+  12
+  $ ... | head -2
+  [TRACE --- (1/3) t2.lua:3 -- NYI: bytecode UCLO
+  ```
+
+  Doze tentativas, nenhuma compilada; a versão sem `<close>` compila.
+- **Relacionados:** DEBT-005 (`__close` não pode dar `yield` — mesma família de
+  limitação), ADR-020.
+- **Impacto:** desempenho (função inteira interpretada), manutenção (o
+  gravador precisa aprender dois opcodes).
+- **Alternativas:** (a) ensinar o gravador a tratar `TBC` com pendência
+  (`IR_` novo ou *snapshot* no fechamento) — custo alto, risco médio;
+  (b) não abortar quando a variável já foi fechada na mesma gravação — custo
+  médio, ganho parcial; (c) manter e medir com `make bench` — custo zero.
+- **Recomendação:** (c) até existir carga real com `<close>` em laço quente;
+  depois (b). Se a etapa 7 tocar o gravador por outro motivo, reavaliar (a).
+- **Encerramento:** teste de desempenho com `<close>` em laço quente dentro de
+  ±5 % da versão sem `<close>`, ou ADR declarando que a função com `<close>`
+  roda interpretada e por quê.
+
+## DEBT-003 — `//` não existe para cdata (FFI)
+
+- **Origem:** fork (etapa 4) · **Categoria:** linguagem ·
+  **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_carith.c` (tabela `cid_*`/`CCHARITH` sem divisão inteira),
+  `src/lj_meta.c:230` (só o caminho numérico conhece `MM_idiv`).
+- **Problema:** `7LL // 2LL` levanta "attempt to perform arithmetic on a cdata
+  value": o operador existe na linguagem, mas não no suporte a inteiros de 64
+  bits do FFI.
+- **Contexto:** a etapa 4 implementou `//` para números e para metamétodos;
+  cdata exige uma operação nova em `lj_carith.c` (divisão com sinal e sem
+  sinal, 64 bits, com detecção de divisão por zero).
+- **Evidência:** `./src/luajit -e 'print(pcall(function() return 7LL // 2LL end))'`
+  → `false  attempt to perform arithmetic on a cdata value`.
+- **Relacionados:** DEBT-004, matriz `LUA53-IDIV`.
+- **Impacto:** funcional (quem usa FFI para inteiros de 64 bits perde o
+  operador), compatibilidade parcial com 5.3.
+- **Alternativas:** (a) `CCHARITH(idiv, ...)` em `lj_carith.c` reaproveitando
+  `lj_carith_divi64` — custo médio, risco baixo, ~60 linhas; (b) deixar como
+  está e declarar na matriz — custo zero.
+- **Recomendação:** (a) na etapa que tocar FFI/aritmética; até lá manter a
+  linha da matriz e o texto de erro.
+- **Encerramento:** `7LL // 2LL == 3LL`, `-7LL // 2LL == -4LL`, divisão por zero
+  com a mensagem da referência, e casos na suíte (JIT ligado e desligado).
+
+## DEBT-004 — `//` não tem caminho rápido no interpretador
+
+- **Origem:** fork (etapa 4) · **Categoria:** desempenho · **Criticidade:**
+  média · **Prioridade:** P3
+- **Local:** `src/vm_x64.dasc:3457-3475` (`ins_idiv` salta para
+  `->vmeta_arith_*`), equivalente nos demais backends.
+- **Problema:** todo `BC_IDIV*` faz uma chamada C a `lj_meta_arith`, mesmo com
+  dois números; as outras operações aritméticas têm caminho em máquina.
+- **Contexto:** decisão explícita, escrita no próprio arquivo: duplicar a lógica
+  de metamétodo em sete backends não se pagava porque o JIT compila o laço
+  quente (e no laço compilado o `//` vira `IR_DIV`+`FPMATH FLOOR`).
+- **Evidência:** leitura de `src/vm_x64.dasc:3457-3475`; `make bench` não tem
+  carga com `//` (lacuna de medição, DEBT-038).
+- **Relacionados:** DEBT-002, DEBT-038, matriz `LUA53-IDIV`.
+- **Impacto:** desempenho apenas em carga interpretada (JIT desligado, função
+  não compilável, `LUAJIT_DISABLE_JIT`).
+- **Alternativas:** (a) `ins_arith divsd` + piso (`roundsd`/`vm_floor`) por
+  backend — custo médio-alto em sete arquivos, risco médio (divisão por zero,
+  sinais); (b) fatorar o corpo C para um `lj_vm_idiv` e chamar do backend —
+  custo baixo, ganho pequeno; (c) manter.
+- **Recomendação:** (c) com medição: só implementar se `make bench` mostrar
+  regressão relevante numa carga real (a suíte já roda com JIT desligado, então
+  correção não está em jogo).
+- **Encerramento:** carga de benchmark com `//` em laço, número antes/depois
+  registrado em `03-state.md`, ou ADR mantendo o desvio.
+
+## DEBT-005 — `ipairs` não honra `__index` (tentativa revertida após segfault)
+
+- **Origem:** fork (etapas 2 e 4) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lib_base.c:115` (`LJLIB_ASM(ipairs_aux)`), os sete
+  `|.ffunc_2 ipairs_aux` (`vm_x64.dasc:1447`, `vm_x86.dasc:1766`,
+  `vm_arm.dasc:1164`, `vm_arm64.dasc:1210`, `vm_mips.dasc:1327`,
+  `vm_mips64.dasc:1379`, `vm_ppc.dasc:1634`).
+- **Problema:** o iterador 5.1 lê a parte array e devolve `nil` ao primeiro
+  buraco; a 5.3 continua a busca por `__index`. A matriz registra
+  `LUA53-IPARIS-INDEX` como ABSENT.
+- **Contexto:** a tentativa da etapa 4 desviava para o corpo C quando havia
+  metatabela e produzia segfault em qualquer tabela com metatabela; foi
+  revertida (`git log -S ipairs_aux`) e o diagnóstico está em
+  `docs/compat/05-pending.md`.
+- **Evidência:** `for i,v in ipairs(setmetatable({}, {__index=...}))` não itera
+  (contagem 0); JIT ligado e desligado.
+- **Relacionados:** DEBT-020 (`lj_ffrecord.c` tem guarda própria para
+  `ipairs_aux`), matriz `LUA53-IPARIS-INDEX`.
+- **Impacto:** funcional (5.3 não conforme), compatibilidade.
+- **Alternativas:** (a) desvio no próprio assembly, mantendo o contrato de
+  resultados `->fff_res` (é o caminho apontado no diagnóstico) — custo alto,
+  risco médio; (b) corpo C registrado como `LJLIB_CF` com `LJLIB_ASM` mantido —
+  exige acertar `FF_NUM_ASMFUNC`; (c) manter ABSENT.
+- **Recomendação:** (a) numa etapa própria, com o teste de regressão que pegou
+  o segfault (`test/cases/52_base.lua`) ampliado antes de mexer.
+- **Encerramento:** os quatro casos da referência (tabela com `__index`,
+  metatabela vazia, `__index` que devolve `nil` no meio, tabela sem metatabela)
+  verdes com JIT ligado e desligado, sem ASan; matriz com o item OK.
+
+## DEBT-006 — `yield` dentro de `__close` não é possível
+
+- **Origem:** fork (etapa 6) · **Categoria:** linguagem ·
+  **Criticidade:** média · **Prioridade:** P2
+- **Local:** `src/lj_state.c:272-300` (`lj_state_closetbc` chama
+  `lj_meta_close` a partir do caminho C).
+- **Problema:** `__close` que chama `coroutine.yield` levanta "attempt to yield
+  across C-call boundary"; a 5.4 permite no fechamento de fim de escopo normal.
+- **Contexto:** o fechamento é chamado de dentro do interpretador por
+  `lj_state_close`, sem frame Lua retomável; permitir `yield` exige um
+  caminho de retomada para o fechamento (como o de `__close` durante o
+  *unwinding*, que nem a 5.4 permite).
+- **Evidência:** `coroutine.resume` do caso
+  `test/cases/54_tbc.lua` → `false  attempt to yield across C-call boundary`
+  (verificado no probe `/tmp/probe.lua`).
+- **Relacionados:** DEBT-002, DEBT-007, ADR-020, matriz `LUA54-CLOSE`.
+- **Impacto:** funcional (desvio declarado), compatibilidade.
+- **Alternativas:** (a) transformar o fechamento em chamada de VM
+  (`lj_vm_pcall` com frame Lua) — custo alto, risco alto; (b) manter o desvio.
+- **Recomendação:** (b) declarado no release notes e na matriz; reavaliar se
+  aparecer código real que dependa disso.
+- **Encerramento:** ADR com a decisão final e teste que fixa a mensagem atual,
+  ou implementação com teste de `yield` dentro de `__close` nos dois motores.
+
+## DEBT-007 — `coroutine.close` roda `__close` na thread corrente
+
+- **Origem:** fork (etapa 6) · **Categoria:** linguagem ·
+  **Criticidade:** média · **Prioridade:** P2
+- **Local:** `src/lj_state.c:340-380` (`lj_state_closetbcthread`), comentário em
+  `src/lj_state.c:334-339`; chamada em `src/lib_base.c:775`.
+- **Problema:** dentro do `__close` chamado por `coroutine.close(co)`,
+  `coroutine.running()` responde a thread principal, não `co`; a 5.4 executa na
+  thread da corrotina.
+- **Contexto:** trocar de thread exige um `resume` interno
+  (`lj_vm_resume`) no caminho de `coroutine.close`, com o custo e o risco
+  associados; o desvio foi medido contra a 5.4.9 e aceito na etapa 6.
+- **Evidência:** `coroutine.running()` dentro do metamétodo devolve a main
+  (probe `/tmp/probe.lua`, caso "close runs on which thread" → `main`).
+- **Relacionados:** DEBT-006, `test/cases/54_lib.lua`.
+- **Impacto:** funcional (desvio declarado), manutenção.
+- **Alternativas:** (a) `lj_vm_resume` interno sobre `co` com tratamento de
+  erro — custo médio-alto, risco médio; (b) manter.
+- **Recomendação:** (b) até existir dependência real; se houver, (a) na etapa
+  que tocar corrotinas.
+- **Encerramento:** teste que fixa o comportamento atual (feito em
+  `54_lib.lua`) **e** ADR declarando o desvio, ou implementação com o teste
+  invertido.
+
+## DEBT-008 — Interruptor do `warn` é global do processo
+
+- **Origem:** fork (etapa 5) · **Categoria:** linguagem/ABI ·
+  **Criticidade:** média · **Prioridade:** P2
+- **Local:** `src/lib_base.c:543` (`static int compat_warn_enabled`), uso em
+  `:554-568`.
+- **Problema:** `warn("@on")` num `lua_State` liga avisos para todos; a 5.4 tem
+  o interruptor por estado.
+- **Contexto:** o estado por `lua_State` exigiria um campo novo em
+  `global_State` (ou `lua_State`) — mudança de ABI interna, adiada de propósito.
+- **Evidência:** leitura de `src/lib_base.c:543-568`; dois estados no mesmo
+  processo compartilham o flag (`static`).
+- **Relacionados:** DEBT-020 (`lua_State` já ganhou campos na etapa 6),
+  `docs/compat/05-pending.md`.
+- **Impacto:** funcional só para embedders com vários estados (o `luajit`
+  standalone tem um); manutenção.
+- **Alternativas:** (a) `uint8_t warnon` em `global_State` — custo baixo
+  (mexe em `lj_obj.h`), risco baixo, ABI interna já alterada na 6; (b) manter.
+- **Recomendação:** (a) junto de qualquer outra mudança em `lj_obj.h`, com teste
+  de dois estados em `test/cases/54_lib.lua`.
+- **Encerramento:** teste com dois `lua_State` em que `@off` num não silencia o
+  outro; matriz sem o PARTIAL de `warn` se ele existir.
+
+## DEBT-009 — `collectgarbage("generational")` aceito mas inexistente
+
+- **Origem:** fork (etapa 5) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_base.c:483-497` (`compat_gc_mode_option`), resposta fixa em
+  `:502-505`.
+- **Problema:** o modo é aceito e a resposta é sempre `"incremental"`; não há
+  coletor geracional para escolher.
+- **Contexto:** o GC do LuaJIT é incremental de duas gerações internas; integrar
+  uma escolha de modo significaria reescrever a política de coleta.
+- **Evidência:** `collectgarbage("generational")` → `incremental` (probe);
+  matriz `LUA54-GC-GENERATIONAL` PARTIAL.
+- **Relacionados:** ADR-019.
+- **Impacto:** compatibilidade (código que lê a resposta recebe a verdade, não o
+  que pediu — é o comportamento honesto).
+- **Alternativas:** (a) erro em vez de aceitar — pior, quebra código 5.4;
+  (b) manter.
+- **Recomendação:** (b), com a linha da matriz.
+- **Encerramento:** ADR explicitando que "aceitar e responder a verdade" é a
+  decisão final.
+
+## DEBT-010 — `debug.setcstacklimit` é stub
+
+- **Origem:** fork (etapa 5) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_debug.c:174-179`.
+- **Problema:** valida o argumento e responde `200`, sem efeito.
+- **Contexto:** é o que a 5.4.3+ faz (a função virou obsoleta); um limite real
+  exigiria contabilidade nova em `lj_state.c`.
+- **Evidência:** `debug.setcstacklimit(100)` → `200` (probe).
+- **Relacionados:** ADR-019.
+- **Impacto:** nenhum funcional em código moderno; compatibilidade de fachada.
+- **Alternativas:** (a) limite real — custo alto, risco alto; (b) manter.
+- **Recomendação:** (b).
+- **Encerramento:** ADR de decisão (a referência também ignora).
+
+## DEBT-011 — Modelo de número aproximado (`math.type` e companhia)
+
+- **Origem:** fork (desenho) · **Categoria:** linguagem ·
+  **Criticidade:** média · **Prioridade:** P3
+- **Local:** `src/lib_math.c:266-300` (`math_number_value`,
+  `MATH_INT_LIMIT`), `src/lj_strfmt.c:456-470` (`%q`), ADR-002 e ADR-021.
+- **Problema:** não existe subtipo inteiro; `math.type(3)` responde `"integer"`
+  e `math.type(3.0)` também. `math.maxinteger`/`mininteger` estão ausentes de
+  propósito (ADR-017).
+- **Contexto:** introduzir inteiros de 64 bits mudaria o modelo de valor do
+  LuaJIT (registro, JIT, FFI, GC) — desproporcional.
+- **Evidência:** `math.type(3)`/`math.type(3.0)` → `integer`/`integer`; matriz
+  `LUA53-MATH-TYPE` PARTIAL.
+- **Relacionados:** DEBT-012, ADR-013, ADR-017, ADR-021.
+- **Impacto:** compatibilidade (código que distingue `3` de `3.0` se confunde).
+- **Alternativas:** (a) subtipo inteiro — custo muito alto, risco muito alto;
+  (b) manter a aproximação declarada.
+- **Recomendação:** (b); a matriz e o release notes já dizem isso em cada etapa.
+- **Encerramento:** ADR final (existe) + nenhum item da matriz sem explicação.
+
+## DEBT-012 — `string.pack`/`unpack` de `i16`/`I16` perde precisão acima de 2^53
+
+- **Origem:** fork (etapa 3b) · **Categoria:** linguagem ·
+  **Criticidade:** média · **Prioridade:** P3
+- **Local:** `src/lib_strpack.c:16-30` (nota de modelo de inteiro), ADR-013.
+- **Problema:** valores acima de 2^53 não são representáveis em `double` e são
+  arredondados; a referência (inteiros de 64 bits) não perde.
+- **Contexto:** consequência direta de DEBT-011.
+- **Evidência:** matriz `LUA53-STRING-PACK` PARTIAL; `test/cases/53_strpack.lua`
+  cobre o limite.
+- **Relacionados:** DEBT-011.
+- **Impacto:** compatibilidade em faixa estreita (dados binários com inteiros
+  grandes).
+- **Alternativas:** (a) recusar em vez de arredondar — custo baixo, mas muda
+  comportamento testado; (b) manter.
+- **Recomendação:** (b) com a nota no release notes (já feito).
+- **Encerramento:** ADR (existe) e teste de fronteira (existe).
+
+## DEBT-013 — `utf8.charpattern` não casa byte NUL
+
+- **Origem:** fork (etapa 3) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_utf8.c:320-341`.
+- **Problema:** o motor de padrões é o da 5.1, terminado por NUL; o padrão
+  público `[\0-\x7F...]` não pode descrever o NUL, então dados binários são
+  lidos a menos.
+- **Contexto:** tornar o motor "length aware" é o trabalho da 5.2 e mexe no
+  coração do `lj_str.c`/`lj_vm`; desproporcional para uma constante.
+- **Evidência:** `("a\0b"):gmatch(utf8.charpattern)` → 2 itens; `utf8.len("a\0b")`
+  → 3 (correto); matriz `LUA53-UTF8-CHARPTN` PARTIAL.
+- **Relacionados:** ADR-012.
+- **Impacto:** compatibilidade (quem usa `charpattern` para iterar bytes
+  binários perde NULs).
+- **Alternativas:** (a) motor ciente de tamanho — custo alto; (b) manter, com
+  `utf8.codes`/`utf8.len` recomendados na doc.
+- **Recomendação:** (b) + nota em `docs/interfaces.md` (feito nesta etapa).
+- **Encerramento:** ADR (existe) e documentação apontando a alternativa.
+
+## DEBT-014 — `math.random(0)` limitado a 53 bits e `math.randomseed` sem retorno
+
+- **Origem:** fork (etapa 3b) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_math.c:176-232` (`random(0)` em `:201-206`), `:243-263`
+  (`math_randomseed` termina em `return 0`).
+- **Problema:** a 5.4 devolve dois inteiros de 64 bits de `randomseed` e usa
+  64 bits em `random(0)`; aqui o primeiro sai de `double` (53 bits) e o segundo
+  não devolve nada.
+- **Contexto:** sem subtipo inteiro, 64 bits não sobrevivem ao retorno;
+  devolver algo truncado seria pior que não devolver.
+- **Evidência:** `select("#", math.randomseed(1,2))` → 0; 199 de 200 valores de
+  `random(0)` ≥ 2^53 (probe); matriz `LUA53-MATH-RANDOM` PARTIAL.
+- **Relacionados:** DEBT-011.
+- **Impacto:** compatibilidade (quem usa as duas sementes para reprodutibilidade
+  ou os 64 bits de `random(0)`).
+- **Alternativas:** (a) devolver a semente como `double` — semanticamente pior;
+  (b) manter.
+- **Recomendação:** (b).
+- **Encerramento:** ADR (existe, ADR-013/019) e teste que fixa os números.
+
+## DEBT-015 — Vetor de `<close>` com teto fixo e sem encolhimento
+
+- **Origem:** fork (etapa 6) · **Categoria:** manutenção · **Criticidade:**
+  baixa · **Prioridade:** P3
+- **Local:** `src/lj_state.c:222` (`LJ_MAX_TBC 0x400000`), `:249-268` (cresce
+  em potências de dois, nunca encolhe; erro é `lj_err_mem`), liberação em
+  `:390-395`.
+- **Problema:** uma função com mais de 4 194 304 `<close>` pendentes recebe
+  "not enough memory" em vez de um erro específico; o vetor fica no tamanho de
+  pico até o estado morrer.
+- **Contexto:** o vetor guarda **offsets** (não ponteiros) porque a pilha é
+  realocada; crescer dobrando é o padrão do resto da árvore.
+- **Evidência:** leitura das linhas citadas; `test/cases/54_tbc.lua` não cobre o
+  teto.
+- **Relacionados:** DEBT-016.
+- **Impacto:** robustez (mensagem), memória (pico por estado).
+- **Alternativas:** (a) erro dedicado (`too many to-be-closed`) — custo baixo;
+  (b) encolher no fechamento — custo baixo, ganho pequeno.
+- **Recomendação:** (a) se alguém reclamar; (b) não.
+- **Encerramento:** teste do teto com mensagem específica, ou ADR dizendo que
+  `lj_err_mem` é aceitável.
+
+## DEBT-016 — Operando D de `BC_TBC` usa truque de sinal
+
+- **Origem:** fork (etapa 6) · **Categoria:** manutenção ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lj_parse.c:2682` (`const_str(fs, &name)`), `:1586-1605`
+  (convenção `~kidx`), `src/lj_state.c:236-243` (`~(ptrdiff_t)kidx`).
+- **Problema:** o índice do nome da variável viaja negado (`~`) para se
+  distinguir de um índice comum; quem ler só um dos lados erra o sinal.
+- **Contexto:** reaproveita o campo D do opcode sem gastar um bit de modo.
+- **Evidência:** as três linhas acima; `test/cases/54_tbc.lua` fixa a mensagem
+  "variable 'x' got a non-closable value".
+- **Relacionados:** DEBT-015.
+- **Impacto:** manutenção.
+- **Alternativas:** (a) campo de modo próprio no opcode — custo baixo, muda
+  bytecode (ver DEBT-001); (b) manter com comentário (existe).
+- **Recomendação:** (b) até um segundo uso precisar da mesma convenção.
+- **Encerramento:** comentário nos dois lados (feito) e nenhum uso novo.
+
+## DEBT-017 — Gerador de `libdef` casa macros por texto
+
+- **Origem:** fork (etapas 2/5) · **Categoria:** build ·
+  **Criticidade:** média · **Prioridade:** P2
+- **Local:** `src/host/buildvm_lib.c` (diff da etapa 2/5 em relação a
+  `b82d612`): `else if (!strcmp(buf, "#if LJ_52LIB"))`.
+- **Problema:** o `buildvm` decide se uma função entra no `libdef` comparando o
+  **texto** da linha `#if`; um espaço a mais, um `#if defined(...)` ou uma macro
+  nova com o mesmo papel deixam a função fora do registro (ou dentro, sem
+  corpo) e o erro aparece só no link.
+- **Contexto:** é o mecanismo mínimo para que `LJLIB_CF` condicional funcione
+  sem reescrever o gerador.
+- **Evidência:** `src/host/buildvm_lib.c` recebe três nomes de macro literais;
+  construir com `XCFLAGS=-DLUAJIT_DISABLE_LUA54LIB` compila (prova que o
+  caminho funciona hoje) e o teste correspondente falha por outro motivo
+  (DEBT-025).
+- **Relacionados:** DEBT-025, ADR-008.
+- **Impacto:** manutenção (qualquer macro nova exige editar o gerador),
+  fragilidade.
+- **Alternativas:** (a) tabela de macros conhecidas com prefixo comum
+  (`#if LJ_LIBF_...`) e uma varredura única — custo baixo; (b) manter.
+- **Recomendação:** (a) na próxima macro nova.
+- **Encerramento:** gerador sem `strcmp` de macro específica, e as três
+  variantes de build compilando.
+
+## DEBT-018 — `//` no lexer exige macro de texto
+
+- **Origem:** fork (etapa 4) · **Categoria:** build ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lj_lex.c:38` (`IDIV_TOKEN_TEXT`), `src/lj_lex.h:21`.
+- **Problema:** `//` dentro de argumento de macro em C vira comentário; o texto
+  do token precisa de macro própria para não desaparecer. Quem acrescentar um
+  token com `//` no `TKDEF` cai na mesma armadilha sem aviso.
+- **Contexto:** o `TKDEF` é uma macro X geradora de tabela e de enum.
+- **Evidência:** as duas linhas acima; comentário em `src/lj_lex.c:36-38`.
+- **Relacionados:** ADR-016.
+- **Impacto:** manutenção.
+- **Alternativas:** (a) `TKDEF` receber o texto como string separada — custo
+  baixo, mexe na macro; (b) manter.
+- **Recomendação:** (b).
+- **Encerramento:** comentário (feito) e nenhum token novo com `//`.
+
+## DEBT-019 — `MM_idiv`/`MM_close` fora da sequência aritmética
+
+- **Origem:** fork (etapas 4/6) · **Categoria:** manutenção ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lj_obj.h:561-575`, `src/lj_meta.c:226-234`.
+- **Problema:** `MM_idiv` foi anexado depois dos metamétodos de biblioteca e
+  `lj_meta_arith` precisa desviá-lo explicitamente porque
+  `lj_vm_foldarith(mm - MM_add)` não vale para ele; `MM_close` foi anexado no
+  fim pelo mesmo motivo. Um `MM_` novo no meio quebra a correspondência com as
+  IRs silenciosamente.
+- **Contexto:** manter `(MM - MM_add)` mapeando 1:1 nas IRs é o que permite
+  `lj_vm_foldarith` indexar a tabela; a alternativa é uma tabela de conversão.
+- **Evidência:** as linhas acima; `LJ_STATIC_ASSERT` em `src/lj_meta.c` cobre a
+  ordem aritmética, não a dos novos.
+- **Relacionados:** DEBT-001, DEBT-021.
+- **Impacto:** manutenção.
+- **Alternativas:** (a) tabela `mm → IR op` explícita — custo baixo; (b) manter
+  o desvio documentado.
+- **Recomendação:** (a) se um quarto metamétodo aritmético aparecer.
+- **Encerramento:** assert estático cobrindo os metamétodos novos, ou tabela.
+
+## DEBT-020 — `compat_coroutine_reset()` remexe o interior da corrotina
+
+- **Origem:** fork (etapa 5) · **Categoria:** manutenção ·
+  **Criticidade:** média · **Prioridade:** P2
+- **Local:** `src/lib_base.c:713-741` (função), chamada em `:772-790`.
+- **Problema:** para "matar" a corrotina depois de `coroutine.close`, a função
+  fecha upvalues, zera `status`, reposiciona `base`/`top`, descarta a função
+  inicial e encolhe a pilha — cinco invariantes reimplementados fora de
+  `lj_state.c`. O comentário dela ainda diz que `<close>` não existe ("this fork
+  does not have `<close>` yet (stage 6)"), o que é falso desde a etapa 6.
+- **Contexto:** é o caminho mais curto para o comportamento da 5.4; a
+  alternativa era um `lj_state_*` novo.
+- **Evidência:** leitura das linhas citadas; `test/cases/54_lib.lua` cobre o
+  resultado observável (dead, não retomável, `true`).
+- **Relacionados:** DEBT-007.
+- **Impacto:** manutenção (dois lugares com a mesma invariante), documentação
+  (comentário obsoleto — corrigido nesta etapa).
+- **Alternativas:** (a) mover para `lj_state.c` como `lj_state_reset_coroutine`
+  e chamar de lá — custo baixo; (b) manter.
+- **Recomendação:** (a) junto de qualquer outra mudança em corrotinas.
+- **Encerramento:** função em `lj_state.c`, sem acesso direto a `co->status` em
+  `lib_base.c`, teste atual verde.
+
+## DEBT-021 — Inventário tinha verificações duplicadas `[corrigido na 6c]`
+
+- **Origem:** fork (etapa 4) · **Categoria:** cobertura de teste ·
+  **Criticidade:** média · **Prioridade:** P1 · **Status:** corrigido
+- **Local:** `test/tools/inventory.lua` (antes do commit desta etapa:
+  `LUA53-TABLE-MOVE` nas linhas 294 e 329, `LUA53-MATH-RANDOM` em 297 e 332,
+  `LUA53-MATH-TYPE` em 312 e 347, `LUA53-IDIV` em 242 e 364).
+- **Problema:** a etapa 4 anexou um segundo bloco de sondas 5.3 reaproveitando
+  quatro identificadores, um deles com implementação diferente da primeira.
+  A matriz contava 91 verificações para 87 distintas, e o número "55 OK"
+  publicado nas etapas 5, 6 e 6b estava inflado em três OK e um PARTIAL.
+- **Contexto:** as duas versões de `LUA53-IDIV` mediam de formas diferentes
+  (subprocesso `run()` vs. in-process), o que também escondia a inconsistência
+  de metodologia (DEBT-022).
+- **Evidência:** `grep -c '^add(' ` vs. linhas da matriz; após a remoção dos
+  quatro blocos duplicados, `make inventory`:
+
+  ```
+  wrote ./docs/compat/matrix.md (87 checks: 52 OK, 6 partial, 29 absent)
+  ```
+
+- **Relacionados:** DEBT-022, DEBT-023, `docs/compat/01-inventory.md`.
+- **Impacto:** medição (contagem), documentação (números publicados).
+- **Alternativas:** corrigir os identificadores (sufixo `-2`) em vez de
+  remover — custaria duas medições concorrentes para o mesmo fato.
+- **Recomendação:** feito: blocos duplicados removidos (a segunda versão de
+  `LUA53-IDIV` não acrescentava nada: `LUA53-IDIV-MM` já cobre o metamétodo).
+  Foi a única mudança de código desta etapa, porque a contagem reconciliada é
+  critério de aceite da auditoria.
+- **Encerramento:** feito; a suíte continua 217/217 nos dois modos e a matriz
+  tem 87 linhas com identificadores únicos (verificado por `sort | uniq -d`).
+
+## DEBT-022 — Metodologia das sondas do inventário é mista
+
+- **Origem:** fork (etapa 1 em diante) · **Categoria:** cobertura de teste ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `test/tools/inventory.lua` — `compiles()`/`run()` (subprocesso) vs.
+  sondas in-process; exemplo em `:242-250` contra `:294-300`.
+- **Problema:** parte das verificações compila/roda um pedaço num processo
+  filho (isolando erro de sintaxe) e parte roda direto no processo do
+  inventário. O critério de escolha não está escrito, então uma sonda nova
+  segue o vizinho.
+- **Contexto:** `compiles()` existe porque `load()` não distingue sintaxe de
+  execução em todos os casos, e o subprocesso também protege o inventário de
+  uma sonda que derruba o processo.
+- **Evidência:** leitura; `LUA53-IDIV` (duplicado, hoje removido) era o exemplo
+  mais claro.
+- **Relacionados:** DEBT-021.
+- **Impacto:** medição (comparabilidade), manutenção.
+- **Alternativas:** (a) regra escrita no cabeçalho ("sonda que pode morrer ou
+  que precisa de sintaxe usa `compiles`/`run`") — custo baixo; (b) unificar
+  tudo em subprocesso — custo médio, deixa o inventário mais lento.
+- **Recomendação:** (a).
+- **Encerramento:** regra no cabeçalho do arquivo e nenhuma sonda nova fora
+  dela.
+
+## DEBT-023 — "434 testes" são 217 casos rodados duas vezes `[corrigido na 6c]`
+
+- **Origem:** fork (etapa 0) · **Categoria:** documentação ·
+  **Criticidade:** baixa · **Prioridade:** P1 · **Status:** corrigido
+- **Local:** `test/run.lua:56,202-216` (roda cada caso nos dois modos e soma),
+  `docs/compat/03-state.md`, notas de release de `compat-6` e `compat-6b`.
+- **Problema:** a saída diz "434 tests" e os documentos passaram a chamar isso
+  de "434 casos". São 217 casos × 2 modos; comparar com o número de verificações
+  da matriz (87) ou com o número de casos de arquivo (19) fica errado.
+- **Contexto:** somar os dois modos é o que dá a garantia "interpretador e JIT
+  concordam"; o rótulo é que estava impreciso.
+- **Evidência:** `./src/luajit test/run.lua --jit-only` → `217 tests, 217 passed`;
+  `grep -rho 'H\.test(' test/cases | wc -l` → 217.
+- **Relacionados:** DEBT-021.
+- **Impacto:** documentação.
+- **Alternativas:** mudar a linha de saída do runner para "434 execuções (217
+  casos × 2 modos)" — custo baixo, mas mexe em código e em todos os parsers de
+  saída (o CI não parseia).
+- **Recomendação:** feito na documentação; o runner fica como está até haver um
+  consumidor de saída.
+- **Encerramento:** feito em `03-state.md`, `docs/README.md`,
+  `docs/operations.md`; as notas de release antigas ficam como registro
+  histórico e não são reescritas.
+
+## DEBT-024 — Flags `LUAJIT_DISABLE_*` compilam mas quebram a suíte
+
+- **Origem:** fork (etapas 2/5) · **Categoria:** cobertura de teste ·
+  **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_arch.h:750-777` (`LJ_52LIB`, `LJ_52META`, `LJ_54LIB` e as
+  macros de desligamento), `src/host/buildvm_lib.c` (registro condicional).
+- **Problema:** as três flags são documentadas como suportadas, mas com
+  qualquer uma delas a suíte falha — os casos de regressão assumem a superfície
+  aditiva. Na prática o build "sem 5.2" não é utilizável, e a flag não é
+  testada em CI nenhum.
+- **Contexto:** os testes de `regression/` fixam o comportamento do fork
+  (que inclui a superfície aditiva por padrão); feature-gating neles nunca foi
+  feito.
+- **Evidência:** três builds e execuções desta auditoria:
+
+  ```
+  XCFLAGS=-DLUAJIT_DISABLE_LUA54LIB  -> 434 tests, 408 passed, 26 failed
+  XCFLAGS=-DLUAJIT_DISABLE_LUA52META -> 434 tests, 416 passed, 18 failed
+  XCFLAGS=-DLUAJIT_DISABLE_LUA52LIB  -> 434 tests, 398 passed, 36 failed
+  ```
+
+- **Relacionados:** DEBT-017, ADR-008, ADR-009.
+- **Impacto:** CI (matriz de flags ausente), compatibilidade (promessa de build
+  configurável), manutenção.
+- **Alternativas:** (a) `H.features` (já existe em `test/harness.lua`) passar a
+  governar os casos afetados e adicionar um job de CI por flag — custo médio;
+  (b) declarar as flags como "não suportadas" e removê-las — custo baixo,
+  reduz a promessa; (c) não fazer nada.
+- **Recomendação:** (a) para `LUA52LIB`, que é a que um embedder usaria; as
+  outras duas podem seguir (b) se ninguém as pedir.
+- **Encerramento:** `make test` verde com cada flag, num job de CI, ou flags
+  removidas com ADR.
+
+## DEBT-025 — Sem alvo de sanitizador nem comando reproduzível
+
+- **Origem:** fork · **Categoria:** cobertura de teste · **Criticidade:** média
+  · **Prioridade:** P2
+- **Local:** `Makefile:176-196` (alvos `test`, `bench`, `inventory`, `deb`,
+  `compat`), ausência de `asan`/`ubsan`.
+- **Problema:** a verificação com ASan existe apenas como prosa na nota de
+  `compat-6` ("ASan nas sondas de `<close>`"), sem comando, sem alvo e sem CI.
+  Na prática ninguém repete; o mesmo vale para UBSan, que nunca foi rodado.
+- **Contexto:** o LuaJIT é assembly + C com ponteiro aritmético pesado; ASan
+  exige `-fsanitize=address` em C e a exceção conhecida para o interpretador
+  gerado (que não é instrumentado).
+- **Evidência:** `grep -rn "sanitize" Makefile src/Makefile .github/` não
+  retorna nada; a única menção é `docs/releases/compat-6.md:72`.
+- **Relacionados:** DEBT-026, DEBT-024.
+- **Impacto:** detecção de erro de memória (a suíte é a rede de proteção do
+  fork), manutenção.
+- **Alternativas:** (a) alvo `make asan` com `TARGET_XCFLAGS` +
+  `TARGET_LDFLAGS` e um job de CI semanal — custo baixo; (b) documentar o
+  comando em `docs/operations.md` e rodar manualmente — custo ~0.
+- **Recomendação:** (b) nesta etapa (feito) e (a) depois do DEBT-001.
+- **Encerramento:** `make asan` roda a suíte inteira sem relatório, e o comando
+  está em `docs/operations.md`.
+
+## DEBT-026 — Harness sem *timeout*, sem isolamento e sem caso de falha esperada
+
+- **Origem:** fork (etapa 0) · **Categoria:** cobertura de teste ·
+  **Criticidade:** média · **Prioridade:** P2
+- **Local:** `test/harness.lua` (169 linhas), `test/run.lua:120-200` (execução).
+- **Problema:** um caso que entra em laço infinito trava o CI até o
+  `timeout-minutes`; um caso que derruba o processo (segfault) leva a suíte
+  inteira e a saída TAP fica pela metade, sem dizer qual caso morreu; não há
+  noção de "falha esperada" (o ppc precisou de `continue-on-error` no CI) nem de
+  *skip* condicional além do `H.skip` atual.
+- **Contexto:** framework-free por decisão (ADR-018): nenhuma dependência
+  externa, roda em qualquer build.
+- **Evidência:** leitura; a suíte roda 434 execuções em menos de 1 s hoje, então
+  o risco é latente, não atual.
+- **Relacionados:** DEBT-025, DEBT-027.
+- **Impacto:** diagnóstico (qual caso derrubou), manutenção.
+- **Alternativas:** (a) rodar cada arquivo de caso num processo filho, com
+  `timeout` e relatório por arquivo — custo médio, mantém zero dependências;
+  (b) manter.
+- **Recomendação:** (a) quando a etapa 7 acrescentar casos de parser (onde um
+  laço infinito é plausível).
+- **Encerramento:** `make test` continua produzindo TAP completo com um caso
+  que aborta, apontando o arquivo.
+
+## DEBT-027 — Cobertura medida não existe
+
+- **Origem:** fork · **Categoria:** cobertura de teste · **Criticidade:** baixa ·
+  **Prioridade:** P3
+- **Local:** repositório (nenhum alvo de `gcov`/`llvm-cov`).
+- **Problema:** não se sabe qual fração de `src/lib_*.c` e das partes C do
+  interpretador a suíte exercita; decisões de "onde escrever teste" são por
+  intuição.
+- **Contexto:** o LuaJIT é majoritariamente assembly gerado, e a cobertura do
+  `.S` não é informativa; a cobertura útil é a de C.
+- **Evidência:** nenhum artefato de cobertura em `dist/`, `Makefile` ou CI.
+- **Relacionados:** DEBT-025.
+- **Impacto:** manutenção (priorização de testes).
+- **Alternativas:** (a) `gcov` em build separado, relatório fora do repositório —
+  custo baixo; (b) nenhum.
+- **Recomendação:** (a) uma vez, para publicar a linha de base em
+  `docs/audit/`.
+- **Encerramento:** relatório de cobertura de C anexado a uma issue, com os
+  arquivos < 50 % listados.
+
+## DEBT-028 — `table.unpack` não honra `__index`
+
+- **Origem:** fork (etapa 1) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_table.c:327-338` (alias de `unpack`).
+- **Problema:** `table.unpack` é o mesmo objeto que `unpack` (5.1, acesso
+  direto); a 5.2+ usa `lua_geti`, honrando `__index`.
+- **Contexto:** honrar o metamétodo tira o laço do trace compiler; decisão
+  registrada como PARTIAL.
+- **Evidência:** `table.unpack(setmetatable({1,2,3},{__index=function(_,k) return 100+k end}), 1, 5)`
+  → `1 2 3 nil nil`; matriz `LUA52-UNPACK-INDEX` PARTIAL.
+- **Relacionados:** DEBT-029.
+- **Impacto:** compatibilidade (baixo uso).
+- **Alternativas:** (a) implementação própria em C com `lua_geti` — custo
+  baixo, mas perde a gravação de traço; (b) manter alias.
+- **Recomendação:** (b), declarado.
+- **Encerramento:** ADR (existe) e linha da matriz (existe).
+
+## DEBT-029 — `debug.setuservalue` só aceita tabela (PARTIAL)
+
+- **Origem:** fork (etapa 1) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_debug.c:286-303` (valida `LUA_TTABLE`, guarda em
+  `lua_setfenv`).
+- **Problema:** a 5.2 guarda qualquer valor; aqui só tabela, e o valor é o
+  ambiente do userdata.
+- **Contexto:** o LuaJIT guarda um único `GCRef env` por userdata; guardar
+  qualquer valor exigiria um slot novo (ABI de `GCudata`).
+- **Evidência:** `debug.setuservalue(newproxy(), 42)` → erro; matriz
+  `LUA52-USERVALUE-ANY` PARTIAL.
+- **Relacionados:** DEBT-008 (mesma natureza: ABI).
+- **Impacto:** compatibilidade (embedder raro).
+- **Alternativas:** (a) slot novo em `GCudata` — custo médio, risco médio;
+  (b) manter.
+- **Recomendação:** (b).
+- **Encerramento:** ADR e linha da matriz.
+
+## DEBT-030 — `debug.getlocal(level, -n)` (varargs) ausente
+
+- **Origem:** fork (etapa 1) · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_debug.c:183-206`; `lua_getlocal` não trata índice negativo.
+- **Problema:** a 5.2 permite `-1` para o primeiro vararg; aqui devolve `nil`.
+- **Contexto:** exigiria entender o layout de varargs no frame
+  (`debug_localname`), risco desproporcional ao uso.
+- **Evidência:** `debug.getlocal(1, -1)` → `nil`; matriz
+  `LUA52-GETLOCAL-VARARG` ABSENT.
+- **Relacionados:** DEBT-031.
+- **Impacto:** compatibilidade (baixo uso).
+- **Alternativas:** (a) implementar sobre `lj_debug.c` — custo médio; (b) manter.
+- **Recomendação:** (b).
+- **Encerramento:** ADR.
+
+## DEBT-031 — `debug.getinfo().istailcall` ausente
+
+- **Origem:** fork · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_debug.c` (`db_getinfo` sem o campo), `src/lj_debug.c`
+  (o frame não rastreia tail call).
+- **Problema:** `debug.getinfo(1, "t")` responde "invalid option"; a 5.2+
+  preenche `istailcall`.
+- **Contexto:** rastrear tail call custa um bit no frame e um caminho novo no
+  unwinder; é escopo da etapa 8/9 (C API e depurador).
+- **Evidência:** `debug.getinfo(1,"t")` → erro `invalid option`; matriz
+  `LUA54-ISTAILCALL` ABSENT.
+- **Relacionados:** DEBT-030.
+- **Impacto:** compatibilidade (ferramentas de depuração).
+- **Alternativas:** (a) implementar junto da etapa 8; (b) manter.
+- **Recomendação:** (a) na etapa 8.
+- **Encerramento:** `jit.util`/`debug.getinfo` com `istailcall` correto em três
+  casos (tail call, chamada normal, retorno).
+
+## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio)
+
+- **Origem:** upstream (parser 5.1) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_parse.c` (nenhum tratamento de `_ENV`), `src/lib_base.c`
+  (`load` **aceita** o quarto argumento e o aplica — verificado).
+- **Problema:** `local _ENV = {...}` é só uma variável local: as leituras de
+  global continuam indo para o ambiente da função. Código 5.2 que isola o
+  ambiente assim **parece** funcionar (compila, roda) e vaza globais.
+- **Contexto:** `_ENV` é açúcar sintático que exige reescrever todo acesso a
+  global no parser (`singlevar`), com efeito no bytecode e no gravador.
+  `load(chunk, name, mode, env)` já funciona, o que cobre o caso mais comum.
+- **Evidência:** `local _ENV = {x=1} return x` → `nil` (o `x` global também não
+  existe); `load("return x", "c", "t", {x=1})` → `1`; matriz `LUA52-ENV`
+  ABSENT (high).
+- **Relacionados:** ADR-006, etapa 2.
+- **Impacto:** compatibilidade (qualquer código que use `_ENV` para sandbox ou
+  injeção de ambiente), segurança (sandbox que não isola).
+- **Alternativas:** (a) implementar `_ENV` no parser — custo alto, risco alto
+  (todo acesso a global passa por ele, incluindo o JIT); (b) recusar `_ENV`
+  como nome local com erro claro — custo baixo, honesto, quebra código que usa
+  `_ENV` como nome comum; (c) manter e documentar.
+- **Recomendação:** (c) agora, com a nota de segurança em
+  `docs/interfaces.md` (feito); (a) se houver demanda real.
+- **Encerramento:** ADR com a decisão e teste que fixa o comportamento atual.
+
+## DEBT-033 — `__gc` para tabelas é recusado
+
+- **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3
+- **Local:** `src/lj_gc.c:145-160,565-585` (só `GCudata` é finalizado),
+  `src/lj_api.c` (`lua_setmetatable` não aceita `__gc` em tabela).
+- **Problema:** `setmetatable({}, {__gc = ...})` não agenda finalização; a 5.2+
+  agenda.
+- **Contexto:** finalizar tabelas exige transformar a tabela em objeto
+  finalizável no GC (fila, ressuscitação, ordem) — risco alto no coletor.
+- **Evidência:** o metamétodo nunca roda (probe: `false` após dois
+  `collectgarbage()`); matriz `LUA52-GC-TABLE` ABSENT (med).
+- **Relacionados:** ADR-010.
+- **Impacto:** compatibilidade; código que usa `__gc` em tabela para liberar
+  recursos não libera.
+- **Alternativas:** (a) implementar no GC — custo alto, risco alto;
+  (b) manter, documentando que só userdata/cdata finalizam.
+- **Recomendação:** (b).
+- **Encerramento:** ADR (existe) e documentação da alternativa (`newproxy`/FFI).
+
+## DEBT-034 — `select(-1)` aceito (semântica 5.1)
+
+- **Origem:** upstream · **Categoria:** linguagem ·
+  **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/lib_base.c` (`LJLIB_CF(select)` — índice negativo relativo).
+- **Problema:** a 5.2 passou a recusar índice negativo; aqui `select(-1, "a","b")`
+  devolve `"b"` (e `-3` já dá erro por estar fora da faixa).
+- **Contexto:** é o comportamento do 5.1, que o fork se comprometeu a não
+  quebrar (princípio 1).
+- **Evidência:** `select(-1,"a","b")` → `b`; `select(-3,...)` → erro; matriz
+  `LUA52-SELECT-NEG` ABSENT.
+- **Relacionados:** princípio em `docs/compat/README.md`.
+- **Impacto:** compatibilidade (código 5.2+ que espera erro).
+- **Alternativas:** (a) mudar para erro — quebra 5.1, contra o princípio 1;
+  (b) manter.
+- **Recomendação:** (b).
+- **Encerramento:** ADR declarando que este item fica como está (falta o ADR).
+
+## DEBT-035 — Etapas 7 e 8: `global`, `for` somente leitura, C API 5.2+
+
+- **Origem:** fork (escopo planejado) · **Categoria:** escopo · **Criticidade:** média · **Prioridade:** P1 (é a etapa seguinte)
+- **Local:** matriz, linhas `LUA55-GLOBAL-KW`, `LUA55-GLOBAL-RESERVED`,
+  `LUA54-FOR-READONLY`, `LUA5*API-*`; plano em `docs/compat/02-plan.md`.
+- **Problema:** a matriz registra 29 verificações ABSENT, das quais 13 são de
+  C API (etapa 8), 2 de linguagem 5.5 e 1 de 5.4 — nada disso é débito oculto,
+  é escopo.
+- **Contexto:** a ordem das etapas é por uso × risco.
+- **Evidência:** [`../compat/matrix.md`](../compat/matrix.md) e a contagem
+  52/6/29.
+- **Relacionados:** DEBT-032, DEBT-033.
+- **Impacto:** compatibilidade (declarada).
+- **Alternativas:** —
+- **Recomendação:** seguir a ordem do plano; a lista por prioridade está no fim
+  deste documento.
+- **Encerramento:** cada item vira OK ou PARTIAL com teste, e sai da matriz.
+
+---
+
+# Débitos herdados do upstream com impacto demonstrado
+
+## DEBT-036 — Backend `x86` não monta com GCC atual
+
+- **Origem:** upstream · **Categoria:** build · **Criticidade:**
+  alta · **Prioridade:** P2
+- **Local:** `src/vm_x64.dasc:2880-2922` (região de `vm_ffi_call`, incluída pelo
+  `buildvm` em ambos os backends), `src/Makefile:460` (`DASM_ARCH = x86`).
+- **Problema:** montar o backend `x86` a partir deste commit falha no `buildvm`:
+
+  ```
+  $ make -C src TARGET_LJARCH=x86 lj_vm.S
+  vm_x64.dasc:2922:3: warning: index 7 denotes an offset greater than size of
+  'FPRArg[1]' [-Warray-bounds]
+  make: *** [Makefile:734: host/buildvm.o] Error 1
+  ```
+
+  O aviso vem de código idêntico ao da base `b82d612` (comparado linha a linha),
+  e o `-Warray-bounds` do GCC 12 vira erro no `buildvm`. Consequência: a
+  afirmação "sete back-ends" tem um backend que não pode ser compilado nem
+  testado neste ambiente.
+- **Contexto:** o `host/buildvm` é compilado com o compilador do host e inclui
+  o `.dasc` do alvo para gerar o interpretador; warnings do alvo vazam para o
+  build do host.
+- **Evidência:** o comando acima. `TARGET_LJARCH=x64` compila (a mesma linha não
+  dispara o aviso com ponteiro de 64 bits).
+- **Relacionados:** DEBT-037.
+- **Impacto:** CI (nenhum job de 32 bits x86), compatibilidade (arquitetura
+  declarada mas não verificada), manutenção.
+- **Alternativas:** (a) silenciar `-Warray-bounds` só no `buildvm` — custo
+  baixo, esconde o sintoma; (b) corrigir o índice do `FPRArg` no `.dasc` —
+  custo médio, mexe em código de upstream que ninguém entendeu; (c) buildar o
+  `buildvm` com `-Wno-error` — custo ~0 e mantém o aviso visível.
+- **Recomendação:** (c) como paliativo explícito + job de CI x86 no contêiner
+  que já tem `gcc-i686-linux-gnu` (barato, ver DEBT-037).
+- **Encerramento:** `make TARGET_LJARCH=x86` compila e a suíte roda em qemu-i386
+  (ou nativo com libc multilib) num job de CI.
+
+## DEBT-037 — Cobertura de arquitetura: x86, mips e mips64 sem execução em lugar nenhum
+
+- **Origem:** upstream + processo · **Categoria:** cobertura de teste ·
+  **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `.github/workflows/multiarch.yml` (matriz `arm`, `ppc` + job
+  `arm64-native`), `src/vm_x86.dasc`, `src/vm_mips.dasc`, `src/vm_mips64.dasc`.
+- **Problema:** três dos sete back-ends nunca foram executados por este projeto.
+  A etapa 6b registrou "geração de `lj_vm.S` nas seis arquiteturas, cada uma com
+  os 108 `BC_*`", mas **não deixou o comando** que produziu isso, e nesta
+  auditoria a geração para `arm`/`arm64`/`mips`/`mips64`/`ppc` só é possível
+  com `HOST_CC` de 32 bits (que o sandbox não tem). Fato verificável hoje:
+  `lj_vm.S` do `x64` tem 108 `lj_BC_*`; as demais arquiteturas são evidência de
+  CI (arm, arm64, ppc) ou documentação sem comando reproduzível (mips,
+  mips64, x86).
+- **Contexto:** qemu-user cobre arm/ppc; mips/mips64 também têm `qemu-*-static`
+  no Debian, então a lacuna é de configuração, não de ferramenta.
+- **Evidência:** `make -C src TARGET_LJARCH=mips lj_vm.S` →
+  `Error: pointer size mismatch in cross-build`; ausência de job x86/mips em
+  `.github/workflows/`.
+- **Relacionados:** DEBT-036, DEBT-024.
+- **Impacto:** CI, compatibilidade (handlers novos em 3 de 7 backends gerados
+  mas nunca executados).
+- **Alternativas:** (a) acrescentar `x86`, `mips`, `mips64` à matriz `qemu` do
+  `multiarch.yml` (mesmo padrão do `arm`/`ppc`, com `HOST_CC` 32 bits) — custo
+  médio, risco baixo; (b) registrar em `docs/build.md` o comando exato usado na
+  6b e repetir manualmente — custo baixo.
+- **Recomendação:** (a) depois de DEBT-036 (o x86 não compila hoje); para mips,
+  (b) já nesta etapa (documentado em `docs/build.md`).
+- **Encerramento:** cada um dos sete back-ends com um comando registrado e uma
+  execução da suíte (nativa ou emulada), com a saída no CI.
+
+## DEBT-038 — `make bench` não cobre os caminhos que o fork mudou
+
+- **Origem:** fork (etapa 3b) · **Categoria:** desempenho · **Criticidade:**
+  baixa · **Prioridade:** P3
+- **Local:** `test/tools/bench.lua` (187 linhas), números em
+  `docs/compat/03-state.md`.
+- **Problema:** os micro-benchmarks medem chamadas de biblioteca; não há carga
+  com `//`, `<close>`, `math.random` em laço, `string.pack`/`utf8` — justamente
+  o que o fork acrescentou. E o `bench` não roda em CI, então regressão de
+  desempenho não é detectada.
+- **Contexto:** o requisito de desempenho do plano ("quando a mudança toca a
+  VM, a etapa inclui medição") foi cumprido por medição manual nas etapas 4/6.
+- **Evidência:** leitura do arquivo; `grep -c` das cargas; nenhum job de CI o
+  invoca.
+- **Relacionados:** DEBT-002, DEBT-004.
+- **Impacto:** desempenho (invisível), manutenção.
+- **Alternativas:** (a) acrescentar 4 cargas e rodar `make bench` num job
+  informativo — custo baixo.
+- **Recomendação:** (a) junto da etapa 7.
+- **Encerramento:** `make bench` com carga de `//`/`<close>` e saída comparada
+  entre dois commits.
+
+---
+
+# Débitos de processo, compilação, CI e publicação
+
+## DEBT-039 — Não existe suíte x86-64 a cada commit
+
+- **Origem:** processo · **Categoria:** CI · **Criticidade:** alta ·
+  **Prioridade:** P1
+- **Local:** `.github/workflows/multiarch.yml:29-45` (job `arm64-native`),
+  `.github/workflows/release.yml` (único lugar que roda a suíte em x86-64).
+- **Problema:** o CI por push roda a suíte em **arm64** (nativo) e em arm/ppc
+  (emulados); o alvo x86-64 — a arquitetura de desenvolvimento e de release —
+  só roda a suíte quando alguém publica uma tag. Um erro que só aparece no x64
+  (registro `xmm`, `vm_x64.dasc`, `lj_ffrecord.c` com caminho x86) passa por
+  todos os commits e aparece na hora do release.
+- **Contexto:** o `multiarch.yml` foi criado para as arquiteturas que a máquina
+  local não cobre; o job x86-64 ficou de fora porque `make test` local já
+  rodava — o que deixou de valer quando o CI passou a ser a única verificação
+  registrada.
+- **Evidência:** `ls .github/workflows/` (dois arquivos); `grep -n "runs-on"`
+  → `ubuntu-24.04-arm` e `ubuntu-22.04` (contêiner, só arm/ppc); nenhum job
+  roda `make test` em x86-64.
+- **Relacionados:** DEBT-040, DEBT-042.
+- **Impacto:** CI (regressão escapa), confiança nas etapas entregues.
+- **Alternativas:** (a) um job `x86-64-native` de três linhas no
+  `multiarch.yml` (build + test + checagem de inventário) — custo baixo, risco
+  zero; (b) nada.
+- **Recomendação:** (a) agora; é o item mais barato do catálogo com maior
+  efeito.
+- **Encerramento:** job presente, verde, e visível no check de qualquer push.
+
+## DEBT-040 — `ppc` roda com `continue-on-error` e a falha fica invisível
+
+- **Origem:** processo · **Categoria:** CI · **Criticidade:** alta ·
+  **Prioridade:** P1
+- **Local:** `.github/workflows/multiarch.yml:123`
+  (`continue-on-error: ${{ matrix.arch == 'ppc' }}`), comentário em `:118-122`.
+- **Problema:** o resumo do push fica verde mesmo com a suíte do ppc abortando;
+  só quem abre o run vê o `::error::`. Uma regressão real de ppc (build verde,
+  execução falhando por código do repositório) não muda nenhum sinal visível.
+- **Contexto:** o aborto atual é do emulador (`Illegal instruction` em
+  `0xfc17048e`, dentro do sysroot, com e sem JIT — ver
+  `docs/compat/05-pending.md`), então mascarar era a alternativa a silenciar
+  tudo com um `continue-on-error` global.
+- **Evidência:** run `52260368202` (verde) contém o `::error::` do ppc; o
+  `gh run list` mostra `success`.
+- **Relacionados:** DEBT-037, `05-pending.md`.
+- **Impacto:** CI (regressão invisível), risco de falso verde.
+- **Alternativas:** (a) um passo que publique a saída do ppc como *artifact* e
+  um *summary* com `$GITHUB_STEP_SUMMARY` — custo baixo, visível sem abrir log;
+  (b) rodar o ppc só no `workflow_dispatch` — custo baixo, perde o sinal
+  contínuo; (c) manter.
+- **Recomendação:** (a) agora (o `::error::` já existe; falta o resumo), e
+  reverter o `continue-on-error` quando o emulador for trocado.
+- **Encerramento:** `GITHUB_STEP_SUMMARY` do run com o estado do ppc em texto, e
+  issue aberta acompanhando a troca de emulador.
+
+## DEBT-041 — Release exige `gh release create` manual e a tag cai no head
+
+- **Origem:** processo · **Categoria:** publicação · **Criticidade:** média ·
+  **Prioridade:** P2
+- **Local:** `.github/workflows/release.yml:131-134` (`gh release upload`),
+  `:14-20` (`push` de tag `compat-*` + `workflow_dispatch`).
+- **Problema:** `gh release upload` falha se a release não existir, então o
+  fluxo exige criar a release antes — e `gh release create --target <branch>`
+  cria a tag **no head da branch**, não no SHA tagueado localmente. Aconteceu na
+  `compat-6b`: a tag publicada é `99ee53e`, não `06af530` (registrado em MIK-83).
+- **Contexto:** o `release.yml` foi escrito para anexar a artefatos de uma
+  release existente; criar a release ficou como passo humano.
+- **Evidência:** histórico do repositório: tags `compat-3b`…`compat-6b` criadas
+  por `gh release create`; `git ls-remote --tags origin compat-6b` → `99ee53e`.
+- **Relacionados:** DEBT-042.
+- **Impacto:** publicação (tag aponta para um commit que já contém a própria
+  lista de releases), rastreabilidade.
+- **Alternativas:** (a) usar `gh api` para criar a tag no SHA exato antes de
+  criar a release; (b) deixar o workflow criar a release
+  (`gh release create --verify-tag`) quando ela não existir; (c) manter e
+  documentar.
+- **Recomendação:** (b): o workflow passa a criar a release se `gh release view`
+  falhar, e a tag continua sendo criada por `git tag` + `git push origin <tag>`
+  (que é o que dispara o build).
+- **Encerramento:** procedimento em `docs/operations.md` produzindo a release sem
+  passo manual e tag no SHA tagueado (verificado em duas releases).
+
+## DEBT-042 — Artefatos sem assinatura, com `--clobber` e sem proveniência
+
+- **Origem:** processo · **Categoria:** publicação · **Criticidade:** média ·
+  **Prioridade:** P2
+- **Local:** `.github/workflows/release.yml:133` (`--clobber`),
+  `tools/packaging/make-deb.sh` (documenta que não assina).
+- **Problema:** `--clobber` sobrescreve artefato publicado; não há assinatura GPG
+  nem *attestation*; o `SHA256SUMS.txt` é gerado no mesmo run, então não protege
+  contra uma republicação. Quem baixa tem integridade contra corrupção, não
+  contra troca.
+- **Contexto:** não há chave no repositório (decisão consciente, escrita no
+  script).
+- **Evidência:** as linhas acima; `gh release view compat-6b --json assets`
+  lista quatro arquivos sem assinatura.
+- **Relacionados:** DEBT-041.
+- **Impacto:** segurança da cadeia de suprimento.
+- **Alternativas:** (a) `actions/attest-build-provenance` no run — custo baixo,
+  sem chave; (b) remover `--clobber` depois do primeiro upload — custo ~0;
+  (c) assinar com chave offline — custo alto.
+- **Recomendação:** (a)+(b).
+- **Encerramento:** release nova com atestação de proveniência e sem
+  sobrescrita (segundo upload falha).
+
+## DEBT-043 — Actions por tag e imagens flutuantes
+
+- **Origem:** processo · **Categoria:** CI · **Criticidade:** média ·
+  **Prioridade:** P2
+- **Local:** `.github/workflows/multiarch.yml:36,75` (`actions/checkout@v4`),
+  `:52` (`container: debian:bookworm`), `release.yml:32,54,175`
+  (`upload-artifact@v4`).
+- **Problema:** `@v4` é uma tag móvel e `debian:bookworm` é uma tag móvel: o
+  build pode mudar sem commit no repositório. O `debian:bookworm` é
+  especialmente relevante porque o compilador cruzado de ppc vem dele.
+- **Contexto:** simplicidade; nenhuma política de pinagem foi decidida.
+- **Evidência:** as linhas acima.
+- **Relacionados:** DEBT-042.
+- **Impacto:** reprodutibilidade do CI.
+- **Alternativas:** (a) pinar por SHA (renovate/dependabot depois) — custo
+  baixo; (b) pinar a imagem por digest — custo baixo, manutenção periódica.
+- **Recomendação:** (a)+(b) ao criar o job x86-64 (DEBT-039), num commit único.
+- **Encerramento:** workflow sem tag móvel de action; imagem por digest.
+
+## DEBT-044 — Matriz de conformidade e benchmarks não são verificados por push
+
+- **Origem:** processo · **Categoria:** CI · **Criticidade:** média ·
+  **Prioridade:** P1
+- **Local:** `release.yml:51-62` (checagem de inventário), ausência da mesma
+  checagem em `multiarch.yml`.
+- **Problema:** `make inventory` só roda no release: um commit que muda o
+  comportamento e não regenera `matrix.md` fica verde em todos os pushes e
+  falha (ou pior, é publicado com número errado) na tag. O `bench` não roda em
+  lugar nenhum.
+- **Contexto:** a checagem foi escrita para o release porque era ali que o
+  número aparecia nas notas.
+- **Evidência:** `grep -n "inventory" .github/workflows/*.yml` → só
+  `release.yml:51-62`.
+- **Relacionados:** DEBT-039.
+- **Impacto:** documentação (matriz defasada), confiança nos números.
+- **Alternativas:** (a) acrescentar `make inventory` + `git diff --exit-code
+  docs/compat/` ao job x86-64 do DEBT-039 — custo ~0.
+- **Recomendação:** (a).
+- **Encerramento:** push com matriz defasada fica vermelho.
+
+## DEBT-045 — Log de job ilegível e anotação por escape manual
+
+- **Origem:** processo · **Categoria:** CI · **Criticidade:** baixa ·
+  **Prioridade:** P3
+- **Local:** `multiarch.yml:41-50,92-100,125-139` (`sed 's/%/%25/g'`,
+  `tr '\n' '\v'`, `sed 's/\v/%0A/g'`), `release.yml:146-160` (`::error title=...`
+  com 700 bytes).
+- **Problema:** a única forma de ver a falha no resumo é a anotação, montada com
+  escape manual de `%` e de quebra de linha; qualquer caractere novo (ou 700
+  bytes excedidos) trunca a mensagem. O log completo do job continua
+  inacessível.
+- **Contexto:** limitação do ambiente em que estes releases são publicados.
+- **Evidência:** as linhas acima; anotações truncadas observadas nas etapas 6/6b.
+- **Relacionados:** DEBT-040.
+- **Impacto:** diagnóstico.
+- **Alternativas:** (a) `upload-artifact` do log + anotação com só a primeira
+  linha — custo baixo; (b) manter.
+- **Recomendação:** (a) quando o diagnóstico voltar a doer.
+- **Encerramento:** falha reproduzível com log completo acessível por artifact.
+
+## DEBT-046 — Publicação depende de um passo manual não versionado
+
+- **Origem:** processo · **Categoria:** publicação · **Criticidade:** média ·
+  **Prioridade:** P2
+- **Local:** `docs/releases/README.md` (tabela de estado de publicação).
+- **Problema:** a tabela registra "publicado e verificado à mão" para
+  `compat-3b`/`compat-4`, e o fluxo normal ainda depende de o autor lembrar de
+  criar a release antes do workflow (DEBT-041) e de conferir os anexos depois.
+  Não há checklist executável.
+- **Contexto:** o processo nasceu manual e foi melhorando a cada etapa.
+- **Evidência:** `docs/releases/README.md` linhas da tabela de publicação.
+- **Relacionados:** DEBT-041, DEBT-042.
+- **Impacto:** publicação (esquecimento), rastreabilidade.
+- **Alternativas:** (a) um script `tools/packaging/release.sh` que faz tag,
+  push, espera o run e confere os anexos — custo médio; (b) checklist em
+  `docs/operations.md` — custo ~0.
+- **Recomendação:** (b) nesta etapa (feito), (a) depois do DEBT-041.
+- **Encerramento:** release feita seguindo só `docs/operations.md`, sem consultar
+  histórico.
+
+## DEBT-047 — Documentação duplicada e sem porta de entrada única `[corrigido na 6c]`
+
+- **Origem:** processo · **Categoria:** documentação · **Criticidade:** média ·
+  **Prioridade:** P1 · **Status:** corrigido
+- **Local:** `docs/compat/05-pending.md` (234 linhas, com itens resolvidos e
+  "dívidas conhecidas do snapshot base"), `03-state.md` (417 linhas com o mesmo
+  conteúdo histórico), `docs/releases/compat-*.md` repetindo tabelas.
+- **Problema:** três documentos descreviam o mesmo conjunto de pendências, cada
+  um com uma cópia que envelhecia em ritmo próprio — e não havia índice em
+  `docs/`, só em `docs/compat/README.md`. Exemplo concreto do custo: a lista de
+  "dívidas técnicas conhecidas" da 05 dizia que a cadeia de `__call` era
+  limitada a 7 (o limite real é 1 nível) e que o fast path do `UCLO` só existia
+  em x86/x64 (existe nos sete back-ends).
+- **Contexto:** cada etapa anexava uma seção ao documento da anterior.
+- **Evidência:** as duas afirmações acima, verificadas no código e em execução
+  (ver "Verificações que não confirmaram débito").
+- **Relacionados:** DEBT-023, DEBT-035.
+- **Impacto:** manutenção (fonte de verdade ambígua), documentação.
+- **Alternativas:** consolidar em um catálogo + um índice, deixando a 05 como
+  fila da próxima etapa — feito.
+- **Recomendação:** feito (`docs/README.md`, `docs/audit/technical-debt.md`,
+  `05-pending.md` reduzido).
+- **Encerramento:** feito; cada item aberto tem **um** lugar, e os documentos
+  antigos apontam para ele.
+
+## DEBT-048 — Nenhuma verificação automatizada de *clone limpo*
+
+- **Origem:** processo · **Categoria:** CI · **Criticidade:** baixa ·
+  **Prioridade:** P3
+- **Local:** `.github/workflows/release.yml` (verifica o tarball de fonte
+  publicado), nada no CI por push.
+- **Problema:** o release já recompila o tarball de fonte e roda a suíte com o
+  `.deb` instalado, o que cobre o caminho de publicação. O que não existe é uma
+  verificação de que a documentação basta para um clone limpo (o critério desta
+  etapa foi cumprido à mão; ver `docs/audit/6c-report.md`).
+- **Contexto:** o release é o único ponto onde "fonte publicada" é testada.
+- **Evidência:** o passo "Verify the published artifacts" em `release.yml`.
+- **Relacionados:** DEBT-044.
+- **Impacto:** documentação (deriva entre doc e árvore).
+- **Alternativas:** (a) script `tools/ci/clean-clone.sh` que segue só
+  `docs/operations.md` numa cópia temporária — custo baixo.
+- **Recomendação:** (a) quando a doc de build mudar de novo.
+- **Encerramento:** script no CI que falha se a doc não bastar.
+
+## DEBT-049 — `make deb` depende de tag existente
+
+- **Origem:** processo · **Categoria:** publicação · **Criticidade:** baixa ·
+  **Prioridade:** P3
+- **Local:** `tools/packaging/make-deb.sh:38`
+  (`git describe --tags --abbrev=0 --match 'compat-*'`).
+- **Problema:** sem tag, `make deb` falha com mensagem do `git describe`; um
+  clone novo (ou um *tarball* de fonte sem `.git`) não consegue empacotar.
+- **Contexto:** a versão do pacote vem da tag, que é o que garante
+  `2.1.compat6b-1`.
+- **Evidência:** `make deb` num clone sem tags → erro do `git describe`.
+- **Relacionados:** DEBT-041.
+- **Impacto:** manutenção (empacotar sem tag exige argumento).
+- **Alternativas:** (a) aceitar `TAG=` obrigatório com mensagem clara — custo ~0.
+- **Recomendação:** (a).
+- **Encerramento:** `make deb TAG=compat-6b` funciona em árvore sem `.git`.
+
+## DEBT-050 — `test/README.md` e os documentos de etapa divergem do código
+
+- **Origem:** processo · **Categoria:** documentação · **Criticidade:** baixa ·
+  **Prioridade:** P1
+- **Local:** `test/README.md`, `docs/compat/03-state.md`,
+  `docs/compat/05-pending.md`, comentário de cabeçalho de
+  `.github/workflows/multiarch.yml:1-20`, comentário de
+  `src/lib_base.c:713-724`.
+- **Problema:** quatro documentos/comentários descreviam coisas que o código não
+  faz mais: o cabeçalho do `multiarch.yml` diz que os dois alvos de 32 bits usam
+  `gcc-multilib` com `HOST_CC="gcc -m32"` (hoje é `gcc-i686-linux-gnu`); o
+  comentário de `compat_coroutine_reset` diz que `<close>` não existe;
+  `05-pending.md` afirma o limite de 7 na cadeia de `__call` e o fast path do
+  `UCLO` só em x86/x64.
+- **Contexto:** cada etapa mudou o código e atualizou o documento da etapa, não
+  os vizinhos.
+- **Evidência:** ver as correções no commit desta etapa (lista completa em
+  `docs/audit/6c-report.md`).
+- **Relacionados:** DEBT-047.
+- **Impacto:** documentação (quem confia no texto se engana).
+- **Alternativas:** corrigir nesta etapa — feito.
+- **Recomendação:** feito.
+- **Encerramento:** feito; a verificação de clone limpo (§6 da etapa) passa a
+  ser o teste de deriva.
+
+---
+
+# Hipóteses marcadas para investigação
+
+Não entraram na contagem acima; precisam de evidência antes de virar item.
+
+- **H1 — `string.rep` com contagem negativa.** Devolve `""` silenciosamente
+  (`string.rep("x",-1)` → `""`). Não foi possível comparar com a 5.4.9 neste
+  ambiente (sem interpretador de referência instalado). Se a referência levantar
+  erro, vira débito de compatibilidade baixo.
+- **H2 — `lj_state_closetbcthread` lê `co->tbcvec` e chama com `L`.** A
+  combinação é intencional (o metamétodo roda na thread corrente, DEBT-007), mas
+  o caso em que o `__close` da corrotina mexe na pilha de `L` e o laço continua
+  lendo offsets de `co` nunca foi exercitado sob ASan.
+- **H3 — Causa raiz do SIGILL no ppc.** `0xfc17048e` não é instrução FPU válida
+  para o `qemu-ppc` do `debian:bookworm`; a hipótese registrada é limitação do
+  emulador (o programa C do sysroot roda), mas não foi provado que o binário
+  gerado não contém a palavra por bug de DynASM/backend.
+- **H4 — Cobertura de `mips`/`mips64`/`x86`.** Não há comando registrado que
+  reproduza a geração de `lj_vm.S` nessas três arquiteturas (DEBT-037); até
+  existir, as afirmações da etapa 6b sobre elas são "não verificadas nesta
+  auditoria".
+- **H5 — `tbc_nonclosable` com `kidx` grande.** O índice do nome usa
+  `~(ptrdiff_t)kidx` (DEBT-016); com mais de 2^31 constantes o sinal muda. Não
+  reproduzível na prática (limite de constantes por proto é menor), mas não há
+  assert.
+
+---
+
+# Verificações que não confirmaram débito
+
+Registradas para não serem refeitas.
+
+| item declarado | verificação | resultado |
+|----------------|-------------|-----------|
+| "fast path do `UCLO` só em x86/x64" (`05-pending.md`) | `grep -n "case BC_UCLO" -A12` nos sete `.dasc` | **falso**: os sete comparam `openupval \| ntbc` e pulam `lj_state_close` (`vm_arm.dasc:3637-3652`, `vm_arm64.dasc:3096-3112`, `vm_ppc.dasc:4692-4707`, `vm_mips.dasc:4152-4167`, `vm_mips64.dasc:4372-4387`, `vm_x86.dasc:4449-4464`, `vm_x64.dasc:3785-3800`) |
+| "cadeia de `__call` limitada a 7" (`05-pending.md`) | 10 profundidades nos dois binários (fork e base) | **falso e herdado**: profundidade 1 funciona, ≥2 falha em ambos; é o desenho da 5.1/5.2, e a 5.5 pede 15 (matriz `LUA55-CALL-CHAIN` ABSENT está correta) |
+| "`#cdata` falha neste snapshot, embora o upstream suporte VLA" | `#ffi.new("int[4]")` e `#ffi.new("int[?]",4)` com o binário da base e com o do fork | **herdado do upstream** (os dois falham): o FFI do LuaJIT 2.1 não define `__len` para cdata; `ffi.sizeof` funciona. Sem impacto de compatibilidade (a 5.4 não tem cdata) |
+| "`debug.getuservalue` só aceita tabela" | `debug.setuservalue(newproxy(), 42)` | confirmado o PARTIAL (DEBT-029) |
+| "`ipairs` com `__index` faz segfault" (etapa 4) | o código atual não tem o desvio: não há como reproduzir | **não reproduzido**: a tentativa foi revertida, o comportamento é o de 5.1 (DEBT-005) |
+| `__gc` em tabela silencioso | `setmetatable({}, {__gc=…})` + `collectgarbage()` duas vezes | confirmado (DEBT-033) |
+| `math.maxinteger` ausente por decisão | `math.maxinteger` → `nil`; ADR-017 | confirmado como decisão, não como débito |
+
+---
+
+# Ordem recomendada
+
+Antes da etapa 7 (P1, todos baratos):
+
+1. **DEBT-001** — `BCDUMP_VERSION` (uma linha; hoje um dump antigo derruba o
+   processo).
+2. **DEBT-039** — job x86-64 no CI por push (três linhas).
+3. **DEBT-044** — checagem de inventário no mesmo job (duas linhas).
+4. **DEBT-040** — resumo visível do ppc, para o verde não mentir.
+5. **DEBT-021/023/047/050** — feitos nesta etapa (contagens, catálogo, índice,
+   comentários).
+
+Depois da etapa 7, na ordem em que o custo cresce: DEBT-024 (flags), DEBT-036 +
+DEBT-037 (x86/mips), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`),
+DEBT-003 (`//` em cdata), DEBT-032 (`_ENV`), DEBT-025/026 (sanitizador e
+harness), DEBT-008/020 (ABI e corrotina), o resto.

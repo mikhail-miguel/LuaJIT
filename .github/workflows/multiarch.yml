@@ -8,9 +8,10 @@
 # DynASM input line broken since the release that introduced the closure
 # handlers, unnoticed because nothing built them.
 #
-# The ppc and arm builds need a 32-bit host `buildvm` (the generator refuses to
-# run when its pointer size differs from the target's), hence gcc-multilib and
-# HOST_CC="gcc -m32" for the two 32-bit entries.
+# The arm and ppc builds need a 32-bit host `buildvm` (the generator refuses to
+# run when its pointer size differs from the target's), hence gcc-i686-linux-gnu
+# with HOST_CC="i686-linux-gnu-gcc -static" for those entries. gcc-multilib is
+# not an option: it conflicts with every hard-float arm cross compiler.
 #
 # Both long steps repeat the tail of their output as `::error::` lines: the job
 # log of a failed run is otherwise the only place that says what went wrong,

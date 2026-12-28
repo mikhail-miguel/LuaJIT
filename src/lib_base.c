@@ -716,9 +716,10 @@ LJLIB_CF(coroutine_create)
 **          the metadata sound), releases the function it was created with and
 **          shrinks the stack back to the initial size.
 **
-** Lua 5.4 also runs the pending to-be-closed variables here; this fork does not
-** have <close> yet (stage 6), and this is the single place that will have to
-** call the __close metamethods when it arrives.
+** Lua 5.4 also runs the pending to-be-closed variables of the thread; that is
+** done by the caller (coroutine_close -> lj_state_closetbcthread) before this
+** reset, because the __close metamethods have to run while the frames of the
+** coroutine are still intact.
 */
 static void compat_coroutine_reset(lua_State *co)
 {

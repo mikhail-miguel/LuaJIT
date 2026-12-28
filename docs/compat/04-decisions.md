@@ -524,3 +524,91 @@ nessa camada precisa dos dois testes: `53_math_type.lua`, `52_string.lua` e
 **Prova.** Os testes acima são os mesmos casos da suíte; a falha foi observada
 antes da correção nos três arquivos citados e o job `arm64-native` fica verde com
 434/434 depois dela.
+
+---
+
+## ADR-022 — O catálogo de débitos é a fonte única; a fila é curta
+
+**Contexto.** Até a etapa 6b, as pendências viviam em três lugares que
+envelheciam em ritmos diferentes: `05-pending.md` (com itens resolvidos, itens
+do snapshot base e listas copiadas de etapas antigas), as seções "pendências
+registradas" de `03-state.md` e as notas de release. A auditoria 6c encontrou
+duas afirmações falsas nesse arranjo (limite de 7 na cadeia de `__call`; fast
+path do `UCLO` só em x86/x64) e uma contagem inflada por verificações
+duplicadas.
+
+**Decisão.** Um repositório só, três papéis separados:
+
+* [`../audit/technical-debt.md`](../audit/technical-debt.md) — **todos** os
+  débitos técnicos, com identificador estável (`DEBT-nnn`), localização,
+  evidência, impacto, alternativas, recomendação e condição de encerramento.
+  Um item entra aqui uma única vez e sai quando a condição de encerramento for
+  verdadeira e testada.
+* [`05-pending.md`](05-pending.md) — **fila curta** da próxima etapa, na ordem
+  de execução, com ponteiro para o `DEBT-nnn`.
+* [`../README.md`](../README.md) — porta de entrada única, com o mapa "que
+  documento responde o quê".
+
+**Consequências.** Nenhum item aberto tem dois lugares; as notas de release e os
+documentos de etapa passam a ser registro histórico e não são reescritos (só
+corrigidos quando afirmam algo falso sobre o código). Quem resolve um débito
+atualiza o catálogo **e** a fila no mesmo commit. Custo: um documento a mais para
+manter; ganho: a pergunta "o que está quebrado?" tem resposta única e auditável.
+
+---
+
+## ADR-023 — Como contar (casos, execuções, verificações)
+
+**Contexto.** A mesma palavra era usada para três coisas: a suíte imprime
+`434 tests` (execuções), os documentos chamavam isso de "434 casos", e a matriz
+tinha 91 linhas para 87 verificações porque quatro sondas foram registradas duas
+vezes na etapa 4. Nenhum número publicado conseguia ser reconciliado com outro.
+
+**Decisão.**
+
+* **Caso** = uma função registrada com `H.test` num arquivo de `test/cases/`.
+  Hoje: **217**.
+* **Execução** = um caso rodado num modo do JIT. A suíte roda dois modos
+  (`on` e `off`), então o resumo imprime **434 execuções**. Todo documento que
+  citar o número diz qual dos dois é.
+* **Verificação** = uma sonda com identificador único em
+  `test/tools/inventory.lua`, que gera `docs/compat/matrix.md`. Hoje: **87**
+  (52 OK, 6 PARTIAL, 29 ABSENT), contadas por seção da matriz.
+* Identificador de sonda é **único**: `sort | uniq -d` sobre os identificadores
+  da matriz tem de sair vazio. Sonda nova para um fato já medido substitui a
+  antiga; duas sondas do mesmo fato, só com identificadores distintos e um
+  comentário dizendo por que medem coisas diferentes.
+
+**Consequências.** Os números de etapas anteriores ficam como registro
+histórico (não são reescritos), mas `03-state.md`, `01-inventory.md` e
+`../README.md` passam a usar a contagem reconciliada. O runner **não** muda de
+formato nesta etapa: mudar a linha de saída exigiria revisar todos os parsers de
+saída por um ganho só de rótulo.
+
+---
+
+## ADR-024 — Mudança de bytecode exige `BCDUMP_VERSION` próprio
+
+**Contexto.** A etapa 4 precisava de três opcodes (`IDIVVN`, `IDIVNV`, `IDIVVV`)
+e os inseriu no meio do bloco aritmético do `BCDEF`, o que renumerou todos os
+opcodes seguintes. `BCDUMP_VERSION` continuou `2`. Resultado verificado na
+auditoria 6c: um `string.dump` produzido pelo binário da base `b82d612` é aceito
+pelo binário atual e o processo morre com SIGSEGV ao executar o chunk. O
+`lj_bcdump.h` já avisa: "se você fizer qualquer modificação privada no bytecode
+ou no formato do dump, **deve** definir `BCDUMP_VERSION` para `0x80` ou mais".
+
+**Decisão.** O fork usa a faixa privada do campo de versão:
+
+* `BCDUMP_VERSION = 0x80` a partir da correção; dumps de qualquer build
+  anterior passam a ser recusados com `bad byte-code format`, que é o
+  comportamento seguro.
+* Toda mudança futura de opcode, de ordem de opcode ou do formato do dump sobe
+  esse número. O comentário em `src/lj_bcdump.h` é o lembrete e
+  [`../interfaces.md`](../interfaces.md) §3.5 é o contrato.
+* A suíte passa a ter um caso que carrega um dump antigo embutido e exige a
+  recusa — não basta o teste manual que a auditoria fez.
+
+**Consequências.** Chunks pré-compilados por builds anteriores deixam de
+carregar (é o objetivo). As notas de release da correção dizem isso
+explicitamente, e a tabela de "Riscos abertos" perde a linha que hoje só
+documenta o problema. Implementação pendente como **DEBT-001** (P1).

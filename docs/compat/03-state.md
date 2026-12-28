@@ -6,13 +6,13 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc` |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade |
 | etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura) |
-| conformidade total (matriz) | 55/91 OK, 7 partial, 29 absent |
-| testes da suíte | 434 casos (JIT ligado + desligado) |
+| conformidade total (matriz) | 52/87 OK, 6 partial, 29 absent |
+| testes da suíte | 217 casos, 434 execuções (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos da suíte (x86-64 nativo, arm64 nativo e arm 32 bits sob qemu) e no job `multiarch` que repete os três a cada commit |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)) |
+| próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)); débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -311,7 +311,9 @@ entre turnos.
   referência** (Lua 5.4.9): `lua54 test/run.lua cases/54_tbc.lua`.
 * Sondas diferenciais (`/tmp/dev1..3.lua`, `s6b.lua`) comparadas linha a linha
   com a 5.4: saída idêntica, exceto os dois desvios declarados abaixo.
-* `make test`: **432 testes, todos passando**, JIT ligado e desligado.
+* `make test`: **216 casos (432 execuções), todos passando**, JIT ligado e
+  desligado. (O número subiu para 217 casos na etapa 6b, com o caso de `size_t`
+  separado; ver o resumo no topo.)
 * `make bench` contra o binário da `compat-5`: laço numérico 13,55 ms (lá
   13,55), `#t` 1,19 (1,19), chamadas 2,39 (2,39), `pairs` 3,24 (3,21) — sem
   regressão; o fast path do `UCLO` pula a chamada C quando não há upvalue nem
@@ -402,6 +404,52 @@ rodar a suíte em arm64 nativo e, num contêiner Debian (que ainda tem `gcc` cru
 para ppc 32 bits, ausente no Ubuntu), em `arm` e `ppc` sob `qemu-user-static`. O
 compilador de 32 bits para o `buildvm` do host vem de `gcc-i686-linux-gnu`: pedir
 `gcc-multilib` conflita com todo compilador cruzado arm hard-float do arquivo.
+
+## Etapa 6c — auditoria de débitos e documentação de continuidade (concluída)
+
+**O que existe agora.** Nenhuma funcionalidade nova: a etapa catalogou o que
+está improvisado, provisório ou incompleto, com evidência reproduzível, e
+produziu a documentação que permite continuar o projeto sem histórico de
+conversa.
+
+* [`../audit/technical-debt.md`](../audit/technical-debt.md) — 42 débitos com
+  identificador estável, localização (`arquivo:linha` no commit `e50b019`),
+  origem, categoria, evidência, impacto, alternativas com custo/risco,
+  recomendação e condição de encerramento; mais 5 hipóteses marcadas e uma
+  tabela de verificações que **não** confirmaram débito.
+* [`../README.md`](../README.md) — porta de entrada única, com o mapa de "que
+  documento responde o quê".
+* [`../architecture.md`](../architecture.md), [`../semantics.md`](../semantics.md),
+  [`../interfaces.md`](../interfaces.md), [`../build.md`](../build.md),
+  [`../operations.md`](../operations.md) — arquitetura e fluxos, regras de
+  semântica entre versões, contratos e invariantes, compilação por arquitetura,
+  operação e recuperação de falhas.
+* [`../audit/6c-report.md`](../audit/6c-report.md) — relatório da etapa:
+  contagens por origem/categoria/criticidade, os dez itens mais importantes,
+  o que foi confirmado, o que ficou como hipótese e o que foi corrigido.
+
+**Três defeitos de medição/documentação encontrados e corrigidos** (os únicos
+commits de código da etapa, porque a contagem reconciliada era critério de
+aceite):
+
+1. `test/tools/inventory.lua` registrava quatro verificações duplicadas desde a
+   etapa 4 (`LUA53-IDIV`, `LUA53-TABLE-MOVE`, `LUA53-MATH-RANDOM`,
+   `LUA53-MATH-TYPE`). A matriz contava 91 linhas para 87 verificações, e o
+   "55 OK" publicado nas etapas 5, 6 e 6b estava inflado. Agora: 87/52/6/29.
+2. Os documentos chamavam 434 **execuções** de "434 casos"; são 217 casos
+   rodados nos dois modos.
+3. Quatro textos descreviam o código errado: o cabeçalho do `multiarch.yml`
+   (dizia `gcc-multilib`/`HOST_CC="gcc -m32"`, hoje é `gcc-i686-linux-gnu`), o
+   comentário de `compat_coroutine_reset` (dizia que `<close>` não existia), e
+   duas afirmações de `05-pending.md` (limite de 7 na cadeia de `__call`, fast
+   path do `UCLO` só em x86/x64) que o código desmente.
+
+**Validação feita na etapa.** Clone limpo seguindo só a documentação: `make` +
+`make test` (434/434) + `make inventory` sem diferença. Builds extras: GC64
+(434/434), ASan (434/434, sem relatório), e as três flags `LUAJIT_DISABLE_*`
+(compilam, suíte falha — DEBT-024). Um dump de bytecode gerado pelo binário da
+base `b82d612` foi carregado pelo binário atual e **derrubou o processo** —
+DEBT-001, o item crítico do catálogo.
 
 ## Medições
 

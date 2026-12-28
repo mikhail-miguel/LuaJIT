@@ -18,14 +18,18 @@ executável durante a implementação.
 |--------|-----------|---------|---------|-------|
 | 5.1 (superfície legada) | 4 | 0 | 0 | 4 |
 | 5.2 | 30 | 2 | 13 | 45 |
-| 5.3 | 10 | 3 | 8 | 21 |
-| 5.4 | 3 | 0 | 10 | 13 |
+| 5.3 | 9 | 3 | 8 | 20 |
+| 5.4 | 9 | 1 | 3 | 13 |
 | 5.5 | 0 | 0 | 5 | 5 |
-| **total** | **55** | **7** | **29** | **91** |
+| **total** | **52** | **6** | **29** | **87** |
 
-(Atualizado após a Etapa 6. O baseline original, em `b82d612`, era 34/1/52 de
-87 — antes de o inventário ganhar a seção 5.1, era 25/1/52 de 78.
-Regerado por `make inventory`; a tabela por item está em [`matrix.md`](matrix.md).)
+(Atualizado na Etapa 6c, contado por seção de [`matrix.md`](matrix.md). O total
+anterior, 55/7/29 de 91, contava quatro verificações **duplicadas** — `LUA53-IDIV`, `LUA53-TABLE-MOVE`,
+`LUA53-MATH-RANDOM` e `LUA53-MATH-TYPE` estavam registradas duas vezes em
+`test/tools/inventory.lua`; a duplicação foi removida e a matriz regenerada
+(DEBT-021). O baseline original, em `b82d612`, era 34/1/52 de 87 — antes de o
+inventário ganhar a seção 5.1, era 25/1/52 de 78. Regerado por `make inventory`;
+a tabela por item está em [`matrix.md`](matrix.md).)
 
 ## O que o fork já tem (não precisa ser feito)
 
