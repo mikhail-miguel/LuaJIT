@@ -19,7 +19,7 @@ escrever.
 ## 2. Testar
 
 ```sh
-make test                     # 225 casos × 2 modos (JIT on/off) = 450 execuções
+make test                     # 230 casos × 2 modos (JIT on/off) = 460 execuções
 ./src/luajit test/run.lua --filter=53_strpack     # um arquivo
 ./src/luajit test/run.lua --jit-only              # 222 execuções
 ./src/luajit test/run.lua --list                  # ids
@@ -29,9 +29,10 @@ make bench                    # micro-benchmarks (sem CI)
 ```
 
 Saída TAP-like (`ok`/`not ok`); o resumo final é
-`450 tests, 450 passed, 0 failed, 0 skipped (on+off)`. **"450 tests" são 450
-execuções**: 225 casos rodados com JIT ligado e desligado (DEBT-023). Um build
-com `LUAJIT_DISABLE_*` reporta pulos no lugar de falhas (38/32/32; ADR-026).
+`460 tests, 460 passed, 0 failed, 0 skipped (on+off)`. **"460 tests" são 460
+execuções**: 230 casos rodados com JIT ligado e desligado (DEBT-023). Um build
+com `LUAJIT_DISABLE_*` reporta 422/428/428 com 38/32/32 pulos no lugar de falhas
+(ADR-026).
 
 ## 3. Depurar
 

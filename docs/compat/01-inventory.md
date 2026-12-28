@@ -66,7 +66,7 @@ prontas e só precisam de **teste de fixação**.
 | `//` e `__idiv` | 5.3 | **altíssimo** — todo código 5.3+ usa | médio | exige opcode novo ou desugaring; toca parser, meta, fold e JIT |
 | `<const>`, `<close>`, `__close` | 5.4 | alto (resource safety) | alto | `__close` precisa de estado por escopo na VM |
 | `_ENV` léxico | 5.2 | médio | **altíssimo** | o LuaJIT usa modelo de upvalues 5.1; incompatível sem reescrever o frontend |
-| `global` (declarações) | 5.5 | baixo hoje | alto | reserva de palavra + semântica de escopo global |
+| `global` (declarações) | 5.5 | baixo hoje | médio | **não** é palavra reservada: `global` só é palavra em posição de comando seguida de Nome ou `*`, e a declaração liga o modo "todos os globais declarados" **naquele chunk**. Medido contra a Lua 5.5.1: `local global = 1`, `global = 1`, `t.global` continuam válidos (ver [`../audit/7-evidence.md`](../audit/7-evidence.md) e ADR-027) |
 | subtipo `integer` 64 bits | 5.3 | altíssimo (semântica) | inviável | números são `double`; mudar isso reescreve a VM e o GC |
 | bit a bit de 64 bits | 5.3 | médio | alto | hoje trunca em 32 bits, silenciosamente |
 | metamétodos bit a bit (`__band`…) | 5.3 | baixo | baixo | aditivo, mas mexe na tabela de metamétodos |
@@ -78,7 +78,7 @@ prontas e só precisam de **teste de fixação**.
 | `tostring(3.0)` → `"3.0"` | 5.3 | médio (serialização) | alto (depende do subtipo) | só faz sentido com `math.type` |
 | `select(-1)` rejeitado | 5.2 | baixo | **nenhum** | mudança de comportamento 5.1 → precisa decisão |
 | `error(nil)` virar string | 5.4 | baixo | baixo | aditivo e seguro |
-| variável de controle de `for` read-only | 5.4 | baixo | baixo | só no parser |
+| variável de controle de `for` read-only | 5.4 (erro de compilação desde 5.5) | baixo | **conflito provado**: quebra código válido hoje | só no parser, mas **atrás da flag** `LUAJIT_ENABLE_LUA55COMPAT` (ADR-027): a referência recusa compilar `for i = 1, 3 do i = i + 10 end` |
 
 ### Biblioteca padrão
 
@@ -95,7 +95,7 @@ prontas e só precisam de **teste de fixação**.
 | `utf8` (6 funções) | 5.3 | **alto** (i18n) | baixo | biblioteca nova, isolada |
 | `math.type/tointeger/ult/maxinteger` | 5.3 | alto | alto | sem subtipo inteiro, é emulação |
 | `math.random` inteiro e `randomseed` com 2 sementes | 5.4 | alto | baixo | aditivo |
-| `table.create` | 5.5 | baixo | nenhum | no-op com pré-alocação |
+| `table.create` | 5.5 | baixo | nenhum | aditivo; `n` inteiro ≥ 0, segundo argumento opcional, um resultado (medido na 5.5.1) |
 | `warn` | 5.4 | médio | baixo | precisa de registro de mensagens |
 | `coroutine.close` | 5.4 | médio | médio | fechar pilha de corrotina suspensa |
 | `debug.setcstacklimit` | 5.4 | baixo | baixo | pode ser stub documentado |

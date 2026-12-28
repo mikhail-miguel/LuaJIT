@@ -707,3 +707,77 @@ documentada. Essa fricção é a garantia de que a contagem continua verdadeira.
 superfície desligada — ela não é compilada, logo não é testada ali. A cobertura
 dela continua sendo o build padrão e as releases. As flags também continuam sem
 cobertura em arm/ppc; só x86-64 as exercita.
+
+## ADR-027 — Lua 5.5 entra por três portas: aditivo por padrão, restrição atrás de flag
+
+**Contexto.** A etapa 7 traz `global`/`global <const>`, `for` com variável de
+controle somente leitura e `table.create`. Duas delas mexem no parser, e a
+condição da etapa exige teste contra código antigo **antes** de qualquer mudança:
+se houver quebra, palavra contextual ou flag, registrada com o teste que prova o
+conflito. A medição está em [`../audit/7-evidence.md`](../audit/7-evidence.md),
+com a referência Lua 5.5.1 construída a partir do espelho do PUC-Rio no GitHub.
+
+**O que a medição mostrou.**
+
+1. `global` **não** é palavra reservada na 5.5. `local global = 1`, `global = 1`,
+   `t.global`, `f(global)`, `t:global()`, `for global = 1, 2` e `goto global`
+   continuam válidos — na referência e no fork, hoje. O que a 5.5 acrescenta é um
+   **comando** `global Nome[, Nome…] [<const>] [= expr]` e `global *`, forma que
+   hoje é erro de sintaxe (`'=' expected near 'x'`). E a declaração muda o modo
+   de compilação **daquele chunk**: com pelo menos uma declaração, ler um global
+   não declarado vira erro de compilação (`variable 'x' not declared`), a menos
+   que haja `global *`; sem nenhuma declaração, o chunk segue permissivo como em
+   5.1 (`return zzz` → `nil`).
+2. A variável de controle do `for` é a única quebra real: `for i = 1, 3 do i =
+   i + 10 end` compila e roda hoje, e na 5.5 falha na **compilação**
+   (`attempt to assign to const variable 'i'`). O arquivo de testes que fixa
+   isso (`test/cases/regression/09_ident_global.lua`) inteiro não carrega na
+   referência. Só a **primeira** variável é const: `for k, v in pairs(t) do v =
+   0 end` continua válido na 5.5.
+3. `table.create(n [, m])` é puramente aditivo (n inteiro ≥ 0, um resultado,
+   tabela vazia).
+
+**Decisão.**
+
+* **`global` entra ligado por padrão, como palavra contextual.** Só é palavra em
+  posição de comando seguida de Nome ou `*` — exatamente o critério que a 5.5
+  usa. É aditivo por construção: a forma que passa a ter significado é erro de
+  sintaxe hoje, e o modo estrito é opt-in por chunk (o chunk só fica estrito se
+  declarar). Consequência aceita: no fork, `global` não vira "palavra
+  reservada", e a matriz deve dizer isso — a coluna da 5.5 não ganha um item de
+  "palavra reservada".
+* **`<const>` em `global`** segue a 5.5: atribuição é erro em execução
+  (`attempt to assign to const variable 'x'`), `global x <close>` é erro de
+  compilação (`global variables cannot be to-be-closed`), redeclarar um global
+  existente é erro (`global 'x' already defined`).
+* **A variável de controle do `for` somente leitura fica atrás de flag**
+  (`LUAJIT_ENABLE_LUA55COMPAT`), **desligada** por padrão. Ela restringe código
+  válido hoje — o passo manual de laço é idioma real — e ADR-001 diz que
+  compatibilidade é aditiva. Com a flag ligada, o parser aplica a regra da 5.5:
+  atribuição à primeira variável de um `for` numérico ou genérico é erro de
+  compilação; as demais variáveis continuam graváveis; sombra por `local` no
+  corpo continua permitida. O teste que prova o conflito é o de
+  `09_ident_global.lua` (casos "assigning to the numeric for control variable"
+  e "assigning to for variables of a generic for"), que reprovam na referência
+  e estarão pinados no build padrão.
+* **`table.create` entra ligado por padrão** (biblioteca, aditivo), com a
+  validação de argumento da 5.5 e um resultado.
+
+**Por que não ligar a regra do `for` por padrão.** Seria a única mudança da
+etapa 7 que quebra código válido, e o preço não se paga: quem escreve 5.5 puro
+pode ligar a flag e ganhar o diagnóstico; quem mantém código 5.1 continua
+compilando. A flag também dá o caminho de migração — o erro só aparece quando o
+autor pedir.
+
+**Por que não a palavra reservada para `global`.** Custaria compatibilidade de
+graça: `local global = 1` é usado por código real (inclusive por geradores que
+prefixam variáveis) e a própria 5.5 o aceita. Contextual é o que a referência
+faz; seguir a referência aqui é mais barato que divergir dela.
+
+**Consequências.** A matriz ganha três linhas novas (`global`, `for` read-only
+como "atrás de flag", `table.create`) e a coluna 5.5 deixa de contar `global`
+como reserva. A flag nova é documentada em `docs/build.md` §3 com o número de
+casos que ela muda, e entra no job `flags` como as outras — build com a flag
+roda os casos que dependem dela e o resto não muda. Nenhum bytecode muda: as
+duas regras são de compilação e de checagem de nome, não de formato — se isso
+deixar de ser verdade, ADR-024 exige bump de `BCDUMP_VERSION` e release.

@@ -21,12 +21,20 @@ catálogo é P2/P3 e depende de etapa ou de hardware (lista abaixo).
 
 ## Fila da etapa 7
 
-1. `global` e `global <const>` (parser + reserva da palavra; matriz
-   `LUA55-GLOBAL-KW`, `LUA55-GLOBAL-RESERVED`), com teste de quebra para código
-   que hoje usa `global` como identificador comum.
-2. `for` com variável de controle somente leitura (mesmo passe do parser;
-   matriz `LUA54-FOR-READONLY`), com o mesmo teste contra código que atribui à
-   variável de controle.
+0. **Feito antes de tocar no parser** (evidência em
+   [`../audit/7-evidence.md`](../audit/7-evidence.md), decisão em ADR-027):
+   `test/cases/regression/09_ident_global.lua` fixa que `global` é identificador
+   comum em todas as posições que a 5.5 também aceita, e que atribuir à variável
+   de controle do `for` compila hoje. A referência (Lua 5.5.1) passa os casos de
+   `global` e **recusa compilar** o arquivo por causa da atribuição à variável de
+   controle: a quebra está provada e localizada.
+1. `global` e `global <const>` (parser: comando contextual `global Nome…`,
+   `global *`, modo "todos os globais declarados" por chunk; matriz
+   `LUA55-GLOBAL`, `LUA55-GLOBAL-CONST`). Sem reserva de palavra.
+2. `for` com variável de controle somente leitura **atrás de
+   `LUAJIT_ENABLE_LUA55COMPAT`** (desligada por padrão; matriz
+   `LUA54-FOR-READONLY` marcada como atrás de flag), com o teste de conflito já
+   pinado.
 3. `table.create` (biblioteca; matriz `LUA55-TABLE-CREATE`).
 4. Medir com `make bench` e acrescentar carga de parser/laço (DEBT-038).
 

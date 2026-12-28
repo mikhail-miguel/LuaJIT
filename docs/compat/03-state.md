@@ -7,12 +7,12 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo) |
-| etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura), autorizada |
+| etapa em andamento | 7 — linguagem 5.5: evidência e ADR-027 fechadas (conflito do `for` provado); implementação de `global`, `table.create` e da flag `LUAJIT_ENABLE_LUA55COMPAT` em curso |
 | conformidade total (matriz) | 52/87 OK, 6 partial, 29 absent |
-| testes da suíte | 225 casos, 450 execuções (JIT ligado + desligado) |
+| testes da suíte | 230 casos, 460 execuções (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 38/32/32 pulos declarados) e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
-| próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)); 40 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| próximo passo | Etapa 7, item 1 da [`05-pending.md`](05-pending.md) (parser de `global`); 40 débitos abertos em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 
 ## Etapa 0 — fundação (concluída)
 
@@ -485,7 +485,9 @@ catálogo, cada um fechado pela condição de encerramento dele:
    alvo, com `make clean` embutido) e job `asan` no `ci.yml`: 450/450, exit 0,
    sem relatório.
 
-**Números.** 225 casos, 450 execuções (JIT ligado e desligado), verdes; matriz
+**Números** (no commit de fechamento da 6d; hoje a suíte tem 230 casos / 460
+execuções por causa dos cinco casos da etapa 7). 225 casos, 450 execuções (JIT
+ligado e desligado), verdes; matriz
 inalterada em 87 verificações (52 OK, 6 partial, 29 absent) — nem o bump de
 bytecode nem os portões mudam comportamento observável por sonda. GC64 450/450,
 ASan 450/450 e as três flags 412/418/418 com 38/32/32 pulos, zero falhas.
@@ -496,6 +498,37 @@ Runs `52270939247` (ci: `x86-64`, `flags` ×3, `asan`, `clean-clone`) e
 ou no layout do dump tem de subir o último byte da versão outra vez: os fixtures
 de `08_bcdump.lua` passam a ser "dump de duas gerações atrás" e continuam
 válidos, porque o teste exige recusa, não aceitação (ADR-024).
+
+## Etapa 7 — linguagem 5.5 (em andamento)
+
+**Feito até aqui.** A etapa exige, antes de qualquer mudança no parser, teste
+contra código antigo. A evidência está em
+[`../audit/7-evidence.md`](../audit/7-evidence.md), medida contra a **Lua 5.5.1**
+de referência (tag `v5.5.1` do espelho `github.com/lua/lua`, commit `7579fc9`,
+`make all`, `-v` = `Lua 5.5.1`):
+
+1. **`global` não é palavra reservada.** Em 5.5, `local global = 1`, `global = 1`,
+   `t.global`, `f(global)`, `t:global()` e `for global = 1, 2` continuam válidos.
+   O que muda é o comando `global Nome…` / `global *` (hoje erro de sintaxe) e,
+   em chunks que usam uma declaração, o modo "todos os globais declarados".
+   Cinco casos novos em `test/cases/regression/09_ident_global.lua` fixam a
+   parte que não pode quebrar; três deles também rodam e passam sob a 5.5.1.
+2. **A variável de controle do `for` é a única quebra real.** A referência
+   recusa **compilar** `for i = 1, 3 do i = i + 10 end` com `attempt to assign to
+   const variable 'i'`, e recusa o arquivo de teste inteiro do fork. Decisão em
+   ADR-027: a regra entra atrás de `LUAJIT_ENABLE_LUA55COMPAT`, desligada por
+   padrão.
+3. **`table.create(n [, m])`** medido: inteiro ≥ 0, segundo argumento opcional,
+   um resultado, `#` = 0; `2.5` → `number has no integer representation`,
+   `-1` → `out of range`.
+
+**Números.** 230 casos, 460 execuções, verdes (10 execuções novas); as três
+variantes de flag seguem 422/428/428 com 38/32/32 pulos — os casos novos não
+dependem de superfície desligável.
+
+**O que falta.** Implementar `global`/`global *`/`<const>` no parser, `table.create`
+na biblioteca e a flag `LUAJIT_ENABLE_LUA55COMPAT` com a regra de `for`; atualizar
+matriz e catálogo no mesmo commit; medir com `make bench`.
 
 ## Medições
 

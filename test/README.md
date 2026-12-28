@@ -42,6 +42,31 @@ make compat      # test + inventory (the gate for every stage)
   `cases/regression/08_bcdump.lua` is the example, and the header of that case
   says which commit produced each fixture.
 
+## Differential validation against the reference
+
+Behaviour that claims to match Lua 5.2–5.5 is measured against the reference
+interpreter of that version, not against the manual alone. The reference is
+built from the PUC-Rio mirror on GitHub (see
+[`../docs/audit/7-evidence.md`](../docs/audit/7-evidence.md) for provenance):
+
+```sh
+git clone --depth 1 --branch v5.5.1 https://github.com/lua/lua /tmp/lua551
+cd /tmp/lua551 && make all          # produces ./lua
+```
+
+A case file that depends only on the harness can be loaded by both binaries:
+
+```sh
+/tmp/lua551/lua test/run.lua --filter=<name>     # reference
+./src/luajit   test/run.lua --filter=<name>      # fork
+```
+
+Where the two disagree, the disagreement is the finding: it goes into the ADR
+or the evidence log with the exact input, and the suite pins whichever side the
+fork chose. A case whose *syntax* the reference rejects (the read-only control
+variable of a `for`, for instance) cannot be loaded there at all — that refusal
+is itself the recorded evidence.
+
 ## Useful invocations
 
 ```sh

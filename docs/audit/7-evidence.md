@@ -1,0 +1,141 @@
+# 7 — Evidência da etapa 7 (linguagem 5.5)
+
+Registro de medição, não de opinião. Cada linha abaixo foi produzida por um
+comando executado e é reproduzível pelos passos da seção "Como reproduzir".
+Quando algo não foi verificado, está dito.
+
+## 1. A referência
+
+A etapa 7 valida contra a **Lua 5.5**, e a referência usada aqui é o espelho
+oficial no GitHub, porque `lua.org` está fora do alcance de rede deste ambiente:
+
+```sh
+git clone --depth 1 --branch v5.5.1 https://github.com/lua/lua /tmp/lua551
+cd /tmp/lua551 && make all          # gcc -O2, sem readline
+./lua -v                            # Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio
+```
+
+| item | valor |
+|------|-------|
+| repositório | `github.com/lua/lua`, tag `v5.5.1` |
+| commit | `7579fc9` — "Small change in scope of variables in repeat-until", 2026-07-23 |
+| build | `make all`, gcc, `-O2`; binário `./lua` no próprio tree (não instalado) |
+| `-v` | `Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio` |
+| ressalva | a tag do espelho é a árvore de desenvolvimento do PUC-Rio, não o tarball de `lua.org` (que este ambiente não alcança). O `-v` concorda com 5.5.1; o conteúdo é o do commit acima, não o do tarball |
+
+Comparações usam o binário do fork no commit em que este documento foi escrito
+(`make -j8` → `src/luajit`).
+
+## 2. `global`: palavra reservada ou palavra contextual?
+
+O inventário (`01-inventory.md`) supunha "reserva de palavra". **A medição
+derruba essa suposição**: em 5.5, `global` só é palavra-chave em posição de
+comando, seguida de um Nome ou de `*`; em todo o resto continua identificador.
+
+| construção | 5.1 (fork) | 5.5.1 (referência) |
+|------------|-----------|---------------------|
+| `local global = 1; return global` | ok, 1 | ok, 1 |
+| `global = 1; return rawget(_G,"global")` | ok, 1 | ok, 1 |
+| `local t = {global = 7}; return t.global` | ok, 7 | ok, 7 |
+| `function f(global) return global end` | ok | ok |
+| `t:global()` | ok | ok |
+| `for global = 1, 2` | ok | ok |
+| `goto global` / `::global::` | ok | ok |
+| `global(x)` / `global "s"` / `global {1,2}` | ok (chamada) | ok (chamada) |
+| `global x = 1` | **erro de sintaxe** (`'=' expected near 'x'`) | declaração |
+| `global x, y = 1, 2` | erro de sintaxe | declaração |
+| `global x` (sem valor) | erro de sintaxe | declaração (x = nil) |
+| `global *` | erro de sintaxe | declara todos os globais |
+| `global` sozinho | erro de sintaxe | erro de sintaxe |
+
+O que **muda de verdade** com uma declaração `global` é o modo de compilação
+**daquele chunk**:
+
+| chunk | 5.1 (fork) | 5.5.1 (referência) |
+|-------|-----------|---------------------|
+| `return zzz` (sem `global`) | ok, nil | ok, nil |
+| `print(zzz)` (sem `global`) | ok | ok |
+| `global a = 1; return undefined` | — (não compila em 5.1) | **erro de compilação**: `variable 'undefined' not declared` |
+| `global a = 1; return type(print)` | — | erro de compilação: `variable 'type' not declared` |
+| `global a = 1; return _G.a` | — | erro de compilação: `variable '_G' not declared` |
+| `global *; return undefined` | — | ok, nil (`global *` declara tudo) |
+| `local a = 1; global a = 2` | — | erro em execução: `global 'a' already defined` |
+| `global a = 1; global a = 2` | — | erro em execução: `global 'a' already defined` |
+| `global a = 1; local a = 2` | — | erro em execução: `global 'a' already defined` |
+| `global a <const> = 1; a = 2` | — | erro em execução: `attempt to assign to const variable 'a'` |
+| `global a <close> = nil` | — | erro de compilação: `global variables cannot be to-be-closed` |
+| `local f = function() global g = 9 end; f(); return g` | — | ok, 9 |
+
+**Conclusão.** `global` é aditivo: um chunk que não usa declaração `global`
+compila exatamente como hoje, e nenhum identificador chamado `global` deixa de
+funcionar — a referência 5.5 faz o mesmo. O custo de implementar é o modo
+"todos os globais declarados" por chunk, não uma palavra reservada.
+
+## 3. Variável de controle do `for`: a única quebra real
+
+| construção | 5.1 (fork) | 5.5.1 (referência) |
+|------------|-----------|---------------------|
+| `for i = 1, 3 do i = i + 10 end` | ok, 3 iterações | **erro de compilação**: `attempt to assign to const variable 'i'` |
+| `for i = 1, 3 do local i = 10 end` | ok | ok (sombra) |
+| `for k in next, {1} do k = 1 end` | ok | erro de compilação (primeira variável é const) |
+| `for k, v in ipairs({1,2}) do v = 0 end` | ok | **ok** (as demais variáveis continuam graváveis) |
+| `for i = 1, 2 do for i = 1, 2 do end end` | ok | ok (sombra) |
+
+O erro é de **compilação**, não de execução: o arquivo de teste do fork
+`test/cases/regression/09_ident_global.lua` inteiro **não carrega** na
+referência:
+
+```sh
+$ /tmp/lua551/lua -e 'print(loadfile("test/cases/regression/09_ident_global.lua"))'
+nil	attempt to assign to const variable 'i'
+```
+
+Isso é a prova concreta de incompatibilidade pedida para a etapa 7: existe
+código válido hoje (o passo manual `for i = 1, n do if cond then i = i + 2 end
+end`, por exemplo) que deixaria de compilar se a regra 5.5 fosse o padrão. A
+decisão está na ADR-027.
+
+## 4. `table.create`
+
+| chamada | 5.5.1 |
+|---------|-------|
+| `table.create(3)` | ok, tabela vazia (`#` = 0) |
+| `table.create(3, 2)` | ok, tabela vazia |
+| `table.create(0)` | ok |
+| `table.create()` | erro: `bad argument #1 to 'create' (number expected, got no value)` |
+| `table.create(2.5)` | erro: `(number has no integer representation)` |
+| `table.create(-1)` | erro: `(out of range)` |
+| `table.create("3")` | ok (coerção de string, como nos demais argumentos numéricos) |
+| número de resultados | 1 |
+| no fork | `nil` (não existe) |
+
+## 5. O que esta medição **não** cobre
+
+* `lua.org` (tarball oficial) não é alcançável daqui; a referência é a tag do
+  espelho, como registrado acima.
+* Nada foi medido em arm/arm64/ppc para a etapa 7: as sondas acima rodaram só em
+  x86-64, e as duas referências (fork e 5.5.1) são builds x86-64.
+* Semântica de `global` em `load()` com ambiente trocado (`_ENV`/`setfenv`), em
+  `string.dump`/`loadstring` de chunk com declaração, e a interação com o JIT
+  ainda não foram sondadas — ficam para a implementação, com teste.
+* A tabela da seção 2 mede o que a referência **faz**, não o que o manual diz;
+  onde as duas divergirem, o manual ganha e a divergência vira nota.
+
+## 6. Como reproduzir
+
+```sh
+# 1. referência (rede necessária para o clone)
+git clone --depth 1 --branch v5.5.1 https://github.com/lua/lua /tmp/lua551
+cd /tmp/lua551 && make all && ./lua -v
+
+# 2. fork
+cd /home/user/LuaJIT && make -j"$(nproc)"
+
+# 3. fatos fixados na suíte
+./src/luajit test/run.lua --filter=ident_global      # 10 execuções, verdes
+```
+
+Os três casos de `global` como identificador do arquivo
+`test/cases/regression/09_ident_global.lua` também rodam sob a referência e
+passam (`3 case(s) under Lua 5.5`), o que fixa os dois lados: o comportamento
+que o fork tem hoje é o que a 5.5 também tem.
