@@ -307,7 +307,15 @@ local function shell_quote(s)
   return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
 end
 
-local interp = arg[-1] or "luajit"
+-- The interpreter that started this file, unless the caller says otherwise.
+-- `arg[-1]` is the binary that run the script, and spawning it again is right on
+-- the machine the suite was written for -- but not under an emulator: a run
+-- started as `qemu-arm-static -L /usr/arm-linux-gnueabihf src/luajit
+-- test/run.lua` has `arg[-1] == "src/luajit"`, an ARM binary the host cannot
+-- execute, and every child would die with "Exec format error". A cross-arch run
+-- therefore passes the whole invocation in LUAJIT_TEST_INTERPRETER (see the
+-- multiarch workflow and test/README.md).
+local interp = os.getenv("LUAJIT_TEST_INTERPRETER") or arg[-1] or "luajit"
 
 -- `timeout(1)` is the only portable way to cut a child that is stuck in
 -- compiled code: a count hook would do it from inside, but setting any hook
@@ -350,7 +358,8 @@ end
 
 local function run_child(file)
   local out = os.tmpname()
-  local parts = { shell_quote(interp), shell_quote(script), "--child", shell_quote(file) }
+  -- interp is verbatim: it may be `qemu-arm-static -L <sysroot> src/luajit`.
+  local parts = { interp, shell_quote(script), "--child", shell_quote(file) }
   if opts.filter then parts[#parts+1] = "--filter=" .. shell_quote(opts.filter) end
   if opts.list then parts[#parts+1] = "--list" end
   -- The child always speaks: the parent counts what it cannot see.
@@ -428,6 +437,11 @@ local function report_abort(rel, tail, failed_here, exit, kind, code)
   elseif exit ~= 0 and failed_here == 0 then
     reason = string.format("the process exited with status %d without " ..
       "reporting a failing test", code)
+    if code == 126 or code == 127 then
+      reason = string.format("cannot run the case file: '%s' did not start " ..
+        "(status %d); set LUAJIT_TEST_INTERPRETER to the interpreter that " ..
+        "started this run", interp, code)
+    end
   else
     return false
   end

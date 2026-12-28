@@ -135,6 +135,12 @@ jobs:
 
       - name: Run the suite (JIT on and off)
         id: suite
+        # The runner executes every case file in its own process (DEBT-026), and
+        # under an emulator the binary it would spawn is the guest binary, which
+        # the host cannot execute. The whole invocation -- emulator, sysroot and
+        # binary -- is handed over here instead.
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
         # The ppc run aborts inside the emulator on an instruction it cannot
         # decode, with and without the JIT engine, in code of the sysroot
         # itself; the build and the isolation step above stay gating, the state

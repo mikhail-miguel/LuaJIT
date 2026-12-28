@@ -59,6 +59,7 @@ declarados, o caso que atribui à variável de controle do `for` (ADR-029).
 | sintoma | como investigar |
 |---------|-----------------|
 | divergência entre interpretador e JIT | rode o caso com `--jit-only` e `--no-jit`; a suíte já faz os dois |
+| suíte sob emulador falha com `the case file did not finish` e status 126/127 | o runner inicia cada arquivo de caso com `arg[-1]`, que sob qemu é o binário convidado; exporte `LUAJIT_TEST_INTERPRETER="qemu-arm-static -L <sysroot> src/luajit"` (DEBT-026, `test/README.md`) |
 | trace não compila | `LUA_PATH=./src/?.lua;; ./src/luajit -jv script.lua` (mostra `NYI: bytecode …`) |
 | quer ver o bytecode | `./src/luajit -bl script.lua` ou `-jdump` (módulos em `src/jit/`) |
 | suspeita de estouro de memória | build com ASan: receita em [`build.md`](build.md) §5 |

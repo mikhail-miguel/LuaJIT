@@ -47,6 +47,20 @@ Two consequences for whoever writes a case:
 `make runnertest` is the proof that the report keeps this shape, and it runs
 inside `make compat`.
 
+The child is started with `arg[-1]`, the interpreter that ran `run.lua` — which
+is wrong under an emulator, where that "binary" is the guest binary the host
+cannot execute. A cross-architecture run sets `LUAJIT_TEST_INTERPRETER` to the
+whole invocation:
+
+```sh
+LUAJIT_TEST_INTERPRETER="qemu-arm-static -L /usr/arm-linux-gnueabihf src/luajit" \
+  qemu-arm-static -L /usr/arm-linux-gnueabihf src/luajit test/run.lua
+```
+
+Without it every file fails with `cannot run the case file: … did not start
+(status 127); set LUAJIT_TEST_INTERPRETER …`, which names the cause instead of
+looking like thirty broken cases. `multiarch.yml` passes it to the emulated jobs.
+
 ## Conventions
 
 * A case file is plain Lua: `local H = require "harness"` then `H.test(name, fn)`.
