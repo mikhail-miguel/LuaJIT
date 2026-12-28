@@ -11,6 +11,7 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | conformidade total (matriz) | 53/91 OK, 7 partial, 31 absent |
 | testes da suíte | 410 casos (JIT ligado + desligado) |
 | suíte verde? | sim |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
 | próximo passo | Etapa 6 (ver [`05-pending.md`](05-pending.md)) |
 
 ## Etapa 0 — fundação (concluída)

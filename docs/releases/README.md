@@ -18,7 +18,7 @@ Regra (ADR-015): a release só sai depois de
 |---------|-------|-----|--------|-------|
 | `2.1-compat.3b` | 0 a 3b | `compat-3b` | `12f670f` | [`compat-3b.md`](compat-3b.md) |
 | `2.1-compat.4` | 0 a 4 | `compat-4` | `3cf3697` | [`compat-4.md`](compat-4.md) |
-| `2.1-compat.5` | 0 a 5 | `compat-5` | (ver tag) | [`compat-5.md`](compat-5.md) |
+| `2.1-compat.5` | 0 a 5 | `compat-5` | `e87740f` | [`compat-5.md`](compat-5.md) |
 
 ## Estado da publicação
 
@@ -26,6 +26,7 @@ Regra (ADR-015): a release só sai depois de
 |---------|--------|-------------|
 | `compat-3b` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat3b-1_amd64.deb`, `SHA256SUMS.txt` | run `52192033997` — verde |
 | `compat-4` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat4-1_amd64.deb`, `SHA256SUMS.txt` | run `52192169793` — verde |
+| `compat-5` | `…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `luajit_2.1.compat5-1_amd64.deb`, `SHA256SUMS.txt` | run `52192991287` — verde (publicada já com `.deb` e verificação) |
 
 As duas releases ficaram **sem anexos** por algumas horas depois de publicadas.
 Causa, correção e prova:
