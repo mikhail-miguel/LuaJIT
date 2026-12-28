@@ -73,7 +73,12 @@ nova.
 | **pendência do dono:** branch padrão do repositório → `v2.1-compat55` | fora do escopo do agente (configuração do GitHub). Até lá a página inicial mostra o `README` do upstream em vez do `README.md` |
 | triagem e contagem da dívida | **feita na etapa 9**: 21 abertos (5 executáveis adiados, 3 bloqueados com prova, 13 dependendo de decisão), 32 fechados, conferidos por `make debtcheck` |
 
-## Fila recomendada para a etapa 10 (compatibilidade, linguagem)
+## Fila da etapa 10 (compatibilidade, linguagem) — **executada**
+
+A fila abaixo foi aprovada pelo dono e executada na etapa 10, menos os itens que
+dependem de decisão e ficaram para depois (DEBT-051 e o par
+DEBT-029/DEBT-031). Estado final em [`03-state.md`](03-state.md#etapa-10--linguagem-concluída)
+e no [`../audit/technical-debt.md`](../audit/technical-debt.md#etapa-10--linguagem-concluída).
 
 Ordenada por **valor para quem executa código das versões novas**, com custo e
 risco para a base 5.1. As duas primeiras mudam o resultado de um programa real
@@ -83,14 +88,14 @@ declarado (inteiros de 64 bits, coletor geracional, `_ENV`).
 
 | ordem | item | valor para quem usa 5.2–5.5 | custo | risco para a base 5.1 |
 |-------|------|------------------------------|-------|------------------------|
-| 1 | **DEBT-003** — `//` em cdata (`7LL // 2LL`) | hoje é **erro**: quem usa FFI com inteiro de 64 bits perde o operador da 5.3 | baixo (~60 linhas em `lj_carith.c`, reaproveitando `lj_carith_divi64`) | baixo: caminho novo, nada existente muda |
-| 2 | **DEBT-005** — `ipairs` honrando `__index` | divergência **silenciosa** da 5.2: o laço termina antes; é o pior tipo de quebra | médio (base lib + os sete `vm_*.dasc`; a tentativa anterior deu segfault) | médio: toca o caminho quente do `pairs`/`ipairs`; escrever os quatro casos **antes** |
-| 3 | **DEBT-051** — checagem em execução de `global` já definido | `LUA55-GLOBAL-KW` sai de PARTIAL: é a metade que falta da 5.5 | alto (opcode novo + `BCDUMP_VERSION`, 29 arquivos na etapa 6) | médio: camada de bytecode inteira |
-| 4 | **DEBT-028** — `table.unpack` honrando `__index` | pequeno, mas 5.2+ conta com isso em tabelas esparsas | baixo | baixo |
-| 5 | **DEBT-030** — `debug.getlocal(level, -n)` | depuradores e bibliotecas de teste usam | baixo | baixo |
+| 1 | ~~**DEBT-003** — `//` em cdata (`7LL // 2LL`)~~ **feito** | hoje é **erro**: quem usa FFI com inteiro de 64 bits perde o operador da 5.3 | baixo (~60 linhas em `lj_carith.c`, reaproveitando `lj_carith_divi64`) | baixo: caminho novo, nada existente muda |
+| 2 | ~~**DEBT-005** — `ipairs` honrando `__index`~~ **feito** | divergência **silenciosa** da 5.2: o laço termina antes; é o pior tipo de quebra | médio (base lib + os sete `vm_*.dasc`; a tentativa anterior deu segfault) | médio: toca o caminho quente do `pairs`/`ipairs`; escrever os quatro casos **antes** |
+| 3 | **DEBT-051** — checagem em execução de `global` já definido (**não entrou**: decisão do dono) | `LUA55-GLOBAL-KW` sai de PARTIAL: é a metade que falta da 5.5 | alto (opcode novo + `BCDUMP_VERSION`, 29 arquivos na etapa 6) | médio: camada de bytecode inteira |
+| 4 | ~~**DEBT-028** — `table.unpack` honrando `__index`~~ **feito** | pequeno, mas 5.2+ conta com isso em tabelas esparsas | baixo | baixo |
+| 5 | ~~**DEBT-030** — `debug.getlocal(level, -n)`~~ **feito, sem código** | depuradores e bibliotecas de teste usam | baixo | baixo |
 | 6 | **DEBT-031** — `istailcall` | idem, e hoje o campo nem existe | médio (moldura do JIT) | médio (ABI de moldura) |
 | 7 | **DEBT-029** — `debug.setuservalue` com valor não-tabela | raro, mas 5.2+ permite | médio (slot por userdata) | médio (ABI do `GCudata`) |
-| 8 | `LUA55-CALL-CHAIN` — cadeia de 15 `__call` | raro | baixo | baixo |
+| 8 | ~~`LUA55-CALL-CHAIN` — cadeia de 15 `__call`~~ **feito** | raro | baixo | baixo |
 
 **Dívida que acompanha a etapa 10** (não é compatibilidade, mas entra se a etapa
 tocar o subsistema): DEBT-017 (`buildvm_lib.c`), DEBT-026 (harness), DEBT-041,
@@ -112,6 +117,17 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 | 6 | **DEBT-026** — harness com processo por arquivo e *timeout* | a suíte roda em menos de 1 s, então só importa com carga hostil |
 | 7 | **DEBT-041/042/043/045/046/049** — publicação | tag presa ao commit, proveniência dos artefatos, actions fixadas por SHA |
 
+## Fila depois da etapa 10
+
+1. **ADRs dos desvios aceitos** — DEBT-004, DEBT-015, DEBT-032, DEBT-035 e
+   DEBT-052: decisão registrada, sem implementação.
+2. **DEBT-042** — proveniência de build do GitHub no lugar de assinatura
+   própria, registrando o que ela **não** cobre.
+3. **Release `v2.1-compat55`** com época `1:` no campo `Version:` do pacote e
+   notas declarando a época e o commit exato da base.
+4. **DEBT-051** agrupado com a próxima mudança de bytecode (nunca um bump
+   isolado de `BCDUMP_VERSION`), e **DEBT-029/DEBT-031** depois.
+
 ## Riscos abertos
 
 | risco | impacto | mitigação atual |
@@ -127,6 +143,7 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 Não repita a investigação: `#cdata` (herdado do upstream, sem impacto de
 compatibilidade), `__gc` em tabela e `math.maxinteger` (decisões registradas,
 ADR-010/ADR-017), "cadeia de `__call` limitada a 7" e "fast path do `UCLO` só em
-x86/x64" (afirmações antigas **erradas**: o limite é 1 nível, e os sete
-back-ends têm o atalho). Detalhe e comandos em
+x86/x64" (afirmações antigas **erradas**: o limite era **1 nível** até a etapa
+10, e agora são 15, o da 5.5 — ver DEBT-005 vizinho, `LUA55-CALL-CHAIN`; e os
+sete back-ends têm o atalho). Detalhe e comandos em
 [`../audit/technical-debt.md`](../audit/technical-debt.md), última seção.

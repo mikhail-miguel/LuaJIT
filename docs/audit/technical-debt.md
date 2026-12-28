@@ -135,18 +135,18 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 53 |
-| fechados (marcador no título) | 32 |
-| **abertos** | **21** |
+| fechados (marcador no título) | 36 |
+| **abertos** | **17** |
 | abertos: executáveis | 5 |
 | abertos: bloqueados | 3 |
-| abertos: dependem de decisão | 13 |
+| abertos: dependem de decisão | 9 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 5 |
+| alta | 3 |
 | média | 8 |
-| baixa | 8 |
+| baixa | 6 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -195,6 +195,11 @@ não reescrevê-la.
 
 ### Dependem de decisão do dono (13) — o que falta decidir
 
+Estas treze linhas são o registro da triagem da etapa 9. Quatro delas foram
+consumidas pela etapa 10 (DEBT-003, 005, 028 e 030, fechadas na seção
+[`## Etapa 10`](#etapa-10--linguagem-concluída)); as nove restantes continuam
+abertas e são as mesmas da tabela do topo.
+
 | item | decisão que falta |
 |------|-------------------|
 | DEBT-003 | autorizar a etapa que implementa `//` em cdata (`lj_carith.c`): é funcionalidade nova |
@@ -223,6 +228,51 @@ produz. A condição de encerramento de cada um continua no item.
 | DEBT-041 | automatizar a criação da release: fecha em **duas** releases verificadas, e esta etapa não gera release |
 | DEBT-045 | log de job como artifact: precisa de uma falha reproduzível para provar |
 | DEBT-046 | publicação sem passo manual: depende de DEBT-041 e da mesma prova |
+
+## Etapa 10 — linguagem (concluída)
+
+A etapa 10 é a única até aqui que **acrescenta funcionalidade de
+compatibilidade**: cinco mudanças de linguagem, uma por vez, na ordem aprovada
+pelo dono. Cada item tem commit próprio, teste diferencial contra a referência
+quando ela existe, suíte completa, as variantes de flag, GC64, ASan e a matriz
+reconciliada.
+
+| ordem | item | o que mudou | onde está a prova |
+|-------|------|-------------|-------------------|
+| 1 | DEBT-003 | `//` entre cdata: `CCHARITH(idiv)` em `lj_carith.c`, divisão de 64 bits com sinal e sem sinal, truncando para menos infinito, mais `MM_idiv` na resolução de metamétodo | `53_cdata_idiv.lua` (on+off), diferencial contra lua5.3.6, sonda `LUA53-IDIV-CDATA` (nova) em OK |
+| 2 | DEBT-028 | `table.unpack` deixou de ser o alias do `unpack` da 5.1: `LJLIB_CF(table_unpack)` com `lua_gettable` quando há `__index`, e `recff_table_unpack` que recusa gravar traço nesse caso | `52_table.lua` 18/18, diferencial contra lua5.3.6, sonda `LUA52-UNPACK-INDEX` PARTIAL→OK |
+| 3 | DEBT-030 | **nada de código**: a evidência do catálogo estava errada — o índice negativo conta do **primeiro** vararg, e o fork já respondia igual a lua5.3.6 | cinco casos em `52_base.lua`, sonda `LUA52-GETLOCAL-VARARG` corrigida, ABSENT→OK |
+| 4 | `LUA55-CALL-CHAIN` | `lj_meta_call()` segue a cadeia de `__call` até 15 níveis (antes: um só), com `LJ_MAX_CALLCHAIN` e recusa no 16º | `55_callchain.lua` (on+off), lua5.4.8 como referência de forma de argumentos, sonda ABSENT→OK |
+| 5 | DEBT-005 | `ipairs` honra `__index`: desvio para o corpo C nos sete `vm_*.dasc`, iterador em C com `lua_gettable` e guarda de metatabela no gravador de traço | os quatro casos de encerramento escritos **antes** da implementação em `53_ipairs.lua`, diferencial contra lua5.3.6/5.4.8, sonda ABSENT→OK, suíte verde em x86-64, arm64 e arm 32 bits |
+
+**Matriz.** Uma verificação nova (a de `//` em cdata) e quatro que mudaram de
+estado: `LUA52-UNPACK-INDEX` PARTIAL→OK; `LUA52-GETLOCAL-VARARG`,
+`LUA53-IPARIS-INDEX` e `LUA55-CALL-CHAIN` ABSENT→OK. Fim da etapa: **88
+verificações — 59 OK, 7 PARTIAL, 22 ABSENT** (início: 87 — 54/8/25).
+
+**Suíte.** De 264 casos / 528 execuções para **302 casos / 604 execuções**, com
+as variantes de flag em 560+44, 572+32, 570+34 e 602+2. O pulo extra de
+`LUAJIT_DISABLE_LUA52LIB` (38→44) obrigou a corrigir a contagem cravada no job
+`flags` e nos documentos que a citam — o CI reprovou por isso antes de a etapa
+fechar, que é o comportamento desejado.
+
+**Desvios novos, pinados por teste em vez de escondidos:**
+
+* `table.unpack` usa `#t` cru como fim default (a 5.3 respeita `__len`) e exige
+  tabela no primeiro argumento (a 5.3 aceita qualquer valor com comprimento);
+* a cadeia de `__call` passa só o objeto chamado como argumento extra, onde a
+  referência passa cada intermediário (`f(t, ...)` contra `f(a, t, ...)`), porque
+  o VM reserva um único slot para o desvio de metamétodo;
+* `debug.getlocal` com índice negativo e tail call que também tem parâmetros
+  fixos responde `nil`, igual ao commit base `b82d612` (herdado do upstream);
+* `ipairs` sobre tabela cujo valor falta com `__index` fica no interpretador: o
+  protocolo de gravação de fast function não consegue pós-processar o resultado
+  de um metamétodo.
+
+**Duas armadilhas iguais, documentadas no código:** `lj_tab_getstr` e
+`lj_tab_getint` devolvem `NULL`, não um `TValue` em `nil`; testar `tvisnil` no
+resultado dereferencia o NULL. As duas versões que caíram nisso (em
+`table.unpack` e no gravador de `ipairs_aux`) segfaultaram na primeira execução.
 
 ## DEBT-001 — Dump de bytecode é aceito entre versões incompatíveis e derruba o processo `[resolvido na 6d]`
 
@@ -320,7 +370,7 @@ produz. A condição de encerramento de cada um continua no item.
   ±5 % da versão sem `<close>`, ou ADR declarando que a função com `<close>`
   roda interpretada e por quê.
 
-## DEBT-003 — `//` não existe para cdata (FFI)
+## DEBT-003 — `//` não existe para cdata (FFI) [resolvido na 10]
 
 - **Origem:** fork (etapa 4) · **Categoria:** linguagem ·
   **Criticidade:** alta · **Prioridade:** P2
@@ -345,6 +395,14 @@ produz. A condição de encerramento de cada um continua no item.
 - **Encerramento:** `7LL // 2LL == 3LL`, `-7LL // 2LL == -4LL`, divisão por zero
   com a mensagem da referência, e casos na suíte (JIT ligado e desligado).
 - **Triagem (etapa 9):** decisao — implementar `//` para cdata é funcionalidade **nova** de compatibilidade (CCHARITH em `lj_carith.c`), proibida nesta etapa. Decisão que falta: autorizar a etapa de linguagem que toca `lj_carith.c`/FFI.
+- **Fechamento (etapa 10):** `CCHARITH(idiv)` em `src/lj_carith.c` para as quatro
+  combinações de sinal (`divi64`/`divu64` novos, truncando em direção a menos
+  infinito, não `lj_carith_divi64`, que trunca em direção a zero), `MM_idiv` na
+  resolução de metamétodo, e mesma resposta no interpretador e no JIT.
+  Evidência: `7LL // 2LL == 3LL`, `-7LL // 2LL == -4LL`, `-7LL // -2LL == 3LL`,
+  `7LL // 0LL` com a mensagem da referência e `math.mininteger // -1LL`
+  saturando; diferencial contra lua5.3.6; `test/cases/53_cdata_idiv.lua`
+  (on+off); sonda `LUA53-IDIV` em OK; ASan sem relato.
 
 ## DEBT-004 — `//` não tem caminho rápido no interpretador
 
@@ -373,7 +431,7 @@ produz. A condição de encerramento de cada um continua no item.
   registrado em `03-state.md`, ou ADR mantendo o desvio.
 - **Triagem (etapa 9):** decisao — a condição pede número antes/depois, e não existe build anterior com `//` (o operador nasceu na etapa 4), então a medição proposta é insatisfazível; o caminho alternativo é um ADR mantendo o desvio. Decisão que falta: aceitar o desvio por ADR ou autorizar o caminho rápido no interpretador.
 
-## DEBT-005 — `ipairs` não honra `__index` (tentativa revertida após segfault)
+## DEBT-005 — `ipairs` não honra `__index` (tentativa revertida após segfault) [resolvido na 10]
 
 - **Origem:** fork (etapas 2 e 4) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2
 - **Local:** `src/lib_base.c:115` (`LJLIB_ASM(ipairs_aux)`), os sete
@@ -402,6 +460,21 @@ produz. A condição de encerramento de cada um continua no item.
   metatabela vazia, `__index` que devolve `nil` no meio, tabela sem metatabela)
   verdes com JIT ligado e desligado, sem ASan; matriz com o item OK.
 - **Triagem (etapa 9):** decisao — `ipairs` honrando `__index` é mudança de semântica da 5.2 (a tentativa anterior derrubou o processo) e a condição exige a linha da matriz em OK. Decisão que falta: autorizar a etapa que mexe em `lj_base.c` e nos sete `vm_*.dasc`, com os quatro casos escritos antes.
+- **Fechamento (etapa 10):** os quatro casos de encerramento foram escritos
+  **antes** da implementação, em `test/cases/53_ipairs.lua`, e falharam como
+  esperado; depois vieram o desvio para o corpo C nos sete `vm_*.dasc` (uma
+  comparação de ponteiro, no molde do desvio que o `ipairs` de fábrica já fazia
+  sob `LJ_52META`), o iterador em C com `lua_gettable`, e a guarda de metatabela
+  no gravador de traço (`recff_ipairs_aux`, que aborta com `LJ_TRERR_NOMM` se o
+  índice falta e há `__index` — laço sobre tabela com `__index` fica no
+  interpretador, decisão de desempenho). Segundo segfault da mesma família do de
+  `table.unpack` encontrado no caminho: `tvisnil(lj_tab_getint(...))`
+  dereferencia o NULL que a função pode devolver. Evidência: os quatro casos,
+  mais `__index` com cadeia própria, erro propagado e metatabela instalada
+  depois do laço quente, todos iguais a lua5.3.6/lua5.4.8, com JIT ligado e
+  desligado; sonda `LUA53-IPARIS-INDEX` em OK; ASan sem relato; suíte verde em
+  x86-64, **arm64 nativo** e **arm 32 bits sob qemu** (run `52329741164` do job
+  `multiarch`).
 ## DEBT-006 — `yield` dentro de `__close` não é possível [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** linguagem ·
@@ -1077,7 +1150,7 @@ produz. A condição de encerramento de cada um continua no item.
 - **Encerramento:** relatório de cobertura de C anexado a uma issue, com os
   arquivos < 50 % listados.
 
-## DEBT-028 — `table.unpack` não honra `__index`
+## DEBT-028 — `table.unpack` não honra `__index` [resolvido na 10]
 
 - **Origem:** fork (etapa 1) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -1095,6 +1168,16 @@ produz. A condição de encerramento de cada um continua no item.
 - **Recomendação:** (b), declarado.
 - **Encerramento:** ADR (existe) e linha da matriz (existe).
 - **Triagem (etapa 9):** decisao — `table.unpack` honrando `__index` é semântica da 5.2 (hoje é o `unpack` da 5.1). Decisão que falta: autorizar a mudança, que a matriz teria de refletir em `LUA52-UNPACK-INDEX`.
+- **Fechamento (etapa 10):** `table.unpack` deixou de ser o alias do `unpack` da
+  5.1 e ganhou implementação própria (`LJLIB_CF(table_unpack)`), com leitura crua
+  quando não há `__index` e `lua_gettable` quando há; `recff_table_unpack` no
+  gravador aborta com `LJ_TRERR_BADTYPE` se a tabela tem `__index`, para os dois
+  motores concordarem. O `unpack` global continua cru (ADR-012). Evidência:
+  `table.unpack(setmetatable({1,2,3},{__index=...}), 1, 5)` → `1 2 3 104 105`,
+  `__index` como tabela, buraco no meio com 4 resultados, erro do `__index`
+  propagado; desvios pinados (fim default é `#t` cru; o primeiro argumento tem
+  de ser tabela; a mensagem usa o nome interno `'?'`); diferencial contra
+  lua5.3.6; `test/cases/52_table.lua` 18/18; sonda `LUA52-UNPACK-INDEX` em OK.
 
 ## DEBT-029 — `debug.setuservalue` só aceita tabela (PARTIAL)
 
@@ -1116,7 +1199,7 @@ produz. A condição de encerramento de cada um continua no item.
 - **Encerramento:** ADR e linha da matriz.
 - **Triagem (etapa 9):** decisao — `debug.setuservalue` aceitar valor não-tabela exige um slot novo por userdata (ABI do `GCudata`). Decisão que falta: aceitar o desvio (como está na matriz) ou autorizar a mudança de ABI.
 
-## DEBT-030 — `debug.getlocal(level, -n)` (varargs) ausente
+## DEBT-030 — `debug.getlocal(level, -n)` (varargs) ausente [resolvido na 10]
 
 - **Origem:** fork (etapa 1) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -1132,6 +1215,18 @@ produz. A condição de encerramento de cada um continua no item.
 - **Recomendação:** (b).
 - **Encerramento:** ADR.
 - **Triagem (etapa 9):** decisao — `debug.getlocal(level, -n)` é superfície nova da 5.2, não um defeito de implementação. Decisão que falta: autorizar a entrega e o item correspondente na matriz.
+- **Fechamento (etapa 10):** **não houve mudança de código** — a evidência
+  original estava errada. Ela lia `-1` como "o último vararg", e o índice
+  negativo conta a partir do **primeiro**; com a leitura certa o fork responde
+  igual a lua5.3.6 em todos os casos comuns. Medido antes de mexer: `f(...)` com
+  `debug.getlocal(1,-1)`/`(1,-2)`/`(1,-3)` → `(*vararg) x`, `(*vararg) y`, `nil`;
+  vale também para `g(a, ...)`, para laço quente compilado e para a forma com
+  thread. Evidência: cinco casos em `test/cases/52_base.lua` (nomes e valores,
+  função sem varargs, thread, laço quente e o canto de tail call), sonda
+  `LUA52-GETLOCAL-VARARG` corrigida e em OK, matriz 88 = 59 OK. **Desvio pinado:**
+  quando a função vararg é alcançada por tail call e tem parâmetros fixos, o fork
+  e o commit base `b82d612` respondem `nil` e a 5.3.6 responde `(*vararg)` —
+  herdado do upstream, medido na base, não regressão do fork.
 
 ## DEBT-031 — `debug.getinfo().istailcall` ausente
 

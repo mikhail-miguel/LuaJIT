@@ -41,15 +41,14 @@ trabalho, atualizada a cada etapa ou correção publicada); `arena/021ad84a-luaj
 
 ## Estado em uma linha
 
-Etapas **0 a 7 entregues** (`compat-7` publicada), e a **etapa 8** foi
-**fechada na `v2.1-compat55-0.0.8`**: corrige o defeito crítico **DEBT-053**
-(`<close>` em laço quente com o JIT ligado deixou de derrubar o processo) e passa
-a nomear as releases em três blocos — versão base do LuaJIT, referência de
-compatibilidade e versão do projeto
-([`releases/README.md`](releases/README.md#nomenclatura-a-partir-da-etapa-8)).
-Suíte: **264 casos, 528 execuções** (JIT ligado + desligado).
-Matriz: **87 verificações — 54 OK, 8 PARTIAL, 25 ABSENT** (inalterada: a etapa 8
-corrige defeito, não acrescenta conformidade) e **nenhum item crítico aberto**.
+Etapas **0 a 8 entregues** (`compat-7` e `v2.1-compat55-0.0.8` publicadas), a
+**etapa 9** fechou por prova a dívida que já estava resolvida, e a **etapa 10** —
+a primeira que acrescenta funcionalidade de compatibilidade — está **fechada**:
+`//` entre cdata, `table.unpack` honrando `__index`, `debug.getlocal` com índice
+negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`.
+Suíte: **302 casos, 604 execuções** (JIT ligado + desligado).
+Matriz: **88 verificações — 59 OK, 7 PARTIAL, 22 ABSENT** e **nenhum item
+crítico aberto**.
 Arquiteturas: x86-64,
 arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do
 emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ver

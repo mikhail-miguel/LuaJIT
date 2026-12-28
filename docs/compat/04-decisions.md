@@ -674,8 +674,8 @@ cada caso depende, e a declarar não é o mesmo que tolerar:
 2. `test/run.lua` sonda cada superfície no início da execução e falha com
    `Bail out!` se um caso pedir uma feature que não existe na tabela — nome
    errado é erro do runner, não pulo silencioso.
-3. O número de pulos é **fixo por flag** e verificado no CI: 38 (52LIB), 32
-   (52META), 32 (54LIB). O job `flags` do `ci.yml` roda uma variante por
+3. O número de pulos é **fixo por flag** e verificado no CI: 44 (52LIB), 32
+   (52META), 34 (54LIB). O job `flags` do `ci.yml` roda uma variante por
    execução e reprova se houver qualquer falha, se a contagem divergir do
    documentado ou se um pulo não citar a flag que o causou.
 4. `test/cases/00_flags.lua` fixa o contrato de **tudo ou nada por grupo**: cada
