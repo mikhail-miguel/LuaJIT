@@ -134,3 +134,45 @@ jobs:
               echo "=== ${f} mode '${mode:-jit}': $(src/luajit $mode test/run.lua --verbose test/cases/$f.lua 2>&1 | tail -2 | tr '\n' ' ')"
             done
           done 2>&1 | sed 's/^/::error::/' | head -20
+
+  arm64-deep:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)" 2>&1 | tail -3
+
+      - name: Number predicates
+        run: |
+          cat > deep.lua <<'LUA'
+          io.stdout:setvbuf("no")
+          print("arch", jit.arch, jit.os, jit.version)
+          print("type-of-math.type", type(math.type), "mt(3)", math.type(3), "mt(3.0)", math.type(3.0))
+          print("mt(str)", math.type("3"), "mt(nil)", math.type(nil))
+          print("tointeger(3)", math.tointeger(3), "tointeger(3.5)", math.tointeger(3.5))
+          print("floor", math.floor(3.7), math.floor(-3.7), "ceil", math.ceil(3.2))
+          print("fmt-d", string.format("%d", 3), "fmt-q", string.format("%q", 3), "fmt-q-float", string.format("%q", 0.5))
+          print("tostring", tostring(3), tostring(0.5), "concat", 3 .. "", 0.5 .. "")
+          print("tonumber", tonumber("3"), "int-limit", math.type(2^53), math.type(2^70))
+          print("ult-const", pcall(function() return math.ult(1, 2) end))
+          print("type", type(3), type("3"), type(nil), type(print))
+          LUA
+          for mode in "" "-joff"; do
+            echo "=== mode ${mode:-jit}"
+            stdbuf -o0 src/luajit $mode deep.lua 2>&1 || echo "exit=$?"
+          done 2>&1 | sed 's/^/::error::/' | head -25
+
+      - name: TBC crash point
+        run: |
+          for mode in "" "-joff"; do
+            echo "=== 54_tbc mode ${mode:-jit}"
+            stdbuf -o0 src/luajit $mode test/run.lua --verbose test/cases/54_tbc.lua 2>&1 | tail -4 || echo "exit=$?"
+          done 2>&1 | sed 's/^/::error::/' | head -15
+
+      - name: The two failing string and math cases
+        run: |
+          stdbuf -o0 src/luajit -joff test/run.lua --verbose test/cases/52_string.lua 2>&1 | grep -A2 "^not ok" | head -10
+          stdbuf -o0 src/luajit -joff test/run.lua --verbose test/cases/53_math_type.lua 2>&1 | grep -A2 "^not ok" | head -10
+        continue-on-error: true
