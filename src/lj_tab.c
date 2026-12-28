@@ -160,8 +160,14 @@ GCtab * LJ_FASTCALL lj_tab_new1(lua_State *L, uint32_t ahsize)
 }
 #endif
 
-/* Duplicate a table. */
-GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
+/* Duplicate a table. `clone` tells the two uses apart: the template copy that
+** BC_TDUP makes at load time (`clone` is 0) keeps marking a table value in the
+** node part as free, because that is how the compiler records a dead key; a
+** runtime clone (`clone` is 1, table.clone()) has to keep the value, since a
+** table value there is an ordinary value. Everything else -- array part, node
+** part, size, and the fresh, empty metatable -- is the same, and the metatable
+** is *not* copied in either case. */
+static GCtab *tab_dup(lua_State *L, const GCtab *kt, int clone)
 {
   GCtab *t;
   uint32_t asize, hmask;
@@ -194,11 +200,23 @@ GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
       Node *next = nextnode(kn);
       /* Don't use copyTV here, since it asserts on a copy of a dead key. */
       n->val = kn->val; n->key = kn->key;
-      if (tvistab(&n->val)) setnilV(&n->val); /* Replace nil value marker. */
+      if (!clone && tvistab(&n->val)) setnilV(&n->val); /* nil marker */
       setmref(n->next, next == NULL? next : (Node *)((char *)next + d));
     }
   }
   return t;
+}
+
+/* Duplicate a table template (BC_TDUP). */
+GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
+{
+  return tab_dup(L, kt, 0);
+}
+
+/* Shallow copy of a real table (table.clone()). */
+GCtab * LJ_FASTCALL lj_tab_clone(lua_State *L, const GCtab *kt)
+{
+  return tab_dup(L, kt, 1);
 }
 
 /* Clear a table. */

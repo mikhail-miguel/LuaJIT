@@ -391,6 +391,21 @@ LJLIB_NOREG LJLIB_CF(table_clear)	LJLIB_REC(.)
   return 0;
 }
 
+/* table.clone(t) -- an OpenResty extension, not a Lua function: a shallow copy
+** of a table. The array and node parts are copied by value, so nested tables
+** and strings are shared; the metatable is **not** copied, and the copy comes
+** back as a plain table (measured on the fork it comes from, see
+** test/tools/refprobe/table_clone.lua). The result is a new table: writing to
+** it never touches the original.
+*/
+LJLIB_NOREG LJLIB_CF(table_clone)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  settabV(L, L->base, lj_tab_clone(L, src));
+  L->top = L->base+1;
+  return 1;
+}
+
 static int luaopen_table_new(lua_State *L)
 {
   return lj_lib_postreg(L, lj_cf_table_new, FF_table_new, "new");
@@ -399,6 +414,11 @@ static int luaopen_table_new(lua_State *L)
 static int luaopen_table_clear(lua_State *L)
 {
   return lj_lib_postreg(L, lj_cf_table_clear, FF_table_clear, "clear");
+}
+
+static int luaopen_table_clone(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_clone, FF_table_clone, "clone");
 }
 
 /* ------------------------------------------------------------------------ */
@@ -428,6 +448,7 @@ LUALIB_API int luaopen_table(lua_State *L)
   */
   lj_lib_prereg(L, LUA_TABLIBNAME ".new", luaopen_table_new, tabV(L->top-1));
   lj_lib_prereg(L, LUA_TABLIBNAME ".clear", luaopen_table_clear, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".clone", luaopen_table_clone, tabV(L->top-1));
   return 1;
 }
 
