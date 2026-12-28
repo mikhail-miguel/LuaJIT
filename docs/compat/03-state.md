@@ -10,7 +10,7 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | etapa em andamento | 7 — linguagem 5.5 (`global`, `for` com controle somente leitura) |
 | conformidade total (matriz) | 55/91 OK, 7 partial, 29 absent |
 | testes da suíte | 434 casos (JIT ligado + desligado) |
-| suíte verde? | sim, e agora em quatro alvos: x86-64 nativo, arm64 nativo, arm sob qemu e a suíte de x86-64 em cada commit (`.github/workflows/multiarch.yml`) |
+| suíte verde? | sim, em três alvos da suíte (x86-64 nativo, arm64 nativo e arm 32 bits sob qemu) e no job `multiarch` que repete os três a cada commit |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`) |
 | próximo passo | Etapa 7 (ver [`05-pending.md`](05-pending.md)) |
 

@@ -58,6 +58,11 @@ destruiria a revisão por diff e arriscaria o desempenho. O que vale é
 | `test/cases/53_utf8.lua`, `53_strpack.lua`, `53_math.lua`, `legacy_surface.lua` | cada teste tem cabeçalho dizendo o que fixa e por que; expectativas validadas contra o interpretador de referência |
 | `test/tools/bench.lua`, `inventory.lua` (novas sondas) | cabeçalho e comentários de motivo em cada workload/sonda |
 | `docs/compat/*.md` | estrutura, ADRs e pendências mantidos a cada etapa |
+| `src/vm_arm.dasc`, `vm_arm64.dasc`, `vm_ppc.dasc` — linha do `||vk = …` (Etapa 6b) | correção de uma linha por arquivo; o comentário de motivo (o *swallow* a mais) fica no commit e em `03-state.md`, não no `.dasc`: ali um comentário errado custa caro |
+| `src/lib_math.c` — `math_number_value`; `src/lj_strfmt.c` — `%q` de inteiro (Etapa 6b) | ajudante novo com cabeçalho de finalidade e comentário do motivo (os dois modelos numéricos, ADR-021); um só ponto de decisão em vez de repetir `tvisnum()`/`tvisnumber()` em cada função |
+| `src/lib_utf8.c`, `src/lib_strpack.c` — estreitamento e limite de 32 bits (Etapa 6b) | variável com nome próprio (`size_of_size_t`) e comentário no ponto onde a largura de ponteiro importa |
+| `test/cases/{53_strpack,53_utf8,54_lib,54_tbc}.lua` (Etapa 6b) | casos que assumiam 64 bits receberam comentário dizendo o que vale em ponteiro de 32 bits; a divisão em dois testes (Lua e `size_t`) evita esconder a falha dentro de um `pcall` |
+| `.github/workflows/multiarch.yml` (novo, Etapa 6b) | cada passo anota o próprio resultado (`::error::` com a cauda do log), porque o log de job do Actions não é legível; o passo que isola o emulador existe para não culpar o repositório por defeito da ferramenta |
 
 ## 3. Onde ainda falta aplicar
 
@@ -67,6 +72,32 @@ destruiria a revisão por diff e arriscaria o desempenho. O que vale é
 | `src/vm_*.dasc` (sete back-ends) | mesma regra | idem, e cada arquivo é gerado por macro-assembler onde comentário errado custa caro |
 | `src/lib_*.c` não tocados (base, io, os, package, debug, bit, ffi, jit, buffer) | documentação no padrão novo | entram quando a etapa correspondente os tocar (Etapas 4 a 9) |
 | testes anteriores à Etapa 3b (`test/cases/regression/*`, `52_*.lua`) | cabeçalhos mais completos | foram escritos antes da diretriz; revisão oportunista |
+| `test/cases/*` anteriores à Etapa 6b | auditoria de suposição de plataforma (tamanho de ponteiro, ordem de avaliação, filho que não inicia) | a etapa 6b corrigiu só os que a suíte pegou em 32 bits; a auditoria completa entra quando um alvo de 32 bits passar a ser obrigatório |
+
+### Etapa 6b — o que foi tocado e como
+
+O escopo da etapa foi **fazer três arquiteturas antigas voltarem a construir e
+rodar**, então quase todo arquivo tocado é de back-end de VM ou de camada de
+compatibilidade que já estava escrita e nunca havia sido compilada. O padrão
+aplicado foi o mesmo das etapas 4 e 5 (nomes por extenso, K&R, abstração mínima,
+comentário só onde a razão não é óbvia), com uma regra adicional que a etapa
+tornou necessária: **nada de decidir por largura de ponteiro ou por modelo
+numérico sem dizer isso em uma variável com nome**.
+
+| onde | o que foi feito | diretriz correspondente |
+|------|-----------------|-------------------------|
+| `vm_arm.dasc`, `vm_arm64.dasc`, `vm_ppc.dasc` | `BC_IDIV` passou a reusar `ins_arithhead` (arm64) e a converter `RB`/`RC` para ponteiro conforme o `vk` (ppc) | abstração que já existia, em vez de duplicar a sequência de decode; menor diff possível num arquivo gerado |
+| `vm_arm/arm64/ppc.dasc` — `BC_TBC` | `BASE` gravado em `L->base` antes de `lj_state_tbcopen()` | comentário de motivo no ponto exato; a linha é a mesma nas três arquiteturas, o que torna o diff revisável |
+| `src/lib_math.c`, `src/lj_strfmt.c` | um único `math_number_value()` para ler os dois subtipos; `%q` reconhece o inteiro | abstração mínima e explícita; um ponto de decisão documentado (ADR-021) em vez de repetição |
+| `src/lib_utf8.c`, `src/lib_strpack.c` | `utf8.char` checa a faixa antes de estreitar; `size_of_size_t` nomeia a largura | variável que explica o que representa; nomes por extenso |
+| `test/cases/53_strpack.lua`, `53_utf8.lua`, `54_lib.lua` | suposições de 64 bits separadas em testes próprios, com cabeçalho dizendo por quê | teste que falha deve dizer **o que** quebrou; esconder a chamada num `pcall` genérico é fragmentação |
+| `.github/workflows/multiarch.yml` | um passo por responsabilidade (build, emulador, suíte, traço), cada um anotando o próprio resultado | fluxo procedural, sem encadear passos que escondem a causa |
+
+O que **ficou de fora de propósito**, e continua na tabela da seção 3: a família
+duplicada `vmeta_arith_*` / `vmeta_arith_*2` do `vm_ppc.dasc` (a duplicação é do
+fork, unificar é mudança de back-end, não desta etapa) e a ausência do fast path
+do `UCLO` em `arm`/`arm64`/`ppc` (é caminho de desempenho, assunto de etapa
+própria).
 
 ### Etapa 5 — o que foi tocado e como (ADR-019)
 
