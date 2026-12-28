@@ -193,9 +193,14 @@ LJLIB_CF(utf8_codepoint)
 /* Check argument `arg` and encode it into the buffer. Returns byte count. */
 static int utf8_checkchar(lua_State *L, int arg, char *buf)
 {
-  utfint code = (utfint)luaL_checkinteger(L, arg);
-  luaL_argcheck(L, code <= MAXUTF, arg, "value out of range");
-  return utf8_encode(buf, code);
+  /* The range is checked on the number itself: lua_Integer is as wide as a
+  ** pointer here, so on arm and ppc narrowing 0x80000000 first would turn it
+  ** into a value the check accepts.
+  */
+  lua_Number value = luaL_checknumber(L, arg);
+  luaL_argcheck(L, value >= 0 && value <= (lua_Number)MAXUTF, arg,
+		"value out of range");
+  return utf8_encode(buf, (utfint)value);
 }
 
 /*

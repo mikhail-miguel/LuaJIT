@@ -34,8 +34,10 @@ local interpreter = arg and arg[-1]
 local function capture_stderr(code)
   if not interpreter then return nil end
   local tmp = os.tmpname()
+  -- A child that cannot even start — a cross-built or emulated interpreter,
+  -- for instance — exits non-zero: that is "no interpreter to spawn" too.
   local ok = os.execute(string.format("%s -e %q 2>%s", interpreter, code, tmp))
-  if not ok then return nil end
+  if ok ~= true and ok ~= 0 then return nil end
   local file = io.open(tmp, "r")
   if not file then return nil end
   local text = file:read("*a")

@@ -104,11 +104,18 @@ jobs:
 
       - name: Run the suite (JIT on and off)
         run: |
+          emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           status=0
-          make test LUAJIT_TEST="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit" \
-            > suite.out 2>&1 || status=$?
+          make test LUAJIT_TEST="$emulator src/luajit" > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
             printf '::error::%s\n' "$(tail -n 40 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+          fi
+          # A signal, not a failing assertion: the guest died inside the VM and
+          # the only evidence is the last block the emulator translated, so the
+          # suite is replayed once under the emulator's instruction log.
+          if grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out; then
+            $emulator -d in_asm -D trace.txt src/luajit test/run.lua > /dev/null 2>&1 || true
+            printf '::error::%s\n' "$(tail -n 30 trace.txt 2>/dev/null | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
           fi
           exit "$status"

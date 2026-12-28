@@ -335,7 +335,11 @@ int lj_str_pack(lua_State *L)
     case STRPACK_PREFSTR: {
       size_t length;
       const char *text = luaL_checklstring(L, argument, &length);
-      luaL_argcheck(L, size >= STRPACK_INTSIZE || length < ((size_t)1 << (size * 8)),
+      /* The bound is computed in 64 bits: shifting a 32-bit size_t by 32 is
+      ** undefined, and on arm turned the bound into 1, rejecting every string.
+      */
+      luaL_argcheck(L, size >= STRPACK_INTSIZE ||
+		    (uint64_t)length < ((uint64_t)1 << (size * 8)),
                     argument, "string length does not fit in given size");
       strpack_writebits(chunk + written, (uint64_t)length, packstate.islittle, size, 0);
       written += size;
