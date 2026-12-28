@@ -8,13 +8,19 @@
 
 local H = require "harness"
 
+H.needs("meta52")
+
 -- ------------------------------------------------------------------ __len
+
+H.needs({"meta52", "rawlen"})
 
 H.test("52: __len is honoured for tables", function()
   local t = setmetatable({1, 2, 3}, {__len = function() return 42 end})
   H.eq(42, #t)
   H.eq(3, rawlen(t), "rawlen must stay raw")
 end)
+
+H.needs("meta52")
 
 H.test("52: __len receives the object as argument", function()
   local seen
@@ -48,11 +54,15 @@ H.test("52: cdata length is untouched by table __len support", function()
   H.eq(4, ffi.sizeof(vla) / ffi.sizeof("int"))
 end)
 
+H.needs("rawlen")
+
 H.test("52: string length is never affected by metamethods", function()
   H.eq(3, #"abc")
   H.eq(3, ("abc"):len())
   H.eq(3, rawlen("abc"))
 end)
+
+H.needs("meta52")
 
 H.test("52: __len errors propagate", function()
   local t = setmetatable({}, {__len = function() error("boom") end})

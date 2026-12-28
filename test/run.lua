@@ -132,6 +132,28 @@ local function probe_features()
   f.warn = try("type(warn)")
   f.close = try("type(coroutine.close)")
   f.maxinteger = try("math.maxinteger")
+  -- Surfaces that a build can switch off with LUAJIT_DISABLE_* (DEBT-024).
+  f.rawlen = try("type(rawlen)") == "function"
+  f.table_pack = try("type(table.pack)") == "function"
+  f.table_unpack = try("type(table.unpack)") == "function"
+  f.searchers = try("type(package)") == "table" and
+    type(package.searchers) == "table"
+  f.debug_uservalue = try("type(debug.getuservalue)") == "function"
+  f.running_extra = try("select('#', coroutine.running())") == 2
+  f.meta52 = (function()
+    local ok, len = pcall(function()
+      return #setmetatable({}, {__len = function() return 7 end})
+    end)
+    return ok and len == 7
+  end)()
+  f.warn = try("type(warn)") == "function"
+  f.coroutine_close = try("type(coroutine.close)") == "function"
+  f.cstacklimit = try("type(debug.setcstacklimit)") == "function"
+  f.gc_modes = (function() return pcall(collectgarbage, "incremental") end)()
+  f.name_meta = (function()
+    return tostring(setmetatable({}, {__name = "flag_probe"})):
+      find("flag_probe", 1, true) ~= nil
+  end)()
   f.jit = jit and jit.version or "none"
   return f
 end
@@ -173,6 +195,19 @@ local function run_mode(mode)
     end
   end
 
+  -- A feature name that H.needs() asked for but the probe does not know would
+  -- skip its tests silently, so it is a hard error instead.
+  local unknown = {}
+  for feature in pairs(H.requested_features) do
+    if H.features[feature] == nil then unknown[#unknown+1] = feature end
+  end
+  if #unknown > 0 then
+    table.sort(unknown)
+    io.write("Bail out! unknown build feature(s) requested by a case: ",
+      table.concat(unknown, ", "), "\n")
+    os.exit(1)
+  end
+
   for _, t in ipairs(H.tests) do
     local id = t.source .. ":" .. t.name
     if matches(id) then
@@ -180,7 +215,11 @@ local function run_mode(mode)
       local skip = t.opts.skip
       if skip then
         skipped = skipped + 1
-        if opts.list then io.write("skip ", id, " (", tostring(t.opts.reason), ")\n") end
+        -- Skips are printed with their reason, not only counted: a build with
+        -- LUAJIT_DISABLE_* has to say which tests it did not run and why
+        -- (DEBT-024), or a green run hides a surface that was never tested.
+        io.write(string.format("ok %d - [%s] %s # SKIP %s\n",
+          total, mode, id, tostring(t.opts.reason)))
       else
         local ok, err = pcall(t.fn)
         if ok then

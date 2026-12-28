@@ -71,6 +71,8 @@ H.test("yield across xpcall and metamethods", function()
   H.eq("fin", v)
 end)
 
+H.needs("running_extra")
+
 H.test("coroutine.running and isyieldable", function()
   -- Lua 5.2 form: the main thread reports itself plus a boolean.
   local mainco, ismain = coroutine.running()
@@ -84,6 +86,8 @@ H.test("coroutine.running and isyieldable", function()
   end)
   coroutine.resume(co)
 end)
+
+H.needs()
 
 H.test("many coroutines do not leak", function()
   local n = 0

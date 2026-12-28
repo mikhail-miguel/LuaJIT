@@ -173,6 +173,8 @@ H.test("a value without __close raises at the declaration", function()
   H.eq(false, ok)
 end)
 
+H.needs("coroutine_close")
+
 H.test("coroutine.close closes what a suspended coroutine left pending", function()
   local log = {}
   local co = coroutine.create(function()
@@ -187,6 +189,8 @@ H.test("coroutine.close closes what a suspended coroutine left pending", functio
   H.eq(false, ok2)
   H.ok(tostring(err2):find("dead"), "expected 'dead coroutine', got " .. tostring(err2))
 end)
+
+H.needs()
 
 H.test("<const> rejects assignment at compile time", function()
   local a <const> = 1

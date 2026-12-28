@@ -8,6 +8,8 @@ local H = require "harness"
 
 -- ---------------------------------------------------------------- rawlen
 
+H.needs("rawlen")
+
 H.test("52: rawlen on strings and tables", function()
   H.eq("function", type(rawlen))
   H.eq(0, rawlen(""))
@@ -31,7 +33,11 @@ H.test("52: rawlen rejects other types", function()
   H.err(function() return rawlen() end)
 end)
 
+H.needs()
+
 -- ------------------------------------------------- coroutine.running
+
+H.needs("running_extra")
 
 H.test("52: coroutine.running reports the main thread", function()
   local co, ismain = coroutine.running()
@@ -50,6 +56,8 @@ H.test("52: coroutine.running inside a coroutine", function()
   H.eq(false, inside[2])
 end)
 
+H.needs()
+
 H.test("52: one-argument uses of coroutine.running keep working", function()
   local co = coroutine.create(function()
     local running = coroutine.running()
@@ -61,6 +69,8 @@ H.test("52: one-argument uses of coroutine.running keep working", function()
 end)
 
 -- ------------------------------------------------------ package.searchers
+
+H.needs("searchers")
 
 H.test("52: package.searchers is an alias of package.loaders", function()
   H.eq("table", type(package.searchers))
@@ -82,7 +92,11 @@ H.test("52: patching package.searchers affects require", function()
   H.eq(true, called)
 end)
 
+H.needs()
+
 -- --------------------------------------------- debug uservalue accessors
+
+H.needs("debug_uservalue")
 
 H.test("52: debug.getuservalue/setuservalue round-trip", function()
   local u = io.tmpfile()   -- a real full userdata
@@ -99,6 +113,8 @@ H.test("52: debug.getuservalue tolerates non-userdata", function()
   H.eq(nil, debug.getuservalue("str"))
   H.err(function() debug.setuservalue({}, {}) end)
 end)
+
+H.needs()
 
 -- ---------------------------------------------------- 5.2 base semantics
 

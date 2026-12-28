@@ -13,6 +13,15 @@
 # docs/operations.md §7 verbatim. If any of them needs knowledge that is not
 # written in docs/, the job fails or leaves a dirty tree, and that is the defect
 # to fix — not the job.
+#
+# The `flags` job builds the three LUAJIT_DISABLE_* configurations and asserts
+# the contract of ADR-026: zero failures, and exactly the documented number of
+# skipped tests, each with the flag named in the output. The count is pinned on
+# purpose: a suite that goes green because it stopped testing would pass the
+# failure check and fail here.
+#
+# The `asan` job is `make asan`, the recipe of docs/build.md §5 as a target
+# (DEBT-025).
 name: ci
 
 on:
@@ -59,6 +68,87 @@ jobs:
             echo "### x86-64 — ${{ job.status }}"
             echo
             grep -E 'tests?, [0-9]+ passed|checks:' compat.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  flags:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flag: LUAJIT_DISABLE_LUA52LIB
+            skipped: 38
+          - flag: LUAJIT_DISABLE_LUA52META
+            skipped: 32
+          - flag: LUAJIT_DISABLE_LUA54LIB
+            skipped: 32
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The flag reaches the host tools (XCFLAGS builds buildvm, which decides
+      # which library functions exist) and the target files (TARGET_CFLAGS
+      # builds the interpreter and the libraries), so the two halves of the
+      # build cannot disagree about what was switched off.
+      - name: Build with the flag
+        run: |
+          make clean
+          make -j"$(nproc)" XCFLAGS=-D${{ matrix.flag }} TARGET_CFLAGS=-D${{ matrix.flag }}
+
+      - name: Run the suite and check what was skipped
+        run: |
+          status=0
+          ./src/luajit test/run.lua > suite.out 2>&1 || status=$?
+          tail -n 3 suite.out
+          failed=$(sed -n 's/.*, \([0-9]*\) failed,.*/\1/p' suite.out | tail -n 1)
+          skipped=$(sed -n 's/.*, \([0-9]*\) skipped .*/\1/p' suite.out | tail -n 1)
+          if [ "$status" -ne 0 ] || [ "$failed" != "0" ]; then
+            printf '::error::%s\n' "$(tail -n 30 suite.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+            exit 1
+          fi
+          if [ "$skipped" != "${{ matrix.skipped }}" ]; then
+            printf '::error::${{ matrix.flag }}: expected ${{ matrix.skipped }} skipped tests, got %s; a gate was added or removed without updating docs/build.md\n' "$skipped"
+            exit 1
+          fi
+          if ! grep -q "# SKIP .*${{ matrix.flag }}" suite.out; then
+            printf '::error::${{ matrix.flag }}: skipped tests do not name the flag that removed them\n'
+            exit 1
+          fi
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.flag }} — ${{ job.status }}"
+            echo
+            tail -n 3 suite.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  asan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build with AddressSanitizer and run the suite
+        run: |
+          status=0
+          make asan > asan.out 2>&1 || status=$?
+          tail -n 6 asan.out
+          if [ "$status" -ne 0 ]; then
+            printf '::error::%s\n' "$(tail -n 40 asan.out | sed 's/%/%25/g' | tr '\n' '\v' | sed 's/\v/%0A/g')"
+          fi
+          exit "$status"
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### AddressSanitizer — ${{ job.status }}"
+            echo
+            tail -n 3 asan.out 2>/dev/null | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
   clean-clone:

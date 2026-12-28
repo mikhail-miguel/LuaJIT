@@ -80,6 +80,8 @@ H.test("__eq, __lt, __le semantics", function()
   H.eq(false, setmetatable({v = 1}, mt) == setmetatable({v = 1}, mt_cmp), "different mt")
 end)
 
+H.needs("meta52")
+
 H.test("__call works and __len is honoured for tables (5.2)", function()
   local c = setmetatable({}, {__call = function(self, x) return x * 2 end})
   H.eq(10, c(5))
@@ -91,6 +93,10 @@ H.test("__call works and __len is honoured for tables (5.2)", function()
   H.eq(3, #{1, 2, 3})
   H.eq(3, #setmetatable({1, 2, 3}, {}))
 end)
+
+H.needs()
+
+H.needs("name_meta")
 
 H.test("__tostring and __metatable", function()
   local o = setmetatable({}, {__tostring = function() return "OBJ" end})
@@ -108,6 +114,8 @@ H.test("__tostring and __metatable", function()
   H.eq("locked", getmetatable(p))
   H.err(function() setmetatable(p, {}) end, "protected metatable")
 end)
+
+H.needs()
 
 H.test("__gc on userdata-like values is 5.1 compatible", function()
   -- BEHAVIOUR-PIN(5.2): LuaJIT only runs __gc for userdata and cdata, never
@@ -136,6 +144,8 @@ H.test("error messages for bad operand types", function()
   H.err(function() local t = nil; t.x = 1 end, "index")
 end)
 
+H.needs("meta52")
+
 H.test("__pairs is honoured and plain iteration is unaffected", function()
   -- Since stage 2 (LJ_52META) __pairs works as in Lua 5.2. Tables without
   -- the metamethod keep the raw fast path.
@@ -147,3 +157,5 @@ H.test("__pairs is honoured and plain iteration is unaffected", function()
   for _ in pairs(setmetatable({1, 2}, {})) do raw = raw + 1 end
   H.eq(2, raw)
 end)
+
+H.needs()

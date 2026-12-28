@@ -2,6 +2,8 @@
 
 local H = require "harness"
 
+H.needs("table_pack")
+
 H.test("52: table.pack keeps values and the count", function()
   local t = table.pack(1, 2, 3)
   H.eq("table", type(t))
@@ -44,6 +46,8 @@ H.test("52: table.unpack reads raw values (documented deviation)", function()
   local t = setmetatable({}, {__index = function(_, i) return i * 10 end})
   H.eq(nil, (table.unpack(t, 1, 1)))
 end)
+
+H.needs()
 
 H.test("52: unpack of huge ranges does not crash", function()
   -- Lua 5.2 errors with "too many results"; LuaJIT must at least stay sane.

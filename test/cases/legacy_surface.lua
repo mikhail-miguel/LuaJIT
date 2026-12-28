@@ -102,9 +102,13 @@ H.test("legacy: LuaJIT additions stay available next to the standard ones", func
   H.eq(3, bit.band(7, 3))
 end)
 
+H.needs("searchers")
+
 H.test("legacy: package.loaders and package.searchers are one table", function()
   -- 5.2 renamed the field; both names must resolve to the same table so that
   -- old code that patches loaders and new code that reads searchers agree.
   H.eq(package.loaders, package.searchers)
   H.ok(#package.loaders >= 4, "the four standard loaders are present")
 end)
+
+H.needs()

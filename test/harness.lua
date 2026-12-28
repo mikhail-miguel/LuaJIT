@@ -21,12 +21,80 @@ H.tests = {}
 H.source = "?"
 -- Set of features that the running binary advertises (filled by run.lua).
 H.features = {}
+-- Feature requested by H.needs() in the file being loaded, if any.
+H.requested_features = {}
 
 local current_source = H.source
+-- Active build-time requirement, see H.needs() below.
+local needed_features
 
 function H.set_source(name)
   current_source = name
   H.source = name
+  needed_features = nil
+end
+
+--------------------------------------------------------------------------
+-- Build-time feature gate
+--------------------------------------------------------------------------
+
+-- Which build switch removes which feature, and what the feature is called in
+-- the output. The list is closed on purpose: a feature name that is not here is
+-- an error (checked by the runner), not a silent skip.
+local FEATURE_FLAG = {
+  rawlen = {"LUAJIT_DISABLE_LUA52LIB", "rawlen"},
+  table_pack = {"LUAJIT_DISABLE_LUA52LIB", "table.pack"},
+  table_unpack = {"LUAJIT_DISABLE_LUA52LIB", "table.unpack"},
+  searchers = {"LUAJIT_DISABLE_LUA52LIB", "package.searchers"},
+  debug_uservalue = {"LUAJIT_DISABLE_LUA52LIB",
+    "debug.getuservalue/setuservalue"},
+  running_extra = {"LUAJIT_DISABLE_LUA52LIB",
+    "the second result of coroutine.running"},
+  meta52 = {"LUAJIT_DISABLE_LUA52META", "__len/__pairs/__ipairs for tables"},
+  warn = {"LUAJIT_DISABLE_LUA54LIB", "warn"},
+  coroutine_close = {"LUAJIT_DISABLE_LUA54LIB", "coroutine.close"},
+  cstacklimit = {"LUAJIT_DISABLE_LUA54LIB", "debug.setcstacklimit"},
+  gc_modes = {"LUAJIT_DISABLE_LUA54LIB", "the 5.4 names of collectgarbage"},
+  name_meta = {"LUAJIT_DISABLE_LUA54LIB", "__name honoured by tostring"},
+}
+
+H.FEATURE_FLAG = FEATURE_FLAG
+
+-- Declare that the tests registered from here on depend on build-time features
+-- (DEBT-024). A build with LUAJIT_DISABLE_* switches a whole surface off; the
+-- tests of that surface are then reported as skipped, naming the flag that
+-- removed it, instead of failing against a surface the build never had.
+-- H.needs() with no argument clears the requirement.
+--
+--   H.needs("rawlen")                    -- one feature
+--   H.needs({"coroutine_close", "running_extra"})   -- all of them
+--   ... tests ...
+--   H.needs()
+function H.needs(features)
+  if features == nil then
+    needed_features = nil
+    return
+  end
+  if type(features) == "string" then features = {features} end
+  needed_features = features
+  for _, feature in ipairs(features) do
+    H.requested_features[feature] = true
+  end
+end
+
+-- Why the active requirement is unmet, or nil when it is met.
+local function unmet_reason()
+  if not needed_features then return nil end
+  for _, feature in ipairs(needed_features) do
+    if not H.features[feature] then
+      local spec = FEATURE_FLAG[feature]
+      if spec then
+        return spec[1] .. " removes " .. spec[2]
+      end
+      return "missing feature " .. feature
+    end
+  end
+  return nil
 end
 
 --------------------------------------------------------------------------
@@ -38,10 +106,13 @@ end
 --   fn     function to run; may return a value (ignored)
 --   opts   optional table: { skip = true, [[why]], jit = false }
 function H.test(name, fn, opts)
+  opts = opts or {}
+  local reason = unmet_reason()
+  if reason then opts = { skip = true, reason = reason } end
   H.tests[#H.tests+1] = {
     name = name,
     fn = fn,
-    opts = opts or {},
+    opts = opts,
     source = current_source,
     line = debug.getinfo(2, "l").currentline,
   }

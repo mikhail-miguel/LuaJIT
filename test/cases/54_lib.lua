@@ -50,6 +50,8 @@ end
 -- warn()
 --------------------------------------------------------------------------
 
+H.needs("warn")
+
 H.test("warn exists and returns no values", function()
   H.eq("function", type(warn))
   H.eq(0, select("#", warn("@on")))
@@ -94,9 +96,13 @@ H.test("warn ignores unknown control messages", function()
   H.ok(text:find("after", 1, true) ~= nil, "warnings keep working afterwards")
 end)
 
+H.needs()
+
 --------------------------------------------------------------------------
 -- coroutine.close()
 --------------------------------------------------------------------------
+
+H.needs("coroutine_close")
 
 H.test("coroutine.close is present and closes a suspended coroutine", function()
   H.eq("function", type(coroutine.close))
@@ -128,12 +134,16 @@ H.test("coroutine.close reports the error a dead coroutine died with", function(
   H.eq("dead", coroutine.status(co))
 end)
 
+H.needs({"coroutine_close", "running_extra"})
+
 H.test("coroutine.close refuses to close a running coroutine", function()
   local running
   local ok, err = pcall(function() running = coroutine.running() ; return coroutine.close(running) end)
   H.eq(false, ok)
   H.ok(tostring(err):find("cannot close a running coroutine", 1, true) ~= nil, tostring(err))
 end)
+
+H.needs("coroutine_close")
 
 H.test("coroutine.close refuses to close a normal coroutine", function()
   -- A coroutine that resumed the current one is "normal", not suspended.
@@ -153,9 +163,13 @@ H.test("coroutine.close rejects a non-coroutine argument", function()
   H.ok(tostring(err):find("thread expected, got number", 1, true) ~= nil, tostring(err))
 end)
 
+H.needs()
+
 --------------------------------------------------------------------------
 -- debug.setcstacklimit()
 --------------------------------------------------------------------------
+
+H.needs("cstacklimit")
 
 H.test("debug.setcstacklimit answers the fixed limit and ignores the number", function()
   -- 5.4.3 stopped honouring the argument (a lower C stack limit is a crash
@@ -168,9 +182,13 @@ H.test("debug.setcstacklimit answers the fixed limit and ignores the number", fu
   H.err(function() debug.setcstacklimit("x") end)
 end)
 
+H.needs()
+
 --------------------------------------------------------------------------
 -- collectgarbage modes
 --------------------------------------------------------------------------
+
+H.needs("gc_modes")
 
 H.test("collectgarbage accepts the two 5.4 mode names", function()
   local a = collectgarbage("generational")
@@ -185,9 +203,13 @@ H.test("collectgarbage accepts the two 5.4 mode names", function()
   end
 end)
 
+H.needs()
+
 --------------------------------------------------------------------------
 -- tostring() and __name
 --------------------------------------------------------------------------
+
+H.needs("name_meta")
 
 H.test("__name is used by tostring", function()
   local named = setmetatable({}, {__name = "MyType"})
@@ -196,6 +218,8 @@ H.test("__name is used by tostring", function()
   local long = string.rep("n", 64)
   H.ok(tostring(setmetatable({}, {__name = long})):find("^" .. long .. ": 0x") ~= nil)
 end)
+
+H.needs()
 
 H.test("a non-string __name is ignored by tostring", function()
   -- Lua ignores a __name that is not a string instead of raising.

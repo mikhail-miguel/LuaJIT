@@ -189,12 +189,26 @@ inventory: $(INSTALL_DEP)
 deb: $(INSTALL_DEP)
 	tools/packaging/make-deb.sh $(TAG)
 
+# AddressSanitizer build plus the suite. The flags have to reach the files that
+# are compiled for the target, not only the host tools: `XCFLAGS` builds
+# buildvm, `TARGET_CFLAGS` builds the interpreter and the libraries. The
+# sanitizer flags break the Makefile's unwind-table probe, so
+# LUAJIT_UNWIND_EXTERNAL is forced by hand -- without it lj_err.c stops with
+# "Broken build system" (docs/build.md section 5). Leak detection stays off: the
+# suite runs a script and exits, and the leaks it would report belong to the
+# process teardown, not to a test.
+asan:
+	$(MAKE) clean
+	$(MAKE) TARGET_CFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
+		TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
+	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
+
 # Full gate: behaviour must be correct *and* the matrix must be up to date.
 compat: test inventory
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory bench compat deb
+.PHONY: all install amalg clean test inventory bench compat deb asan
 
 ##############################################################################
