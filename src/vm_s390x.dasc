@@ -959,7 +959,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  // NULL (retry) or TValue * (metamethod) returned in r2 (CRET1).
   |  lgr RC, CRET1
   |  lg BASE, L:RB->base
-#if LJ_52
+#if LJ_52META
   |  cghi RC, 0
   |  jne ->vmeta_binop			// Binop call for compatibility.
   |  llgh RD, PC_RD
@@ -1266,7 +1266,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  lg TAB:RB, 0(BASE)
   |  lgr TMPR1, TAB:RB
   |  checktab TAB:RB, ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |  ltg TMPR0, TAB:RB->metatable; jne ->fff_fallback
 #endif
   |  lg CFUNC:RD, -16(BASE)
@@ -2668,7 +2668,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |2:
     |  cghi ITYPE, LJ_TTAB; jne ->vmeta_len
     |  lgr TAB:CARG1, TAB:RD
-#if LJ_52
+#if LJ_52META
     |  lg TAB:RB, TAB:RD->metatable
     |  cghi TAB:RB, 0
     |  jne >9
@@ -2680,7 +2680,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  lgr RD, CRET1
     |  llgc RA, PC_RA
     |  j <1
-#if LJ_52
+#if LJ_52META
     |9:  // Check for __len.
     |  tm TAB:RB->nomm, 1<<MM_len
     |  jne <3

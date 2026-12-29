@@ -120,14 +120,36 @@ else
   end
 end
 
--- Metatabelas do fork: ipairs com __index e __len.
+-- Metatabelas do fork: as quatro superfícies que o VM do alvo tem de rotear
+-- (BC_LEN, pairado por lj_meta_len; as fast functions pairs/ipairs; e o
+-- ipairs_aux). Cada linha aqui é uma medida de antes-e-depois do item 12b.
 local t = setmetatable({1, 20}, {__index = function(_, k)
   if k <= 5 then return k * 10 end
 end})
 local acc = {}
 for i, v in ipairs(t) do acc[#acc+1] = i .. "=" .. tostring(v) end
 out("ipairs[__index function] -> %s", table.concat(acc, " "))
-out("__len: %s", tostring(#setmetatable({}, {__len = function() return 7 end})))
+out("__len: %s (esperado 7)", tostring(#setmetatable({}, {__len = function() return 7 end})))
+out("__len em laço quente: %s", (function()
+  local t = setmetatable({}, {__len = function() return 3 end})
+  local last
+  for _ = 1, 200 do last = #t end
+  return tostring(last)
+end)())
+
+local pairs_acc = {}
+for k in pairs(setmetatable({}, {__pairs = function(self)
+  local n = 0
+  return function() n = n + 1 if n <= 2 then return n end end, self, nil
+end})) do pairs_acc[#pairs_acc+1] = tostring(k) end
+out("__pairs: %s (esperado 1 2)", table.concat(pairs_acc, " "))
+
+local ipairs_acc = {}
+for k in ipairs(setmetatable({}, {__ipairs = function(self)
+  local n = 0
+  return function() n = n + 1 if n <= 2 then return n, n * 10 end end, self, 0
+end})) do ipairs_acc[#ipairs_acc+1] = tostring(k) end
+out("__ipairs: %s (esperado 1 2)", table.concat(ipairs_acc, " "))
 
 -- Final: se esta linha não aparecer, o que morreu foi o que veio antes.
 out("fim")
