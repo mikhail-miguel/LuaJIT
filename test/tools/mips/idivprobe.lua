@@ -60,7 +60,25 @@ acc(check("isolado: 1 // 2", function() return 1 // 2 end, 0))
 acc(check("isolado: 1 // 2 de novo", function() return 1 // 2 end, 0))
 -- `1 // 2` com as duas constantes pode ser dobrado no carregamento: o teste que
 -- importa é o operando vindo de variável, que é o que o caso faz.
-acc(check("math.floor(-9/3)", function() return math.floor(-9/3) end, -3))
+-- A conta sai em pedaços, com os operandos vindo de variáveis: se o `//` morre
+-- e a divisão, o `math.floor` dela e o `%` passam, o que morre é o caminho do
+-- `lj_vm_idiv`, não a aritmética de ponto flutuante.
+acc(check("variável: x / y", function()
+  local x, y = -9, -3
+  return x / y
+end, 3))
+acc(check("variável: math.floor(x / y)", function()
+  local x, y = -9, -3
+  return math.floor(x / y)
+end, 3))
+acc(check("variável: x % y", function()
+  local x, y = -9, -3
+  return x % y
+end, 0))
+acc(check("variável: x - x % y", function()
+  local x, y = -9, -3
+  return x - x % y
+end, -9))
 acc(check("variável: x // y", function()
   local x, y = -9, -3
   return x // y
