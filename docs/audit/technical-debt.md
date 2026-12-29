@@ -2129,16 +2129,30 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   variação no arm 32 (2,5×) é aquecimento, não código: o que a medição sustenta
   é a ordem de grandeza e a direção. Nos alvos sem narrowing de número em
   chamada (ppc soft-float do relato) o custo é maior, como o relato dizia.
-- **O que falta:** um oráculo de **forma de IR** — "o traço contém `num ADD` +
-  `TOBIT` onde antes havia um `ADD` inteiro". `jit.util` desta árvore não expõe
-  os nomes de opcode (`jit.util.irnames` é `nil`), então o oráculo teria de ser
-  escrito sobre `jit.util.traceir` + uma tabela de nomes embutida na sonda, ou
-  sobre o texto de `-jdump`.
-- **Encerramento (proposto):** sonda com o oráculo acima, verde nos quatro
-  alvos; contraprova = voltar o teste de `lj_num2int_check` para o de antes.
+- **O que falta:** a **decisão** do dono, não a medida. O oráculo de forma de IR
+  que esta entrada pedia foi escrito em 2026-12-29 dentro da sonda
+  `test/tools/upstream/1561_tobit_gap.lua`: `jit.util.traceir` (nesta árvore
+  devolve `m, ot, op1, op2, prev`; opcode em `ot >> 8`, tipo no byte baixo) mais
+  os nomes de `jit.vmdef.irnames` (`jit.util.irnames` é `nil` aqui), contando as
+  `CONV` da cadeia que alimenta cada `TOBIT`.
+- **Medido (2026-12-29, x86-64):** as duas formas **coincidem** — 1 `CONV` em
+  cada, 40 × 39 instruções —, o que combina com o 1,1× da tabela de evidência.
+  Contraprova em build de rascunho, com o teste anterior ao `f80b349` forçado de
+  volta no `lj_opt_narrow.c` (estreitar qualquer constante inteira que caiba em
+  int64, truncando para 32 bits): razão de **1,2× para 1,0×**, caso grande de
+  **39 para 40 instruções** e o **mesmo resultado** (`-57032416`). Logo, no
+  x86-64 a diferença é **custo**, não forma: a sonda devolve `SKIP` ali e o
+  `PASS` só sai num alvo onde o desperdício vire instrução por iteração.
+- **Encerramento:** a sonda sai `PASS` num alvo onde a forma se separe (arm64 ou
+  ppc, pelo `make upstream` do CI, sem bloqueio) **e** a decisão do dono sobre
+  pagar o risco do estreitamento está registrada; a contraprova acima já foi
+  feita e está descrita. Enquanto a decisão não vier, o item fica aberto com a
+  medida pronta.
 - **Triagem (etapa 9):** decisao — a correção é de desempenho, mexe no
   estreitamento de todo `bit.tobit`, e o dono ainda não decidiu se o fork paga
-  esse risco por um ganho que só aparece em código com constantes de hash.
+  esse risco por um ganho que só aparece em código com constantes de hash. Em
+  2026-12-29 a medida ficou pronta (oráculo na sonda + contraprova em rascunho);
+  o que falta é só a decisão.
 - **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §4.
 
 ## DEBT-061 — instrução inválida em traço de laço no arm64 (SIGILL), do upstream #1562

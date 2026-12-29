@@ -36,7 +36,7 @@ em arm64 e sob qemu os jobs do `multiarch.yml` chamam o mesmo alvo.
 |-------|--------|--------------------|---------------|--------|--------------------|---------------|
 | #1551 | `x ^ 2` difere entre traço e interpretador | todas | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1560 | `<<`, `>>` e `~>>` não mascaram a contagem | arm 32, ppc | sim, do relato | passa (não é o alvo) | **reproduzia** nos dois → corrigido | reproduzível, **corrigido** na etapa 23 |
-| #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2–3,4× (arm64), 1,5–3,9× (arm), 10,1–11,4× (ppc) | sem caso extraível, com a medição declarada |
+| #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2–3,4× (arm64), 1,5–3,9× (arm), 10,1–11,4× (ppc) | sem caso extraível; oráculo de forma do IR na sonda (2026-12-29): `SKIP` no x86-64, onde as formas coincidem |
 | #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida entre as rodadas 105 e 224 | reproduzível, **em aberto** (DEBT-061) |
 | #1563 | `int32_t` obsoleto depois de escrita em byte do mesmo union | x86-64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia**: 1360457 compilado contra 2042242 interpretado | reproduzível, **em aberto** (DEBT-062) |
@@ -145,9 +145,22 @@ uma diferença de código. O que a tabela sustenta é **a ordem de grandeza e a
 direção**: quanto mais fraco o narrowing de número em chamada do alvo, maior o
 desperdício, do 1,1× do x86-64 (que já tinha o caminho rápido) ao ~11× do ppc.
 
-O que falta para virar prova é um oráculo de **forma de IR** — "a traço contém
-`num ADD` + `TOBIT` onde antes havia `int ADD`" —, e não um valor de retorno.
-Enquanto não houver, a sonda fica como medição declarada. Prioridade **P3**: não
+**Tentativa de oráculo, medida em 2026-12-29.** A sonda passou a ler a forma do
+IR: `jit.util.traceir` (que nesta árvore devolve `m, ot, op1, op2, prev`, com o
+opcode em `ot >> 8` e o tipo no byte baixo) mais os nomes de `jit.vmdef.irnames`
+— `jit.util.irnames` não existe aqui —, e conta as `CONV` da cadeia que alimenta
+cada `TOBIT`. O resultado no x86-64 é **negativo e útil**: as duas formas
+coincidem (1 `CONV` em cada, 40 × 39 instruções), o que combina com o 1,1× da
+tabela acima.
+
+A contraprova foi feita em build de rascunho, com o teste anterior ao `f80b349`
+forçado de volta no `lj_opt_narrow.c` (estreitar qualquer constante inteira que
+caiba em int64, truncando para 32 bits): a razão caiu de **1,2× para 1,0×**, o
+caso grande passou de **39 para 40 instruções** (igual ao controle) e o resultado
+ficou o mesmo (`-57032416`). Ou seja: **a forma não é o que separa os dois estados
+no x86-64** — o que separa é custo. Por isso a sonda devolve `SKIP` ali, em vez
+de fingir um veredito, e o `PASS` só pode sair num alvo onde o desperdício seja
+uma instrução a mais por iteração (arm64, ppc). Prioridade **P3**: não
 muda resultado nenhum.
 
 ## 5. Cobertura verificada (o que a sonda garante onde passa)
