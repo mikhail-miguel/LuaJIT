@@ -42,6 +42,14 @@ end
 out(("arch: %s  jit: %s"):format(jit and jit.arch or "sem jit",
                                  tostring(jit and jit.status() or false)))
 
+-- O coletor roda antes de qualquer passo se o ambiente pedir: se a morte sair
+-- do `<close>` e passar a depender de um ciclo, o que morre e' o coletor, nao o
+-- fechamento de escopo.
+if os.getenv("TBC_NOGC") then
+  collectgarbage("stop")
+  out(("coletor parado, memória em uso %s KB"):format(tostring(collectgarbage("count"))))
+end
+
 -- 1. nil e false: aceitos sem __close e sem nenhum registro.
 passo("nil <close> num bloco", function()
   local ok = false

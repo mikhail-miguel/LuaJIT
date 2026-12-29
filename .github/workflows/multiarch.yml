@@ -423,9 +423,14 @@ jobs:
             > tbcprobe_jit.out 2>&1 || status=$?
           IDIV_NOJIT=1 make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
             > tbcprobe_nojit.out 2>&1 || status=$?
+          # Com o coletor parado: se o passo 1 passa assim, o que morre e' um
+          # ciclo do coletor e nao o fechamento de escopo.
+          TBC_NOGC=1 make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > tbcprobe_nogc.out 2>&1 || status=$?
           tail -n 6 tbcprobe_jit.out
           tail -n 6 tbcprobe_nojit.out
-          for modo in jit nojit; do
+          tail -n 6 tbcprobe_nogc.out
+          for modo in jit nojit nogc; do
             linha=$(grep -E '^(passo|arch|verdict)' "tbcprobe_$modo.out" |
                     tail -n 3 | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')
             [ -n "$linha" ] || linha="(sem saida) $(tail -n 1 "tbcprobe_$modo.out" 2>/dev/null)"
