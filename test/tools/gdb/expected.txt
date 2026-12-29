@@ -1,0 +1,71 @@
+lj-arch command initialized
+lj-exdata command initialized
+lj-gc command initialized
+lj-stack command initialized
+lj-state command initialized
+lj-str command initialized
+lj-tab command initialized
+lj-tv command initialized
+luajit-gdb.py is successfully loaded
+LJ_64: True, LJ_GC64: True, LJ_DUALNUM: False
+VM state: C
+GC state: PAUSE
+JIT state: IDLE
+exdata:  0x1234
+exdata2: 0x5678
+tbc:     1 pending of 4 slots
+tbc slots: 18
+stacksize: 105 slots
+GC stats: PAUSE
+	total: N
+	threshold: N
+	debt: N
+	estimate: N
+	stepmul: 200
+	pause: 200
+	sweepstr: 0/512
+	root: 318 objects
+	gray: 0 objects
+	grayagain: 0 objects
+	weak: 0 objects
+	mmudata: 0 objects
+--------------- Red zone:  8 slots ---------------
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+ADDR                [    ] VALUE: nil
+--------------- Stack:    96 slots ---------------
+ADDR                [   M] VALUE: nil
+ADDR:ADDR [    ] 74 slots: Free stack slots
+ADDR                [ BT ] VALUE: table @ ADDR (asize: 0, hmask: 0x1)
+ADDR:ADDR [    ] FRAME: [LP] delta=3, fast function #144
+ADDR                [    ] VALUE: table @ ADDR (asize: 0, hmask: 0x0)
+ADDR:ADDR [    ] FRAME: [LP] delta=8, Lua function @ ADDR, 0 upvalues, "@test/tools/gdb/program.lua":23
+ADDR                [    ] VALUE: Lua function @ ADDR, 0 upvalues, "@test/tools/gdb/program.lua":23
+ADDR                [    ] VALUE: Lua function @ ADDR, 0 upvalues, "@test/tools/gdb/program.lua":19
+ADDR                [    ] VALUE: table @ ADDR (asize: 5, hmask: 0x1)
+ADDR                [    ] VALUE: fast function #42
+ADDR                [    ] VALUE: fast function #41
+ADDR                [    ] VALUE: table @ ADDR (asize: 0, hmask: 0x1f)
+ADDR:ADDR [    ] FRAME: [V] delta=2, Lua function @ ADDR, 0 upvalues, "@test/tools/gdb/program.lua":0
+ADDR:ADDR [    ] FRAME: [CP] delta=4, Lua function @ ADDR, 0 upvalues, "@test/tools/gdb/program.lua":0
+ADDR                [    ] VALUE: C function @ ADDR
+ADDR                [    ] VALUE: light userdata @ 0x0
+ADDR:ADDR [    ] FRAME: [CP] delta=2, C function @ ADDR
+ADDR:ADDR [S   ] FRAME: dummy L
+table @ ADDR (asize: 0, hmask: 0x1)
+String: "" [0 bytes] with hash 0x0
+Array part: 0 slots
+Hash part: 8 nodes
+ADDR: { nil } => { nil }; next = NEXT
+ADDR: { nil } => { nil }; next = NEXT
+ADDR: { nil } => { nil }; next = NEXT
+ADDR: { string "FILE*" @ ADDR } => { table @ ADDR (asize: 0, hmask: 0xf) }; next = NEXT
+ADDR: { string "_LOADED" @ ADDR } => { table @ ADDR (asize: 0, hmask: 0xf) }; next = NEXT
+ADDR: { string "_LOADLIB" @ ADDR } => { table @ ADDR (asize: 0, hmask: 0x1) }; next = NEXT
+ADDR: { string "_PRELOAD" @ ADDR } => { table @ ADDR (asize: 0, hmask: 0xf) }; next = NEXT
+ADDR: { string "_VMEVENTS" @ ADDR } => { table @ ADDR (asize: 0, hmask: 0x3) }; next = NEXT

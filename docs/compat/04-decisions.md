@@ -1388,6 +1388,101 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-050 — O `luajit-gdb.py` é porte **adaptado**: quatro pontos declarados e uma prova com gdb de verdade
+
+**Contexto.** O item 10 da fila do inventário de forks é o `luajit-gdb.py`, a
+extensão de gdb que lê o estado da VM de dentro de um processo parado: `lj-stack`
+percorre a pilha com as molduras, `lj-tv` e `lj-str`/`lj-tab` descrevem valores,
+`lj-state`/`lj-gc` dizem em que ponto o coletor e o interpretador estão. Na
+origem (`tarantool/luajit`) o arquivo existe até `7396a120` (884 linhas, Python 3,
+GC64, `lightuserdata` de 64 bits); o commit seguinte da série, `5db8c217`,
+**substitui** o script por outro (`luajit_dbg.py`, 1281 linhas) e remove a
+variante de gdb — é outro produto, não outra revisão deste.
+
+O script da origem **quebra** nesta árvore, e não é uma quebra de forma: rodando
+o arquivo de `7396a120` sem tocar em uma vírgula contra um build desta árvore com
+`-g`, três coisas acontecem, todas medidas antes de qualquer alteração:
+
+| o que o script faz | o que esta árvore tem | sintoma observado |
+|---|---|---|
+| `lj-state` indexa uma lista de estados que começa em `INTERP, LFUNC, FFUNC, CFUNC, GC, …` | `src/lj_obj.h` numera `LJ_VMST_*`: 0 INTERP, 1 C, 2 GC, 3 EXIT, 4 RECORD, 5 OPT, 6 ASM | `VM state: LFUNC` para um estado que é **C** |
+| `lj-state` usa a lista de estados de traço antiga | `src/lj_jit.h` tem `LJ_TRACE_RECORD_1ST` = 0x12 entre RECORD e START (0x10 ACTIVE, 0x11 RECORD, 0x13 START, 0x14 END, 0x15 ASM, 0x16 ERR) | o estado de 1º registro sai como hexadecimal sem nome |
+| `lj-gc` lê `g->strmask` | a máscara mora em `g->str.mask` (`StrInternState`, um campo de `global_State`) | `Python Exception: There is no member named strmask` — o comando inteiro morre |
+
+Além disso, o que a árvore acrescentou ao `lua_State` não tem como aparecer num
+script escrito antes de existir: os dois ponteiros por thread (`exdata`,
+`exdata2`, ADR-049) e a contabilidade das variáveis to-be-closed (`tbcvec`,
+`ntbc`, `sizetbc`, guardados como **deslocamentos** de pilha, não ponteiros — a
+pilha é realocada, ADR-020).
+
+**Decisão.** Quatro pontos, todos deliberados:
+
+1. **Portar de `7396a120`, não do sucessor.** O alvo do item é a extensão de
+   gdb; o `luajit_dbg.py` de `5db8c217` é uma reescrita sob outro nome, com
+   outra superfície de comandos, e adotá-la seria outra decisão (e outro custo
+   de prova). O que entra é o arquivo que a origem mantém até hoje como
+   `luajit-gdb.py`, com o cabeçalho refeito: origem, licença (o `COPYRIGHT` do
+   LuaJIT — o arquivo não tem aviso próprio, como na origem), como usar e quais
+   são as adaptações.
+2. **O arquivo mora em `src/luajit-gdb.py`.** Esse é o nome que o gdb
+   **auto-carrega** para um executável chamado `luajit`: ele procura
+   `<objfile>-gdb.py` ao lado do binário. Em sessão interativa basta
+   `add-auto-load-safe-path` apontando para `src/`; em `--batch` o auto-load é
+   recusado pela política de caminho seguro, e é por isso que o roteiro de prova
+   usa `source src/luajit-gdb.py` explicitamente. Manter o nome e o lugar é o que
+   faz as duas formas funcionarem.
+3. **As quatro adaptações ficam no arquivo e no ADR, não em "correções" da
+   árvore.** Nada de renomear `str.mask` para `strmask`, nem de reintroduzir a
+   lista antiga de estados para agradar o script: a árvore é a fonte de verdade,
+   o script se adapta a ela. As três primeiras são remapeamento de tabela ou de
+   caminho de campo; a quarta é comando novo.
+4. **`lj-exdata` é comando novo, não enfeite.** Um depurador que não vê os dois
+   ponteiros da thread não serve justamente onde eles importam (um handler do
+   OpenResty com contexto pendurado na corrotina). O comando imprime `exdata`,
+   `exdata2`, `ntbc`/`sizetbc`, os deslocamentos de `tbcvec` e o `stacksize` da
+   thread, com o mesmo formato de âncora dos outros comandos (`0x1234` sai como
+   `0x1234`).
+
+**A renumeração de opcodes da etapa 8 não toca o script.** O script não decodifica
+opcode: em `frames()` ele lê o campo `A` da **última instrução** da moldura
+(`bc_a`, sobre `frame_pc(framelink)[-1]`) para saber de quantos slots a moldura
+desceu — e o campo `A` tem o mesmo lugar qualquer que seja o opcode. Foi
+verificado por leitura e pela sonda: a pilha sai com as molduras certas
+(`delta=3` para uma função rápida, `delta=8` para a função Lua) numa árvore cujo
+`BC_TBC` mudou de número de opcode.
+
+**Prova.** `test/tools/gdb/` tem o programa determinístico (`program.lua`: grava
+os dois ponteiros, monta uma tabela mista, um `<close>` pendente e para em
+`os.clock`), o roteiro (`run.sh`: gdb em `--batch -nx`, oito comandos, caminho
+**relativo** para o nome do chunk não depender de onde a árvore foi clonada), o
+normalizador (`normalize.py`), a régua (`expected.txt`, 71 linhas) e o verificador
+(`check.sh`, `make gdbtest`). O normalizador não afrouxa o que a sonda promete:
+endereços viram `ADDR` e os quatro contadores do alocador viram `N` porque mudam a
+cada run; **nada mais** é normalizado — `0x1234`, `0x5678`, `sweepstr: 0/512`,
+`tbc: 1 pending of 4 slots`, `delta=8` e as contagens de objeto continuam
+literais. Duas coisas são ordenadas em vez de descartadas: as linhas de nó de hash
+do `lj-tab` (a ordem depende da semente de `LUAJIT_SECURITY_STRHASH`, o mesmo
+motivo registrado na ADR-048) e, nelas, o elo `next` vira `NEXT`.
+
+O job `gdb` do `ci.yml` roda `make gdbtest` **duas vezes**, em dois builds:
+com `CCDEBUG=-g`, onde a sonda tem de bater linha por linha com `expected.txt` e
+a **contraprova** tem de falhar (o `check.sh` troca `exdata` por `exdata2` numa
+cópia do script e exige que a saída mude — se o campo lido não importasse, a
+troca passaria despercebida); e sem `-g`, onde a única saída aceita é a recusa
+declarada, `luajit-gdb.py failed to load: no debugging symbols found for
+libluajit`. A guarda existe porque um script que carrega pela metade responde com
+lixo — pior que não responder.
+
+**Consequência.** A extensão passa a ter o mesmo regime dos outros itens da fila:
+está no inventário (F7), no `01-inventory.md`, com caso próprio no CI e régua
+versionada. Mudar o formato de `lj-stack` — ou acrescentar um campo ao
+`lua_State` que o `lj-exdata` deveria mostrar — muda `expected.txt` no mesmo
+commit, e é o CI que cobra. **Reabrir** se a árvore adotar o `luajit_dbg.py` da
+origem (aí o porte deste arquivo vira manutenção de uma variante que a origem não
+tem mais), se `lua_State` ganhar outra estrutura pendente de `<close>` (o recorte
+do `lj-exdata` muda junto) ou se o gdb da imagem do CI passar a negar a API de
+Python que o script usa.
+
 ## ADR-049 — `thread.exdata` e `thread.exdata2` entram juntos, e o `lua_resetthread` desta árvore não copia ponteiro
 
 **Contexto.** O item 11 da fila do inventário porta o contexto por thread do

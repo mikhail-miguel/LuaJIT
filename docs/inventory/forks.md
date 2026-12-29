@@ -229,12 +229,22 @@ a licença deste repositório.
 ### F7 — `luajit-gdb.py` (extensão GDB/LLDB)
 
 * **Origem**: `tarantool/luajit` `58790750` (arquivo novo, 685 linhas) e a série
-  `gdb:` que o ajusta (Python 2, GC64, `lj-stack`).
+  `gdb:` que o ajusta (Python 2, GC64, `lj-stack`); a última revisão do arquivo
+  é `7396a120` (884 linhas, Python 3), e o commit seguinte da origem o
+  **substitui** por outro script (`luajit_dbg.py`, 1281 linhas, sem variante de
+  gdb) — de `7396a120` é que este fork portou.
 * **Valor**: médio para depurar JIT (mostra pilha Lua, traces, `lj-stack`),
   independente do Tarantool.
 * **Risco**: nulo no runtime; custo é manutenção de um script Python que
   acompanha a estrutura interna.
 * **Custo**: M (importar é S; manter é o custo).
+* **Estado**: **incorporado na etapa 22**
+  ([`../compat/03-state.md`](../compat/03-state.md) §Etapa 22), **adaptado** e
+  não copiado: mapa de estados do interpretador, `LJ_TRACE_RECORD_1ST`, a
+  máscara da tabela de strings em `g->str.mask` e o comando novo `lj-exdata`
+  (ADR-050). A prova não é o CI sozinho — é um roteiro `gdb --batch` de 71
+  linhas contra a árvore nativa, com contraprova e guarda (`test/tools/gdb/`,
+  `make gdbtest`, job `gdb`).
 
 ### F8 — `thread.exdata` + `lua_getexdata`/`lua_setexdata` (+ variante `2`)
 
@@ -340,14 +350,15 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapas 13 a 20):** os itens **1 a 9 e o 11 estão incorporados**; o 10
-está **adiado por decisão** (não há `gdb`/`lldb` no ambiente de trabalho, então a
-verificação ficaria só no CI) — ver
+**Estado (etapas 13 a 22):** os itens **1 a 11 estão incorporados**; resta o 12,
+os três portes de arquitetura, com a estimativa pronta e a ordem já decidida
+(RISC-V → s390x → LoongArch). Ver
 [`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
 DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5), §Etapa 16 (item 6),
 §Etapa 17 (item 7, com a ADR-047), §Etapa 18 (item 8), §Etapa 19 (item 9, com a
-ADR-048) e §Etapa 20 (item 11, com a ADR-049). A tabela abaixo continua sendo a
-ordem do que resta; os incorporados ficam com o registro de por que estavam ali.
+ADR-048), §Etapa 20 (item 11, com a ADR-049) e §Etapa 22 (item 10, com a
+ADR-050). A tabela abaixo continua sendo a ordem do que resta; os incorporados
+ficam com o registro de por que estavam ali.
 
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
@@ -360,7 +371,7 @@ ordem do que resta; os incorporados ficam com o registro de por que estavam ali.
 | 7 | ~~`-bl` com constantes + opção `L`~~ **feito** (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
 | 8 | ~~`jit.prngstate`~~ **feito** (F4, openresty `8b510167`) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
 | 9 | ~~`lua_hashstring`~~ **feito** (F6, tarantool `b8587faf`) | baixo | médio | S | vira contrato público; decidir com calma |
-| 10 | `luajit-gdb.py` (F7) — **adiado por decisão**: sem `gdb` no ambiente, a prova fica só no CI. Estimativa: 2–3 rodadas, [`../compat/07-estimate-ports.md`](../compat/07-estimate-ports.md) §6 | médio | baixo | M | útil e independente, mas é manutenção contínua |
+| 10 | ~~`luajit-gdb.py`~~ **feito** (F7, tarantool `7396a120`), adaptado — ADR-050; sonda `test/tools/gdb/`, job `gdb` | médio | baixo | M | útil e independente, mas é manutenção contínua |
 | 11 | ~~`thread.exdata` + variante `2`~~ **feito** (F8, openresty `c844a613` e `341aded9`) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
 | 12 | portes RISC-V → s390x → LoongArch (F9) — **estimativa pronta**, aguardando decisão: 4–5, 3–4 e 5–7 rodadas, [`../compat/07-estimate-ports.md`](../compat/07-estimate-ports.md) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |
 

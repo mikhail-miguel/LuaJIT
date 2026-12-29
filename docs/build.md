@@ -21,10 +21,11 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 369 casos × 2 modos = 738 execuções
+make test             # 385 casos × 2 modos = 770 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
-make compat           # test + inventory (o gate de cada etapa)
+make compat           # test + inventory + docscheck + debtcheck + runnertest
+make gdbtest          # src/luajit-gdb.py: sonda + contraprova (exige gdb e build com -g)
 make install DESTDIR=/tmp/root PREFIX=/usr
 make deb TAG=compat-6b
 make clean
@@ -117,7 +118,7 @@ obrigatório um `HOST_CC` de 32 bits.
 
 Dois workflows, ambos a cada push: `ci.yml` (x86-64, o gate da arquitetura de
 desenvolvimento; as três variantes `LUAJIT_DISABLE_*`; AddressSanitizer; clone
-limpo) e `multiarch.yml` (arm64 nativo, arm e ppc sob qemu).
+limpo; a extensão de gdb) e `multiarch.yml` (arm64 nativo, arm e ppc sob qemu).
 
 ```sh
 # ci.yml, job flags — uma variante por execução
@@ -125,6 +126,12 @@ make clean && make -j"$(nproc)" XCFLAGS=-D<FLAG>
 ./src/luajit test/run.lua          # 0 falhas e o número de pulos documentado
 # ci.yml, job asan
 make asan                          # build com ASan + suíte
+```
+
+```sh
+# ci.yml, job gdb — duas vezes, um build por vez (seção 6)
+make clean && make -j"$(nproc)" CCDEBUG=-g && make gdbtest   # sonda + contraprova
+make clean && make -j"$(nproc)"            && make gdbtest   # só a guarda
 ```
 
 ```sh
@@ -216,3 +223,56 @@ Três detalhes que custam tempo se descobertos na marra:
 O mesmo build, com a mesma receita, é o alvo `make asan` (que também roda a
 suíte) e o job `asan` do `.github/workflows/ci.yml` — DEBT-025, fechado na 6d.
 `make asan` mede **450/450** no commit `185313f` (o do fechamento de DEBT-024/025).
+
+## 6. Depurador: `src/luajit-gdb.py`
+
+A extensão de gdb do fork (item 10 da fila do inventário de forks, ADR-050)
+transforma um `gdb src/luajit` em inspeção do estado da VM: pilha com molduras,
+valores, tabelas de strings, coletor, estados do interpretador e do compilador de
+traço, e os dois ponteiros por thread.
+
+```sh
+make clean && make -j"$(nproc)" CCDEBUG=-g      # a extensão lê DWARF, não offsets
+gdb -ex 'source src/luajit-gdb.py' -ex 'break lj_cf_os_clock' -ex run \
+    -ex 'lj-stack' -ex 'lj-state' --args src/luajit -e 'os.clock()'
+make gdbtest                                    # a sonda do CI, aqui mesmo
+```
+
+Comandos: `lj-arch`, `lj-state`, `lj-gc`, `lj-stack`, `lj-tv`, `lj-str`,
+`lj-tab` e `lj-exdata`. Os sete primeiros vêm da origem
+(`tarantool/luajit`, `7396a120`); `lj-exdata` é do fork e mostra `exdata`,
+`exdata2`, `ntbc`/`sizetbc`, os deslocamentos de `tbcvec` e o `stacksize` da
+thread.
+
+Três coisas que a árvore exige e a origem não:
+
+* **`-g` não é opcional.** Sem informação de depuração o script não carrega e
+  diz por quê: `luajit-gdb.py failed to load: no debugging symbols found for
+  libluajit`. É a guarda, e ela é testada.
+* **`make CCDEBUG=-g`, depois `make clean` antes de voltar ao normal**: o make
+  não acompanha mudança de `CCDEBUG`, então um build com `-g` sobrevive a um
+  `make` sem `-g` e a sonda passa a medir o build antigo.
+* **`source src/luajit-gdb.py` explícito em `--batch`.** O auto-load do gdb
+  procura `<binário>-gdb.py` ao lado do executável — que é exatamente
+  `src/luajit-gdb.py` —, mas fora de sessão interativa ele é recusado pela
+  política de caminho seguro. Em sessão interativa, `add-auto-load-safe-path
+  $PWD/src` libera.
+
+`make gdbtest` é o alvo do job `gdb` do CI, e ele muda de comportamento conforme o
+build:
+
+| build | o que `make gdbtest` faz |
+|-------|--------------------------|
+| `CCDEBUG=-g` | roda a sonda de `test/tools/gdb/` e compara com `expected.txt` (71 linhas, endereços como `ADDR`); depois troca `exdata` por `exdata2` numa cópia do script e exige que a comparação **falhe** |
+| `make` normal | exige a recusa declarada — e mais nada |
+
+Por que uma contraprova: a régua sozinha não distingue "o script lê o campo
+certo" de "o script lê um campo qualquer e o valor por acaso coincide". Trocando
+os dois campos, `exdata: 0x1234` e `exdata2: 0x5678` viram `0x5678` e `0x1234` e
+o diff acusa — o campo lido é o que o comando promete.
+
+O roteiro roda gdb a partir da raiz da árvore e com caminho **relativo** de
+propósito: o nome do chunk que aparece em `lj-stack` vem do caminho com que o
+programa foi carregado, e um caminho absoluto faria a régua depender de onde a
+árvore está clonada. Ele também usa `-nx`: a saída não pode depender do
+`.gdbinit` da máquina.

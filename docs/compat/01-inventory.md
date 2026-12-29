@@ -189,9 +189,17 @@ prova é a sonda diferencial contra a origem compilada.
 | `luajit -bl` com KGC/KN | OpenResty `9f6ec7f4` | a lista de bytecode imprime as constantes de GC (`KGC`) e de número (`KN`) antes das instruções | etapa 17, sonda `refprobe/bclist.lua` |
 | `luajit -bL` | OpenResty `608553a7` | `-L` implica `-l` e põe a linha de origem de cada instrução entre colchetes | etapa 17, mesma sonda |
 | `jit.util.funcbc(fn, pc, lineinfo)` | OpenResty `608553a7` | com o terceiro argumento verdadeiro devolve também a linha; sem ele, dois valores | etapa 17, caso `ext_bclist.lua` |
+| `luajit-gdb.py` (extensão de gdb) | tarantool `7396a120` | lê o estado da VM de dentro do processo parado: `lj-arch`, `lj-state`, `lj-gc`, `lj-stack`, `lj-tv`, `lj-str`, `lj-tab`, mais o `lj-exdata` do fork (os dois ponteiros por thread e a pilha de `<close>`) | etapa 22, sonda `test/tools/gdb/` (`make gdbtest`, job `gdb` do CI) |
 
 **Divergência declarada:** a lista `KN` desta árvore numera a partir de 0 (a
 origem começa em 1 e omite a constante de índice 0) — ADR-047.
+
+**Divergência declarada (depurador):** o `luajit-gdb.py` entra **adaptado** a
+esta árvore, não como cópia — mapa de estados do interpretador (`LJ_VMST_*`),
+`LJ_TRACE_RECORD_1ST`, a máscara da tabela de strings em `g->str.mask` e o comando
+novo `lj-exdata`; o script da origem imprime `LFUNC` onde o estado é `C` e morre
+em `lj-gc` com `no member named strmask`. As quatro adaptações e a prova estão na
+ADR-050.
 
 ## Desvios encontrados durante o inventário
 

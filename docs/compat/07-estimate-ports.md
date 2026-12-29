@@ -206,11 +206,37 @@ quando o porte emperrar no emulador. Ressalva honesta: ele depura a árvore
 `gdb-multiarch` mais o `qemu -g`, que é outro escopo e não entra nesta
 estimativa.
 
+**Executado (etapa 22), e o que a estimativa errou.** Duas rodadas, dentro do
+previsto; o item fechou com a sonda de `test/tools/gdb/`, o job `gdb` e a
+ADR-050. Mas duas previsões desta seção não se confirmaram, e uma delas era a que
+a estimativa chamava de "o custo real":
+
+* **A renumeração de opcodes não importou.** O texto acima supõe que o script
+  ande por tabela de opcodes; o arquivo de `7396a120` **não decodifica opcode
+  nenhum**: em `frames()` ele lê o campo `A` da última instrução da moldura para
+  saber quantos slots ela desceu, e o campo `A` está no mesmo lugar com qualquer
+  numeração. Conferido por leitura e pela sonda, que sai com as molduras certas
+  numa árvore cujo `BC_TBC` mudou de número.
+* **A quebra real veio de três tabelas de nomes, não de offsets.** O script da
+  origem rodava contra a nossa árvore (medido, antes de qualquer alteração) e
+  mentia em três pontos: `lj-state` imprimia `LFUNC` para o estado **C** (mapa
+  velho de `LJ_VMST_*`), o estado de primeiro registro de traço saía em
+  hexadecimal (falta `LJ_TRACE_RECORD_1ST`), e `lj-gc` **morria** com
+  `no member named strmask` (a máscara mora em `g->str.mask`). Nenhum offset
+  precisou ser reescrito: o script lê tudo por DWARF.
+* **Os campos novos não viraram adaptação, viraram comando.** `tbcvec`/`ntbc`/
+  `sizetbc` e `exdata`/`exdata2` não têm onde aparecer num script escrito antes
+  deles: o `lj-exdata` é comando novo, com o formato dos outros.
+* **`lj-bc` e `lj-trace`, citados acima, não existem nesta versão.** Os comandos
+  do arquivo portado são `lj-arch`, `lj-state`, `lj-gc`, `lj-stack`, `lj-tv`,
+  `lj-str` e `lj-tab`. A lista desta seção veio da descrição da série `gdb:` da
+  origem, não do arquivo.
+
 ## 7. Consolidado
 
 | item | rodadas | risco para a base | valor | depende de |
 |------|---------|-------------------|-------|------------|
-| 10 — `luajit-gdb.py` | 2–3 | zero no runtime | médio | só de um job com `gdb` |
+| 10 — `luajit-gdb.py` | 2–3 (**feito: 2**) | zero no runtime | médio | só de um job com `gdb` |
 | 12a — RISC-V 64 | 4–5 | baixo-médio | alto | receita de `qemu` do job atual |
 | 12b — s390x | 3–4 | baixo em superfície, alto em confiança (BE) | baixo | 12a ter provado a receita |
 | 12c — LoongArch64 | 5–7 (+2) | médio (rebase em código compartilhado) | baixo | decisão sobre toolchain fora do `bookworm` |

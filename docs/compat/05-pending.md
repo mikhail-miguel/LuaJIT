@@ -181,24 +181,23 @@ O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
 | 7 | `-bl` com constantes + opção `L` (openresty `9f6ec7f4` e `608553a7`) | **feito** (etapa 17); só ferramenta — sonda `refprobe/bclist.lua`, caso `ext_bclist.lua`, contraprova do repasse da linha; ADR-047 declara a divergência da lista `KN` (aqui começa no índice 0) |
 | 8 | `jit.prngstate` (openresty `8b510167`) | **feito** (etapa 18); sonda `refprobe/jit_prngstate.lua` (21 linhas idênticas), caso `ext_jit_prngstate.lua`, duas contraprovas (semente de `g->prng` e escrita do estado) |
 | 9 | `lua_hashstring` (tarantool `b8587faf`) | **feito** (etapa 19); sonda C `refprobe/lua_hashstring.c` (seções 1 e 2 idênticas), caso `ext_lua_hashstring.lua` pela API C, duas contraprovas de estado; ADR-048 declara que o hash é chaveado aqui |
-| 10 | `luajit-gdb.py` (F7) | **adiado por decisão** — não há `gdb`/`lldb` no ambiente de trabalho, então a verificação ficaria só num job de CI; a estimativa e o critério estão na decisão registrada no fechamento da etapa 19 |
+| 10 | `luajit-gdb.py` (F7, tarantool `7396a120`) | **feito** (etapa 22); só ferramenta — a extensão entra **adaptada** (estados do interpretador, `LJ_TRACE_RECORD_1ST`, `g->str.mask`, comando novo `lj-exdata`), com sonda `gdb --batch` de 71 linhas contra a árvore nativa, contraprova de campo trocado e guarda de build sem `-g` (`test/tools/gdb/`, `make gdbtest`, job `gdb`); ADR-050 declara as quatro adaptações |
 | 11 | `thread.exdata` + `thread.exdata2` (F8, openresty `c844a613` e `341aded9`) | **feito** (etapa 20); sonda C `refprobe/thread_exdata.c` e dois scripts, saída idêntica à origem, caso `ext_thread_exdata.lua`, duas contraprovas (herança e traço); ADR-049 declara a entrega conjunta dos dois campos e o `lua_resetthread` sem cópia |
 
 A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
 
-10. `luajit-gdb.py` (F7) — **pendência de decisão**: portar sem `gdb` no
-    ambiente significa fechar às cegas, com a prova só no CI. Estimativa e o
-    que falta para provar: [`07-estimate-ports.md`](07-estimate-ports.md) §6
-    (**2–3 rodadas**; recomendo antes do primeiro porte).
+10. ~~`luajit-gdb.py` (F7)~~ — **feito** na etapa 22, com `gdb` de verdade: a
+    prova local usa um gdb 17.2 estático baixado do GitHub, e o CI repete o
+    roteiro no job `gdb`. O custo real ficou dentro da estimativa: **2 rodadas**
+    de 2–3 ([`07-estimate-ports.md`](07-estimate-ports.md) §6).
 11. ~~`thread.exdata` + `thread.exdata2` (F8)~~ — **feito** na etapa 20.
 12. portes RISC-V → s390x → LoongArch (F9) — etapa própria, com CI e
     hardware; **só começa com estimativa aprovada**. A estimativa está em
     [`07-estimate-ports.md`](07-estimate-ports.md): **RISC-V 4–5 rodadas**
     (valor alto), **s390x 3–4** (barato, mas é o único alvo big-endian),
     **LoongArch 5–7** (+2 se a toolchain tiver de ser construída). Total
-    **14–19 rodadas** com o item 10, e cada porte é uma etapa com release
-    própria.
-
+    **12–16 rodadas** (o item 10 já saiu da conta), e cada porte é uma etapa
+    com release própria.
 Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
 (`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do
 `LuaJITMT`, redesenho do RaptorJIT, `moonjit` (arquivado), ofuscador, a sintaxe

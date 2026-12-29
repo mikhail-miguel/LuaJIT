@@ -50,9 +50,12 @@ a primeira que acrescenta funcionalidade de compatibilidade — está **fechada*
 a **etapa 13** incorporou os três primeiros itens da fila do inventário de
 forks (o defeito do sinal do zero em `math.floor`/`math.ceil`, DEBT-054;
 `lua_resetthread`; o limite de upvalues 120), a **etapa 14** trouxe
-`table.clone()`, a **etapa 15** trouxe `table.nkeys()` e `table.isempty()` e a
-**etapa 16** trouxe `table.isarray()`.
-Suíte: **369 casos, 738 execuções** (JIT ligado + desligado).
+`table.clone()`, a **etapa 15** trouxe `table.nkeys()` e `table.isempty()`, a
+**etapa 16** trouxe `table.isarray()` e as etapas 17 a 22 fecharam o resto da
+fila do inventário de forks: `-bl` com constantes e `-bL`, `jit.prngstate`,
+`lua_hashstring`/`lua_hash`, `thread.exdata`/`thread.exdata2` e a extensão de
+gdb `src/luajit-gdb.py`. Resta o item 12, os três portes de arquitetura.
+Suíte: **385 casos, 770 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,

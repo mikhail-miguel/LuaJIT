@@ -204,6 +204,18 @@ debtcheck: $(INSTALL_DEP)
 runnertest: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/runner-selftest.lua
 
+# The debugger extension, src/luajit-gdb.py (item 10 of the fork inventory):
+# needs a tree built **with debug information** and a gdb that has Python
+# (`make clean && make CCDEBUG=-g`, then `make gdbtest`). The target also runs
+# the swap contraproof and, on a build without -g, the guard that refuses to
+# load with a named message -- which is why the same target serves both builds
+# and the `gdb` job of ci.yml calls it twice, once per build. Not in `compat`:
+# that gate runs on every push, in a tree built without -g and on machines that
+# may have no gdb.
+GDB ?= gdb
+gdbtest:
+	sh test/tools/gdb/check.sh src/luajit "$(GDB)"
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -239,6 +251,6 @@ compat: test inventory docscheck debtcheck runnertest
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest coverage bench compat deb asan
 
 ##############################################################################

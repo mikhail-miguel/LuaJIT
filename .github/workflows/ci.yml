@@ -26,6 +26,15 @@
 #
 # The `asan` job is `make asan`, the recipe of docs/build.md §5 as a target
 # (DEBT-025).
+#
+# The `gdb` job is the proof of src/luajit-gdb.py (item 10 of the fork
+# inventory, ADR-050). The extension is a debugger script: it reads lua_State,
+# global_State and TValue out of DWARF, so the only honest test is a real gdb
+# session over a tree built with debug information, followed by a
+# contraproof -- swap the two exdata fields in the script and the golden output
+# must stop matching. The second build in the same job has no -g and proves the
+# guard: the script refuses to load with a named message instead of inventing
+# values from structures it cannot see. Both are gating.
 name: ci
 
 on:
@@ -272,5 +281,79 @@ jobs:
         with:
           name: clean-clone-logs
           path: ${{ runner.temp }}/clean.out
+          if-no-files-found: warn
+          retention-days: 30
+
+  gdb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The runner image ships gdb, but not with a guarantee: install it and
+      # print the version, so a job that starts failing after an image update
+      # says which gdb produced the diff.
+      - name: Install gdb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gdb
+          gdb --version | head -n 1
+
+      # Debug information is the input of the probe: without it the script has
+      # no structure to read. `make clean` first, because make does not track a
+      # change of CCDEBUG and a tree built without -g would silently stay that
+      # way -- and then the probe would report the guard instead of the values.
+      - name: Build with debug information and probe the extension
+        run: |
+          make clean
+          make -j"$(nproc)" CCDEBUG=-g
+          status=0
+          make gdbtest > gdb.out 2>&1 || status=$?
+          cat gdb.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'FALHA|^[-+][^-+]' gdb.out || head -n 1 gdb.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the debugger probe failed against this tree; the whole log is the artifact gdb-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      # The same target on a build without -g. It must print the guard message
+      # and nothing else: a script that half-loads would answer questions with
+      # garbage, which is worse than not answering.
+      - name: Build without debug information and check the guard
+        run: |
+          make clean
+          make -j"$(nproc)"
+          status=0
+          make gdbtest > guard.out 2>&1 || status=$?
+          cat guard.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'FALHA|^[-+][^-+]' guard.out || head -n 1 guard.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the debugger extension did not refuse a build without debug information; the whole log is the artifact gdb-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### gdb — ${{ job.status }}"
+            echo
+            grep -E '^(ok|==)' gdb.out guard.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The probe output is a diff of two texts; the annotation is one line
+      # (DEBT-045), so the two logs go out as the artifact that carries the
+      # difference.
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gdb-logs
+          path: |
+            gdb.out
+            guard.out
           if-no-files-found: warn
           retention-days: 30

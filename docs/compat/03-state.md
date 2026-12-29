@@ -6,16 +6,16 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray` |
-| etapa em andamento | nenhuma: a **etapa 19** está fechada (item 9 da fila do inventário, `lua_hashstring`/`lua_hash`, com sonda C contra a origem, ADR-048 e duas contraprovas) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050) |
+| etapa em andamento | nenhuma: a **etapa 22** está fechada (item 10 da fila do inventário, `luajit-gdb.py` **adaptado** — não copiado —, com sonda de gdb contra a árvore nativa, contraprova e guarda no CI, ADR-050) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **359 casos, 718 execuções** (JIT ligado + desligado) |
-| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.17` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| testes da suíte | **385 casos, 770 execuções** (JIT ligado + desligado) |
+| suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`), mais o job `gdb` (extensão de depuração, sonda e guarda); ppc constrói e a execução segue pendente, publicada no resumo do run |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.22` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 10 em diante (`luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | o **item 12a** da fila do inventário de forks: o porte de **RISC-V 64** (22 commits, `1edc3e52..2c509ee6`), aprovado com suíte sob emulador no CI e caso de FFI cobrindo a ABI; 12b s390x vem depois e 12c LoongArch só na rodada de toolchain — [`../compat/07-estimate-ports.md`](07-estimate-ports.md) §5. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1239,7 +1239,9 @@ falha em 2 execuções — o interpretador continua certo e só o código compil
 mente, que é exatamente o que a sonda do traço tem de pegar. Com o código no
 lugar, os 10 testes (20 execuções) passam.
 
-**Números do fechamento.** 369 casos, 738 execuções, verdes nos dois modos.
+**Números do fechamento.** 369 casos, 738 execuções, verdes nos dois modos — a
+contagem se revelou **velha** na etapa 22 (hoje: 385 casos, 770 execuções; o
+número vinha sendo copiado de etapa para etapa em vez de remedido).
 Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
 (54 itens, 4 abertos, nenhum P1). `make compat` verde, e a construção sem FFI
 (`-DLUAJIT_DISABLE_FFI`) compila e roda a suíte sem o caso (o arquivo exige
@@ -1298,8 +1300,94 @@ valor ÷ (risco × custo). A decisão é do dono; a fila continua parada até el
 (`07-estimate-ports.md`), a entrada dele no índice de `docs/compat/README.md` e
 os dois itens da fila em `05-pending.md` com o custo e o ponteiro. Nenhuma linha
 de `src/`, nenhum arquivo em `test/`: suíte e matriz **intocadas** (369 casos,
-738 execuções; 89 verificações — 61 OK, 6 partial, 22 absent; catálogo 54 com 4
-abertos).
+738 execuções na contagem que circulava então — ver a correção na §Etapa 22; 89
+verificações — 61 OK, 6 partial, 22 absent; catálogo 54 com 4 abertos).
+
+## Etapa 22 — fila do inventário de forks, item 10: `luajit-gdb.py` (concluída, só ferramenta)
+
+O item 10 é a extensão de gdb da origem — a ferramenta que transforma um processo
+parado em estado de VM legível. Entra **adaptada**, não copiada: o arquivo da
+origem (`tarantool/luajit` `7396a120`, 884 linhas) roda nesta árvore, mas mente.
+**Nada no comportamento do Lua muda**: nenhuma linha de `src/*.c`, nenhum arquivo
+em `test/cases/`, suíte e matriz intocadas. A release desta etapa declara isso
+nas notas (ADR-015, "só ferramenta e documentação").
+
+### O que o arquivo da origem fazia de errado, medido antes de mexer
+
+Rodando `7396a120` sem tocar numa vírgula contra um build desta árvore com
+`CCDEBUG=-g`, três defeitos, todos reproduzidos:
+
+| comando | o que saía | a causa |
+|---|---|---|
+| `lj-state` | `VM state: LFUNC` para um estado que é **C** | mapa velho: aqui `LJ_VMST_*` é 0 INTERP, 1 C, 2 GC, 3 EXIT, 4 RECORD, 5 OPT, 6 ASM |
+| `lj-state` | estado de traço em hexadecimal sem nome | falta `LJ_TRACE_RECORD_1ST` = 0x12 entre RECORD e START |
+| `lj-gc` | `Python Exception: There is no member named strmask` — o comando morria | a máscara da tabela de strings mora em `g->str.mask` (`StrInternState`) |
+
+A renumeração de opcodes da etapa 8 **não** afeta o script: ele não decodifica
+opcode, lê só o campo `A` da última instrução da moldura (`bc_a`), que está no
+mesmo lugar com qualquer numeração. A estimativa supunha o contrário e está
+corrigida em [`07-estimate-ports.md`](07-estimate-ports.md) §6.
+
+### O que entrou
+
+* `src/luajit-gdb.py` — **955 linhas**: a base de `7396a120`, cabeçalho novo
+  (origem, licença do `COPYRIGHT`, uso, as quatro adaptações) e as adaptações:
+  mapa de estados do interpretador, mapa de estados de traço, `g['str']['mask']`
+  em vez de `g['strmask']`, e o **comando novo** `lj-exdata`;
+* `test/tools/gdb/program.lua` — programa determinístico: grava `exdata` e
+  `exdata2`, monta uma tabela mista, deixa um `<close>` pendente e para em
+  `os.clock` (função C, com a pilha toda montada);
+* `test/tools/gdb/run.sh` — o roteiro: `gdb --batch -nx`, oito comandos,
+  caminho **relativo** (o nome do chunk em `lj-stack` não pode depender de onde a
+  árvore foi clonada);
+* `test/tools/gdb/normalize.py` — endereços viram `ADDR`, os quatro contadores do
+  alocador viram `N`, as linhas de nó de hash são ordenadas (a ordem depende da
+  semente de `LUAJIT_SECURITY_STRHASH`) e o elo `next` vira `NEXT`. **Nada
+  mais** é normalizado;
+* `test/tools/gdb/expected.txt` — a régua, **71 linhas**;
+* `test/tools/gdb/check.sh` e o alvo `make gdbtest` — a sonda, a contraprova e a
+  guarda;
+* job `gdb` no `ci.yml` — o mesmo alvo em dois builds, com `-g` e sem `-g`.
+
+### Como foi validado
+
+O gdb do ambiente de trabalho **não existe** (medido: `gdb`, `lldb`,
+`gdb-multiarch` ausentes) e compilar do fonte é impossível aqui (sem `m4`,
+`autoconf`, `makeinfo`, sem cabeçalhos de gmp/mpfr). A saída foi um **gdb 17.2
+estático com Python embutido**, binário de um `.deb` publicado no GitHub, rodado
+de `/tmp` — o mesmo formato que o job do CI instala por `apt`. Com ele:
+
+```
+LJ_64: True, LJ_GC64: True, LJ_DUALNUM: False
+VM state: C | GC state: PAUSE | JIT state: IDLE
+exdata:  0x1234        exdata2: 0x5678
+tbc:     1 pending of 4 slots     tbc slots: 18     stacksize: 105 slots
+FRAME: [LP] delta=3, fast function #144
+FRAME: [LP] delta=8, Lua function @ …, 0 upvalues, "@test/tools/gdb/program.lua":23
+```
+
+Quatro execuções seguidas da sonda deram saída **idêntica** byte a byte depois do
+normalizador — é o que permite a régua ser comparada com `diff`.
+
+**Contraprova.** O `check.sh` troca `exdata` por `exdata2` numa cópia do script e
+exige que a comparação **falhe**: com campos trocados, `0x1234`/`0x5678` aparecem
+invertidos. Sem isso, a régua provaria que o script imprime *alguma coisa*, não
+que lê o campo que promete.
+
+**Guarda.** Num build sem `-g`, a única saída aceita é
+`luajit-gdb.py failed to load: no debugging symbols found for libluajit`. Um
+script que carrega pela metade responde com lixo, o que é pior do que não
+responder — e é o modo de falha mais provável de quem usar a ferramenta sem ler o
+`docs/build.md` §6.
+
+### O que não mudou
+
+Suíte **385 casos, 770 execuções**; matriz **89 verificações — 61 OK, 6 partial,
+22 absent**; catálogo **54 itens — 4 abertos**. A contagem anterior que circulava
+nas notas (369/738) estava **velha** e é corrigida aqui: a suíte medida hoje tem
+385 casos por modo. `*VERSION`, `jit.version` e
+`BCDUMP_VERSION` intocados; o binário de release não muda um byte (a extensão é
+um arquivo Python ao lado dele, carregado só sob demanda).
 
 ## Como reproduzir
 
@@ -1307,4 +1395,5 @@ abertos).
 make -j$(nproc)     # build
 make test           # suíte completa
 make inventory      # regenera docs/compat/matrix.md
+make gdbtest        # extensão de gdb: exige `gdb` e build com `CCDEBUG=-g`
 ```
