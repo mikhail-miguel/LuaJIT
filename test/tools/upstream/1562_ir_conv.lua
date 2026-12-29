@@ -175,7 +175,21 @@ else
   -- (DEBT-045). Three windows, because the question is *where* the CONV went:
   -- around the accusation, around the LOOP that closes the trace, and the tail
   -- where the PHIs and the RENAMEs are.
-  local ops = ir.ops(f.tr)
+  -- The trace of the first hit is already gone: the rounds keep flushing, and
+  -- `ir.ops` needs the trace alive. A second pass stops at the first hit, so the
+  -- window below is read from a live trace (checked on arm64: without this the
+  -- window was always empty, and the diag line was the only thing published).
+  local dump
+  hits, traces, first = 0, 0, nil
+  for round = 1, 200 do
+    jit.flush()
+    for _, call in ipairs(CALLS) do
+      allocate(call[1], call[2], call[3])
+    end
+    if hits > 0 then dump = first break end
+  end
+  local ops = dump and ir.ops(dump.tr)
+  if not ops then print("diag: sem traco vivo para a janela") end
   if ops then
     local function window(label, from, to)
       from = math.max(0, from)
@@ -183,7 +197,7 @@ else
       local text = ir.format(ops, from, to)
       for line in text:gmatch("[^\r\n]+") do print("diag: " .. label .. " " .. line) end
     end
-    window("uso:", f.at - 8, f.at + 3)
+    window("uso:", dump.at - 8, dump.at + 3)
     for i = 0, #ops do
       if ops[i].name == "LOOP" or ops[i].name == "PHI" then
         window("laco:", i - 2, i + 6)
