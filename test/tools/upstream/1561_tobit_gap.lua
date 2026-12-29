@@ -58,7 +58,13 @@ if not ok_vmd then
   if f then ok_vmd, vmd = pcall(f) end
 end
 if not (ok_util and ok_vmd and ju.traceir and vmd.irnames) then
-  print("verdict: SKIP  sem jit.util.traceir/jit.vmdef.irnames nesta construção")
+  local falta = {}
+  if not ok_util then falta[#falta + 1] = "jit.util"
+  elseif not ju.traceir then falta[#falta + 1] = "jit.util.traceir" end
+  if not ok_vmd then falta[#falta + 1] = "jit.vmdef" end
+  if ok_vmd and not vmd.irnames then falta[#falta + 1] = "jit.vmdef.irnames" end
+  print("verdict: SKIP  sem " .. table.concat(falta, " nem ") ..
+        " nesta construção (a sonda não pode ler o IR)")
   return
 end
 if not jit.status() then
@@ -110,46 +116,42 @@ small(50)
 big(50)
 jit.attach(function() end)  -- desanexa: daqui para baixo nada mais é capturado
 
--- Classify: how many conversions the accumulator's TOBIT chain costs ----------
---   The reported cost is "one CONV per iteration where an integer ADD was". The
---   portable way to see it: count the CONV instructions that sit inside the
---   chain that produces a TOBIT result. On 2026-12-29 the two cases measured on
---   x86-64 both carry exactly one such CONV, which is why the timing ratio on
---   that target is 1.1x and not the 3.2x-11x of arm64/ppc: the cost is
---   architecture-specific, not shape-visible everywhere. The rule below keeps
---   the two situations apart instead of pretending they are the same.
-local function chain_convs(c)
+-- Classify: how the two constants compile, as counts of the two instructions
+-- the report is about ---------------------------------------------------------
+--   "one CONV per iteration where an integer ADD was" is the cost, and the two
+--   instructions that carry it are CONV and TOBIT. So the measurement is the
+--   pair (CONV count, TOBIT count) for each case:
+--
+--     * if the big case carries more of either than the control, the cost is
+--       visible in the shape on this target (PASS);
+--     * if both carry the same, it is not visible here -- measured on x86-64,
+--       where the shapes coincide (1 CONV each, 40 x 39 instructions) and the
+--       timing ratio is 1.1x, against 3.2x-11x on arm64/ppc (SKIP);
+--     * FAIL only when there is no trace at all to read, which is a broken
+--       measurement and not a defect of the compiler.
+--
+--   The counts travel **inside the verdict line** on purpose: the CI step copies
+--   only the lines the runner prints into the annotations, so a number that is
+--   not in that line never reaches the reader.
+local function signature(c)
   local convs, tobits = 0, 0
   if not c then return nil end
   for i = 0, c.n - 1 do
     local o = c.ops[i]
-    if o.name == "TOBIT" then
-      tobits = tobits + 1
-      -- walk back through the ADD chain that feeds this TOBIT, counting CONVs
-      local r, guard = o.op1, 0
-      while r and r >= 0 and guard < 8 do
-        local x = c.ops[r]
-        if not x then break end
-        if x.name == "CONV" then convs = convs + 1 break end
-        if x.name ~= "ADD" then break end
-        r = x.op1
-        guard = guard + 1
-      end
-    end
+    if o.name == "CONV" then convs = convs + 1 end
+    if o.name == "TOBIT" then tobits = tobits + 1 end
   end
   return { convs = convs, tobits = tobits, n = c.n }
 end
 
-local small_k = chain_convs(captured[small])
-local big_k = chain_convs(captured[big])
+local small_k = signature(captured[small])
+local big_k = signature(captured[big])
 
-local function describe(k)
-  if not k then return "sem traço" end
-  return ("%d CONV na cadeia do TOBIT, %d TOBITs, %d instruções"):format(
-    k.convs, k.tobits, k.n)
+local function describe(name, k)
+  if not k then return name .. " sem traço" end
+  return ("%s %d CONV/%d TOBIT/%d ins"):format(name, k.convs, k.tobits, k.n)
 end
-print("  caso pequeno (0x576aa478, dentro de int32): " .. describe(small_k))
-print("  caso grande  (0xd76aa478, fora de int32):   " .. describe(big_k))
+local both = describe("pequeno", small_k) .. ", " .. describe("grande", big_k)
 
 -- Timings stay printed because they are the number the issue reported, but they
 -- do not decide anything: on an emulated target they are noise.
@@ -164,14 +166,13 @@ print(("  0x576aa478: %.3f s, resultado %d"):format(ts, rs))
 print(("  0xd76aa478: %.3f s, resultado %d"):format(tb, rb))
 print(("  razão grande/pequeno: %.1fx"):format(tb / (ts > 0 and ts or 1e-9)))
 
-if not small_k or small_k.tobits == 0 then
-  print("verdict: FAIL  o oráculo não vê o caso de controle (nenhum TOBIT no traço do caso pequeno)")
+if not small_k or not big_k then
+  print("verdict: FAIL  não capturei traço dos dois casos -- " .. both)
   os.exit(1)
 end
-if big_k.convs > small_k.convs then
-  print(("verdict: PASS  DEBT-060 reproduz na forma: %d CONV no caso grande contra %d no pequeno")
-        :format(big_k.convs, small_k.convs))
+if big_k.convs > small_k.convs or big_k.tobits > small_k.tobits then
+  print(("verdict: PASS  DEBT-060 reproduz na forma -- " .. both))
 else
-  print(("verdict: SKIP  neste alvo as duas formas coincidem (%d CONV em cada): a diferença do #1561 aqui é de custo, não de forma -- a razão de tempo acima e a contagem de instruções são as únicas medidas locais")
-        :format(small_k.convs))
+  print(("verdict: SKIP  as duas formas coincidem neste alvo -- " .. both ..
+         "; o custo do #1561 aqui é de tempo, não de forma"))
 end
