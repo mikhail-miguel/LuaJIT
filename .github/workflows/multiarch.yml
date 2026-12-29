@@ -608,8 +608,14 @@ jobs:
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           diag=""
           note() { diag="$diag$1|"; }
-          for caso in 52_table 53_ipairs 54_tbc; do
-            out=$(timeout 20 $emu src/luajit -e "package.path='test/?.lua;'..package.path; dofile('test/cases/$caso.lua')" 2>&1 | grep -E 'not ok|PANIC|Error|error' | head -n 3 | tr '\n' ' ')
+          # O caso roda pelo runner, como na suite: `dofile` do arquivo so
+          # registra os testes no harness e nao executa nenhum, entao a sonda
+          # anterior respondia "sem falha" para tudo -- um diagnostico que
+          # mente e pior que nenhum. O runner spawna o binario do convidado e
+          # o procura em LUAJIT_TEST_INTERPRETER.
+          export LUAJIT_TEST_INTERPRETER="$emu src/luajit"
+          for caso in 53_ipairs 54_tbc 55_table_create; do
+            out=$(timeout 30 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose 2>&1 | grep -E '^not ok' | head -n 2 | tr '\n' ' ')
             note "caso $caso -> ${out:-sem falha}"
           done
           for sonda in 'erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))' \
