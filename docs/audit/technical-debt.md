@@ -2124,8 +2124,10 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   ADD` + `TOBIT` em vez de um `ADD` inteiro. **Não muda resultado nenhum** — é
   custo.
 - **Evidência:** razão entre a versão com constante pequena e a com constante
-  grande, medido pela sonda em quatro alvos: x86-64 **1,1×**, arm64 **3,2×**,
-  arm 32 **3,9×**, ppc 32 **11,4×**. Nos alvos sem narrowing de número em
+  grande, medido pela sonda em quatro alvos e em runs repetidos: x86-64
+  **1,1×**, arm64 **3,2–3,4×**, arm 32 **1,5–3,9×**, ppc 32 **10,1–11,4×**. A
+  variação no arm 32 (2,5×) é aquecimento, não código: o que a medição sustenta
+  é a ordem de grandeza e a direção. Nos alvos sem narrowing de número em
   chamada (ppc soft-float do relato) o custo é maior, como o relato dizia.
 - **O que falta:** um oráculo de **forma de IR** — "o traço contém `num ADD` +
   `TOBIT` onde antes havia um `ADD` inteiro". `jit.util` desta árvore não expõe
@@ -2150,8 +2152,8 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   campo de 5 bits: `cmp x19, x11, lsr #32` com o bit 21 ligado é codificação
   não alocada, e `mov w11, w11` vira `mvn w11, w11`.
 - **Evidência (CI, antes de qualquer correção):** sonda 1562 no `arm64-native`:
-  `1 palavra(s) invalida(s), primeira na rodada 181` (o relato diz "6 de 6
-  execuções, dentro de 250 rodadas"; a nossa cai na mesma faixa).
+  `1 palavra(s) invalida(s)`, entre as rodadas 105 e 224 em três runs (o relato
+  diz "6 de 6 execuções, dentro de 250 rodadas"; a nossa cai na mesma faixa).
 - **O que falta:** a correção em si. O caminho de investigação que o relato
   deixa pronto é `-jdump=tbimrs` no laço, comparando o `ALOAD`/`CONV` antes e
   depois de LOOP; a sonda (varredura de `tracemc` procurando o padrão de

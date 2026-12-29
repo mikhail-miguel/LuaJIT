@@ -1407,10 +1407,10 @@ correções na ADR-052.
 | #1560 `<<`, `>>`, `~>>` | arm 32 e ppc (CI) | `x << 32: got 00000000, expected 12345678` (e as cinco seguintes) | `agree with bit.* for counts 31..33` |
 | #1563 union int32/byte | x86-64, arm 32 e arm64 | `FAIL 58 2 65536 0` | `10000 idas e voltas entre int32 e bytes` |
 | #1567 XLOAD × chamada C | x86-64 | `soma 1797872, esperado 690000` | `soma 690000` |
-| #1562 SIGILL no arm64 | arm64 (CI) | `1 palavra(s) invalida(s), primeira na rodada 181` | **em aberto** (DEBT-061) |
+| #1562 SIGILL no arm64 | arm64 (CI) | `1 palavra(s) invalida(s)`, entre as rodadas 105 e 224 | **em aberto** (DEBT-061) |
 | #1564 laço inteiro no arm64 | arm64 (CI) | `compilado 1360457 ~= interpretado 2042242` | **em aberto** (DEBT-062) |
 | #1565 struct por referência | arm64 (CI) | `100 de 100 chamadas viram o argumento mudar` | **em aberto** (DEBT-063) |
-| #1561 TOBIT fora de int32 | quatro alvos | razão big/small **1,1× / 3,2× / 3,9× / 11,4×** | sem oráculo: mede tempo, não resultado (DEBT-060) |
+| #1561 TOBIT fora de int32 | quatro alvos | razão big/small **1,1× / 3,2–3,4× / 1,5–3,9× / 10,1–11,4×** | sem oráculo: mede tempo, não resultado (DEBT-060) |
 
 ### As quatro correções
 

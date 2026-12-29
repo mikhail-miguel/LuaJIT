@@ -36,8 +36,8 @@ em arm64 e sob qemu os jobs do `multiarch.yml` chamam o mesmo alvo.
 |-------|--------|--------------------|---------------|--------|--------------------|---------------|
 | #1551 | `x ^ 2` difere entre traço e interpretador | todas | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1560 | `<<`, `>>` e `~>>` não mascaram a contagem | arm 32, ppc | sim, do relato | passa (não é o alvo) | **reproduzia** nos dois → corrigido | reproduzível, **corrigido** na etapa 23 |
-| #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2× (arm64), 3,9× (arm), 11,4× (ppc) | sem caso extraível, com a medição declarada |
-| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida na rodada 181 | reproduzível, **em aberto** (DEBT-061) |
+| #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2–3,4× (arm64), 1,5–3,9× (arm), 10,1–11,4× (ppc) | sem caso extraível, com a medição declarada |
+| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida entre as rodadas 105 e 224 | reproduzível, **em aberto** (DEBT-061) |
 | #1563 | `int32_t` obsoleto depois de escrita em byte do mesmo union | x86-64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia**: 1360457 compilado contra 2042242 interpretado | reproduzível, **em aberto** (DEBT-062) |
 | #1565 | cópia de struct por referência sem âncora durante a chamada | Windows x64, arm64 | sim, do relato (C + Lua) | pula: a ABI não passa struct por referência | **reproduzia**: 100 de 100 chamadas viram o argumento mudar | reproduzível, **em aberto** (DEBT-063) |
@@ -99,8 +99,8 @@ tratavam chamada Lua, e a fusão de XLOAD passa a pedir essa verificação.
 ### #1562 — instrução inválida no ARM64 (em aberto, DEBT-061)
 
 A sonda varre o código de máquina de cada traço e acha a palavra inválida na
-rodada 181 de 400 no runner arm64 — o relato diz "em 6 de 6 execuções, dentro de
-250 rodadas", e o nosso número cai na mesma faixa. **O que falta:** é código do
+rodada 105 a 224 de 400, em três runs do runner arm64 — o relato diz "em 6 de 6
+execuções, dentro de 250 rodadas", e o nosso número cai na mesma faixa. **O que falta:** é código do
 alocador de registros do `lj_asm_arm64.h` (uma cópia de `num MUL`/`num ULT` pega
 o ALOAD inteiro do mesmo slot, sem CONV, e o ALOAD acaba num FPR cujo número não
 cabe no campo de 5 bits da instrução inteira). Prioridade **P2**: é SIGILL em
@@ -132,12 +132,18 @@ constante fora da faixa de int32 deixa de ser estreitada em modo TOBIT, e
 a versão com o constante pequeno (`0x576aa478`, dentro de int32) e a com o
 grande (`0xd76aa478`, fora), e é só isso que ela pode afirmar:
 
-| alvo | razão big/small |
-|------|-----------------|
-| x86-64 | 1,1× |
-| arm64 (nativo) | 3,2× |
-| arm 32 (qemu) | 3,9× |
-| ppc 32 (qemu) | 11,4× |
+| alvo | razão big/small | leituras |
+|------|-----------------|----------|
+| x86-64 (nativo, local) | 1,1× | 1,1× em todas as execuções |
+| arm64 (nativo) | 3,2–3,4× | 3,2× e 3,4× |
+| arm 32 (qemu) | 1,5–3,9× | 1,5×, 2,8× e 3,9× |
+| ppc 32 (qemu) | 10,1–11,4× | 10,1×, 11,0× e 11,4× |
+
+A razão é uma medida de tempo, então varia entre runs do mesmo alvo — no arm 32
+por um fator de 2,5×, o que é a assinatura de um efeito de aquecimento e não de
+uma diferença de código. O que a tabela sustenta é **a ordem de grandeza e a
+direção**: quanto mais fraco o narrowing de número em chamada do alvo, maior o
+desperdício, do 1,1× do x86-64 (que já tinha o caminho rápido) ao ~11× do ppc.
 
 O que falta para virar prova é um oráculo de **forma de IR** — "a traço contém
 `num ADD` + `TOBIT` onde antes havia `int ADD`" —, e não um valor de retorno.

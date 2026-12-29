@@ -78,7 +78,8 @@ passa a ser barreira, em todas as fusões que já tratavam chamada Lua.
 ## O que fica declarado em aberto
 
 * **#1562 (arm64, SIGILL em traço de laço)** — reproduzido no CI: uma palavra de
-  instrução inválida na rodada 181. DEBT-061, P2.
+  instrução inválida entre as rodadas 105 e 224, em três runs do runner
+  arm64. DEBT-061, P2.
 * **#1564 (arm64, aritmética inteira em laço)** — reproduzido com os mesmos
   números do relato: `1360457` compilado contra `2042242` interpretado.
   DEBT-062, P2.
@@ -87,8 +88,9 @@ passa a ser barreira, em todas as fusões que já tratavam chamada Lua.
   depende de uma decisão de desenho (onde ancorar a cópia), não de digitação.
 * **#1561 (narrowing de TOBIT)** — sem oráculo de reprovação: o relato mede
   tempo. A sonda registra a razão entre o caso com constante pequena e o com
-  constante grande: **1,1× no x86-64, 3,2× no arm64, 3,9× no arm 32 e 11,4× no
-  ppc**. DEBT-060, P3, esperando decisão.
+  constante grande: **1,1× no x86-64, 3,2–3,4× no arm64, 1,5–3,9× no arm 32 e
+  10,1–11,4× no ppc**. É tempo, não resultado: a razão varia entre runs (no arm
+  32 por um fator de 2,5×) e o que ela sustenta é a ordem de grandeza. DEBT-060, P3, esperando decisão.
 * As **56 issues restantes** do upstream não foram triadas nesta rodada: o dono
   nomeou os relatos de dezembro, e a fila decidida (item 12) tem precedência.
 * Nenhuma issue do upstream foi comentada ou fechada em nosso nome, e nenhuma
