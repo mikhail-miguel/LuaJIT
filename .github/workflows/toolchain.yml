@@ -100,6 +100,16 @@ jobs:
           printf '::notice::%s: packages with loongarch64 in the name: %s\n' \
             "${{ matrix.image }}" \
             "$(apt-cache search loongarch64 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')"
+          # The missing piece was the target's C library headers. Debian names
+          # the port `loong64` in some places and `loongarch64` in others, so the
+          # question is asked under both names before the conclusion is written.
+          printf '::notice::%s: packages with loong64 in the name: %s\n' \
+            "${{ matrix.image }}" \
+            "$(apt-cache search loong64 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ' | cut -c1-400)"
+          for pkg in libc6-dev-loong64-cross libc6-dev-loongarch64-cross; do
+            pol=$(apt-cache policy "$pkg" 2>/dev/null | head -n 2 | tr '\n' ' ')
+            printf '::notice::%s: apt-cache policy %s -> %s\n' "${{ matrix.image }}" "$pkg" "$pol"
+          done
 
       - name: Cross-compile and run a guest program, when the toolchain exists
         if: env.STATUS == '0'
