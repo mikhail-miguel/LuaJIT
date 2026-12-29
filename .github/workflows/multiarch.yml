@@ -381,6 +381,28 @@ jobs:
           longstr 100|local s = [[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]] print(#s)
           loadfile longo|local f=assert(io.open("test/tools/harness.lua")) local t=f:read("*a") print(#t)
           CASES
+          # Bissecção: quando um arquivo não parseia, qual prefixo já derruba o
+          # parser? Uma anotação só, com o intervalo de dez linhas onde a queda
+          # começa — é o que a próxima rodada precisa para olhar a linha certa.
+          for bad in test/tools/smoke.lua; do
+            total=$(wc -l < "$bad")
+            lastok=0
+            firstbad=0
+            n=10
+            while [ "$n" -le "$total" ]; do
+              head -n "$n" "$bad" > /tmp/prefixo.lua
+              $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+              rc=$?
+              if [ "$rc" -ge 128 ]; then
+                [ "$firstbad" -eq 0 ] && firstbad=$n
+              else
+                lastok=$n
+              fi
+              n=$((n + 10))
+            done
+            printf '::error::%s bisseccao %s: ultimo prefixo que passou=%d de %d, primeiro que derrubou=%d\n' \
+              "${{ matrix.arch }}" "$bad" "$lastok" "$total" "$firstbad"
+          done
           exit 0
 
       - name: Run the suite (JIT on and off)
