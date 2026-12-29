@@ -349,16 +349,24 @@ jobs:
         run: |
           set +e
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          # O emulador que reproduz a queda, com nome e versao: e a primeira
+          # pergunta de qualquer diagnostico de alvo cruzado, e a resposta tem
+          # de viajar com o run.
+          ev=$(timeout 20 $emu --version 2>&1 | head -n 1 | sed 's/%/%25/g')
+          pk=$(dpkg-query -W -f='${Package} ${Version}' qemu-user-static 2>/dev/null | head -n 1)
+          printf '::notice::%s emulador: %s (pacote: %s)\n' \
+            "${{ matrix.arch }}" "${ev:-?}" "${pk:-?}"
           # "name|code", one per line: each runs in its own process, so one crash
           # does not hide the rest. The answer is whether the guest dies
           # *parsing* a file, *running* it, or in the VM before either.
           while IFS='|' read -r name code; do
             case "$name" in ''|'#'*) continue ;; esac
-            out=$($emu src/luajit -e "$code" 2>&1)
+            out=$(timeout 20 $emu src/luajit -e "$code" 2>&1)
             rc=$?
             case "$rc" in
               0)   level=notice; verdict="ok: $(printf '%s' "$out" | tail -n 1)" ;;
               139) level=error;  verdict="CRASH (signal 11)" ;;
+              124) level=error;  verdict="TIMEOUT (20 s, o comando nao voltou)" ;;
               *)   level=error;  verdict="exit $rc: $(printf '%s' "$out" | tail -n 1)" ;;
             esac
             verdict=$(printf '%s' "$verdict" | sed 's/%/%25/g')
@@ -391,9 +399,9 @@ jobs:
             n=10
             while [ "$n" -le "$total" ]; do
               head -n "$n" "$bad" > /tmp/prefixo.lua
-              $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+              timeout 20 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
               rc=$?
-              if [ "$rc" -ge 128 ]; then
+              if [ "$rc" -ge 124 ]; then
                 [ "$firstbad" -eq 0 ] && firstbad=$n
               else
                 lastok=$n
@@ -408,9 +416,9 @@ jobs:
               fine=0
               while [ "$n" -le "$firstbad" ]; do
                 head -n "$n" "$bad" > /tmp/prefixo.lua
-                $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+                timeout 20 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
                 rc=$?
-                if [ "$rc" -ge 128 ] && [ "$fine" -eq 0 ]; then fine=$n; fi
+                if [ "$rc" -ge 124 ] && [ "$fine" -eq 0 ]; then fine=$n; fi
                 n=$((n + 1))
               done
               printf '::error::%s bisseccao fina %s: a linha %d ja derruba (intervalo %d..%d)\n' \
@@ -423,7 +431,7 @@ jobs:
                      'local s = ("abc"):rep(3)' \
                      'local t = {} for i = 1, 10 do t[i] = i * 2 end' \
                      'local s = "a" .. tostring(1)'; do
-            $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1 | {
+            timeout 20 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1 | {
               read -r out
               printf '::notice::%s peca: %s -> %s\n' "${{ matrix.arch }}" "$src" "$out"
             }

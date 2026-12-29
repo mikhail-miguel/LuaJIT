@@ -137,3 +137,70 @@ quando um alvo novo fez o CI rodar o job das flags no mesmo commit duas vezes.
    algum dia houver caminho inteiro na arquitetura, é aqui que ele entra.
 4. **O `Zba`/`Zbb` do RISC-V tem par no LoongArch?** Não medido, e não é
    requisito: a lista de features opcionais do alvo ficou vazia e declarada.
+
+## 6. A hipótese do emulador, testada (dez/2026)
+
+A queda do `parse` no convidado loongarch64 — `loadfile("test/tools/smoke.lua")`
+com `uncaught target signal 11` — tinha uma explicação alternativa antes de
+qualquer suspeita no porte: o emulador da biblioteca central é distribuído
+**empacotado com UPX**, e um binário descomprimido em memória por um stub de
+terceiros é um lugar razoável para procurar corrupção.
+
+A hipótese foi fechada com duas medidas, não com argumento.
+
+### 6.1 A forma do emulador não muda nada
+
+O `qemu-loongarch64-static.upx` 7.2 da biblioteca
+(`sha256 1ede551e…38cf85`, 1 483 544 B, pacote Debian
+`1:7.2+dfsg-7+deb12u18+b3`) foi descomprimido com o `upx` 5.3.1 da biblioteca
+(`sha256 8cdbad93…af1e1`, 650 584 B) para 10 115 216 B
+(`sha256 bd9a5146…cd10d`). As duas formas relatam a mesma versão:
+
+```
+qemu-loongarch64 version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)   comprimido
+qemu-loongarch64 version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)   descomprimido
+```
+
+O que roda no alvo, roda igual nas duas formas; o que não roda, não roda igual
+nas duas formas — as saídas são **byte a byte idênticas** nos quatro pares:
+
+| sonda | comprimido | descomprimido |
+|---|---|---|
+| C trivial `int main(){return 42;}` (zig, musl, estático) | exit 42 | exit 42 |
+| C com `printf` (zig, musl, estático) | SIGILL | SIGILL |
+| LuaJIT do porte (`zig cc -target loongarch64-linux-musl -static`) | SIGILL | SIGILL |
+| `loadfile` de `test/tools/smoke.lua` no mesmo LuaJIT | SIGILL | SIGILL |
+
+Um stub de descompressão que corrompesse o emulador não produziria o mesmo
+`SIGILL` no mesmo ponto; e o emulador que reproduz a queda no CI é outro —
+`apt-get install qemu-user-static` no `debian:trixie`, **sem UPX no caminho**
+(o passo de diagnóstico publica agora nome e versão do pacote em cada run).
+A hipótese está eliminada: **a queda é do porte, não da forma do binário**.
+
+### 6.2 O 7.2 não serve para exercitar o parser
+
+O 7.2 é o primeiro QEMU com loongarch64 e não executa binários reais da
+arquitetura: código sem libc roda, e qualquer programa que entre na libc
+morre com `uncaught target signal 4 (Illegal instruction)` — inclusive um
+`printf`. Isso vale para as duas formas, então a comparação de 6.1 é sólida,
+mas o 7.2 **não** é um banco de provas do parser. Quando a loongarch64 da
+biblioteca 11.1.4 chegar (`…/qemu-user-static/11.1.4/`), a mesma tabela é
+repetida nas duas formas e é ela que passa a valer para o convidado.
+
+### 6.3 Reproduzir o alvo no sandbox, sem compilador cruzado
+
+Não há `gcc-loongarch64-linux-gnu` fora do contêiner trixie, mas há `zig`, e
+ele basta para exercitar o código do alvo localmente:
+
+```sh
+printf '#!/bin/sh\nexec zig cc -target loongarch64-linux-musl "$@"\n' > /tmp/loong-cc
+chmod +x /tmp/loong-cc
+make -j4 CC=/tmp/loong-cc HOST_CC=gcc TARGET_SYS=Linux TARGET_STRIP=: \
+     TARGET_FLAGS="-static" XCFLAGS="-DLUAJIT_NO_UNWIND"
+```
+
+O `XCFLAGS=-DLUAJIT_NO_UNWIND` não é enfeite: sem ele o `ld.lld` do zig para no
+`_Unwind_RaiseException` e no `__deregister_frame`, porque o musl não traz o
+`libgcc_eh` que o `LUAJIT_UNWIND_EXTERNAL` espera. Com ele o build fecha
+(`Successfully built LuaJIT 2.1`) e o binário estático é o que a tabela de 6.1
+usa como sonda do alvo.

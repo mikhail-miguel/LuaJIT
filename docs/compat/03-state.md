@@ -1533,6 +1533,29 @@ Sonda: `test/tools/parse/vstack_ro.lua` (`make vstackro`, no `compat`, e no job
 das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
 **DEBT-068**, fechado nesta etapa.
 
+## Etapa 33
+
+1. **A hipótese do emulador está eliminada, com medida.** O `qemu-loongarch64`
+   7.2 da biblioteca foi descomprimido com o `upx` 5.3.1 da mesma biblioteca
+   (1 483 544 B → 10 115 216 B) e as duas formas dão saídas **byte a byte
+   idênticas** nas quatro sondas: C trivial exit 42, C com `printf` SIGILL,
+   LuaJIT do porte SIGILL, `loadfile` de `smoke.lua` SIGILL. O emulador que
+   reproduz a queda é o do `apt` no `debian:trixie`, sem UPX no caminho; o
+   diagnóstico agora publica pacote e versão do emulador em cada run. Registro
+   em `docs/compat/11-loongarch64-port.md` §6.
+2. **O 7.2 não é banco de provas do alvo:** não executa nem `printf` (musl),
+   só código sem libc. A tabela de §6.1 é sólida como comparação de forma, e
+   será repetida nas duas formas quando a loongarch64 da 11.1.4 chegar.
+3. **Alvo local sem compilador cruzado:** `zig cc -target
+   loongarch64-linux-musl -static` com `XCFLAGS=-DLUAJIT_NO_UNWIND` constrói o
+   porte fora do contêiner trixie (§6.3). O `XCFLAGS` é obrigatório: sem ele o
+   `ld.lld` para no `_Unwind_RaiseException`.
+4. **Diagnóstico com relógio:** cada execução do convidado passou a ter
+   `timeout 20`, e `exit 124` é reportado como `TIMEOUT` — o job do
+   loongarch64 do run `52571744090` ficou `in_progress` por mais de 20 min sem
+   publicar anotação, e um prefixo que trave o parser não pode pendurar o job
+   até o limite de 60 min do runner.
+
 ## Etapa 32 — a fila do dono: a causa do #1562 virou sonda, e o `__gc` em tabela virou medição (concluída)
 
 Três itens da fila, nenhum deles "implementado sem prova".
