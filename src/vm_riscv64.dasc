@@ -1125,7 +1125,7 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |->vmeta_len:
   |  // CARG2 already set by BC_LEN.
-#if LJ_52
+#if LJ_52META
   |  mv MULTRES, CARG1
 #endif
   |   sd BASE, L->base
@@ -1133,7 +1133,7 @@ static void build_subroutines(BuildCtx *ctx)
   |   sd PC, SAVE_PC(sp)
   |  call_intern vmeta_len, lj_meta_len	// (lua_State *L, TValue *o)
   |  // Returns NULL (retry) or TValue * (metamethod base).
-#if LJ_52
+#if LJ_52META
   |  bnez CRET1, ->vmeta_binop		// Binop call for compatibility.
   |  mv CARG1, MULTRES
   |  j ->BC_LEN_Z
@@ -1422,7 +1422,7 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_1 pairs
   |  checktp TAB:TMP1, CARG1, -LJ_TTAB, ->fff_fallback
   |  ld PC, FRAME_PC(BASE)
-#if LJ_52
+#if LJ_52META
   |  ld TAB:TMP2, TAB:TMP1->metatable
   |  ld TMP0, CFUNC:RB->upvalue[0]
   |  bxnez TAB:TMP2, ->fff_fallback
@@ -1437,6 +1437,8 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |.ffunc_2 ipairs_aux
   |  checktab CARG1, ->fff_fallback
+  |   ld TAB:TMP4, TAB:CARG1->metatable
+  |  bnez TAB:TMP4, ->fff_fallback	// __index: the C function resolves it.
   |   checkint CARG2, ->fff_fallback
   |  lw TMP0, TAB:CARG1->asize
   |   ld TMP1, TAB:CARG1->array
@@ -1472,11 +1474,11 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_1 ipairs
   |  checktp TAB:TMP1, CARG1, -LJ_TTAB, ->fff_fallback
   |  ld PC, FRAME_PC(BASE)
-#if LJ_52
+#if LJ_52META
   |  ld TAB:TMP2, TAB:TMP1->metatable
 #endif
   |  ld CFUNC:TMP0, CFUNC:RB->upvalue[0]
-#if LJ_52
+#if LJ_52META
   |  bxnez TAB:TMP2, ->fff_fallback
 #endif
   |  slli TMP1, TISNUM, 47
@@ -3205,7 +3207,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |2:
     |  addi TMP2, TMP1, -LJ_TTAB
     |  bxnez TMP2, ->vmeta_len
-#if LJ_52
+#if LJ_52META
     |  ld TAB:TMP2, TAB:CARG1->metatable
     |  bnez TAB:TMP2, >9
     |3:
@@ -3214,7 +3216,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  call_intern BC_LEN, lj_tab_len		// (GCtab *t)
     |  // Returns uint32_t (but less than 2^31).
     |  j <1
-#if LJ_52
+#if LJ_52META
     |9:
     |  lbu TMP0, TAB:TMP2->nomm
     |  andi TMP0, TMP0, 1<<MM_len
@@ -3638,12 +3640,15 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_UCLO:
     |  // RA = level*8, RD = target
     |  ld TMP2, L->openupval
+    |   ld TMP3, L->ntbc		// Pending to-be-closed variables?
+    |  sd PC, SAVE_PC(sp)		// __close may raise an error.
     |  branch_RD			// Do this first since RD is not saved.
     |   sd BASE, L->base
     |   mv CARG1, L
+    |  or TMP2, TMP2, TMP3		// Close upvalues and/or TBC variables.
     |  beqz TMP2, >1
     |   add CARG2, BASE, RA
-    |  call_intern BC_UCLO, lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  call_intern BC_UCLO, lj_state_close	// (lua_State *L, TValue *level)
     |  ld BASE, L->base
     |1:
     |  ins_next

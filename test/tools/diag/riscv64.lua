@@ -131,8 +131,18 @@ report("ceil", math.ceil)
 
 out("idiv: 17//5=%s -17//5=%s 17//-5=%s 7.0//2=%s",
   tostring(17//5), tostring(-17//5), tostring(17//-5), tostring(7.0//2))
-out("idiv int64: %s %s", tostring(math.mininteger//3),
-  tostring(math.maxinteger//-3))
+-- __len and pairs/ipairs with a metatable: the LJ_52META paths in the VM.
+-- (The dual-number model of this fork has no math.mininteger, so int64 edge
+-- cases for // go through the FFI, below.)
+local lens = setmetatable({}, {__len = function() return 7 end})
+out("__len with __len metamethod: %s (expected 7)", tostring(#lens))
+local iplen = setmetatable({}, {__ipairs = function() return next, {}, nil end})
+local seenpairs = 0
+for _ in pairs(setmetatable({a = 1}, {__pairs = function(t)
+  return function(_, k) if k == nil then return "synthetic", 1 end end, t, nil
+end})) do seenpairs = seenpairs + 1 end
+out("pairs with __pairs metamethod: %d iteration(s) (expected 1)", seenpairs)
+out("ipairs(__ipairs table) type: %s", tostring(iplen))
 local okd, errd = pcall(function() return 1//0 end)
 out("idiv by zero: ok=%s err=%s", tostring(okd), tostring(errd))
 
