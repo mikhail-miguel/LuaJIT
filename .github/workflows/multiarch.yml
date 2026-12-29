@@ -979,6 +979,7 @@ jobs:
         continue-on-error: true
         run: |-
           set +e
+          printf '::notice::${{ matrix.arch }} inicio do passo do traco\n'
           emu="${{ matrix.emulator }}"
           prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
           # Um passe so', com `-d in_asm,cpu`: `-singlestep` traduz uma
@@ -1028,6 +1029,7 @@ jobs:
           printf '::notice::${{ matrix.arch }} traco | pontos[%s] %s %s\n' \
             "${hist:-vazio}" "$conta" "$simbolos"
           printf '::notice::${{ matrix.arch }} passos |%s\n' "${passos:0:1400}"
+          printf '::notice::${{ matrix.arch }} fim do passo do traco\n'
           rm -f traco.log
 
       # Separates the two things a red suite can mean: the emulator and the
