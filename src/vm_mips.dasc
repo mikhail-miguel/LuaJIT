@@ -3843,7 +3843,14 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  ins_arith div, div.d, __divdf3, ->BC_DIVVN_Z
     break;
   case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
-    |  ins_arithpre ->vmeta_arith   // floor division: metamethod path only
+    |  // Floor division has no machine-code fast path: every case goes through
+    |  // lj_meta_arith(). ins_arithpre hands the operands over as pointers, but
+    |  // it leaves RA as a register number, and vmeta_arith takes RA as a
+    |  // TValue *; the arithmetic handlers rebase RA in the delay slot of their
+    |  // own branch, and this one has no branch of its own inside the macro.
+    |  ins_arithpre none
+    |  b ->vmeta_arith
+    |.  addu RA, BASE, RA
     break;
   case BC_DIVNV: case BC_DIVVV:
     |  ins_arithpre ->BC_DIVVN_Z
