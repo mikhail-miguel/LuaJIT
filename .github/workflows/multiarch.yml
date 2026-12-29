@@ -450,11 +450,16 @@ jobs:
         run: |-
           set +e
           emu="${{ matrix.emulator }}"
-          timeout 180 "$emu" -L "${{ matrix.sysroot }}" -d int -D int.log \
+          timeout 180 "$emu" -L "${{ matrix.sysroot }}" -d in_asm -D inasm.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
-          tail -n 2 tbc_fault.out
-          excecao=$(grep -E 'exception|EPC' int.log | tail -n 2 | tr '\n' ' ')
-          epc=$(grep -oE 'EPC=[0-9a-f]{4,}' int.log | tail -n 1 | cut -d= -f2)
+          saida=$(tail -n 3 tbc_fault.out | tr '\n' '|')
+          printf '::notice::${{ matrix.arch }} sonda sob traco | %s\n' "${saida:-vazio}"
+          # O ultimo bloco traduzido antes da morte: a traducao e' sob demanda,
+          # entao ele e' o codigo que estava no PC, ou o helper que ele chamou.
+          ultimo=$(tail -n 14 inasm.log | tr '\n' '|')
+          printf '::notice::${{ matrix.arch }} ultimo bloco | %s\n' "${ultimo:-vazio}"
+          excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
+          epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
           printf '::notice::${{ matrix.arch }} excecao | %s\n' "${excecao:-nenhuma}"
           prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
           if [ -n "$epc" ]; then
