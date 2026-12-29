@@ -22,6 +22,7 @@ depender de ferramentas externas.
 | [`07-estimate-ports.md`](07-estimate-ports.md) | estimativas dos três portes do item 12 (RISC-V, s390x, LoongArch) — aprovados na ordem — e o resultado medido do item 10 (`luajit-gdb.py`, feito na etapa 22) |
 | [`09-riscv64-port.md`](09-riscv64-port.md) | o porte de RISC-V 64 (item 12a): origem e licença, o delta que esta árvore teve de escrever, o que prova, o que fica declarado (ADR-054) |
 | [`10-s390x-port.md`](10-s390x-port.md) | o porte de s390x (item 12b), o único alvo big-endian: origem e licença, os oito defeitos do delta, a comparação honesta com o `ppc` que não termina a suíte, e as duas lacunas declaradas (ADR-055, DEBT-065/066) |
+| [`11-loongarch64-port.md`](11-loongarch64-port.md) | o porte de LoongArch64 (item 12c): os 20 commits do PR upstream #875, o que esta árvore teve de escrever com o sintoma medido de cada item, a prova de construção e o que só o CI pode dizer (ADR-060) |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
 | [`../audit/`](../audit/technical-debt.md) | catálogo de débitos técnicos e relatório da auditoria 6c |

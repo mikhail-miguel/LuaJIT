@@ -57,7 +57,9 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # The annotation carries the first failure with the lines under it:
             # one line was not enough to tell a wrong value from a crash.
-            first=$(grep -m 1 -A5 '^not ok' suite.out || head -n 6 suite.out)
+            # A crash leaves no `not ok` behind: when the list is empty, the
+            # tail is what says which case was running when the guest died.
+            first=$(grep -m 1 -A5 '^not ok' suite.out || tail -n 15 suite.out)
             first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::arm64: the suite failed; the whole log is the artifact multiarch-arm64-logs. First failure: %s\n' "$first"
           fi
@@ -348,7 +350,9 @@ jobs:
             # failure: the log is an artifact on the blob store, and the
             # environment that publishes these releases cannot reach it, so a
             # one-line annotation would mean one run per failure found.
-            first=$(grep -m 1 -A5 '^not ok' suite.out || head -n 6 suite.out)
+            # A crash leaves no `not ok` behind: when the list is empty, the
+            # tail is what says which case was running when the guest died.
+            first=$(grep -m 1 -A5 '^not ok' suite.out || tail -n 15 suite.out)
             first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::${{ matrix.arch }}: the suite failed; the whole log is the artifact ${{ matrix.arch }}-logs. First failure: %s\n' "$first"
             all=$(grep '^not ok' suite.out | head -n 40 \
@@ -367,6 +371,26 @@ jobs:
             printf '::error::%s: the guest died inside the emulator (%s); the instruction trace is the file trace.txt of the artifact ${{ matrix.arch }}-logs\n' "${{ matrix.arch }}" "$last"
           fi
           exit "$status"
+
+      # When the guest dies mid-suite the log is an artifact on the blob store
+      # and this environment cannot read it, so the run would be blind: the
+      # annotation would say "signal 11" and nothing else, one case file per run
+      # to find out which one. This step replays the suite with `--verbose` and
+      # publishes the last cases that *did* finish, which is the name the next
+      # run needs. It only runs after a failure and never fails the job by
+      # itself (the failure is already reported above).
+      - name: Locate the case file that died (only after a failure)
+        if: failure()
+        run: |
+          test -f suite.out || exit 0
+          grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out || exit 0
+          $emulator src/luajit test/run.lua --verbose > verbose.out 2>&1 || true
+          last=$(grep -E '^(ok|not ok) ' verbose.out | tail -n 3 \
+            | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          died=$(grep -m 1 -E 'Illegal instruction|Segmentation fault|core dumped' verbose.out | sed 's/%/%25/g')
+          done_count=$(grep -c -E '^(ok|not ok) ' verbose.out)
+          printf '::error::${{ matrix.arch }}: the guest died after %s reported cases (%s). Last cases that finished: %s\n' \
+            "$done_count" "$died" "$last"
 
       # Issue #1560 says the compiled shift operators do not mask the count on
       # 32-bit ARM and PPC, so this is where the arm probe means something. The
