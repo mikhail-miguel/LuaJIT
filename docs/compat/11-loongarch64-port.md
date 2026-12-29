@@ -286,3 +286,41 @@ sonda que fica é `test/tools/tab/num2int.lua` (`make num2int`, dentro do
 vazias) e é a única forma de olhar um alvo em que não há depurador. Ele foi
 decisivo aqui: sem o rastro, o sintoma era “signal 11”; com ele, a diferença
 entre um `movgr2gr` e um `or` de uma constante.
+
+## 8. O que ficou: 817 testes, 705 passam, 50 falham (dez/2026)
+
+Com o DEBT-069 corrigido o convidado deixou de morrer no `parse` e a suíte
+passou a rodar. O número do run `52591900984`:
+
+```
+817 tests, 705 passed, 50 failed, 62 skipped (on+off)
+```
+
+O smoke passa (`hello`, `versao`, `parse smoke/abi/harness/run`, longas,
+`ffi`) e o job falha mais adiante, com 50 falhas concentradas em seis
+arquivos: `53_ipairs.lua`, `54_tbc.lua`, `55_table_create.lua`,
+`ext_bclist.lua`, `ext_jit_prngstate.lua` e `ext_lua_hashstring.lua`.
+
+### 8.1 O `PANIC` que aparecia antes delas
+
+O primeiro deles não era uma falha de teste e sim um `PANIC: unprotected error
+in call to Lua API`: um erro levantado **de dentro de função Lua chamada a
+partir de C** não era apanhado pelo `pcall`.
+
+```lua
+local t = setmetatable({}, {__index = function() error("boom") end})
+print(pcall(table.unpack, t, 1, 1))   -- PANIC no convidado; "false boom" no host
+```
+
+É o **unwind externo** (`LUAJIT_UNWIND_EXTERNAL`, o caminho do `libgcc`). Com
+`-DLUAJIT_NO_UNWIND` — o unwind interno que o LuaJIT já usa em iOS e nas
+consoles — o `PANIC` desaparece e a suíte sobe de 692 para 705 aprovados. O
+job compila assim enquanto o **DEBT-070** estiver aberto; a correção fina é a
+próxima frente, e a contraprova é a mesma sonda no build padrão.
+
+### 8.2 O que os 50 casos têm em comum
+
+Ainda não medido caso a caso — o que se sabe é que eles **não** dependem do
+caminho de erro (com o unwind interno continuam falhando) e que `52_table.lua`,
+que travava, passou a terminar. A próxima rodada começa pela mensagem de cada
+um, que o passo `Diagnose the failing cases` publica.

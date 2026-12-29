@@ -2711,6 +2711,41 @@ depende de etapa ou de hardware.
 - **Relacionados:** `11-loongarch64-port.md` §7, DEBT-067 (o mesmo convidado,
   outro defeito).
 
+## DEBT-070 — o unwind externo do LoongArch64 transforma erro em `PANIC` [aberto]
+
+- **Origem:** medido no run `52591610840` depois do DEBT-069 · **Categoria:**
+  tratamento de erro / ABI (`src/lj_err.c`, `LJ_TARGET_EHRETREG/EHRAREG`,
+  `lj_vm_unwind_*` no `vm_loongarch64.dasc`) · **Criticidade:** alta ·
+  **Prioridade:** P1
+- **Sintoma:** um erro levantado dentro de função Lua chamada a partir de C
+  **não é apanhado pelo `pcall`** — vira `PANIC: unprotected error in call to
+  Lua API`. Reprodução mínima, medida no convidado:
+
+  ```
+  local t = setmetatable({}, {__index = function() error("boom") end})
+  print(pcall(table.unpack, t, 1, 1))
+  → PANIC: unprotected error in call to Lua API ((command line):1: boom)
+  ```
+
+  O mesmo texto com `t[1]` em vez de `table.unpack` funciona (`false  x`), o
+  que põe a diferença no frame C entre o `pcall` e o erro.
+- **Efeito medido:** a suíte do loongarch64 falha em 51 casos; `52_table.lua`
+  não termina (`H.test` do `table.unpack` com `__index` que levanta erro).
+- **Contorno medido:** com `XCFLAGS=-DLUAJIT_NO_UNWIND` (unwind interno, o
+  mesmo caminho de iOS/PS4/PS5) o `PANIC` **desaparece**, `52_table.lua`
+  termina e a suíte vai a **817 testes, 705 passam, 50 falham**. O job do
+  loongarch64 compila assim enquanto este item estiver aberto.
+- **O que falta:** a correção fina. `LJ_TARGET_EHRETREG=4` ($a0) e
+  `LJ_TARGET_EHRAREG=1` ($ra) são os valores que o DWARF do LoongArch64 usa, e
+  o `lj_vm_unwind_c_eh` do `.dasc` lê `SAVE_L(sp)` — a suspeita fica na
+  restauração de `sp`/`ra` no `lj_vm_unwind_rethrow`, não nos números. A
+  contraprova é a mesma sonda acima, no build sem `-DLUAJIT_NO_UNWIND`.
+- **Encerramento:** a sonda de `pcall(table.unpack, …)` devolve `false, "…boom"`
+  no build padrão do alvo, a flag sai do workflow e as 50 falhas restantes
+  caem — ou ficam comprovadamente com outra causa.
+- **Relacionados:** DEBT-069 (o vizinho que aparecia primeiro),
+  `11-loongarch64-port.md` §8.
+
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003
 (`//` em cdata), DEBT-032 (`_ENV`), DEBT-026 (harness), DEBT-008/020 (ABI e
