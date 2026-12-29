@@ -233,6 +233,14 @@ upstream: $(INSTALL_DEP)
 ffiabi: $(INSTALL_DEP)
 	sh test/tools/ffi/run.sh "$(CC)" src/luajit
 
+# The RISC-V 64 VM assembled on the host: DynASM for the target plus a host
+# buildvm that encodes for it (test/tools/riscv64/vmcheck.sh). Catches an
+# instruction with no encoding, a macro arity mistake and a relative branch out
+# of range without needing a cross compiler; what it does not catch is whether
+# the code is right, and that only the suite under qemu-riscv64 says.
+rv64vm: $(INSTALL_DEP)
+	sh test/tools/riscv64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -263,11 +271,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream ffiabi coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream ffiabi rv64vm coverage bench compat deb asan
 
 ##############################################################################

@@ -1438,8 +1438,10 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_2 ipairs_aux
   |  checktab CARG1, ->fff_fallback
   |   ld TAB:TMP4, TAB:CARG1->metatable
-  |  bnez TAB:TMP4, ->fff_fallback	// __index: the C function resolves it.
+  |  beqz TAB:TMP4, >1		// __index: the C function resolves it.
   |   checkint CARG2, ->fff_fallback
+  |  j ->fff_fallback		// Caveat: B-type branch is +-4KB, ->fff_fallback is far.
+  |1:
   |  lw TMP0, TAB:CARG1->asize
   |   ld TMP1, TAB:CARG1->array
   |    ld PC, FRAME_PC(BASE)
