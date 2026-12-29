@@ -509,6 +509,14 @@ LUA_API const char *lua_tolstring(lua_State *L, int idx, size_t *len)
   return strdata(s);
 }
 
+/* Return the hash this tree uses for the string at idx. */
+LUA_API uint32_t lua_hashstring(lua_State *L, int idx)
+{
+  TValue *o = index2adr(L, idx);
+  lj_checkapi(tvisstr(o), "stack slot %d is not a string", idx);
+  return (uint32_t)strV(o)->hash;
+}
+
 LUALIB_API const char *luaL_checklstring(lua_State *L, int idx, size_t *len)
 {
   TValue *o = index2adr(L, idx);
@@ -1349,5 +1357,33 @@ LUA_API void lua_setallocf(lua_State *L, lua_Alloc f, void *ud)
   global_State *g = G(L);
   g->allocd = ud;
   g->allocf = f;
+}
+
+/* Hash a byte string with the seed-free lookup3 variant of the origin. Note
+** that this is NOT the hash this tree uses for its string table: that one is
+** keyed (LUAJIT_SECURITY_STRHASH/PRNG), and lua_hashstring() is the way to get
+** it. See ADR-048.
+*/
+LUA_API uint32_t lua_hash(const char *str, uint32_t len)
+{
+  uint32_t h = len, a, b;
+  if (len >= 4) {
+    a = lj_getu32(str);
+    h ^= lj_getu32(str+len-4);
+    b = lj_getu32(str+(len>>1)-2);
+    h ^= b; h -= lj_rol(b, 14);
+    b += lj_getu32(str+(len>>2)-1);
+  } else if (len > 0) {
+    a = *(const uint8_t *)str;
+    h ^= *(const uint8_t *)(str+len-1);
+    b = *(const uint8_t *)(str+(len>>1));
+    h ^= b; h -= lj_rol(b, 14);
+  } else {
+    return 0;
+  }
+  a ^= h; a -= lj_rol(h, 11);
+  b ^= a; b -= lj_rol(a, 25);
+  h ^= b; h -= lj_rol(b, 16);
+  return h;
 }
 

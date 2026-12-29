@@ -11,6 +11,7 @@ same program is built twice — or run twice — and the outputs are diffed.
 | `table_count.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`) | same recipe as `table_clone.lua`: build `/tmp/lj2`, run with `LUA_PATH="src/?.lua;;"` in each tree, `diff` the two outputs |
 | `table_isarray.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`) | idem |
 | `bclist.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`, LuaJIT 2.1.1796874287) | idem; the diff has exactly three `KN 0 …` lines, the declared divergence of ADR-047, and nothing else |
+| `lua_hashstring.c` | tarantool/luajit `tarantool/master` (`b8587faf`) | the header of the file has the two `cc` lines; the fork's tree is built with `-DLUAJIT_SECURITY_PRNG=0` for a reproducible section 3, and the origin is built with `make -f Makefile.original` |
 | `jit_prngstate.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`, LuaJIT 2.1.1796874287) | idem; 21 lines, identical (the initial state is seeded, so it only prints values after a state is set) |
 
 Rules for adding one here:
