@@ -247,6 +247,23 @@ jobs:
             sysroot: /usr/powerpc-linux-gnu
             emulator: qemu-ppc-static
             host32: true
+          # mips and mips64 are the last two back-ends nobody has ever run here
+          # (DEBT-037). Same recipe as the x86 row: the target compiler decides
+          # the architecture, and the 32-bit target needs a 32-bit host buildvm.
+          - arch: mips
+            packages: gcc-mips-linux-gnu libc6-dev-mips-cross
+            cc: mips-linux-gnu-gcc
+            container: debian:bullseye
+            sysroot: /usr/mips-linux-gnu
+            emulator: qemu-mips-static
+            host32: true
+          - arch: mips64
+            packages: gcc-mips64-linux-gnuabi64 libc6-dev-mips64-cross
+            cc: mips64-linux-gnuabi64-gcc
+            container: debian:bookworm
+            sysroot: /usr/mips64-linux-gnuabi64
+            emulator: qemu-mips64-static
+            host32: false
           # The RISC-V 64 port imported in release 0.0.24
           # (docs/compat/09-riscv64-port.md). 64-bit target, so the host
           # buildvm stays the runner's own compiler: no i686 trick.
@@ -566,7 +583,10 @@ jobs:
         # itself; the build and the isolation step above stay gating, the state
         # below is published in the summary, and MIK-86 tracks the replacement
         # of the emulator.
-        continue-on-error: ${{ matrix.arch == 'ppc' }}
+        # mips and mips64 are on their first run (DEBT-037), same provisional
+        # condition the x86 row started with: the artifact, the summary and the
+        # probes stay, only the red does not fail the run.
+        continue-on-error: ${{ matrix.arch == 'ppc' || matrix.arch == 'mips' || matrix.arch == 'mips64' }}
         run: |
           emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           status=0
