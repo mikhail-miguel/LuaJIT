@@ -299,15 +299,18 @@ jobs:
             # que localizou o DEBT-069 no loongarch64; desligado, o trace nao
             # custa nada e nao contamina a saida da suite.
             #
-            # O loongarch64 usa o unwind interno por enquanto: com o unwind
-            # externo do libgcc, um erro levantado dentro de funcao Lua
-            # chamada de C (table.unpack com __index que erra, ipairs, <close>)
-            # vira PANIC em vez de ser apanhado pelo pcall. Medido antes:
-            # 51 falhas; sem o unwind externo o numero diz se a causa e essa.
+            # O loongarch64 voltou ao unwind externo (o caminho padrao dos
+            # alvos com libgcc) no DEBT-070: o .eh_frame da VM saia sem
+            # DW_CFA_def_cfa_offset e o desenrolador lia os registradores
+            # salvos CFRAME_SIZE abaixo do lugar certo, o que transformava
+            # erro levantado de dentro de funcao Lua chamada de C (table.unpack
+            # com __index que erra, ipairs, <close>) em PANIC em vez de ser
+            # apanhado pelo pcall. Se o job voltar a falhar com PANIC, o
+            # contorno e' -DLUAJIT_NO_UNWIND em XCFLAGS -- mas so com o
+            # diagnostico medido, porque o numero de falhas muda de causa.
             make -j"$(nproc)" \
               CC="${{ matrix.cc }}" \
               HOST_CC="gcc" \
-              XCFLAGS="${{ matrix.arch == 'loongarch64' && '-DLUAJIT_NO_UNWIND' || '' }}" \
               TARGET_SYS=Linux \
               TARGET_STRIP=: > build.out 2>&1 || status=$?
           fi
