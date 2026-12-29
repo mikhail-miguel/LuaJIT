@@ -265,6 +265,14 @@ s390xvm: $(INSTALL_DEP)
 la64vm: $(INSTALL_DEP)
 	sh test/tools/loongarch64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
 
+# A sonda do DEBT-068: o parse nao pode corromper o vstack quando ele cresce.
+# O defeito so aparece com `LUAJIT_ENABLE_LUA55COMPAT` (a marcacao VSTACK_RO do
+# `for` generico), mas a sonda roda em qualquer build: sem a flag ela mede que
+# as 2000 cargas passam, com a flag mede que a correcao vale (antes dela, 388 de
+# 2000 falhavam com "undefined label").
+vstackro: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/parse/vstack_ro.lua
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -295,11 +303,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm s390xvm la64vm
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi vstackro rv64vm s390xvm la64vm
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi vstackro rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################

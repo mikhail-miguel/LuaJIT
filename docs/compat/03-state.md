@@ -6,17 +6,17 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050); 23 — triagem das issues do upstream, quatro correções e `make upstream` (ADR-051/052); 24 — **item 12a**: o porte de RISC-V 64 importado, com suíte e `ffiabi` no CI (ADR-054); 25 — **item 12b**: o porte de s390x, o único alvo big-endian, com suíte e `ffiabi` no CI, callbacks do FFI declarados ausentes (ADR-055) e duas divergências do alvo no catálogo (DEBT-065/066); 26 — DEBT-060 fechado como desvio aceito (ADR-056); 27 — rodada de medição das sondas do upstream (leitor de IR e desmontagem em `test/tools/upstream/irshape.lua`, anotação do traço que reprova no CI); 28 — **DEBT-062 corrigido**: o gerador de constante do arm64 deixou de derivar de um registrador que a instrução escreve (ADR-057), e as sondas já corrigidas viraram gate (`make upstream-gate`); 29 — **release 0.0.26** da correção do #1564, fora do ciclo, e **DEBT-061 corrigido**: a guarda de tipo da carga no arm64 deixa de codificar registrador de FPR em campo de GPR (ADR-058), com a raiz em DEBT-067; 30 — **DEBT-063 corrigido**: a cópia de struct que a ABI passa por referência é ancorada na pilha da chamada (ADR-059), com as três medições antes do código e a sonda de duas cópias vivas no gate |
-| etapa em andamento | nenhuma: a **etapa 30** está fechada (o upstream #1565: a cópia de struct por referência é ancorada na pilha da chamada, com as três medições — margem de pilha, tempo e chamada aninhada — antes do código, ADR-059, e as sondas 1565 e 1565n no gate) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050); 23 — triagem das issues do upstream, quatro correções e `make upstream` (ADR-051/052); 24 — **item 12a**: o porte de RISC-V 64 importado, com suíte e `ffiabi` no CI (ADR-054); 25 — **item 12b**: o porte de s390x, o único alvo big-endian, com suíte e `ffiabi` no CI, callbacks do FFI declarados ausentes (ADR-055) e duas divergências do alvo no catálogo (DEBT-065/066); 26 — DEBT-060 fechado como desvio aceito (ADR-056); 27 — rodada de medição das sondas do upstream (leitor de IR e desmontagem em `test/tools/upstream/irshape.lua`, anotação do traço que reprova no CI); 28 — **DEBT-062 corrigido**: o gerador de constante do arm64 deixou de derivar de um registrador que a instrução escreve (ADR-057), e as sondas já corrigidas viraram gate (`make upstream-gate`); 29 — **release 0.0.26** da correção do #1564, fora do ciclo, e **DEBT-061 corrigido**: a guarda de tipo da carga no arm64 deixa de codificar registrador de FPR em campo de GPR (ADR-058), com a raiz em DEBT-067; 30 — **DEBT-063 corrigido**: a cópia de struct que a ABI passa por referência é ancorada na pilha da chamada (ADR-059), com as três medições antes do código e a sonda de duas cópias vivas no gate; 31 — **item 12c**: o porte de LoongArch64 importado do PR #875 (só os 20 commits do porte, ADR-060), construção cruzada e VM do alvo montada no host (`make la64vm`), entrada própria na matriz em `debian:trixie`, e **DEBT-068 corrigido**: a marcação de `for` read-only do 5.5 escrevia no vstack já realocado |
+| etapa em andamento | nenhuma: a **etapa 31** está fechada (o porte LoongArch64 e o DEBT-068). A fila do dono segue para o **`__gc` em tabelas**, com rodada de medição e a flag desligada |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
 | testes da suíte | **417 casos, 834 execuções** (JIT ligado + desligado), em 48 arquivos |
-| suíte verde? | sim, em **cinco** alvos (x86-64 nativo no job `x86-64`; arm64 nativo, arm 32 bits, **RISC-V 64** e **s390x** sob qemu no job `multiarch`, os dois últimos com o `make ffiabi` no gate), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 52/54/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`), mais o job `gdb` (extensão de depuração, sonda e guarda); ppc constrói e a ABI passa, mas a execução da suíte não termina no emulador (MIK-86) — a única testemunha big-endian que chega ao fim é o s390x |
+| suíte verde? | sim, em **cinco** alvos (x86-64 nativo no job `x86-64`; arm64 nativo, arm 32 bits, **RISC-V 64** e **s390x** sob qemu no job `multiarch`, os dois últimos com o `make ffiabi` no gate); o **LoongArch64** é o sexto: constrói, monta a VM do alvo e está na matriz com job próprio em `debian:trixie` (execução sob `qemu-loongarch64` é o que fecha o item), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 52/54/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`), mais o job `gdb` (extensão de depuração, sonda e guarda); ppc constrói e a ABI passa, mas a execução da suíte não termina no emulador (MIK-86) — a única testemunha big-endian que chega ao fim é o s390x |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.26` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo. A **0.0.25** publicou o alvo big-endian: run `52512009269`, tag em `3bd5c75`. A **0.0.26** saiu **fora do ciclo**, sozinha, para entregar a correção do #1564: run `52537367304`, tag `v2.1-compat55-0.0.26` em `9bec3a6` |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **8 débitos abertos** de 66 (58 fechados), contados por `make debtcheck`: **zero executáveis**; **4 bloqueados** com prova de ambiente — três de ferramenta/CI (DEBT-036, DEBT-037, DEBT-043) e **DEBT-067** (a raiz do #1562: a cópia de slot que atravessa o LOOP sem o `CONV` do tipo do uso) — e **4 de decisão** (DEBT-051, DEBT-064, DEBT-065, DEBT-066). Fecharam: DEBT-060 na 26 como desvio aceito ([ADR-056](04-decisions.md)), DEBT-062 na 28 ([ADR-057](04-decisions.md)), DEBT-061 na 29 ([ADR-058](04-decisions.md)) e **DEBT-063 na 30** ([ADR-059](04-decisions.md)) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
+| dívida técnica | **8 débitos abertos** de 67 (59 fechados), contados por `make debtcheck`: **zero executáveis**; **4 bloqueados** com prova de ambiente — três de ferramenta/CI (DEBT-036, DEBT-037, DEBT-043) e **DEBT-067** (a raiz do #1562: a cópia de slot que atravessa o LOOP sem o `CONV` do tipo do uso) — e **4 de decisão** (DEBT-051, DEBT-064, DEBT-065, DEBT-066). Fechou na 31 o **DEBT-068** (a sonda `make vstackro` está no `compat` e no job das flags). Fecharam: DEBT-060 na 26 como desvio aceito ([ADR-056](04-decisions.md)), DEBT-062 na 28 ([ADR-057](04-decisions.md)), DEBT-061 na 29 ([ADR-058](04-decisions.md)) e **DEBT-063 na 30** ([ADR-059](04-decisions.md)) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md) |
 | referências publicadas | `refs/heads/v2.1` = **`b82d612`** (intocada, conferida por `git ls-remote` no fechamento da 0.0.26); `refs/tags/v2.1-compat55` = **`3bd5c75`** (não avançou na 0.0.26: a release da correção não é degrau de compatibilidade); `refs/tags/v2.1-compat55-0.0.26` = **`9bec3a6`**; `refs/heads/v2.1-compat55` = **`1ef0c0d`, atrasada de propósito** — sessão de trabalho só escreve na própria branch, e a ref publicada é a tag (ADR-053) |
-| próximo passo | a fila do dono, nesta ordem: **porte LoongArch**, importando **somente os commits do porte**, com suíte sob emulador no CI e caso de FFI; depois **`__gc` em tabelas**, com rodada de medição e a flag desligada antes de mudar comportamento. A ferramenta de minificação fica para depois, por decisão do dono. Em paralelo e sem consumir a fila: o DEBT-067 (a raiz do #1562) e o lote P2/P3 da triagem ([`08-upstream-triage.md`](08-upstream-triage.md) §4) |
+| próximo passo | a fila do dono: **`__gc` em tabelas** (rodada de medição primeiro, e a flag **desligada**), depois **DEBT-067 com sonda**; a ferramenta de minificação espera liberação do dono. O que o LoongArch64 ainda deve é a **primeira corrida verde** da suíte sob `qemu-loongarch64` no job da matriz |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1480,6 +1480,58 @@ registro dela é o [`09-riscv64-port.md`](09-riscv64-port.md)); a declaração d
   **não termina** (emulador, MIK-86) — logo as 13 falhas de semântica acima
   **não** teriam sido encontradas pela outra testemunha BE
   ([`10-s390x-port.md`](10-s390x-port.md) §5).
+
+## Etapa 31 — item 12c: o porte de LoongArch64, e o defeito que o CI dele achou (concluída)
+
+O terceiro porte do item 12 entra com a mesma regra dos outros dois (**ADR-054**,
+declarada de novo na **ADR-060**): só a série do porte, nada do resto da árvore
+de onde ele veio. A origem é o pull request **LuaJIT#875** ("Add support for
+LoongArch64", **Xiaolin Zhao**, 20 commits, 24 arquivos, +9 602/−17, contra
+`e1339aed`, fechado sem merge em 2022-09-03). Documento da obra:
+[`11-loongarch64-port.md`](11-loongarch64-port.md).
+
+Medido antes de portar: 7 arquivos novos aplicam direto, 12 dos 17 modificados
+aplicam limpos e **5 conflitavam** (`Makefile`, `lj_ccall.c`, `lj_jit.h`,
+`lj_target.h`, `lj_trace.c`) — o upstream andou quatro anos em cima da mesma
+base. Cada conflito foi resolvido preservando o que existe e acrescentando o
+caso LoongArch: as 26 linhas removidas do `HEAD` no porte são todas guardas
+`#if` reescritas, e o detector foi `git diff --cached HEAD --numstat`.
+
+O que o dente de 2022 não podia saber, e esta árvore escreveu (o sintoma medido
+de cada item está no §2 do documento): os oito opcodes que o `buildvm` de hoje
+exige (`BC_BNOT`, `BC_BAND`, `BC_BOR`, `BC_BXOR`, `BC_BSHL`, `BC_BSHR`,
+`BC_BSAR`, `BC_TBC`), os três `BC_IDIV*`, as quatro funções de conversão de
+número do VM, as duas assinaturas de hoje do assembler, a posição de
+`ccall_classify_struct()`, o `__builtin___clear_cache` do `lj_mcode_sync`, a
+guarda do ABI `lp64d` aceitando GCC e clang, e `LUAJIT_ARCH_LOONGARCH64` = **10**
+(o 8 e o 9 já eram RISC-V e s390x).
+
+### O que está provado, e onde
+
+| prova | resultado |
+|---|---|
+| construção cruzada (`zig cc -target loongarch64-linux-musl`, estática) | ELF64 LE `Machine: LoongArch`, 6 785 312 B |
+| VM do alvo montada no x86-64 (`make la64vm`, novo alvo do `compat`) | **3 338 linhas** de `lj_vm.S`, 174 de `vmdef.lua` |
+| regressão nativa | **834 testes, 826 verdes, 0 falhas, 8 pulos**; `make ffiabi` 16/16; `make compat` inteiro |
+| CI | a entrada `loongarch64` da matriz constrói, roda a suíte e a sonda de ABI sob `qemu-loongarch64`; a **primeira corrida verde** é a condição de encerramento declarada |
+
+### O defeito que o CI achou, e que não é do porte
+
+O job `flags` (`LUAJIT_ENABLE_LUA55COMPAT`) passou a falhar de forma
+**intermitente** ao carregar `22_arm64_int_aload_fp.lua`, com
+`undefined label '_'` numa linha que não tem `goto`. Reproduzido localmente: com
+GC forçado, **4117 de 20000** cargas do arquivo falhavam; sem a flag, **0**.
+A causa é de uma linha só, do `parse_for_iter()`: a marcação de `for` read-only
+do 5.5 era escrita como `ls->vstack[var_new(...)].info |= VSTACK_RO`, e
+`var_new()` pode **realocar** o vetor — a ordem entre o operando do array e a
+expressão do índice não é especificada em C, o GCC avalia o operando primeiro e a
+marcação caía no bloco já liberado. O `gola_fixup()` depois lia o lixo como um
+`goto` pendente. Prova do mecanismo com `LUAJIT_USE_SYSMALLOC` + AddressSanitizer
+(`heap-buffer-overflow READ of size 1`, 111 bytes à esquerda de uma região de
+768 = 32 `VarInfo` de 24). Correção: ler o índice antes, nas duas funções.
+Sonda: `test/tools/parse/vstack_ro.lua` (`make vstackro`, no `compat`, e no job
+das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
+**DEBT-068**, fechado nesta etapa.
 
 ## Etapa 30 — a âncora da cópia por referência, medida antes do código (concluída)
 

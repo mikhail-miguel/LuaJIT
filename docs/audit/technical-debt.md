@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 66 |
-| fechados (marcador no título) | 58 |
+| itens no catálogo | 67 |
+| fechados (marcador no título) | 59 |
 | **abertos** | **8** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 4 |
@@ -2619,6 +2619,44 @@ depende de etapa ou de hardware.
 - **Triagem (etapa 9):** bloqueio — depende de rodada medida nos quatro alvos
   com JIT; a sonda 1562 cobre o sintoma, não a causa.
 - **Relacionados:** ADR-058, DEBT-061, `08-upstream-triage.md` §4.
+
+## DEBT-068 — a marcação de `for` read-only do 5.5 escrevia no vstack já realocado [resolvido na 31]
+
+- **Origem:** achado pelo job `flags` do CI (`LUAJIT_ENABLE_LUA55COMPAT`) na
+  primeira corrida do porte LoongArch64 — o job falhava de forma **intermitente**
+  (2 falhas em 4 corridas) ao carregar `22_arm64_int_aload_fp.lua`, com
+  `undefined label '_'` numa linha que não tem `goto` · **Categoria:** parser
+  (`src/lj_parse.c`, ADR-029) · **Criticidade:** média · **Prioridade:** P2
+  (não corrompe dados em produção: o efeito é um erro de sintaxe falso, mas o
+  mecanismo é escrita em memória liberada)
+- **Local:** `parse_for_iter()` — `ls->vstack[var_new(ls, nvars++, indexname)].info
+  |= VSTACK_RO`, introduzido com o `LUAJIT_ENABLE_LUA55COMPAT` (ADR-029).
+- **Problema:** `var_new()` pode crescer o vetor com `lj_mem_growvec()`, que
+  **realoca e libera** o bloco anterior. Em C, a ordem entre o operando do array
+  (`ls->vstack`) e a expressão do índice não é especificada; o GCC avalia o
+  operando primeiro e o `|=` cai no vetor antigo, já liberado. O bloco é
+  reutilizado pelo GC e o `gola_fixup()` lê o lixo como um `goto` pendente —
+  daí `undefined label '<conteúdo reciclado>'` numa linha sem `goto`. O
+  `parse_for_num()` tem a mesma forma, mas ali a marcação é aplicada a uma
+  `var_new()` separada, depois das três `var_new_fixed()`: quando o vetor cresce
+  ele já cresceu, e por isso só o `for` genérico manifestava.
+- **Prova do mecanismo:** com `-DLUAJIT_USE_SYSMALLOC` (o alocador do sistema, que
+  o AddressSanitizer enxerga; o alocador interno do LuaJIT esconde os blocos dele)
+  a reprodução do arquivo do caso 22 aponta `heap-buffer-overflow READ of size 1`
+  no `lj_parse.c`, com o endereço 111 bytes à esquerda de uma região de 768 bytes
+  — 32 `VarInfo` de 24 bytes, o vetor **novo**.
+- **Correção:** o índice é lido antes do acesso ao vetor, nas duas funções:
+  `MSize vidx = var_new(...); ls->vstack[vidx].info |= VSTACK_RO;`.
+- **Sonda:** `test/tools/parse/vstack_ro.lua` (`make vstackro`, no `compat`):
+  2000 cargas do arquivo do caso 22 com `collectgarbage("step", 1)` antes de
+  cada uma. Medido: **sem a correção e com a flag, 388 de 2000 falham** (19,4%;
+  a taxa em 20 000 cargas é 20,6%, 4117 falhas); **com a correção, 0 de 2000**,
+  e o ASan sem nenhum erro em três execuções.
+- **Encerramento (cumprido na 31):** a sonda entra no `compat` e o job `flags` do
+  CI a roda no build com a flag — que é a única configuração em que o defeito
+  existia. Sem a flag a sonda também passa (mede a ausência do caminho).
+- **Relacionados:** ADR-029, `11-loongarch64-port.md` §2 (o achado veio do CI
+  desse porte, mas o defeito é do parser e existe em qualquer alvo).
 
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003

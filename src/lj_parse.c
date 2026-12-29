@@ -3094,7 +3094,15 @@ static void parse_for_num(LexState *ls, GCstr *varname, BCLine line)
   ** body is parsed, so every assignment path -- local or upvalue -- is caught
   ** by var_assign() and reports the message of the reference.
   */
-  ls->vstack[var_new(ls, FORL_EXT, varname)].info |= VSTACK_RO;
+  {
+    /* The index has to be read *before* the access to ls->vstack: var_new()
+    ** may grow the vector with lj_mem_growvec(), and C does not specify the
+    ** order between the array operand and the index expression. GCC evaluates
+    ** the operand first, so the |= landed on the freed, previous vector.
+    */
+    MSize vidx = var_new(ls, FORL_EXT, varname);
+    ls->vstack[vidx].info |= VSTACK_RO;
+  }
 #else
   var_new(ls, FORL_EXT, varname);
 #endif
@@ -3178,7 +3186,10 @@ static void parse_for_iter(LexState *ls, GCstr *indexname)
   /* Lua 5.5: only the first variable of a generic for is read-only (ADR-029);
   ** the others keep the 5.1 behaviour.
   */
-  ls->vstack[var_new(ls, nvars++, indexname)].info |= VSTACK_RO;
+  {
+    MSize vidx = var_new(ls, nvars++, indexname);
+    ls->vstack[vidx].info |= VSTACK_RO;
+  }
 #else
   var_new(ls, nvars++, indexname);
 #endif

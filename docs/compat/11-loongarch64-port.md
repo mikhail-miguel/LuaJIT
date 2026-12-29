@@ -109,6 +109,23 @@ moram em `release-assets.githubusercontent.com`, fora dos hosts alcançáveis) n
 o `gcc-loongarch64-linux-gnu`. Quem diz isso é o CI, na entrada nova da matriz; a
 condição de fechamento do item é o job verde com o número de testes na anotação.
 
+## 4b. O defeito que o CI do porte achou (DEBT-068)
+
+A primeira corrida do job `flags` com o porte na árvore passou a falhar de forma
+intermitente ao carregar `test/cases/regression/22_arm64_int_aload_fp.lua`, com
+`undefined label '_'` numa linha que **não tem `goto`**. Não é do porte: é do
+`parse_for_iter()` e só existe com `LUAJIT_ENABLE_LUA55COMPAT`. Medido: **4117
+de 20 000** cargas do arquivo falham com a flag e **0** sem ela; a causa é a
+ordem de avaliação de `ls->vstack[var_new(...)].info |= VSTACK_RO`, com a
+`var_new()` realocando o vetor por dentro. Está registrado no catálogo como
+**DEBT-068**, com a sonda `test/tools/parse/vstack_ro.lua` (`make vstackro`,
+dentro do `compat` e do job das flags): **388 de 2000** cargas antes da
+correção, **0** depois.
+
+Fica aqui porque é o argumento a favor do job: o defeito existia desde a etapa 7
+e nenhuma das cinco arquiteturas o mostrou em quatro anos de suíte — ele apareceu
+quando um alvo novo fez o CI rodar o job das flags no mesmo commit duas vezes.
+
 ## 5. O que fica em aberto
 
 1. **Windows x64** continua sem runner, como já estava declarado no DEBT-063.

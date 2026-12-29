@@ -184,6 +184,14 @@ jobs:
             exit 1
           fi
 
+      # A sonda do DEBT-068 roda em todos os jobs de flag: sem a flag ela mede
+      # que o caminho nao existe (2000 cargas passam), e com
+      # `LUAJIT_ENABLE_LUA55COMPAT` e a unica configuracao em que o defeito
+      # existia -- foi este job que o viu, de forma intermitente, antes da
+      # correcao (388 de 2000 cargas falhavam).
+      - name: Probe the parser vstack (DEBT-068)
+        run: make vstackro
+
       - name: Record the result in the run summary
         if: always()
         run: |

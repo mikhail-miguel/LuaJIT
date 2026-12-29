@@ -60,14 +60,18 @@ registrados. A **etapa 24** fechou o item 12a da fila: o porte de **RISC-V 64**,
 importado de `plctlab/LuaJIT` com autoria preservada e com suíte e ABI do FFI no
 gate (ADR-054), e do **s390x**, o único alvo **big-endian**, importado do
 `openresty/luajit2` com a metade L→C da ABI no gate e os callbacks do FFI
-declarados ausentes (ADR-055). Resta o item 12c (LoongArch), depois da rodada de
-toolchain.
+declarados ausentes (ADR-055). A **etapa 31** fechou o item 12c: o porte de
+**LoongArch64**, importado do pull request upstream #875 (só os 20 commits do
+porte, ADR-060), com construção cruzada provada, a VM do alvo montada no host
+pelo novo `make la64vm` e entrada própria na matriz — e com um defeito do
+parser achado no caminho e corrigido na mesma etapa (DEBT-068, `make vstackro`).
 Suíte: **413 casos, 826 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
 arm64, arm, **RISC-V 64** e **s390x** rodam a suíte a cada push — os dois últimos
-sob `qemu`, com o `make ffiabi` no gate
+sob `qemu`, com o `make ffiabi` no gate — e o **LoongArch64**, que tem job
+próprio na matriz (em `debian:trixie`, a única entrada que precisa dela)
 ([`compat/09-riscv64-port.md`](compat/09-riscv64-port.md),
 [`compat/10-s390x-port.md`](compat/10-s390x-port.md)); ppc constrói mas não
 executa (bloqueio do emulador, estado publicado no resumo do run);

@@ -143,19 +143,22 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 6. O que sobra no catálogo são 5 executáveis adiados (DEBT-017, 026, 041, 045,
    046) e 3 bloqueados com prova de ambiente (DEBT-036, 037, 043).
 
-## Fila imediata aprovada pelo dono (depois do item 12b)
+## Fila imediata aprovada pelo dono (depois do item 12c)
 
 1. **`gc` em tabelas**: rodada inicial de **medição**, com a flag **desligada** —
    ordem aprovada: tarefas de menor complexidade primeiro, `gc` em tabelas
    depois. Nada de comportamento muda nessa rodada.
-2. **Item 12c (LoongArch64)**: o passo 0 (toolchain) está **medido**
-   ([`07-estimate-ports.md`](07-estimate-ports.md) §4.1): toolchain existe no
-   `debian:trixie` (gcc 14.2.0 + `libc6-dev-loong64-cross`, 141 MB, instalação em
-   4 s, convidado compilado e rodando sob `qemu-loongarch64`), e **não** no
-   `bookworm`, que é a imagem do resto do CI. O custo que sobra é rebase, não
-   toolchain.
-3. **Em paralelo, P2/P3 e sem consumir a fila**: DEBT-060 (oráculo de IR),
-   DEBT-061, DEBT-062 e DEBT-063 (arm64).
+2. ~~**Item 12c (LoongArch64)**~~ — **feito na etapa 31**: os 20 commits do PR
+   #875 (ADR-060), construção cruzada, `make la64vm` e entrada própria na matriz
+   em `debian:trixie`; o toolchain previsto na estimativa (§4.1 de
+   [`07-estimate-ports.md`](07-estimate-ports.md)) é o que a entrada usa. O que
+   resta é a primeira corrida verde da suíte sob `qemu-loongarch64`, que é a
+   condição de encerramento declarada em
+   [`11-loongarch64-port.md`](11-loongarch64-port.md) §4.
+3. **DEBT-067 com sonda** (a raiz do #1562: a cópia de slot que atravessa o LOOP
+   sem o `CONV` do tipo do uso), o próximo item aprovado.
+4. **Em paralelo, P2/P3 e sem consumir a fila**: DEBT-060 (oráculo de IR),
+   DEBT-065 e DEBT-066 (s390x). O **DEBT-068** nasceu e fechou na etapa 31.
 
 ## Riscos abertos
 
