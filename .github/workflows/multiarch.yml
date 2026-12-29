@@ -294,9 +294,12 @@ jobs:
             # defaults to CC, which here is the cross compiler -- and then the
             # host tools (minilua, buildvm) come out as guest binaries and the
             # shell that runs them reports a syntax error in an ELF file.
+            # O loongarch64 leva o trace do parser: e o unico alvo em que o
+            # caso minimo (local x = 1.5) cai, e o rastro diz onde.
             make -j"$(nproc)" \
               CC="${{ matrix.cc }}" \
               HOST_CC="gcc" \
+              XCFLAGS="${{ matrix.arch == 'loongarch64' && '-DLUAJIT_PARSE_TRACE' || '' }}" \
               TARGET_SYS=Linux \
               TARGET_STRIP=: > build.out 2>&1 || status=$?
           fi
@@ -487,6 +490,13 @@ jobs:
             note "queda: sem bloco em -d in_asm (o binario nao chegou a traduzir)"
           fi
           rm -f /tmp/qemu-asm.log
+          # Rastro do parser: cada marca vai direto no fd 2, entao sobrevive ao
+          # SIGKILL e a ultima marca escrita e o ponto da queda.
+          timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5' >/dev/null 2>/tmp/trace-cai.txt
+          note "trace cai: $(tail -c 400 /tmp/trace-cai.txt | tr '\n|' ' /')"
+          timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5 print(x)' >/dev/null 2>/tmp/trace-ok.txt
+          note "trace ok: $(tail -c 400 /tmp/trace-ok.txt | tr '\n|' ' /')"
+          rm -f /tmp/trace-cai.txt /tmp/trace-ok.txt
           esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
           n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
           printf '::error::%s diagnostico (%s linhas):%%0A%s\n' \

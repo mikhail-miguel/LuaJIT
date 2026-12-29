@@ -29,6 +29,19 @@
 #include "lj_vm.h"
 #include "lj_vmevent.h"
 
+/* Trace do parser para alvos novos (build com -DLUAJIT_PARSE_TRACE).
+** Escreve direto no descritor 2, sem buffer: um trace buferizado nao
+** sobrevive ao SIGKILL que o emulador recebe quando o convidado trava, e e
+** exatamente o rastro imediatamente anterior a queda que diz onde olhar.
+** Fora desse build nao existe codigo nenhum.
+*/
+#ifdef LUAJIT_PARSE_TRACE
+#include <unistd.h>
+#define PTRACE(s)	((void)write(2, (s), sizeof(s)-1))
+#else
+#define PTRACE(s)	((void)0)
+#endif
+
 /* -- Parser structures and definitions ----------------------------------- */
 
 /* Expression kinds. */
@@ -244,10 +257,12 @@ static BCReg const_num(FuncState *fs, ExpDesc *e)
   lua_State *L = fs->L;
   TValue *o;
   lj_assertFS(expr_isnumk(e), "bad usage");
+  PTRACE("CN:set\n");
   o = lj_tab_set(L, fs->kt, &e->u.nval);
   if (tvhaskslot(o))
     return tvkslot(o);
   o->u64 = fs->nkn;
+  PTRACE("CN:new\n");
   return fs->nkn++;
 }
 
@@ -557,6 +572,7 @@ static void expr_toreg_nobranch(FuncState *fs, ExpDesc *e, BCReg reg)
 {
   BCIns ins;
   expr_discharge(fs, e);
+  PTRACE("ET:in\n");
   if (e->k == VKSTR) {
     ins = BCINS_AD(BC_KSTR, reg, const_str(fs, e));
   } else if (e->k == VKNUM) {
@@ -572,7 +588,10 @@ static void expr_toreg_nobranch(FuncState *fs, ExpDesc *e, BCReg reg)
       ins = BCINS_AD(BC_KSHORT, reg, (BCReg)(uint16_t)k);
     else
 #endif
+    {
+      PTRACE("ET:knum\n");
       ins = BCINS_AD(BC_KNUM, reg, const_num(fs, e));
+    }
 #if LJ_HASFFI
   } else if (e->k == VKCDATA) {
     fs->flags |= PROTO_FFI;
@@ -596,6 +615,7 @@ static void expr_toreg_nobranch(FuncState *fs, ExpDesc *e, BCReg reg)
     return;
   }
   bcemit_INS(fs, ins);
+  PTRACE("ET:ins\n");
 noins:
   e->u.s.info = reg;
   e->k = VNONRELOC;
@@ -2851,14 +2871,18 @@ static void parse_local(LexState *ls, int vinfo)
     }
     if (ntoclose > 1)  /* Same limit as the reference implementation. */
       lj_lex_error(ls, 0, LJ_ERR_XTBCLIST);
+    PTRACE("PL:lhs\n");
     if (lex_opt(ls, '=')) {  /* Optional RHS. */
       nexps = expr_list(ls, &e);
     } else {  /* Or implicitly set to nil. */
       e.k = VVOID;
       nexps = 0;
     }
+    PTRACE("PL:expr\n");
     assign_adjust(ls, nvars, nexps, &e);
+    PTRACE("PL:adj\n");
     var_add(ls, nvars);
+    PTRACE("PL:add\n");
     if (ntoclose)
       parse_local_tbc(ls, nvars);
   }
@@ -3483,11 +3507,15 @@ GCproto *lj_parse(LexState *ls)
   fscope_begin(&fs, &bl, 0);
   bcemit_AD(&fs, BC_FUNCV, 0, 0);  /* Placeholder. */
   lj_lex_next(ls);  /* Read-ahead first token. */
+  PTRACE("PA:chunk\n");
   parse_chunk(ls);
+  PTRACE("PA:chunked\n");
   if (ls->tok != TK_eof)
     err_token(ls, TK_eof);
   bcemit_update_line(&fs, ls->linenumber);
+  PTRACE("PA:finish\n");
   pt = fs_finish(ls);
+  PTRACE("PA:done\n");
   L->top--;  /* Drop chunkname. */
   lj_assertL(fs.prev == NULL && ls->fs == NULL, "mismatched frame nesting");
   lj_assertL(pt->sizeuv == 0, "toplevel proto has upvalues");
