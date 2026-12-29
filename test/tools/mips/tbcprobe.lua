@@ -24,8 +24,17 @@ end
 
 local n, ruim = 0, 0
 
+-- Modo seletivo: `TBC_ONLY=2,7` roda só os passos listados, cada um no próprio
+-- processo. É o que separa *qual forma* de declaração mata o convidado: com
+-- todos os passos no mesmo processo, o primeiro que morre esconde os outros.
+local only, seletivo = {}, false
+for v in (os.getenv("TBC_ONLY") or ""):gmatch("%d+") do
+  only[tonumber(v)] = true; seletivo = true
+end
+
 local function passo(desc, f, want)
   n = n + 1
+  if seletivo and not only[n] then return end
   out(("passo: %d %s"):format(n, desc))
   local ok, got = pcall(f)
   if not ok then

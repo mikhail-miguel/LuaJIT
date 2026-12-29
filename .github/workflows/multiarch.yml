@@ -503,7 +503,7 @@ jobs:
             # O bytecode em volta do TBC: se o opcode seguinte nao for um opcode
             # de verdade, o `jr` do despacho salta para fora da tabela.
             bc=$("$emu" -L "${{ matrix.sysroot }}" src/luajit -bl \
-              test/tools/mips/tbcprobe.lua 2>&1 | grep -B6 -A4 'TBC' | head -n 18 | tr '\n' '|')
+              test/tools/mips/tbcprobe.lua 2>&1 | grep -B6 -A4 'TBC' | head -n 18 | tr '\n' '|') || true
             printf '::notice::${{ matrix.arch }} bytecode | %s\n' "${bc:-vazio}"
             # Os registradores do ultimo bloco: PC ($s2), DISPATCH ($s3) e INS
             # ($t3) dizem se o indice do despacho saiu do bytecode ou da tabela.
@@ -513,16 +513,33 @@ jobs:
             printf '::notice::${{ matrix.arch }} registradores | %s\n' "${regs:-vazio}"
             # Onde o `at` (destino do desvio) e o `ra` (quem chamou) estao: o
             # simbolo mais proximo para baixo nomeia a funcao.
+            # O `nm` do alvo (`${prefix}-nm`) pode faltar; sem ele fica o "?".
+            nmout=$(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null || true)
             for par in at ra; do
-              val=$(grep -oE " $par [0-9a-f]{6,}" cpu.log | tail -n 1 | awk '{print $2}')
-              [ -n "$val" ] || continue
+              val=$(grep -oE " $par [0-9a-f]{6,}" cpu.log 2>/dev/null | tail -n 1 | awk '{print $2}') || true
+              if [ -z "$val" ]; then
+                printf '::notice::${{ matrix.arch }} %s: ausente no dump\n' "$par"
+                continue
+              fi
               want=$((16#$val))
               best="?"
               while read -r addr tipo nome; do
-                a=$((16#$addr)) || continue
+                a=$((16#$addr)) 2>/dev/null || continue
                 [ "$a" -le "$want" ] && best="$nome+0x$(printf '%x' $((want-a)))"
-              done < <(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null | awk 'NF==3')
+              done <<EOF_NM
+$nmout
+EOF_NM
               printf '::notice::${{ matrix.arch }} %s[0x%s] -> %s\n' "$par" "$val" "$best"
+            done
+            # Cada forma de declaracao no proprio processo: o que mata o
+            # convidado e' o codigo de saida de cada uma, nao a primeira que cai.
+            for i in $(seq 1 13); do
+              cod=0
+              TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
+                test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1 || cod=$?
+              ultima=$(tail -n 1 "tbc_step_$i.out" 2>/dev/null) || ultima=""
+              printf '::notice::${{ matrix.arch }} passo %s: exit %s | %s\n' \
+                "$i" "$cod" "${ultima:-vazio}"
             done
           fi
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
