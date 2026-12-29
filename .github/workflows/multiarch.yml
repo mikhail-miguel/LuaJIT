@@ -1004,10 +1004,15 @@ jobs:
           simbolos=""
           for par in at ra; do
             val=$(grep -oE " $par [0-9a-f]{6,}" traco.log 2>/dev/null | tail -n 1 | awk '{print $2}')
+            # Todo valor passa por um teste de forma antes da aritmetica: no
+            # bash um `$((16#...))` com lixo **derruba o shell** mesmo com
+            # `set +e`, e foi assim que este passo parava calado.
+            case "$val" in ''|*[!0-9a-f]*) val="" ;; esac
             if [ -z "$val" ]; then simbolos="$simbolos $par=ausente"; continue; fi
             want=$((16#$val)); best="?"
             while read -r addr tipo nome; do
-              a=$((16#$addr)) 2>/dev/null || continue
+              case "$addr" in ''|*[!0-9a-f]*) continue ;; esac
+              a=$((16#$addr))
               [ "$a" -le "$want" ] && best="$nome+0x$(printf '%x' $((want-a)))"
             done < <(printf '%s\n' "$nmout")
             simbolos="$simbolos $par=0x$val:$best"
