@@ -104,22 +104,35 @@ jobs:
           grep -E '^[0-9][0-9][0-9][0-9] +verdict:' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
-          # IR e desmontagem viajam numa anotação só, a partir das linhas
-          # `diag:` e `pack:`: o log do job e os artefatos ficam num
-          # armazenamento que o ambiente de publicação não alcança, e o limite é
-          # de dez anotações por passo -- uma por sonda já é oito.
-          block=$(grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out \
-                  | head -n 300 | sed 's/%/%25/g; s/\r//g' \
-                  | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
-          if [ -n "$block" ]; then
-            printf '::notice::pack %s\n' "$block"
-          fi
           {
             echo "### arm64 — sondas das issues do upstream"
             echo '```'
             cat upstream.out
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
+      # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas
+      # já ocupam oito). Este passo publica o bloco em pedaços: é o único caminho
+      # de volta deste runner para o ambiente que itera as sondas -- o log do job
+      # e o artefato ficam num armazenamento fora de alcance.
+      - name: Publish the IR and the disassembly of the failing probes
+        if: always()
+        run: |
+          grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
+          if [ ! -s block.txt ]; then
+            echo "sem bloco de IR para publicar"
+            exit 0
+          fi
+          rm -f chunk.*
+          split -b 3600 -d -a 2 block.txt chunk.
+          total=$(ls chunk.* | wc -l)
+          n=0
+          for f in chunk.*; do
+            n=$((n + 1))
+            body=$(sed 's/%/%25/g; s/\r//g' "$f" | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::notice::bloco %s/%s %s\n' "$n" "$total" "$body"
+          done
 
       - name: Publish the state of this architecture in the run summary
         if: always()
@@ -357,22 +370,35 @@ jobs:
           grep -E '^[0-9][0-9][0-9][0-9] +verdict:' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
-          # IR e desmontagem viajam numa anotação só, a partir das linhas
-          # `diag:` e `pack:`: o log do job e os artefatos ficam num
-          # armazenamento que o ambiente de publicação não alcança, e o limite é
-          # de dez anotações por passo -- uma por sonda já é oito.
-          block=$(grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out \
-                  | head -n 300 | sed 's/%/%25/g; s/\r//g' \
-                  | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
-          if [ -n "$block" ]; then
-            printf '::notice::pack %s\n' "$block"
-          fi
           {
             echo "### ${{ matrix.arch }} — sondas das issues do upstream"
             echo '```'
             cat upstream.out
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
+      # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas
+      # já ocupam oito). Este passo publica o bloco em pedaços: é o único caminho
+      # de volta deste runner para o ambiente que itera as sondas -- o log do job
+      # e o artefato ficam num armazenamento fora de alcance.
+      - name: Publish the IR and the disassembly of the failing probes
+        if: always()
+        run: |
+          grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
+          if [ ! -s block.txt ]; then
+            echo "sem bloco de IR para publicar"
+            exit 0
+          fi
+          rm -f chunk.*
+          split -b 3600 -d -a 2 block.txt chunk.
+          total=$(ls chunk.* | wc -l)
+          n=0
+          for f in chunk.*; do
+            n=$((n + 1))
+            body=$(sed 's/%/%25/g; s/\r//g' "$f" | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::notice::bloco %s/%s %s\n' "$n" "$total" "$body"
+          done
 
       - name: Publish the state of this architecture in the run summary
         if: always()
