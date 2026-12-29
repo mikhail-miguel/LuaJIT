@@ -712,8 +712,10 @@ jobs:
           # que localiza a morte e' a ultima linha que o runner imprimiu antes
           # dela -- o nome do ultimo teste que passou. `--verbose` imprime isso.
           for caso in 53_cdata_idiv 53_idiv; do
-            out=$(timeout 30 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose 2>&1 | tail -n 2 | tr '\n' '|')
-            note "morte em $caso -> ${out:-sem saida}"
+            timeout 30 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose > "caso_$caso.out" 2>&1
+            ultimo=$(grep -E '^(ok|not ok)' "caso_$caso.out" | tail -n 1)
+            calda=$(tail -n 4 "caso_$caso.out" | tr '\n' '|')
+            note "morte em $caso -> ultimo[$ultimo] calda[$calda]"
           done
           for sonda in 'erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))' \
                         'erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))'; do
