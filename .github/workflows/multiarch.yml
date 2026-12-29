@@ -391,6 +391,10 @@ jobs:
           erro|error("boom")
           pcall erro|print(pcall(function() error("boom") end))
           erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
+          num frac|local x = 1.5
+          num int|local x = 1
+          num print|print(1.5)
+          num conta|local x = 1.5 print(x * 2)
           rep paren|local s = ("abc"):rep(3) print(s)
           rep solto|local s = ("abc") print(s)
           metodo paren|local s = ("abc"):upper() print(s)
@@ -446,6 +450,21 @@ jobs:
                      'local s = "a" .. tostring(1)'; do
             out=$(timeout 20 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1)
             note "peca: $src -> ${out:-CRASH/vazio}"
+          done
+          # Determinismo: a peca `local x = 1.5` derrubou sozinha no run
+          # 52575813352, mas o prefixo de 64 linhas de smoke.lua, que tambem
+          # tem 1.5, passou -- ou o caso minimo e outro, ou a queda nao e
+          # deterministica, e a taxa e o dado que separa as duas leituras.
+          for caso in 'local x = 1.5' 'local x = 1' 'print(1.5)'; do
+            c=0
+            i=0
+            while [ "$i" -lt 20 ]; do
+              timeout 20 $emu src/luajit -e "$caso" >/dev/null 2>&1
+              rc=$?
+              [ "$rc" -ge 124 ] && c=$((c+1))
+              i=$((i+1))
+            done
+            note "repeticao: $caso -> $c queda(s) em 20"
           done
           esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
           n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
