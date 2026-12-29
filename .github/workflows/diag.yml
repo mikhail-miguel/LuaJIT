@@ -103,6 +103,7 @@ jobs:
               || echo "[exit $?]"
           } > case.out
           tail -n 40 case.out
-          body=$(tail -n 30 case.out | sed 's/%/%25/g; s/\r//g' \
+          body=$(grep -E '^(ok|not ok|Bail|  #|\[exit)' case.out | tail -n 70 \
+            | sed 's/%/%25/g; s/\r//g' \
             | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           printf '::notice::caso: %s\n' "$body"
