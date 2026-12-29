@@ -685,7 +685,11 @@ jobs:
       # run needs. It only runs after a failure and never fails the job by
       # itself (the failure is already reported above).
       - name: Diagnose the failing cases (only after a failure)
-        if: failure()
+        # `failure()` is not enough for mips and mips64 (DEBT-075): their suite
+        # step is non-gating, so its failure does not make `failure()` true and
+        # the step was being skipped exactly on the targets it exists for. The
+        # step outcome is what says the suite did not close.
+        if: failure() || steps.suite.outcome == 'failure'
         # O passo de diagnostico anterior so roda quando o smoke falha. Com o
         # DEBT-069 corrigido o smoke passa e a falha vem da suite, entao o
         # nome da falha nao basta: a mensagem tem de viajar junto.
