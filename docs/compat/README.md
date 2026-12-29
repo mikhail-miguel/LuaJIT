@@ -25,7 +25,7 @@ depender de ferramentas externas.
 | [`11-loongarch64-port.md`](11-loongarch64-port.md) | o porte de LoongArch64 (item 12c): os 20 commits do PR upstream #875, o que esta árvore teve de escrever com o sintoma medido de cada item, a prova de construção e o que só o CI pode dizer (ADR-060) |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
-| [`../audit/`](../audit/technical-debt.md) | catálogo de débitos técnicos e relatório da auditoria 6c |
+| [`../audit/`](../audit/technical-debt.md) | catálogo de débitos técnicos, relatório da auditoria 6c e as estimativas medidas antes do código (`debts063-estimate.md`, `gc54-estimate.md`) |
 | [`../releases/`](../releases/README.md) | índice das releases publicadas e as notas que foram para o GitHub |
 
 ## Como medir progresso

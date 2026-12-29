@@ -1,0 +1,111 @@
+# `__gc` em tabelas — medição antes do código (fila do dono, depois do item 12c)
+
+Documento de **medição**, escrito antes da implementação e com a flag de
+comportamento **desligada**, como o dono pediu. Ele não muda nada na árvore: diz
+o que existe hoje, o que a mudança toca, quantos bytes e quantos nanossegundos
+ela custa nas duas pontas (o `setmetatable` e o ciclo do GC), e o que só pode ser
+medido depois do código.
+
+## 1. O que existe hoje
+
+| item | estado medido |
+|---|---|
+| comportamento | `setmetatable({}, {__gc = f})` **não** agenda finalização: o `__gc` nunca roda |
+| código | `src/lj_gc.c` — `lj_gc_separateudata()` trata `~LJ_TUDATA` e `~LJ_TCDATA`; `gc_finalize()` só sabe devolver userdata e cdata à lista |
+| catálogo | **DEBT-033**, fechado na etapa 9 pela **ADR-010** com a recomendação "manter, documentar que só userdata/cdata finalizam" |
+| matriz | `LUA52-__gc-table` = **ABSENT** (uma das 22 ausências), medida no build padrão |
+| suíte | um único ponto toca o assunto, e ele **pina o comportamento 5.1**: `test/cases/regression/02_metamethods.lua:120`, com o comentário `BEHAVIOUR-PIN(5.2)` |
+| semântica | `docs/semantics.md` §5 lista `__gc` em tabela como ausência da 5.2, apontando o DEBT-033 |
+
+Ligar a mudança **sem** flag mudaria o resultado desse caso e a matriz de uma vez;
+por isso a implementação entra atrás de flag, e este documento é a rodada de
+medição que o dono aprovou antes dela.
+
+## 2. O que a mudança toca, e por que o desenho é barato
+
+O caminho caro seria procurar `__gc` no metatable de **toda** tabela varrível a
+cada ciclo. Não é preciso: a referência (5.2+) marca a tabela **no momento em que
+ela ganha um metatable com `__gc`** (`luaC_checkfinalizer`), e o GC só consulta
+um bit. Isso muda o custo de lugar — sai do ciclo, entra no `setmetatable`.
+
+| ponto | o que muda | custo |
+|---|---|---|
+| `lj_api.c` (`lua_setmetatable`) | se o metatable tem `__gc`, marcar a tabela | **1 busca de metamétodo**, só nesse `setmetatable` |
+| bit de marcação | `GCtab.marked` bit **0x80** | **0 byte** por tabela |
+| `lj_gc_separateudata()` | aceitar `~LJ_TTAB` marcada, como já aceita udata/cdata | **1 teste de bit** por objeto branco, dentro do laço que já existe |
+| `gc_finalize()` | devolver a tabela à lista e chamar o `__gc` do metatable | igual ao caminho de userdata, que já existe |
+| lista de finalizáveis | a mesma (`g->gc.mmudata`), pelo `nextgc` que todo objeto GC já tem | **0 byte** |
+
+O bit 0x80 de `marked` está **livre em tabelas**: `src/lj_gc.h` usa 0x01/0x02
+(brancos), 0x04 (preto), 0x08 (`WEAKKEY`), 0x10 (`WEAKVAL`), 0x20 (`FIXED`),
+0x40 (`SFIXED`); o 0x80 só é usado em **cdata** (`cdataisv`), não em tabela.
+Logo: **zero byte novo por tabela**, que é a medição que decide a viabilidade.
+
+## 3. As medições feitas agora (x86-64, interpretador, `jit.off()`)
+
+Números de 1 000 000 de operações, `os.clock()` em volta do laço, resultado
+consumido por um acumulador global para o compilador não poder eliminar o laço:
+
+| operação | tempo |
+|---|---|
+| `setmetatable({}, mt)` com metatable **sem** `__gc` | **38,4 ns** |
+| `setmetatable({}, mt)` com metatable **com** `__gc` | **38,8 ns** |
+| `setmetatable` + uma busca `mt.__gc` (o que a mudança acrescenta) | **39,5 ns** |
+| a busca `mt.__gc` isolada (pior caso, tabela hash) | **8,1 ns** |
+
+Ou seja: a checagem entra em um caminho que já custa ~38 ns e acrescenta, na
+medição composta, **~1 ns**; a busca isolada, que é o pior caso teórico, é
+**8,1 ns** — e só acontece quando alguém põe metatable em uma tabela.
+
+Do lado do coletor, a linha de base de hoje (sem finalização de tabela), 500 000
+tabelas mortas:
+
+| caso | tempo do `collectgarbage("collect")` |
+|---|---|
+| 500 000 tabelas **sem** metatable | **6,8 ms** |
+| 500 000 tabelas **com** metatable e `__gc` (não finalizadas hoje) | **10,9 ms** |
+
+A diferença de 4,1 ms é a varredura de metatable que **já** acontece; a mudança
+acrescenta um teste de bit nesse mesmo laço, não uma varredura nova.
+
+## 4. O risco, e onde ele mora
+
+Não é o custo: é a **ordem** e a **ressurreição**. A referência finaliza em ordem
+inversa à de marcação, permite que o `__gc` ressuscite o objeto (uma única vez) e
+garante que o `__gc` roda no máximo uma vez por objeto. O LuaJIT já tem o
+mecanismo para userdata (`LJ_GC_FINALIZED`, a lista `mmudata`, `gc_call_finalizer`
+com `L->top` reservado), então o desenho é **reusar** esse caminho, não inventar
+outro — e é isso que mantém o risco baixo.
+
+O que **não** pode ser copiado do caminho de userdata sem pensar: `sizeudata()` e
+os pontos que assumem `gco2ud(o)` (a struct `GCtab` tem `metatable` no mesmo
+offset, mas não é `GCudata`), e o `lj_gc_finalize_cdata`/`_udata` do
+encerramento, que precisam passar a fechar tabelas também.
+
+## 5. O plano com a flag desligada
+
+1. `LUAJIT_ENABLE_LUA54GC` (nome de trabalho) em `lj_arch.h`, **desligada** por
+   padrão; `LJ_HAS54GC`.
+2. Marcação no `lua_setmetatable` e no `lj_tab_set` do caminho que copia
+   metatable; separação e finalização em `lj_gc.c`; o caso 02 ganha a variante
+   que **só** roda com a flag.
+3. Sonda própria, com o mesmo formato das outras: cria tabelas com `__gc`, força
+   dois ciclos, conta quantas vezes o metamétodo rodou, testa ressurreição e
+   `__gc` repetido.
+4. Medição depois do código, com `make bench` antes e depois **na mesma
+   máquina**, e a contagem de tabelas finalizáveis que a suíte cria (com a flag
+   ligada) — o número que hoje não dá para medir sem a implementação, porque
+   nada é marcado.
+5. A matriz e o README só mudam na rodada em que a flag for **ligada** por
+   padrão: a matriz é gerada no build padrão, e com a flag desligada
+   `LUA52-__gc-table` continua ABSENT — de propósito, não por esquecimento.
+
+## 6. Critério de encerramento proposto
+
+* suíte verde **com a flag desligada** (idêntica à de hoje) e **com a flag
+  ligada** (o caso 02 muda de variante, o resto não pode regredir);
+* sonda nova no `compat`, com contador de finalizações e o caso de ressurreição;
+* `make bench` sem diferença fora do ruído com a flag desligada (o caminho
+  antigo é o compilado por padrão);
+* ADR nova revogando a recomendação da ADR-010, com os números desta medição e
+  os que a implementação produzir.
