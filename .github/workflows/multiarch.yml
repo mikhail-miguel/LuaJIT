@@ -401,26 +401,21 @@ jobs:
           erro|error("boom")
           pcall erro|print(pcall(function() error("boom") end))
           erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
-          num so compile|local f,e = loadstring("local x = 1.5") print(f and "compilou" or e)
-          num compile tab|local f,e = loadstring("local t = {1.5, 2}") print(f and "ok" or e)
-          num depois print|print("a") local x = 1.5
-          num antes print|local x = 1.5 print("b")
-          num dois frac|local x, y = 1.5, 2.5
-          num ret frac|return 1.5
           num frac|local x = 1.5
           num frac usa|local x = 1.5 print(x)
-          num frac ret|local x = 1.5 return x
-          num global|x = 1.5
-          num dois|local x, y = 1.5, 2
-          num 0.5|local x = 0.5
-          num 2.5|local x = 2.5
-          num 1.0|local x = 1.0
-          num tab|local t = {1.5} print(#t)
-          num soma|local x = 1.5 + 0
-          num sem init|local x x = 1.5
           num int|local x = 1
           num print|print(1.5)
-          num conta|local x = 1.5 print(x * 2)
+          num tab|local t = {1.5} print(#t)
+          num 1.0|local x = 1.0
+          loc frac so|local f,e = loadstring("local x = 1.5") print(f and "ok" or e)
+          loc frac ret|local f,e = loadstring("local x = 1.5 return x") print(f and "ok" or e)
+          loc frac bloco|local f,e = loadstring("do local x = 1.5 end") print(f and "ok" or e)
+          loc frac if|local f,e = loadstring("if true then local x = 1.5 end") print(f and "ok" or e)
+          loc frac dois|local f,e = loadstring("local x = 1.5 local y = 2") print(f and "ok" or e)
+          loc str|local f,e = loadstring("local x = 'abc'") print(f and "ok" or e)
+          loc pri|local f,e = loadstring("local x = true") print(f and "ok" or e)
+          loc tbl|local f,e = loadstring("local x = {}") print(f and "ok" or e)
+          loc int|local f,e = loadstring("local x = 1") print(f and "ok" or e)
           rep paren|local s = ("abc"):rep(3) print(s)
           rep solto|local s = ("abc") print(s)
           metodo paren|local s = ("abc"):upper() print(s)
