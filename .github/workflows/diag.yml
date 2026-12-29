@@ -94,7 +94,12 @@ jobs:
             riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
             *) emulator="" ;;
           esac
-          $emulator src/luajit test/run.lua --list > list.out 2>&1 || true
+          # The runner spawns one process per case file, and the binary it
+          # would spawn is the guest binary: the emulator goes through the same
+          # variable the suite job uses (DEBT-026).
+          export LUAJIT_TEST_INTERPRETER="$emulator src/luajit"
+          src/luajit test/run.lua --list > list.out 2>&1 || true
+          tail -n 3 list.out
           sed 's/^ok   //' list.out | grep '^cases/' | cut -d: -f1 \
             | uniq -c | awk '{printf "::notice::censo %s %s\n", $1, $2}'
           printf '::notice::censo total %s\n' \
