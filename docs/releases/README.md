@@ -40,7 +40,7 @@ Regra (ADR-015): a release só sai depois de
 | `compat55-0.0.20` | 0 a 19 | `v2.1-compat55-0.0.20` | `ddeab5d` | [`compat55-0.0.20.md`](compat55-0.0.20.md) |
 | `compat55-0.0.21` | 0 a 20 | `v2.1-compat55-0.0.21` | `563c88b` | [`compat55-0.0.21.md`](compat55-0.0.21.md) |
 | `compat55-0.0.22` | 0 a 22 | `v2.1-compat55-0.0.22` | `5068d04` | [`compat55-0.0.22.md`](compat55-0.0.22.md) |
-| `compat55-0.0.23` | 0 a 23 | `v2.1-compat55-0.0.23` | `PENDENTE` | [`compat55-0.0.23.md`](compat55-0.0.23.md) |
+| `compat55-0.0.23` | 0 a 23 | `v2.1-compat55-0.0.23` | `ea97548` | [`compat55-0.0.23.md`](compat55-0.0.23.md) |
 
 
 ## Publicação automática (a partir da 0.0.11)
