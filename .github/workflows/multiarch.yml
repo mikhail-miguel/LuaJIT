@@ -391,6 +391,10 @@ jobs:
           # published "0 reported cases" with an empty tail. The matrix value is
           # the only correct source here.
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          # The parent spawns the guest binary for every case file, and it looks
+          # for that invocation in LUAJIT_TEST_INTERPRETER: without it the child
+          # is `src/luajit`, a guest ELF the host cannot execute.
+          export LUAJIT_TEST_INTERPRETER="$emu src/luajit"
           died=
           finished=
           for f in test/cases/*.lua test/cases/*/*.lua; do

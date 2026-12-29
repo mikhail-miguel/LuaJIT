@@ -157,7 +157,20 @@ end
 
 local function probe_features()
   local f = {}
+  -- With --verbose every probe says its name *before* it runs, with the buffer
+  -- flushed: a probe that takes the process down (a callback trampoline, a FFI
+  -- cast, a coroutine) leaves the run with "the guest died" and no line at all,
+  -- and the name of the probe is the only thing that separates a broken parser
+  -- from a broken VM. Measured on loongarch64: the suite died before the first
+  -- test and this line is what named `ffi.cast`.
+  local function probe(name)
+    if opts.verbose then
+      io.write("probe: ", name, "\n")
+      io.stdout:flush()
+    end
+  end
   local function try(code)
+    probe(code)
     local fn = (loadstring or load)("return " .. code)
     if not fn then return nil end
     local ok, v = pcall(fn)
@@ -182,6 +195,7 @@ local function probe_features()
     type(package.searchers) == "table"
   f.debug_uservalue = try("type(debug.getuservalue)") == "function"
   f.running_extra = try("select('#', coroutine.running())") == 2
+  probe("meta52")
   f.meta52 = (function()
     local ok, len = pcall(function()
       return #setmetatable({}, {__len = function() return 7 end})
@@ -190,8 +204,11 @@ local function probe_features()
   end)()
   f.warn = try("type(warn)") == "function"
   f.coroutine_close = try("type(coroutine.close)") == "function"
+  probe("cstacklimit")
   f.cstacklimit = try("type(debug.setcstacklimit)") == "function"
+  probe("gc_modes")
   f.gc_modes = (function() return pcall(collectgarbage, "incremental") end)()
+  probe("name_meta")
   f.name_meta = (function()
     return tostring(setmetatable({}, {__name = "flag_probe"})):
       find("flag_probe", 1, true) ~= nil
@@ -200,6 +217,7 @@ local function probe_features()
   -- the for-loop control variable is read-only (ADR-029), so this chunk does
   -- not compile. Probed by compiling, not by asking the build: the answer that
   -- matters is the one the parser gives.
+  probe("for_readonly")
   f.for_readonly = (loadstring or load)("for i = 1, 2 do i = 1 end") == nil
   f.jit = jit and jit.version or "none"
   -- Whether the FFI can turn a Lua function into a C function pointer. The
@@ -207,6 +225,7 @@ local function probe_features()
   -- the s390x port does not have one: the cast fails with a named error
   -- (DEBT-065), so the cases that call into Lua are reported as skipped
   -- instead of failing against a surface the architecture never had.
+  probe("ffi_callbacks")
   f.ffi_callbacks = (function()
     local ok, ffi = pcall(require, "ffi")
     if not ok then return false end
