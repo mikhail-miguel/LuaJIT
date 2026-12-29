@@ -378,7 +378,7 @@ jobs:
             case "$rc" in
               0)   verdict="ok: $(printf '%s' "$out" | tail -n 1)" ;;
               139) verdict="CRASH (signal 11)" ;;
-              124) verdict="TIMEOUT (20 s, o comando nao voltou)" ;;
+              124) verdict="TIMEOUT (o comando nao voltou no limite)" ;;
               *)   verdict="exit $rc: $(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')" ;;
             esac
             note "diagnostico: $name -> $verdict"
@@ -402,6 +402,16 @@ jobs:
           pcall erro|print(pcall(function() error("boom") end))
           erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
           num frac|local x = 1.5
+          num frac usa|local x = 1.5 print(x)
+          num frac ret|local x = 1.5 return x
+          num global|x = 1.5
+          num dois|local x, y = 1.5, 2
+          num 0.5|local x = 0.5
+          num 2.5|local x = 2.5
+          num 1.0|local x = 1.0
+          num tab|local t = {1.5} print(#t)
+          num soma|local x = 1.5 + 0
+          num sem init|local x x = 1.5
           num int|local x = 1
           num print|print(1.5)
           num conta|local x = 1.5 print(x * 2)
