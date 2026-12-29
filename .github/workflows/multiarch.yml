@@ -101,19 +101,18 @@ jobs:
           # One annotation per verdict: the run summary is not reachable from
           # where these releases are published, and the log lives on the blob
           # store, but the annotations travel with the check.
-          grep '^[0-9][0-9][0-9][0-9] ' upstream.out | while read -r line; do
+          grep -E '^[0-9][0-9][0-9][0-9] +verdict:' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
-          # O que não cabe numa linha -- o IR de um traço e a desmontagem dele --
-          # chega numa anotação só, a partir das linhas `pack:`: o log do job e
-          # os artefatos ficam num armazenamento que o ambiente de publicação não
-          # alcança, e a iteração numa arquitetura que não existe nesta máquina
-          # depende deste caminho de volta.
-          block=$(grep '^pack:' upstream.out | head -n 200 | cut -c6- \
-                  | sed 's/%/%25/g; s/\r//g' \
+          # IR e desmontagem viajam numa anotação só, a partir das linhas
+          # `diag:` e `pack:`: o log do job e os artefatos ficam num
+          # armazenamento que o ambiente de publicação não alcança, e o limite é
+          # de dez anotações por passo -- uma por sonda já é oito.
+          block=$(grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out \
+                  | head -n 300 | sed 's/%/%25/g; s/\r//g' \
                   | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           if [ -n "$block" ]; then
-            printf '::notice::pack: %s\n' "$block"
+            printf '::notice::pack %s\n' "$block"
           fi
           {
             echo "### arm64 — sondas das issues do upstream"
@@ -355,19 +354,18 @@ jobs:
         run: |
           make upstream > upstream.out 2>&1 || true
           cat upstream.out
-          grep '^[0-9][0-9][0-9][0-9] ' upstream.out | while read -r line; do
+          grep -E '^[0-9][0-9][0-9][0-9] +verdict:' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
-          # O que não cabe numa linha -- o IR de um traço e a desmontagem dele --
-          # chega numa anotação só, a partir das linhas `pack:`: o log do job e
-          # os artefatos ficam num armazenamento que o ambiente de publicação não
-          # alcança, e a iteração numa arquitetura que não existe nesta máquina
-          # depende deste caminho de volta.
-          block=$(grep '^pack:' upstream.out | head -n 200 | cut -c6- \
-                  | sed 's/%/%25/g; s/\r//g' \
+          # IR e desmontagem viajam numa anotação só, a partir das linhas
+          # `diag:` e `pack:`: o log do job e os artefatos ficam num
+          # armazenamento que o ambiente de publicação não alcança, e o limite é
+          # de dez anotações por passo -- uma por sonda já é oito.
+          block=$(grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out \
+                  | head -n 300 | sed 's/%/%25/g; s/\r//g' \
                   | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           if [ -n "$block" ]; then
-            printf '::notice::pack: %s\n' "$block"
+            printf '::notice::pack %s\n' "$block"
           fi
           {
             echo "### ${{ matrix.arch }} — sondas das issues do upstream"

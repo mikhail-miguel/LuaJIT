@@ -77,7 +77,9 @@ else
   -- O IR abaixo é o mesmo em qualquer arquitetura; a desmontagem é do alvo.
   -- Juntos dizem o que o alocador de registradores fez com os 14 PHIs.
   for line in ir.format(ops):gmatch("[^\n]+") do print("pack: " .. line) end
-  for _, line in ipairs(ir.mcode_text(tr, 240) or {}) do
+  -- A desmontagem começa no laço: o corpo do laço é onde os 14 PHIs disputam
+  -- registrador e onde as recargas de pilha aparecem.
+  for _, line in ipairs(ir.mcode_text(tr, 220, loop) or {}) do
     print("pack: " .. line)
   end
   os.exit(1)
