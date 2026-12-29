@@ -441,6 +441,33 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
+      # The probe says which step dies; this says *what instruction* died. The
+      # guest is a static ELF, so the EPC of the last exception the emulator
+      # logged is an address in `src/luajit`, and the cross binutils that came
+      # with the compiler translate it back to the symbol.
+      - name: Trace the fault of the to-be-closed probe
+        continue-on-error: true
+        run: |-
+          set +e
+          emu="${{ matrix.emulator }}"
+          timeout 180 "$emu" -L "${{ matrix.sysroot }}" -d int -D int.log \
+            src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
+          tail -n 2 tbc_fault.out
+          excecao=$(grep -E 'exception|EPC' int.log | tail -n 2 | tr '\n' ' ')
+          epc=$(grep -oE 'EPC=[0-9a-f]{4,}' int.log | tail -n 1 | cut -d= -f2)
+          printf '::notice::${{ matrix.arch }} excecao | %s\n' "${excecao:-nenhuma}"
+          prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
+          if [ -n "$epc" ]; then
+            alvo=$(printf '0x%s' "$epc")
+            simb=$(timeout 30 "${prefix}-addr2line" -f -C -e src/luajit "$alvo" 2>/dev/null | tr '\n' ' ')
+            if [ -z "$simb" ] || [ "$simb" = "??\n?? " ] || [ "${simb#??}" != "$simb" ]; then
+              simb=$(timeout 30 "${prefix}-nm" -n src/luajit 2>/dev/null |
+                     awk -v pc="$alvo" 'BEGIN{pc=strtonum(pc)} {a=strtonum("0x" $1); if (a && a <= pc) {s=$0}} END{print s}')
+            fi
+            printf '::notice::${{ matrix.arch }} falha | epc[0x%s] simbolo[%s]\n' "$epc" "${simb:-sem simbolo}"
+          fi
+          exit 0
+
       # Separates the two things a red suite can mean: the emulator and the
       # sysroot it runs against do work, and what fails afterwards is this
       # repository.
