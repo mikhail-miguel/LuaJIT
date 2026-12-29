@@ -101,7 +101,7 @@ jobs:
           # One annotation per verdict: the run summary is not reachable from
           # where these releases are published, and the log lives on the blob
           # store, but the annotations travel with the check.
-          grep -E '^[0-9][0-9][0-9][0-9] +verdict:' upstream.out | while read -r line; do
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +verdict:' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
           {
@@ -143,7 +143,7 @@ jobs:
       - name: Publish the IR and the disassembly of the failing probes
         if: always()
         run: |
-          grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
           if [ ! -s block.txt ]; then
             echo "sem bloco de IR para publicar"
             exit 0
@@ -391,7 +391,7 @@ jobs:
         run: |
           make upstream > upstream.out 2>&1 || true
           cat upstream.out
-          grep -E '^[0-9][0-9][0-9][0-9] +verdict:' upstream.out | while read -r line; do
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +verdict:' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
           {
@@ -432,7 +432,7 @@ jobs:
       - name: Publish the IR and the disassembly of the failing probes
         if: always()
         run: |
-          grep -E '^[0-9][0-9][0-9][0-9] +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
           if [ ! -s block.txt ]; then
             echo "sem bloco de IR para publicar"
             exit 0
