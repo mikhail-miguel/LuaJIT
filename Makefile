@@ -292,6 +292,12 @@ idivprobe: $(INSTALL_DEP)
 tbcprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/mips/tbcprobe.lua
 
+# DEBT-076: a cadeia de userdata pelo user value (`ud->uv`) e' marcada por
+# recursao em gc_mark, um quadro de pilha C por elo. GCUV_CHAIN escolhe o
+# tamanho da cadeia; acima do limite da pilha o processo morre por SIGSEGV.
+gcuvprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/gcuvprobe.lua
+
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
 # `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo
@@ -336,6 +342,6 @@ compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vsta
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe gcuvprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################

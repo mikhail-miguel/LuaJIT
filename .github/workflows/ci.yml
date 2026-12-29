@@ -100,6 +100,20 @@ jobs:
             | sed 's/%/%25/g')
           printf '::error::${{ matrix.flag }}: the case file refused to load. %s\n' "$msg"
 
+      - name: Probe the user value chain in the marker (DEBT-076)
+        continue-on-error: true
+        run: |
+          # A cadeia de userdata pelo user value e' marcada por recursao: abaixo
+          # do limite da pilha C a sonda passa, acima ela morre por SIGSEGV. O
+          # passo publica os dois numeros e nao reprova o job -- o defeito e' o
+          # registro, nao a surpresa.
+          for n in 250000 1000000; do
+            codigo=0
+            saida=$(GCUV_CHAIN=$n ./src/luajit test/tools/gcuvprobe.lua 2>&1) || codigo=$?
+            linha=$(printf '%s' "$saida" | tail -n 1)
+            printf '::notice::gcuv %s elos: exit %s %s\n' "$n" "$codigo" "$linha"
+            printf 'gcuv %s elos: exit %s %s\n' "$n" "$codigo" "$linha" >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Compare the regenerated matrix with the committed one
         run: |
           if ! git diff --exit-code -- docs/compat/matrix.md docs/compat/baseline.txt; then

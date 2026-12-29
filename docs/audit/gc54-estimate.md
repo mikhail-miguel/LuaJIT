@@ -285,3 +285,95 @@ Com isso a lista de obrigações da §8.5 ganha a sexta: *tabela finalizada em
 tabela fraca* (chave e valor, com e sem `__mode`), nas duas configurações de GC.
 O veredito da §8.6 não muda — o desenho continua fechando no papel e **não**
 fechando com prova sem a rodada de implementação.
+
+### 8.8 Revisão da etapa 35: o que a consolidação derrubou
+
+A §8.1–§8.7 foi escrita antes de o dono levar o desenho a três modelos
+(ChatGPT, Claude e Grok) e voltar com a consolidação, sintetizada pelo Muse. Ela
+**acerta a forma** — lista própria, marcação própria dos pendentes, ramo por
+`gct` em `gc_finalize` — e **erra o ponto de interceptação**, que é justamente
+o que decide a rodada. Esta seção registra a revisão; onde ela conflita com a
+§8.1–§8.7, **vale esta**.
+
+| afirmação da §8 | por que caiu | consequência |
+|---|---|---|
+| "a interceptação vai no `gc_sweep`, que é onde a tabela morre" | `GCSsweepstring` libera as strings **antes** da varredura da lista principal, e a lista principal é varrida **do mais novo ao mais velho**: quando o cursor chega na tabela, o conteúdo dela, a metatabela ou o próprio finalizador já podem ter sido liberados, e as tabelas fracas já foram limpas | a detecção tem de ser na **fase atômica**, com o retrato do grafo inteiro antes de qualquer liberação — é onde o 5.4 separa (`luaC_checkfinalizer`/`separatetobefnz`) |
+| "decidir na coleta é equivalente à referência" | no 5.4 a elegibilidade é decidida **quando a metatabela é instalada**; `__gc` acrescentado depois **não** registra; e a ordem de finalização é a **inversa** da ordem de marcação | o registro é na instalação da metatabela; a ordem precisa ser garantida explicitamente |
+| "0 byte por tabela e nenhum arquivo de assembly tocado" | registrar no `setmetatable` significa tocar o caminho rápido escrito à mão em **cada** `vm_*.dasc` (sete ou oito, a conferir), além de `lua_setmetatable` e da decodificação de `string.buffer`, que instala metatabela sem passar pela biblioteca | o custo é em assembly, não em byte por tabela |
+| "o bit pode ser `LJ_GC_FINALIZED`" | em `lj_gc.h:20-21`, `LJ_GC_FINALIZED` e `LJ_GC_WEAKKEY` são **o mesmo bit** (`0x08`) | o candidato é `0x80`, livre no `marked` de tabela — com a ressalva de que `0x80` **já** é `cdataisv()` para cdata (`lj_obj.h:368`), então não é um bit genérico de objeto |
+| "o modo generacional é o risco maior" | o fork **não tem** coleta geracional: `lj_gc.h` é idêntico ao público e `lj_gc.c` difere só na marcação de `ud->uv`; `collectgarbage("generational")` é **aceito** e reporta `"incremental"` (`lib_base.c:497-526`, ADR-019) | generacional é uma **etapa de desenho no fim**, não uma integração: hoje não há para onde integrar |
+| "a ordem LIFO sai de graça do encadeamento" | a ordem de finalização é a inversa da marcação, e uma lista encadeada por `nextgc` não codifica isso | a ordem tem de ser produzida (registro ordenado), não herdada |
+
+O que a §8 mantém: a lista/vetor próprio (fora da `mmudata`), a marcação dos
+pendentes a cada ciclo, o ramo por `gct` em `gc_finalize`, `gc_call_finalizer`
+como chamada protegida, a separação forçada no fechamento repetindo até dez
+vezes, e nada de tocar `mmudata`.
+
+### 8.9 A arquitetura adotada como ponto de partida
+
+| peça | o que é | por que assim |
+|---|---|---|
+| `g->gc.finreg` | vetor de **referências fracas** aos registrados | um registrado que morre sem estar pendente sai do vetor sozinho; não segura nada vivo |
+| `g->gc.finpend` | **raízes fortes**, em bloco único, dos pendentes **deste** ciclo | é o "bloco único" que dá a ordem inversa à marcação e a raiz que a fase atômica precisa |
+| bit `0x80` no `marked` da tabela | registrada **ou** pendente | é o único bit livre em tabela; cdata continua com o `0x80` dele |
+| tabela fica na **lista principal** | `nextgc` não muda, nada vai para `mmudata` | evita o desencaixe linear (e a correção do cursor do `sweep`) que a proposta do Grok exigia |
+| registro **antes** da gravação da metatabela | `setmetatable` (assembly), `lua_setmetatable` (C) e a decodificação de `string.buffer` | é o único ponto em que a elegibilidade pode ser decidida, como o 5.4 faz |
+| teste de `nomm` no assembly | cache negativo do metatable | tabela sem metatabela não paga a checagem de `__gc` |
+| recorder com `CALLS` quando o caminho de gc está presente | e **sinking preservado** quando não está | sem isso o traço elimina `TNEW`/`FSTORE` e a tabela morre antes de ser observável: o controle negativo sem JIT finalizou **57 de 100** |
+
+A fase atômica passa a ser, nesta ordem: depois de `grayagain`, marcar os
+pendentes anteriores, limpar os valores fracos brancos, separar userdata e
+tabelas **no mesmo retrato**, marcar os separados e limpar as fracas restantes.
+A finalização limpa o bit e chama `gccall_finalizer` **sem** `makewhite`, e o
+`lua_close` separa todas e repete até dez iterações.
+
+### 8.10 Invariantes do build de asserção
+
+O gate da rodada de implementação (§8.5) ganha cinco invariantes que valem nas
+duas configurações de GC e no modo de asserção (`LUAJIT_USE_ASSERT`):
+
+1. nenhuma entrada **branca** ao fim da fase atômica;
+2. nenhuma entrada **morta** ao fim do `sweep`;
+3. o bit `0x80` conta exatamente `finreg` + `finpend`;
+4. **nenhuma alocação** durante a fase atômica;
+5. **nunca** expressão com efeito colateral em `gco2tab` (a macro é usada em
+   contexto de teste; efeito colateral ali muda o resultado do teste).
+
+### 8.11 As etapas (flag desligada até a última, JIT forçado desligado até a 3)
+
+| etapa | entrega | por que nesta ordem |
+|---|---|---|
+| 1 | base incremental: `finreg`/`finpend`, bit, fase atômica, finalização | é o núcleo semântico, com JIT desligado |
+| 2 | semântica: `setmetatable`/`lua_setmetatable`/`string.buffer`, ordem inversa, ressuscitação, `lua_close` | depende da base |
+| 3 | JIT: `CALLS` no recorder, `nomm` no assembly, sinking preservado | é onde a primeira tentativa perdeu 43 de 100 |
+| 4 | demais arquiteturas: sete ou oito `vm_*.dasc`, um a um, com a suíte por arquitetura | o caminho rápido é por arquitetura |
+| 5 | modo generacional: **desenho próprio**, não integração | não existe hoje (§8.8) |
+
+### 8.12 Divergências entre as três propostas, e o que fica de cada uma
+
+| proposta | o que fica | o que cai |
+|---|---|---|
+| ChatGPT | o **ponto** (fase atômica, depois da marcação ordinária e antes de propagar os separados e de inverter os brancos); a chamada IR com efeito colateral, que é o `CALLS` do recorder; a estrutura auxiliar esparsa, que é o `finreg` | a lista circular própria `tabfin` encadeada por `nextgc` com `gc_mark_tabfin`/`gc_finalize_tab`: o vetor mantém a tabela na lista principal |
+| Claude | **a arquitetura**: dois vetores em `GCState`, tabela na lista principal, teste do cache negativo `nomm` no assembly, guarda sobre `mt.__gc` no recorder, protótipo só x64 incremental com asserções e ASan | nada: é a proposta adotada |
+| Grok | a chamada de armar nos sete `vm_*.dasc` e o alerta sobre o cursor do `sweep` | o desencaixe linear da lista principal (custo e risco sem ganho, já que a tabela pode ficar onde está) e a regra de `gc_mayclear` que apaga o valor fraco de **qualquer** tabela com o bit: o bit fica ligado na tabela **viva** que continua registrada, então essa regra apagaria valor fraco alcançável; o apagamento cabe só à tabela já separada em `finpend` **neste** ciclo, e a chave fraca dela só cai no ciclo em que ela é liberada |
+
+### 8.13 O defeito separado que a revisão encontrou
+
+A revisão achou, fora do escopo de `__gc`, um defeito com sonda própria:
+`gc_mark` marca `ud->uv` com `gc_marktv()` (`lj_gc.c:69`), que chama `gc_mark()`
+de novo — uma cadeia de userdata pelo user value é recursão com um quadro de
+pilha C por elo. Medido nesta árvore, com a sonda nova `test/tools/gcuvprobe.lua`
+(pilha de 8 MB): **250 000 elos passam, 300 000 morrem por SIGSEGV**, e 1 e 3
+milhões também. O protótipo sem recursão do dono passou com 3 milhões. Entra no
+catálogo como **DEBT-076**, prioridade alta, e o encerramento dele exige o
+setter real do fork (`debug.setuservalue`), a conferência da inicialização de
+`uv` e da barreira de escrita (`lj_gc_barrier`, `lib_debug.c:307` — existe).
+
+### 8.14 O que continua esperando o dono
+
+Dois pontos sem aplicação, que a etapa 2 não pode decidir sozinha:
+
+* **valor fraco de userdata moribundo**: apagar ou preservar até o ciclo em que
+  o userdata é liberado;
+* **ordem entre filas e efêmeros**: se a finalização de tabela entra na mesma
+  fila dos efêmeros ou em item separado.

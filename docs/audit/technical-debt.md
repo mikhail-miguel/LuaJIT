@@ -137,18 +137,18 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 74 |
-| fechados (marcador no título) | 68 |
-| **abertos** | **6** |
-| abertos: executáveis | 0 |
+| itens no catálogo | 75 |
+| fechados (marcador no título) | 67 |
+| **abertos** | **8** |
+| abertos: executáveis | 1 |
 | abertos: bloqueados | 2 |
-| abertos: dependem de decisão | 4 |
+| abertos: dependem de decisão | 5 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 1 |
-| média | 3 |
+| alta | 2 |
+| média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -1427,7 +1427,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `load(chunk, nome, modo, env)` é o caminho suportado. Matriz `LUA52-ENV` segue
   ABSENT de propósito. Reabrir com demanda real de código que não possa usar
   `load(..., env)`.
-## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 9]
+## DEBT-033 — `__gc` para tabelas é recusado (reaberto na etapa 35)
 
 - **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3
 - **Local:** `src/lj_gc.c:145-160,565-585` (só `GCudata` é finalizado),
@@ -1451,7 +1451,43 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   traço são os dois pontos que reprovaram a primeira tentativa), então o item
   segue **fechado pela ADR-010** e o plano fica registrado com as cinco
   obrigações de prova da §8.5.
-- **Relacionados:** ADR-010.
+- **Reaberto na etapa 35 (decisão do dono, com desenho revisado):** o dono
+  levou o desenho da §8 a três modelos (ChatGPT, Claude e Grok) e adotou uma
+  arquitetura como ponto de partida — o registro está em
+  [`gc54-estimate.md`](gc54-estimate.md) §8.8–§8.14. A revisão **derrubou três
+  afirmações** desta estimativa e uma do desenho: a interceptação no `gc_sweep`
+  foi **refutada** (as strings são liberadas em `GCSsweepstring` antes da
+  varredura da lista principal, que anda do mais novo ao mais velho, então o
+  conteúdo, a metatabela ou o finalizador da tabela já podem estar liberados e
+  as tabelas fracas já limpas — a detecção é na **fase atômica**); a
+  elegibilidade é decidida **em `setmetatable`** (e `__gc` acrescentado depois
+  não registra; a ordem de finalização é a inversa da de marcação); e o bit não
+  pode ser `LJ_GC_FINALIZED`, que é o **mesmo** `0x08` de `LJ_GC_WEAKKEY`
+  (`lj_gc.h:20-21`) — o candidato é `0x80`, livre no `marked` de tabela. Também
+  ficou claro que o fork **não tem** coleta generacional (`lj_gc.h` idêntico ao
+  público, `lj_gc.c` diferindo só na marcação de `ud->uv`, e
+  `collectgarbage("generational")` aceito com `"incremental"` de resposta,
+  `lib_base.c:497-526`): generacional é etapa de desenho no fim, não integração.
+  A arquitetura adotada são **vetores laterais** (`finreg` fraco, `finpend`
+  forte em bloco único), bit `0x80`, tabela **na lista principal** (sem
+  `nextgc`, sem `mmudata`), registro antes da gravação da metatabela em
+  `setmetatable`, `lua_setmetatable` e na decodificação de `string.buffer`,
+  teste de `nomm` no assembly, `CALLS` no recorder quando o caminho de gc está
+  presente e *sinking* preservado quando não está (o controle negativo sem JIT
+  finalizou 57 de 100 justamente por eliminação de `TNEW`/`FSTORE`), fase
+  atômica depois de `grayagain` (marca pendentes, limpa valores fracos brancos,
+  separa userdata e tabelas no mesmo retrato, marca os separados, limpa as
+  fracas restantes) e finalização sem `makewhite`. As etapas (§8.11) são cinco,
+  com a flag desligada e o JIT forçado desligado até a 3; a 4 confere os sete ou
+  oito `vm_*.dasc`; a 5 é o modo generacional.
+- **Triagem (etapa 9):** decisao — a arquitetura está adotada como ponto de
+  partida, mas **dois pontos de semântica** seguem sem aplicação e a etapa 2 não
+  pode decidi-los sozinha: valor fraco de userdata moribundo (apagar ou
+  preservar até o ciclo da liberação) e ordem entre filas e efêmeros (mesma fila
+  ou item separado). O defeito separado que a revisão achou — recursão da
+  cadeia de userdata por `uv` em `gc_mark` — virou **DEBT-076**, com sonda e
+  prioridade próprias.
+- **Relacionados:** ADR-010, DEBT-076.
 - **Impacto:** compatibilidade; código que usa `__gc` em tabela para liberar
   recursos não libera.
 - **Alternativas:** (a) implementar no GC — custo alto, risco alto;
@@ -3251,3 +3287,46 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   da matriz para o `addr2line` responder linha, e repete a sonda sob
   `-singlestep -d in_asm` — com o cuidado de que o bloco registrado é o último
   **traduzido**, não necessariamente o que estava no PC.
+
+## DEBT-076 — a marcação de `ud->uv` recursa e estoura a pilha C numa cadeia de userdata
+
+- **Origem:** encontrado pela revisão de desenho da etapa 35 (consolidação de
+  ChatGPT, Claude e Grok sobre `__gc` em tabelas) · **Categoria:** coletor ·
+  **Criticidade:** alta · **Prioridade:** P1
+- **Local:** `src/lj_gc.c:69` (`gc_marktv(g, &gco2ud(o)->uv)` dentro de
+  `gc_mark`), `src/lj_obj.h:323-332` (`GCudata` com `TValue uv` em vez do
+  `void *` do público), `src/lib_debug.c:298-311` (o setter).
+- **Problema:** o fork guarda um **valor Lua** no user value do userdata e o
+  marca com `gc_marktv()`, que chama `gc_mark()` de novo. Quando o valor é outro
+  userdata, essa chamada recursa: `ud1.uv = ud2, ud2.uv = ud3, …` vira uma
+  cadeia de quadros na **pilha C**, um por elo. Acima do tamanho da pilha o
+  processo morre por `SIGSEGV` — não é erro de Lua, é estouro de pilha nativa, e
+  portanto não é pegável com `pcall`.
+- **Evidência (medida nesta árvore, x86-64, `ulimit -s` = 8192):** a sonda nova
+  `test/tools/gcuvprobe.lua` (`make gcuvprobe`, `GCUV_CHAIN=<n>`) monta a cadeia
+  com `newproxy(true)` e o setter real do fork (`debug.setuservalue`, que passa
+  pela barreira) e coleta:
+
+  | elos | resultado |
+  |------|-----------|
+  | 10 000 · 100 000 · 150 000 · 200 000 · 250 000 | `verdict: PASS` |
+  | 300 000 · 1 000 000 · 3 000 000 | **`exit 139`** (SIGSEGV) |
+
+  O ponto de virada fica entre 250 000 e 300 000 elos com 8 MB de pilha, o que
+  dá ~28 bytes de quadro por elo. O protótipo **sem recursão** do dono passou com
+  **3 000 000** de elos.
+- **Sonda:** `make gcuvprobe` (padrão 1 000 000 de elos; `GCUV_CHAIN` muda). O
+  passo "Probe the user value chain in the marker" do job x86-64 roda os dois
+  tamanhos e publica os códigos de saída **sem reprovar o job** — o defeito é o
+  registro, não a surpresa.
+- **Correção proposta:** marcar a cadeia sem recursão (fila explícita de
+  objetos a marcar, ou marcar `uv` pelo mesmo caminho cinza que o resto do
+  coletor usa). Encerramento: `GCUV_CHAIN=3000000` termina em `verdict: PASS`,
+  suíte e ASan verdes, e a conferência de que `uv` nasce **inicializado** (nil) e
+  de que toda escrita nele passa pela barreira (`lj_gc_barrier`, que o setter do
+  fork já chama).
+- **Triagem (etapa 9):** execucao — a sonda reproduz em segundos nesta máquina,
+  o protótipo do dono já passou com 3 milhões de elos e o caminho de correção
+  não depende de outra arquitetura.
+- **Relacionados:** DEBT-033 (a rodada de `__gc` em tabela mexe no mesmo
+  `gc_mark`/`gc_marktv`), DEBT-037.
