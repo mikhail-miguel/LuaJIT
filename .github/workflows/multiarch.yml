@@ -704,6 +704,13 @@ jobs:
             out=$(timeout 30 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose 2>&1 | grep -E '^not ok' | head -n 2 | tr '\n' ' ')
             note "caso $caso -> ${out:-sem falha}"
           done
+          # DEBT-075: os casos que *matam* o convidado nao tem `not ok`, entao o
+          # que localiza a morte e' a ultima linha que o runner imprimiu antes
+          # dela -- o nome do ultimo teste que passou. `--verbose` imprime isso.
+          for caso in 53_cdata_idiv 53_idiv; do
+            out=$(timeout 30 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose 2>&1 | tail -n 2 | tr '\n' '|')
+            note "morte em $caso -> ${out:-sem saida}"
+          done
           for sonda in 'erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))' \
                         'erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))'; do
             name=${sonda%%|*}
