@@ -147,6 +147,8 @@ sonda diferencial em `test/tools/refprobe/`.
 | `table.new(n [, m])` | OpenResty | tabela vazia pré-alocada | presente desde a camada legada |
 | `table.clear(t)` | OpenResty | esvazia a tabela no lugar | idem |
 | `table.clone(t)` | OpenResty `617f1183` | cópia rasa, **sem** metatabela, valor de tabela na parte hash preservado | etapa 14, sonda `refprobe/table_clone.lua` |
+| `table.nkeys(t)` | OpenResty | número de chaves (array + hash); **não** é `#` | etapa 15, sonda `refprobe/table_count.lua` |
+| `table.isempty(t)` | OpenResty | `nkeys(t) == 0`, com guarda no traço | etapa 15, mesma sonda |
 | `string.buffer` | OpenResty | buffer de string com API própria | presente desde a camada legada |
 
 `jit.prngstate` e `lua_hashstring`, que estão na fila do inventário, entram na

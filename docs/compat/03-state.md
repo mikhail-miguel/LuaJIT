@@ -6,16 +6,16 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone` |
-| etapa em andamento | nenhuma: a **etapa 14** está fechada (item 4 da fila do inventário, `table.clone`, com sonda diferencial contra a origem) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty` |
+| etapa em andamento | nenhuma: a **etapa 15** está fechada (item 5 da fila do inventário, `table.nkeys`/`table.isempty`, com sonda diferencial contra a origem) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **329 casos, 658 execuções** (JIT ligado + desligado) |
+| testes da suíte | **330 casos, 660 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.15` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.16` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 5 em diante (`isempty`/`nkeys`, `isarray`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | a fila do inventário de forks, do item 6 em diante (`isarray`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -976,6 +976,41 @@ nenhum P1). `make compat` verde.
 A mensagem de erro de argumento sai com `'?'` no nome da função, que é o
 DEBT-052 (desvio declarado na etapa 10) e vale igual na origem. `table.clone`
 não copia a metatabela — é o comportamento da origem, medido, não um esquecimento.
+
+## Etapa 15 — fila do inventário de forks, item 5: `table.nkeys` e `table.isempty` (concluída)
+
+Item 5 da §8, a segunda extensão de fork da fila, nos mesmos arquivos do item 4
+(ADR-046: biblioteca, caso e sonda; sem linha de matriz).
+
+**O que entrou.** `lj_tab_nkeys()` conta chave da parte array e da parte node
+(buraco não é chave, então não é `#`) e `lj_tab_isempty()` é a mesma pergunta
+parando na primeira chave; as duas em `src/lj_tab.c`, com as declarações no
+cabeçalho. A gravação em traço tem uma diferença entre elas que importa:
+`nkeys` é uma chamada de C no traço (`IRCALL_lj_tab_nkeys`), porque o número pode
+mudar a qualquer momento; `isempty` **calcula a resposta no momento da gravação**
+e mantém a chamada em tempo de execução como guarda contra ela, então um traço
+gravado com a tabela vazia sai do traço assim que a tabela ganha uma chave.
+
+**Prova diferencial.** `test/tools/refprobe/table_count.lua` roda **igual** sob o
+fork do OpenResty compilado (`refs/remotes/fork/openresty_luajit2`,
+LuaJIT 2.1.1796874287) e sob esta árvore: 15 linhas idênticas — buracos × `#`,
+as quatro formas de tabela (vazia, só array, só hash, mista), tabela que perde
+chaves, valor `false` que conta como chave, mensagens de erro de argumento, o
+campo depois do `require` e um laço quente.
+
+**Contraprova da guarda.** O caso `test/cases/ext_table_count.lua` (8 testes,
+dois modos) fixa o contrato e mais dois casos de traço: "isempty sai do traço
+gravado numa tabela vazia quando ela ganha chave" e "nkeys acompanha a tabela que
+cresce". Sem a guarda no gravador (`emitir(IRTGI(IR_NE/IR_EQ), trres, 0)`
+removido), o primeiro **falha** (`not ok 7`) — a prova de que o caso exercita a
+guarda e não só o caminho interpretado.
+
+**Números do fechamento.** 330 casos, 660 execuções, verdes nos dois modos.
+Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
+(54 itens, 4 abertos, nenhum P1). `make compat` verde.
+
+**Desvios declarados.** Nenhum em relação à origem: as 15 linhas da sonda batem,
+inclusive as mensagens de erro (com o `'?'` do DEBT-052, igual na origem).
 
 ## Como reproduzir
 

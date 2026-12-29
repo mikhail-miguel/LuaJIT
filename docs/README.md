@@ -49,9 +49,9 @@ a primeira que acrescenta funcionalidade de compatibilidade — está **fechada*
 índice negativo, cadeia de `__call` de 15 níveis e `ipairs` honrando `__index`),
 a **etapa 13** incorporou os três primeiros itens da fila do inventário de
 forks (o defeito do sinal do zero em `math.floor`/`math.ceil`, DEBT-054;
-`lua_resetthread`; o limite de upvalues 120) e a **etapa 14** trouxe
-`table.clone()`.
-Suíte: **329 casos, 658 execuções** (JIT ligado + desligado).
+`lua_resetthread`; o limite de upvalues 120), a **etapa 14** trouxe
+`table.clone()` e a **etapa 15** trouxe `table.nkeys()` e `table.isempty()`.
+Suíte: **330 casos, 660 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
