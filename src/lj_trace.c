@@ -19,6 +19,10 @@
 #include "lj_bc.h"
 #include "lj_ir.h"
 #include "lj_jit.h"
+#ifdef LJ_IR_CHECK_TYPES
+int32_t lj_ir_stage_scan(jit_State *J, int32_t stage);  /* 0 rec .. 5 asm */
+void lj_ir_stage_dump(void);
+#endif
 #include "lj_iropt.h"
 #include "lj_mcode.h"
 #include "lj_trace.h"
@@ -727,10 +731,16 @@ static TValue *trace_state(lua_State *L, lua_CFunction dummy, void *ud)
     case LJ_TRACE_END:
       trace_pendpatch(J, 1);
       J->loopref = 0;
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 0);
+#endif
       if ((J->flags & JIT_F_OPT_LOOP) &&
 	  J->cur.link == J->cur.traceno && J->framedepth + J->retdepth == 0) {
 	setvmstate(J2G(J), OPT);
 	lj_opt_dce(J);
+#ifdef LJ_IR_CHECK_TYPES
+	lj_ir_stage_scan(J, 1);
+#endif
 	if (lj_opt_loop(J)) {  /* Loop optimization failed? */
 	  J->cur.link = 0;
 	  J->cur.linktype = LJ_TRLINK_NONE;
@@ -740,14 +750,26 @@ static TValue *trace_state(lua_State *L, lua_CFunction dummy, void *ud)
 	}
 	J->loopref = J->chain[IR_LOOP];  /* Needed by assembler. */
       }
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 2);
+#endif
       lj_opt_split(J);
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 3);
+#endif
       lj_opt_sink(J);
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 4);
+#endif
       if (!J->loopref) J->cur.snap[J->cur.nsnap-1].count = SNAPCOUNT_DONE;
       J->state = LJ_TRACE_ASM;
       break;
 
     case LJ_TRACE_ASM:
       setvmstate(J2G(J), ASM);
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 5);
+#endif
       lj_asm_trace(J, &J->cur);
       trace_stop(J);
       setvmstate(J2G(J), INTERP);
