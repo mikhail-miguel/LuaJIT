@@ -1251,6 +1251,56 @@ Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado*
 thread e portanto não copia ponteiro nenhum), enquanto a origem tem a forma da
 5.3 de dois argumentos, que copia `L->exdata` para `th`.
 
+## Etapa 21 — estimativa dos portes e do `luajit-gdb.py` (concluída, só documentação)
+
+Rodada de **decisão**, sem código: o item 12 da fila (portes RISC-V 64, s390x e
+LoongArch64) e a retomada do item 10 (`luajit-gdb.py`) ganharam estimativa
+versionada em [`07-estimate-ports.md`](07-estimate-ports.md), para o dono
+aprovar ou recusar. **Nada foi portado** e **não há release** desta rodada: a
+regra da fila é que porte só começa com estimativa aprovada, e mudança só de
+documentação não vira tag — o registro é este parágrafo.
+
+**O que a estimativa mediu, em vez de repetir.** Os números do inventário foram
+refeitos contra os repositórios: o porte de RISC-V são **22 commits**
+(`1edc3e52..2c509ee6`, 2026-08-11, 31 arquivos, +11 336/−8) e não a branch
+inteira (99 commits, dos quais ~76 são sincronização com o upstream); o de
+s390x são **13 commits** (2019-04-17 a 2026-09-14) em **5 arquivos** de 239 KB;
+o de LoongArch são **12 commits** (`3ab86b44^..204f6235`, **2022-07-27**,
+25 arquivos, +9 624/−23). Os três forks carregam o `COPYRIGHT` da base
+(2 935 B, MIT), sem licença própria.
+
+**O que o ambiente não permite.** Medido: não há `qemu-*`, nem cross compiler,
+nem `apt` utilizável neste sandbox (Debian 12, saída restrita a
+GitHub/PyPI/npm), e os runners hospedados do GitHub só existem em `x86_64` e
+`arm64`. Portanto **nenhum dos três portes pode ser provado localmente** — a
+prova é job de CI sob emulador, reaproveitando a receita de
+`LUAJIT_TEST_INTERPRETER` que o `multiarch.yml` já usa para `arm` e `ppc`.
+
+**Custo estimado, por arquitetura e com o motivo.** RISC-V **4–5 rodadas**
+(patchset recente sobre a `v2.1` corrente, valor alto, encaixe concentrado na
+ABI do FFI em `lj_ccall.c` +400); s390x **3–4** (o menor em superfície — 16
+arquivos com hunks pequenos — e o maior em confiança, porque é o único alvo
+big-endian e a única testemunha BE do repositório, o `ppc`, não termina a suíte
+sob emulador); LoongArch **5–7** (+2 se a toolchain tiver de ser construída),
+porque os hunks são de 2022 e caem em código compartilhado
+(`lj_ccall.c`, `lj_ccallback.c`, `lj_trace.c`, `lj_mcode.c`) — o custo é o
+rebase, não o back-end. `luajit-gdb.py`: **2–3 rodadas**, risco zero no runtime,
+com a adaptação aos offsets de `lua_State` desta árvore (`tbcvec`/`ntbc`/
+`sizetbc`, `exdata`/`exdata2`) e aos opcodes renumerados na etapa 8 como o
+trabalho real. Total **14–19 rodadas**.
+
+**Recomendação registrada.** Fazer o item 10 **antes** do primeiro porte
+(barato, sem risco de runtime, e é a ferramenta que se usa quando o porte
+emperra no emulador) e, entre os portes, **RISC-V → s390x → LoongArch** por
+valor ÷ (risco × custo). A decisão é do dono; a fila continua parada até ela.
+
+**O que esta rodada mudou no repositório.** Um documento novo
+(`07-estimate-ports.md`), a entrada dele no índice de `docs/compat/README.md` e
+os dois itens da fila em `05-pending.md` com o custo e o ponteiro. Nenhuma linha
+de `src/`, nenhum arquivo em `test/`: suíte e matriz **intocadas** (369 casos,
+738 execuções; 89 verificações — 61 OK, 6 partial, 22 absent; catálogo 54 com 4
+abertos).
+
 ## Como reproduzir
 
 ```sh

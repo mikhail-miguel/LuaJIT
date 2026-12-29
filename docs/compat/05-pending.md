@@ -187,10 +187,17 @@ O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
 A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
 
 10. `luajit-gdb.py` (F7) — **pendência de decisão**: portar sem `gdb` no
-    ambiente significa fechar às cegas, com a prova só no CI.
+    ambiente significa fechar às cegas, com a prova só no CI. Estimativa e o
+    que falta para provar: [`07-estimate-ports.md`](07-estimate-ports.md) §6
+    (**2–3 rodadas**; recomendo antes do primeiro porte).
 11. ~~`thread.exdata` + `thread.exdata2` (F8)~~ — **feito** na etapa 20.
-12. portes RISC-V → s390x → LoongArch (F9) — etapa própria, com CI e hardware;
-    **só começa com estimativa aprovada**.
+12. portes RISC-V → s390x → LoongArch (F9) — etapa própria, com CI e
+    hardware; **só começa com estimativa aprovada**. A estimativa está em
+    [`07-estimate-ports.md`](07-estimate-ports.md): **RISC-V 4–5 rodadas**
+    (valor alto), **s390x 3–4** (barato, mas é o único alvo big-endian),
+    **LoongArch 5–7** (+2 se a toolchain tiver de ser construída). Total
+    **14–19 rodadas** com o item 10, e cada porte é uma etapa com release
+    própria.
 
 Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
 (`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do

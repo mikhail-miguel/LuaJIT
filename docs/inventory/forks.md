@@ -360,9 +360,9 @@ ordem do que resta; os incorporados ficam com o registro de por que estavam ali.
 | 7 | ~~`-bl` com constantes + opção `L`~~ **feito** (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
 | 8 | ~~`jit.prngstate`~~ **feito** (F4, openresty `8b510167`) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
 | 9 | ~~`lua_hashstring`~~ **feito** (F6, tarantool `b8587faf`) | baixo | médio | S | vira contrato público; decidir com calma |
-| 10 | `luajit-gdb.py` (F7) — **adiado por decisão**: sem `gdb` no ambiente, a prova fica só no CI | médio | baixo | M | útil e independente, mas é manutenção contínua |
+| 10 | `luajit-gdb.py` (F7) — **adiado por decisão**: sem `gdb` no ambiente, a prova fica só no CI. Estimativa: 2–3 rodadas, [`../compat/07-estimate-ports.md`](../compat/07-estimate-ports.md) §6 | médio | baixo | M | útil e independente, mas é manutenção contínua |
 | 11 | ~~`thread.exdata` + variante `2`~~ **feito** (F8, openresty `c844a613` e `341aded9`) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
-| 12 | portes RISC-V → s390x → LoongArch (F9) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |
+| 12 | portes RISC-V → s390x → LoongArch (F9) — **estimativa pronta**, aguardando decisão: 4–5, 3–4 e 5–7 rodadas, [`../compat/07-estimate-ports.md`](../compat/07-estimate-ports.md) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |
 
 Critério de aceitação, igual para todos os passos de código: `make -s compat`
 verde, caso de regressão em `test/cases/` quando o comportamento muda, sonda em
