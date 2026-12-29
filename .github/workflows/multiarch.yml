@@ -275,6 +275,12 @@ jobs:
           status=0
           $emulator src/luajit test/run.lua > suite.out 2>&1 || status=$?
           cat suite.out
+          # The count itself, green or red: the notes of a release cite it, and
+          # the log it comes from is on a host this environment cannot reach.
+          summary=$(grep -E '^[0-9]+ tests, ' suite.out | tail -n 1)
+          if [ -n "$summary" ]; then
+            printf '::notice::${{ matrix.arch }}: %s\n' "$summary"
+          fi
           if [ "$status" -ne 0 ]; then
             # The whole list travels in one annotation, not just the first
             # failure: the log is an artifact on the blob store, and the
