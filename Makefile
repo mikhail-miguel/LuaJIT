@@ -280,6 +280,13 @@ smoke: $(INSTALL_DEP)
 vstackro: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/parse/vstack_ro.lua
 
+# A sonda mínima do DEBT-075: cada operação de `//` em cdata imprime um `check:`
+# e descarrega o stdout, então o último impresso num alvo que morre diz qual
+# operação derrubou o convidado. Cabe em qualquer alvo; nos de mips e mips64 é
+# onde ela responde (o caso `53_cdata_idiv` da suíte morre com `signal 11` lá).
+idivprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/mips/idivprobe.lua
+
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
 # `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo
@@ -324,6 +331,6 @@ compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vsta
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro num2int rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################

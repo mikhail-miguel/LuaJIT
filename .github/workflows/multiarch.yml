@@ -363,6 +363,29 @@ jobs:
           fi
           exit "$status"
 
+      # The minimal probe of DEBT-075, and it runs *before* the suite on
+      # purpose: the case `53_cdata_idiv` dies with signal 11 on mips and
+      # mips64, and the probe prints one `check:` per operation with the stdout
+      # flushed, so the last line before the death names the operation. It is
+      # non-blocking while the entry is open, and it publishes the tail as the
+      # annotation -- the artifact is not reachable from where this runs.
+      - name: Probe the cdata division of this architecture
+        continue-on-error: true
+        run: |
+          status=0
+          make idivprobe CC="${{ matrix.cc }}" > idivprobe.out 2>&1 || status=$?
+          tail -n 25 idivprobe.out
+          last=$(grep -E '^(check|arch|verdict)' idivprobe.out | tail -n 3 || true)
+          last=$(printf '%s' "$last" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::notice::${{ matrix.arch }} divisao de cdata: %s\n' "$last"
+          {
+            echo "### ${{ matrix.arch }} — sonda da divisao de cdata (DEBT-075)"
+            echo '```'
+            tail -n 40 idivprobe.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
       # Separates the two things a red suite can mean: the emulator and the
       # sysroot it runs against do work, and what fails afterwards is this
       # repository.

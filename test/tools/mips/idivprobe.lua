@@ -1,0 +1,99 @@
+-- A sonda mínima do DEBT-075: qual operação de divisão inteira de cdata derruba
+-- o convidado em mips e mips64?
+--
+-- Ela não é um caso da suíte (a suíte já tem o `53_cdata_idiv`): é o bisturi que
+-- diz *onde* o processo morre. Cada operação imprime `check: <n> <descrição>` e
+-- descarrega o `stdout` na hora — sem o `flush`, um `SIGSEGV` leva embora o
+-- buffer e a sonda não responde nada. O último `check:` impresso é a operação
+-- que morreu; o `verdict:` final só sai se todas sobreviverem e concordarem.
+--
+-- Uso: luajit test/tools/mips/idivprobe.lua [--no-jit]
+-- Saída: uma linha por operação e `verdict: PASS|FAIL ...` no fim.
+
+local jit_on = true
+for i = 1, #arg do
+  if arg[i] == "--no-jit" then jit_on = false end
+end
+if jit then
+  if jit_on then jit.on() else jit.off() end
+  jit.flush()
+end
+
+local function out(s)
+  io.stdout:write(s, "\n")
+  io.stdout:flush()
+end
+
+local n = 0
+local function check(desc, f, want)
+  n = n + 1
+  out(("check: %d %s"):format(n, desc))
+  local ok, got = pcall(f)
+  if not ok then
+    out(("check: %d ERRO %s"):format(n, tostring(got)))
+    return false
+  end
+  if want ~= nil and got ~= want then
+    out(("check: %d DIFERENTE obtido %s esperado %s"):format(n, tostring(got), tostring(want)))
+    return false
+  end
+  out(("check: %d ok %s"):format(n, tostring(got)))
+  return true
+end
+
+local ffi = require("ffi")
+local all_ok = true
+local function acc(r) if not r then all_ok = false end end
+
+out(("arch: %s  jit: %s"):format(jit and jit.arch or "sem jit", tostring(jit_on)))
+
+-- 1. O divisor de dois int64 pequenos, cada combinação de sinal. É o caminho
+--    C (`lj_carith.c`), igual em todo alvo: se morre aqui, o problema é de
+--    compilação/ABI, não de traço.
+acc(check("7LL // 2LL", function() return tonumber(7LL // 2LL) end, 3))
+acc(check("-7LL // 2LL", function() return tonumber(-7LL // 2LL) end, -4))
+acc(check("7LL // -2LL", function() return tonumber(7LL // -2LL) end, -4))
+acc(check("-7LL // -2LL", function() return tonumber(-7LL // -2LL) end, 3))
+
+-- 2. O resto, que na mesma função pede `%` de 64 bits.
+acc(check("7LL %% 2LL", function() return tonumber(7LL % 2LL) end, 1))
+acc(check("-7LL %% 2LL", function() return tonumber(-7LL % 2LL) end, -1))
+
+-- 3. A divisão exata e a não exata, que separam a correção do piso.
+acc(check("6LL // 3LL", function() return tonumber(6LL // 3LL) end, 2))
+acc(check("-6LL // 3LL", function() return tonumber(-6LL // 3LL) end, -2))
+
+-- 4. Os extremos: INT64_MIN com -1 (o caso que arma o trap no x86) e com 2.
+acc(check("INT64_MIN // -1", function() return tonumber(0x8000000000000000LL // -1LL) end,
+          -9223372036854775807))
+acc(check("INT64_MIN // 2", function() return tonumber(0x8000000000000000LL // 2LL) end,
+          -4611686018427387904))
+
+-- 5. Sem sinal: divisão simples.
+acc(check("uint64 7 // 2", function() return tonumber(7ULL // 2ULL) end, 3))
+
+-- 6. Divisor zero: tem de levantar, não derrubar o processo.
+acc(check("7LL // 0LL levanta", function()
+  local ok = pcall(function() return 7LL // 0LL end)
+  return not ok
+end, true))
+
+-- 7. O metamétodo do metatype continua ganhando do caminho embutido.
+acc(check("__idiv de metatype", function()
+  local mt = {__idiv = function() return 42 end}
+  local ct = ffi.metatype("struct { int x; }", mt)
+  local v = ct()
+  return tonumber(v // 1LL)
+end, 42))
+
+-- 8. O mesmo par de operações dentro de um laço, que é o que o traço compila.
+acc(check("laço compilado de //", function()
+  local sum = 0LL
+  for i = 1, 300 do
+    sum = sum + (i * 4LL // 2LL)
+  end
+  return tonumber(sum)
+end, 90300))  -- sum(2i, i=1..300)
+
+out(("verdict: %s  %d operações"):format(all_ok and "PASS" or "FAIL", n))
+if not all_ok then os.exit(1) end
