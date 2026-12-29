@@ -84,6 +84,7 @@ H.test("the argument checks are the library's", function()
   H.ok(clone({}, "ignored") ~= nil, "second argument changed the result")
 end)
 
+H.needs("compiler")  -- nothing to compare in a build without a compiler
 H.test("a hot loop clones the same thing with and without the JIT", function()
   local under = {v = 1, nested = {}}
   local function run(n)
@@ -104,6 +105,7 @@ H.test("a hot loop clones the same thing with and without the JIT", function()
   H.ok(hot ~= under and cold ~= under, "the clone aliased the source")
   H.ok(hot.nested == under.nested, "the nested table is shared")
 end)
+H.needs()  -- the rest of the file does not need a compiler
 
 H.test("a hot loop with the JIT on still records the call", function()
   if not (jit and jit.status()) then return end

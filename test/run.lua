@@ -84,6 +84,18 @@ while i <= #arg do
   i = i + 1
 end
 if #opts.jit_modes == 0 then opts.jit_modes = {"on", "off"} end
+
+-- A build without a compiler backend (LJ_ARCH_NOJIT, e.g. s390x) refuses
+-- jit.on() with "JIT compiler permanently disabled by build option". Running
+-- the two modes there would produce zero tests and one abort per file, which
+-- says nothing about the architecture; the interpreter is all there is, so one
+-- mode is what gets measured -- and it is declared, not silently assumed.
+local compiler_ok = pcall(jit and jit.on or function() error("no jit") end)
+if jit then pcall(jit.off) end
+if not compiler_ok then
+  opts.jit_modes = {"off"}
+  opts.no_compiler = true
+end
 if #opts.dofiles == 0 then opts.dofiles = {"cases"} end
 
 --------------------------------------------------------------------------
@@ -190,9 +202,16 @@ local function probe_features()
   -- matters is the one the parser gives.
   f.for_readonly = (loadstring or load)("for i = 1, 2 do i = 1 end") == nil
   f.jit = jit and jit.version or "none"
+  -- Whether this build has a compiler at all: cases that assert something
+  -- about compiled code have nothing to assert against when it does not.
+  f.compiler = compiler_ok
   return f
 end
 H.features = probe_features()
+if opts.no_compiler then
+  io.write("note: this build has no compiler backend (LJ_ARCH_NOJIT); ",
+           "the suite runs one mode, interpreter only\n")
+end
 
 --------------------------------------------------------------------------
 -- Execution: one case file, one process (the --child half)

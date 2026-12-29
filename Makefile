@@ -241,6 +241,12 @@ ffiabi: $(INSTALL_DEP)
 rv64vm: $(INSTALL_DEP)
 	sh test/tools/riscv64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
 
+# The same for the s390x VM: no cross compiler on this machine either, and the
+# target is interpreter-only, so what it proves is that all 108 handlers of
+# vm_s390x.dasc assemble for the target and that buildvm emits lj_vm.S.
+s390xvm: $(INSTALL_DEP)
+	sh test/tools/s390x/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -271,11 +277,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm s390xvm
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream ffiabi rv64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream ffiabi rv64vm s390xvm coverage bench compat deb asan
 
 ##############################################################################

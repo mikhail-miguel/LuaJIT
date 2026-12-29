@@ -138,6 +138,14 @@ typedef union FPRArg {
 #define CCALL_SPS_EXTRA		3
 #define CCALL_SPS_FREE		1
 
+typedef intptr_t GPRArg;
+typedef union FPRArg {
+  double d;
+  uint64_t u;
+  struct { LJ_ENDIAN_LOHI(float f; , float g;) };
+  struct { LJ_ENDIAN_LOHI(uint32_t lo; , uint32_t hi;) };
+} FPRArg;
+
 #elif LJ_TARGET_S390X
 
 #define CCALL_NARG_GPR		5	/* GPR 2,3,4,5,6 */

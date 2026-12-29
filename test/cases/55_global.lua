@@ -138,6 +138,7 @@ if jit then
   if ok then jit_util = mod end
 end
 
+H.needs("compiler")  -- the trace only exists where there is a compiler
 H.test_if(jit_util ~= nil, "a declared global is traced like any other", function()
   local make = assert(compile([[
     global n = 0
@@ -162,3 +163,4 @@ H.test_if(jit_util ~= nil, "a declared global is traced like any other", functio
   H.eq(120, bump(10))
   jit.on()
 end)
+H.needs()  -- the rest of the file does not need a compiler

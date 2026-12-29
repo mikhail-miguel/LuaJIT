@@ -70,6 +70,7 @@ end)
 -- happens to arrive and emits a guarded conversion, so every other value
 -- leaves the trace and is recorded again. The sum must still be the one the
 -- interpreter produces for the same sequence.
+H.needs("compiler")  -- nothing to compare in a build without a compiler
 H.test("alternating -0.0 and -0.5 through a table agree with the interpreter", function()
   local vals = {-0.0, -0.5}
   local function run()
@@ -85,6 +86,7 @@ H.test("alternating -0.0 and -0.5 through a table agree with the interpreter", f
        ("interpreter sum %s (1/s = %s), trace sum %s (1/s = %s)")
        :format(tostring(c), tostring(1 / c), tostring(t), tostring(1 / t)))
 end)
+H.needs()  -- the rest of the file does not need a compiler
 
 if jit then
   if jit_was_on then jit.on() else jit.off() end

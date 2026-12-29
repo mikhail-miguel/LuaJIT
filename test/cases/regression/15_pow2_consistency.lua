@@ -30,6 +30,7 @@ local function cold(x)
   return x ^ 2                       -- its own call site: interpreted
 end
 
+H.needs("compiler")  -- nothing to compare in a build without a compiler
 H.test("the trace returns the same bits as the interpreter", function()
   local was_on = jit.status()
   jit.on()
@@ -40,6 +41,7 @@ H.test("the trace returns the same bits as the interpreter", function()
   end
   if not was_on then jit.off() end
 end)
+H.needs()  -- the rest of the file does not need a compiler
 
 -- The same expression with the JIT off entirely, in case the trace above was
 -- not formed at all (an architecture may refuse to compile it).

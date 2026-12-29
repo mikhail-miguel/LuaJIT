@@ -167,6 +167,17 @@ jobs:
             sysroot: /usr/riscv64-linux-gnu
             emulator: qemu-riscv64-static
             host32: false
+          # The s390x port imported in release 0.0.25
+          # (docs/compat/10-s390x-port.md). 64-bit, big-endian, and
+          # interpreter-only: the architecture has no compiler backend, so the
+          # suite runs one mode and says so. 64-bit target, so the host buildvm
+          # stays the runner's own compiler.
+          - arch: s390x
+            packages: gcc-s390x-linux-gnu libc6-dev-s390x-cross
+            cc: s390x-linux-gnu-gcc
+            sysroot: /usr/s390x-linux-gnu
+            emulator: qemu-s390x-static
+            host32: false
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4

@@ -92,6 +92,7 @@ H.test("call chain: an error inside the innermost function propagates", function
   H.ok(tostring(err):find("deep", 1, true) ~= nil, "the original error arrives")
 end)
 
+H.needs("compiler")  -- nothing to compare in a build without a compiler
 H.test("call chain: works with the JIT on and off", function()
   local t = chain(15, function() return 1 end)
   local sum = 0
@@ -103,6 +104,7 @@ H.test("call chain: works with the JIT on and off", function()
   jit.on()
   H.eq(100, sum2)
 end)
+H.needs()  -- the rest of the file does not need a compiler
 
 H.test("call chain: yields through the chain", function()
   local t = chain(15, function(self, x) coroutine.yield(x) return x * 2 end)

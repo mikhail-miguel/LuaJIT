@@ -84,6 +84,7 @@ H.test("hot loop compiles into a trace (JIT enabled only)", function()
   H.ok(traced > 0, "a trace must be compiled for a simple numeric loop")
 end)
 
+H.needs("compiler")  -- nothing to compare in a build without a compiler
 H.test("jit.status and on/off are reversible", function()
   if not jit then return end
   jit.off()
@@ -93,3 +94,4 @@ H.test("jit.status and on/off are reversible", function()
   H.eq("string", type(jit.version))
   H.ok(jit.version:match("^LuaJIT 2%.1"))
 end)
+H.needs()  -- the rest of the file does not need a compiler

@@ -78,6 +78,7 @@ H.test("the argument check is the library's", function()
        "message: " .. tostring(err))
 end)
 
+H.needs("compiler")  -- nothing to compare in a build without a compiler
 H.test("a hot loop answers the same with and without the JIT", function()
   local arr = {1, 2, 3}
   local hash = {a = 1}
@@ -97,6 +98,7 @@ H.test("a hot loop answers the same with and without the JIT", function()
   H.eq(true, hota) H.eq(true, colda)
   H.eq(false, hoth) H.eq(false, coldh)
 end)
+H.needs()  -- the rest of the file does not need a compiler
 
 H.test("a trace recorded on an array leaves it when a string key appears", function()
   if not (jit and jit.status()) then return end
