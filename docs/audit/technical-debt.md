@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 69 |
-| fechados (marcador no título) | 61 |
+| itens no catálogo | 70 |
+| fechados (marcador no título) | 62 |
 | **abertos** | **8** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 4 |
@@ -2723,7 +2723,7 @@ depende de etapa ou de hardware.
 - **Relacionados:** `11-loongarch64-port.md` §7, DEBT-067 (o mesmo convidado,
   outro defeito).
 
-## DEBT-070 — o unwind externo do LoongArch64 transforma erro em `PANIC` [aberto]
+## DEBT-070 — o unwind externo do LoongArch64 transforma erro em `PANIC` [resolvido na 34]
 
 - **Origem:** medido no run `52591610840` depois do DEBT-069 · **Categoria:**
   tratamento de erro / ABI (`src/lj_err.c`, `LJ_TARGET_EHRETREG/EHRAREG`,
@@ -2747,16 +2747,46 @@ depende de etapa ou de hardware.
   mesmo caminho de iOS/PS4/PS5) o `PANIC` **desaparece**, `52_table.lua`
   termina e a suíte vai a **817 testes, 705 passam, 50 falham**. O job do
   loongarch64 compila assim enquanto este item estiver aberto.
-- **O que falta:** a correção fina. `LJ_TARGET_EHRETREG=4` ($a0) e
-  `LJ_TARGET_EHRAREG=1` ($ra) são os valores que o DWARF do LoongArch64 usa, e
-  o `lj_vm_unwind_c_eh` do `.dasc` lê `SAVE_L(sp)` — a suspeita fica na
-  restauração de `sp`/`ra` no `lj_vm_unwind_rethrow`, não nos números. A
-  contraprova é a mesma sonda acima, no build sem `-DLUAJIT_NO_UNWIND`.
-- **Encerramento:** a sonda de `pcall(table.unpack, …)` devolve `false, "…boom"`
-  no build padrão do alvo, a flag sai do workflow e as 50 falhas restantes
-  caem — ou ficam comprovadamente com outra causa.
+- **Causa (medida na etapa 34):** o `.eh_frame` da VM — o FDE que o
+  desenrolador do sistema lê, e não o `.debug_frame`, que só serve a depurador —
+  saía **sem `DW_CFA_def_cfa_offset`**. O CFA ficava `sp + 0` em vez de
+  `sp + CFRAME_SIZE` (200), e todas as regras de registro do mesmo FDE (`ra` em
+  `2*5`, `fp` em `2*6`, `r23`-`r31` e `f24`-`f31`) contam a partir do CFA. O
+  desenrolador lia os salvos 200 bytes abaixo do lugar certo, ou seja dentro do
+  frame do chamador; o `lj_err_unwind_dwarf` faz `cf = _Unwind_GetCFA(ctx)`,
+  `L = cframe_L(cf)` e o `SAVE_L` daquele endereço não é `lua_State nenhum`, o
+  `err_unwind` não acha `CFrame`, o `->vm_unwind_c_eh` nunca é alcançável e o
+  erro escapa como `PANIC`. O `.LSFDE0`, no `.debug_frame`, sempre teve a
+  linha: o porte copiou o bloco e perdeu justamente a do `.eh_frame`.
+  `LJ_TARGET_EHRETREG=4` ($a0) e `LJ_TARGET_EHRAREG=1` ($ra) estavam certos,
+  como a suspeita anterior supunha — o defeito era o CFA.
+- **Segundo defeito no mesmo lugar, achado junto:** o FDE de `lj_vm_ffi_call`
+  (`.LSFDE3` no `.eh_frame` e `.LSFDE1` no `.debug_frame`) usava as regras do
+  frame da VM, que ali não valem: aquela função não tem frame de VM, ela guarda
+  o `sp` de entrada em `r23` e salva `ra` em `-8(r23)` e `r23` em `-16(r23)`.
+  Passa a declarar `DW_CFA_def_cfa_register 23` com `ra` em `CFA-8` e `r23` em
+  `CFA-16` — a mesma forma que o riscv64 usa com `x18`.
+- **Correção:** `src/vm_loongarch64.dasc`, em `emit_asm_debug()`: a linha
+  `\t.byte 0xe / .uleb128 CFRAME_SIZE` no `.LSFDE2` e as regras novas nos dois
+  FDEs de `lj_vm_ffi_call`.
+- **Prova na geração:** o `lj_vm.S` do alvo, emitido pelo `buildvm` de host
+  (`test/tools/loongarch64/vmcheck.sh`), passa a trazer
+  `.byte 0xe / .uleb128 200` no `.LSFDE2` e
+  `.byte 0xd / .uleb128 23` + `2*1`/`2*2` no `.LSFDE3`; antes não trazia
+  nenhuma das duas.
+- **Contraprova no alvo:** com a correção, o job do loongarch64 roda **sem**
+  `-DLUAJIT_NO_UNWIND`, no caminho padrão (unwind externo do `libgcc`), e o run
+  `52606406279` fecha **verde**: `834 tests, 772 passed, 0 failed, 62 skipped`.
+  O run anterior desse caminho, `52591610840`, era `PANIC` e 50 falhas.
+- **Caso que fica:** `test/cases/regression/23_c_pcall_unwind.lua` — erro em
+  função Lua chamada por C volta pelo `pcall` pelos três caminhos de C
+  (`table.unpack` com `__index` que erra, o laço do `ipairs_aux` e o `__close`
+  do `<close>`), e o estado continua usável depois de três desenrolares. O caso
+  vale para os dois modos de unwind, então mede o contrato e não a flag.
+- **Encerramento (cumprido):** a sonda de `pcall(table.unpack, …)` devolve
+  `false, "…boom"` no build padrão do alvo e a flag saiu do workflow.
 - **Relacionados:** DEBT-069 (o vizinho que aparecia primeiro),
-  `11-loongarch64-port.md` §8.
+  `11-loongarch64-port.md` §8 e §9.2.
 
 ## DEBT-071 — o `vm_ffi_call` do LoongArch64 copiava oito vezes demais os argumentos de pilha [resolvido na 34]
 

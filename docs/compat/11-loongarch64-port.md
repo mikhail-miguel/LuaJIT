@@ -314,9 +314,10 @@ print(pcall(table.unpack, t, 1, 1))   -- PANIC no convidado; "false boom" no hos
 
 É o **unwind externo** (`LUAJIT_UNWIND_EXTERNAL`, o caminho do `libgcc`). Com
 `-DLUAJIT_NO_UNWIND` — o unwind interno que o LuaJIT já usa em iOS e nas
-consoles — o `PANIC` desaparece e a suíte sobe de 692 para 705 aprovados. O
-job compila assim enquanto o **DEBT-070** estiver aberto; a correção fina é a
-próxima frente, e a contraprova é a mesma sonda no build padrão.
+consoles — o `PANIC` desaparece e a suíte sobe de 692 para 705 aprovados. Foi
+contorno de duas rodadas, até a causa aparecer na etapa 34 (§9.2): o FDE do
+`.eh_frame` da VM saía sem `DW_CFA_def_cfa_offset`. Com a correção o job voltou
+ao caminho padrão, sem a flag, e fechou verde.
 
 ### 8.2 O que os 50 casos têm em comum
 
@@ -375,11 +376,31 @@ testes seguintes daquele arquivo.
    **pulado com a razão** nesse build; nos builds compartilhados (todos os do
    CI e da release) ele roda inteiro.
 
-### 9.2 O que continua aberto
+### 9.2 O `PANIC` do unwind externo era o CFA do `.eh_frame` (DEBT-070)
 
-Só o **DEBT-070**: no build *padrão* do alvo (unwind externo, o caminho do
-`libgcc`) um erro levantado dentro de função Lua chamada a partir de C não é
-apanhado pelo `pcall` e vira `PANIC`. O job compila com `-DLUAJIT_NO_UNWIND`
-enquanto o item estiver aberto, e é essa a única razão de o alvo não ser
-declarado pronto para release: o contrato medido é do build com a flag, não do
-build padrão. A sonda de encerramento é a mesma de §8.1 sem a flag.
+O último item aberto do alvo caiu junto, e a causa não era a que a §8.1
+suspeitava (`EHRETREG`/`EHRAREG`, que estão certos). O `.eh_frame` da VM saía
+**sem `DW_CFA_def_cfa_offset`**: o CFA ficava `sp + 0` em vez de
+`sp + CFRAME_SIZE`, e todas as regras de registro do mesmo FDE (`ra`, `fp`,
+`r23`-`r31`, `f24`-`f31`) contam a partir dele. O desenrolador lia os salvos
+200 bytes abaixo do lugar certo — dentro do frame do chamador — e o
+`lj_err_unwind_dwarf`, que faz `cf = _Unwind_GetCFA(ctx)` e
+`L = cframe_L(cf)`, não achava `CFrame` nenhum. O `.debug_frame`, que só serve a
+depurador, sempre esteve certo: o porte perdeu a linha no bloco do `.eh_frame`.
+
+No mesmo lugar havia um segundo defeito: o FDE de `lj_vm_ffi_call` usava as
+regras do frame da VM, e aquela função não tem frame de VM (ela guarda o `sp`
+de entrada em `r23`, com `ra` em `-8` e `r23` em `-16`). Passou a declarar o CFA
+como `r23`, a mesma forma do `riscv64` com `x18`.
+
+Com isso o job voltou ao unwind externo, **sem** `-DLUAJIT_NO_UNWIND`, e o run
+`52606406279` fecha verde:
+
+```
+834 tests, 772 passed, 0 failed, 62 skipped (on+off)
+loongarch64 job: success   (caminho padrao, libgcc)
+```
+
+O caso que fica é `test/cases/regression/23_c_pcall_unwind.lua`, que mede o
+contrato nos dois caminhos de unwind. Com isso o alvo está **verde no build
+padrão**, que é a condição que a fila põe para a release do porte.

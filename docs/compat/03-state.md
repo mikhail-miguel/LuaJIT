@@ -1587,11 +1587,21 @@ das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
    `exe_symbols` no `run.lua` com a razão no `harness.lua`; o caso é pulado
    nesse build e roda nos compartilhados. Fecha o padrão de skip com razão do
    DEBT-024 em vez de esconder a falha atrás de um `H.skip` mudo.
-9. **O que falta para declarar o alvo pronto:** só o **DEBT-070** (o unwind
-   externo transforma erro em `PANIC` no build padrão). O placar verde é do
-   build com `-DLUAJIT_NO_UNWIND`; a contraprova que fecha o item é a mesma
-   sonda sem a flag. Registro do placar e das três causas em
-   `11-loongarch64-port.md` §9.
+9. **O `PANIC` do unwind externo caiu, e a causa não era a suspeitada:** o
+   `.eh_frame` da VM saía sem `DW_CFA_def_cfa_offset` — o CFA ficava `sp + 0`
+   em vez de `sp + CFRAME_SIZE` — e o desenrolador lia `ra`/`fp`/`r23`-`r31`/
+   `f24`-`f31` 200 bytes abaixo do lugar certo, então o
+   `lj_err_unwind_dwarf` fazia `cframe_L(CFA)` num endereço que não é
+   `CFrame`. O `.debug_frame` sempre esteve certo; o porte perdeu a linha no
+   bloco do `.eh_frame`. Junto foi o FDE de `lj_vm_ffi_call`, que usava as
+   regras do frame da VM. DEBT-070 fechado, a flag `-DLUAJIT_NO_UNWIND` saiu do
+   workflow e o run `52606406279` fecha **834/772/0/62 no caminho padrão** — que
+   é a condição da fila para a release do porte. O contrato fica pinado por
+   `regression/23_c_pcall_unwind.lua`.
+10. **O alvo está pronto para a release do porte:** verde no build padrão, sem
+    contorno, e com as três causas desta rodada catalogadas (DEBT-054 reaberto e
+    fechado no alvo novo, DEBT-070 e DEBT-071 fechados, DEBT-069 na rodada
+    anterior). Registro completo em `11-loongarch64-port.md` §9.
 
 ## Etapa 33
 
