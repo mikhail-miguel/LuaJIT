@@ -191,7 +191,6 @@ end)
 
 H.test("sob JIT a leitura compilada ve o valor atual", function()
   if not has_jit then return end
-  local saved
   local was_on = jit.status()
   jit.on()
   jit.opt.start("minstitch=100000", "hotloop=2")
@@ -218,8 +217,7 @@ H.test("sob JIT a leitura compilada ve o valor atual", function()
   end
   H.eq(0, wrong2, "exdata2 compilado tambem")
   reset()
-  saved = was_on
-  if not saved then jit.off() end
+  if not was_on then jit.off() end  -- devolve o modo em que a suíte rodava
 end)
 
 reset()
