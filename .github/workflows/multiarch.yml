@@ -402,6 +402,32 @@ jobs:
             done
             printf '::error::%s bisseccao %s: ultimo prefixo que passou=%d de %d, primeiro que derrubou=%d\n' \
               "${{ matrix.arch }}" "$bad" "$lastok" "$total" "$firstbad"
+            # Segunda passada, linha a linha, dentro do intervalo de dez.
+            if [ "$firstbad" -gt 0 ] && [ $((firstbad - lastok)) -le 11 ]; then
+              n=$((lastok + 1))
+              fine=0
+              while [ "$n" -le "$firstbad" ]; do
+                head -n "$n" "$bad" > /tmp/prefixo.lua
+                $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+                rc=$?
+                if [ "$rc" -ge 128 ] && [ "$fine" -eq 0 ]; then fine=$n; fi
+                n=$((n + 1))
+              done
+              printf '::error::%s bisseccao fina %s: a linha %d ja derruba (intervalo %d..%d)\n' \
+                "${{ matrix.arch }}" "$bad" "$fine" "$lastok" "$firstbad"
+            fi
+          done
+          # Peças soltas das linhas vizinhas: diz qual constructo o parser não aceita.
+          for src in 'local x = 1.5' \
+                     'local s = string.format("%.2f", 1.5)' \
+                     'local s = ("abc"):rep(3)' \
+                     'local t = {} for i = 1, 10 do t[i] = i * 2 end' \
+                     'local s = "a" .. tostring(1)'; do
+            $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1 | {
+              read -r out
+              printf '::notice::%s peca: %s -> %s\n' "${{ matrix.arch }}" "$src" "$out"
+            }
+            true
           done
           exit 0
 
