@@ -198,8 +198,13 @@ jobs:
               TARGET_SYS=Linux \
               TARGET_STRIP=: > build.out 2>&1 || status=$?
           else
+            # HOST_CC matters even when the target is 64-bit: left unset it
+            # defaults to CC, which here is the cross compiler -- and then the
+            # host tools (minilua, buildvm) come out as guest binaries and the
+            # shell that runs them reports a syntax error in an ELF file.
             make -j"$(nproc)" \
               CC="${{ matrix.cc }}" \
+              HOST_CC="gcc" \
               TARGET_SYS=Linux \
               TARGET_STRIP=: > build.out 2>&1 || status=$?
           fi
