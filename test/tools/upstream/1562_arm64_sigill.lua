@@ -17,6 +17,14 @@
 -- Reported against b82d612, our base. Adapted from the reproducer in the issue
 -- (which is the reporter's Lua code, MIT like the project); the scan and the
 -- verdict line are ours.
+--
+-- No fork este defeito está corrigido desde a etapa 29: a guarda de tipo de
+-- `asm_ahuvload()` emitia `A64I_CMPx | A64F_SH(A64SH_LSR, 32)` com o registrador
+-- do ALOAD inteiro, que o uso em ponto flutuante tinha posto numa FPR (RID 43);
+-- `A64F_M(43)` sem máscara ligava o bit 21 da palavra. A carga passa por um GPR
+-- e a FPR recebe `FCVT_F64_S32` (ADR-058), e o caso
+-- `test/cases/regression/22_arm64_int_aload_fp.lua` pina o mesmo programa. A
+-- sonda fica: é ela que cobre as rodadas, e o upstream segue com o issue aberto.
 
 if jit.arch ~= "arm64" then
   print("verdict: SKIP  o relato é do arm64; aqui jit.arch = " .. tostring(jit.arch))

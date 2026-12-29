@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 65 |
-| fechados (marcador no título) | 56 |
+| itens no catálogo | 66 |
+| fechados (marcador no título) | 57 |
 | **abertos** | **9** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 5 |
@@ -147,8 +147,8 @@ existe — a prova reproduzível.
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 4 |
-| média | 3 |
+| alta | 3 |
+| média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -2166,7 +2166,7 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   o que falta é só a decisão.
 - **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §4.
 
-## DEBT-061 — instrução inválida em traço de laço no arm64 (SIGILL), do upstream #1562
+## DEBT-061 — instrução inválida em traço de laço no arm64 (SIGILL), do upstream #1562 [resolvido na 29]
 
 - **Origem:** upstream (#1562, relato de 2026-12-20; **reproduzido** no job
   `arm64-native` do fork) · **Categoria:** JIT (alocador de registradores,
@@ -2216,9 +2216,45 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   (`asm_tail_*`) e os remendos de fim de assemblagem (`asm_mcode`/`patchtgt`).
   É a alça da próxima rodada, e ela é curta: basta estender a varredura para o
   bloco já remendado e descer até a instrução de origem.
-- **Encerramento (proposto):** a sonda 1562 sai `PASS` no `arm64-native` em
-  três runs seguidos, com um caso em `test/cases/regression/`, e entra no
-  `GATE` de `test/tools/upstream/run.sh` (`make upstream-gate`).
+- **A alça da etapa 28 estava errada (etapa 29):** a palavra **é** emitida por
+  um `asm_ir()`, só que a faixa que a instrumentação registrava por IR ficava num
+  dos dois passes do `lj_asm_trace()` (o traço é remontado quando o IR cresce) e
+  a varredura do passe final apontava para o mapa do passe anterior. Estendida a
+  varredura ao bloco já remendado (`T->mcode .. T->mcode + T->szmcode`, depois de
+  `asm_tail_fixup()` e `asm_mcode_fixup()`) **e** anotando o IR no ponto da
+  emissão (`emit_nm()` com `as->curins`), a palavra sai com dono:
+  `EMITNM curins=105 op=66 ai=eb40801f rn=19 rm=43 w=eb6b827f`. `op=66` é
+  `IR_ALOAD`, `ai=eb40801f` é `A64I_CMPx | A64F_SH(A64SH_LSR, 32)` — a guarda de
+  tipo de `asm_ahuvload()` — e `rm=43` é `d11`, um registrador de FPR.
+- **Mecanismo (etapa 29):** depois do LOOP a cópia de um `num MUL`/`num ULT` cita
+  o `ALOAD` inteiro do mesmo slot sem `CONV` (o defeito de origem, DEBT-067). O
+  uso em FP aloca esse ALOAD em `d11` (RID 43) e `asm_ahuvload()` recebe
+  `dest = 43` com tipo `IRT_INT`: a carga e a guarda de tipo, que são de GPR,
+  saem com o número 43 nos campos de 5 bits. `A64F_M(m)` é `(m << 16)` sem
+  máscara, então o sexto bit do 43 cai no **bit 21** da palavra, que separa a
+  forma estendida da forma com deslocamento — daí `cmp x19, x11, lsr #32` com o
+  bit 21 ligado, e o `mov w11, w11` que vira `mvn w11, w11`.
+- **Correção (etapa 29):** `asm_ahuvload()` reconhece que a carga está num
+  registrador de FP e emite o caminho que faltava — carga em GPR de rascunho e
+  `FCVT_F64_S32` para a FPR, que é a conversão que o IR não trouxe — ADR-058.
+  Para tipo que exige GPR e não é inteiro (`addr`, `nil`, `pri`), o traço é
+  abortado com `LJ_TRERR_BADRA` em vez de emitir palavra não alocada.
+- **Prova (etapa 29):** build arm64 local (musl estático) sob qemu-aarch64. Antes
+  da correção o caso novo reprova com `1 palavra inválida` (binário de `b2f0e11`,
+  guardado para a contraprova); depois, sonda 1562 **`PASS` em 400 rodadas** em
+  quatro execuções e o caso
+  `test/cases/regression/22_arm64_int_aload_fp.lua` verde nas duas variantes do
+  runner (`on`/`off`; a varredura só roda com o compilador ligado). O caso tem
+  dois oráculos: varredura de todas as traces formadas e comparação do programa
+  do relato compilado contra interpretado, 14 chamadas × 200 rodadas.
+- **Raiz ainda aberta:** o `CONV` que falta na cópia de slot depois do LOOP é do
+  gravador de traço, não do back-end, e fica no DEBT-067 com sonda. A correção
+  acima faz o valor sair certo (a conversão é a que o IR pedia); o DEBT-067 é
+  sobre o IR sair mal tipado, que é o que produz o `ALOAD` em FPR.
+- **Encerramento (cumprido na 29):** a sonda 1562 sai `PASS` — no arm64 local
+  agora, e no `arm64-native` do CI a partir do push desta etapa; o caso está em
+  `test/cases/regression/` e a sonda já está no `GATE` de
+  `test/tools/upstream/run.sh` (`make upstream-gate`).
 - **Triagem (etapa 9):** bloqueio — reproduz, mas a verificação depende do
   runner arm64; não há arm64 neste ambiente de trabalho.
 - **Relacionados:** ADR-052, DEBT-062 (mesmo arquivo), `08-upstream-triage.md` §4.
@@ -2503,6 +2539,48 @@ DEBT-024 (flags com pulo declarado + job por flag), DEBT-025 (`make asan` + job)
 Fila antes da etapa 7: **vazia** — os dois itens baratos e bloqueantes (DEBT-024,
 DEBT-025) fecharam, e o P1 que restava era o DEBT-001. O que sobra é P2/P3 e
 depende de etapa ou de hardware.
+
+## DEBT-067 — a cópia de slot depois do LOOP não traz o CONV que o tipo do uso pede
+
+- **Origem:** upstream (#1562; a raiz que a correção do DEBT-061 contorna) ·
+  **Categoria:** JIT (gravador de traço) · **Criticidade:** média ·
+  **Prioridade:** P2
+- **Local:** a cópia de slot que fecha a volta do laço (`lj_record.c`, o caminho
+  de `LOOP`/`RENAME` que reaproveita o IR do início do laço) e o que o
+  `lj_asm.c` faz com ela. Depois do LOOP, uma cópia de `num MUL`/`num ULT` passa
+  a citar o `ALOAD` **inteiro** do mesmo slot, sem o `CONV` `num.int` que o uso
+  em ponto flutuante pede. O dump do relato mostra a forma:
+
+  ```
+  0053 d1    >  num ALOAD  0052
+  0056 x3    >  int ALOAD  0055
+  0057 d2       num CONV   0056  num.int      <- antes do LOOP, o CONV existe
+  0058 d2       num MUL    0057  0053
+  ...
+  0101 d11   >  int ALOAD  0100                  <- depois do LOOP, o uso em FP
+  0119 d15      num MUL    ...   0101            <- cita o int ALOAD, sem CONV
+  ```
+- **Evidência (etapa 29):** no arm64, `EMITNM curins=105 op=66 ai=eb40801f rn=19
+  rm=43` — o `IR_ALOAD` de `IRT_INT` que o uso em FP alocou em `d11` (RID 43). O
+  back-end hoje converte (ADR-058) e a sonda 1562 passa, mas o IR continua mal
+  tipado: quem lê esse IR esperando `num` recebe um valor inteiro.
+- **Impacto:** no arm64 era SIGILL (DEBT-061). Nos outros alvos com JIT não há
+  sintoma medido: 300 rodadas do programa do relato no x86-64, compilado contra
+  interpretado, **0 divergências** — porque as conversões de lá saem de outro
+  caminho. Fica a fragilidade: um back-end novo (LoongArch, por exemplo) herda o
+  IR mal tipado e não tem a defesa que o arm64 ganhou.
+- **O que falta:** achar o ponto da cópia em que o tipo do uso é conhecido e o
+  `CONV` não é emitido, e decidir entre (a) emitir o `CONV` na cópia, que é o
+  lugar certo, e (b) deixar o back-end converter, que é o que a ADR-058 faz.
+  (a) muda o IR e portanto o que os back-ends recebem: exige rodada medida nos
+  quatro alvos com JIT, não só no arm64.
+- **Encerramento (proposto):** uma sonda que compare, para o mesmo programa, o
+  número de `CONV` `num.int` antes e depois do LOOP e acuse a cópia sem `CONV`;
+  com (a) implementado, a sonda fica vazia nos quatro alvos e o caminho novo do
+  `asm_ahuvload()` da ADR-058 vira defesa sem uso — a ADR diz quando reabrir.
+- **Triagem (etapa 9):** bloqueio — depende de rodada medida nos quatro alvos
+  com JIT; a sonda 1562 cobre o sintoma, não a causa.
+- **Relacionados:** ADR-058, DEBT-061, `08-upstream-triage.md` §4.
 
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003

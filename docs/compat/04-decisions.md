@@ -2257,3 +2257,72 @@ antes e depois); ou (b) aparecer um caso em que a base da derivação é um
 registrador **escrito por uma instrução do mesmo IR depois de `emit_kdelta()`** —
 o `hazard` cobre a ordem inversa, que é a dos handlers de hoje (destino primeiro),
 e um handler novo que inverta a ordem precisaria de outro aviso.
+
+## ADR-058 — No arm64, carga inteira que um uso em ponto flutuante pegou sem CONV é convertida, não codificada com registrador de FPR
+
+**Contexto.** O DEBT-061 (upstream #1562) é resultado que derruba o processo: um
+traço de laço no arm64 tem uma palavra que não é instrução válida e o `SIGILL`
+vem quando ela executa. A palavra é sempre a mesma, `0xeb6b827f`, no traço 2,
+a +1132 de 1580 bytes.
+
+**Diagnóstico.** A etapa 28 tinha varrido o mcode procurando a palavra depois de
+cada `asm_ir()` e não a encontrou, o que apontava para a cabeça e a cauda do
+traço. A etapa 29 mostrou que a varredura é que estava cega: `lj_asm_trace()`
+remonta o traço quando o IR cresce, e o mapa de faixas por IR ficava no passe
+anterior ao que emitiu o código final. Varrendo o bloco já remendado
+(`T->mcode .. T->mcode + T->szmcode`, depois de `asm_tail_fixup()` e
+`asm_mcode_fixup()`) **e** anotando o IR no ponto da emissão, a palavra sai com
+dono:
+
+```
+EMITNM curins=105 op=66 ai=eb40801f rn=19 rm=43 w=eb6b827f
+AHUV   ref=105 op=66 t=147 type=19 isint=1 dest=43 tmp=43
+```
+
+`op=66` é `IR_ALOAD`, `ai=eb40801f` é `A64I_CMPx | A64F_SH(A64SH_LSR, 32)` — a
+guarda de tipo de `asm_ahuvload()` — e `rm=43` é `d11`, um registrador de ponto
+flutuante. O `ALOAD` é de tipo `IRT_INT`, mas o uso em FP da cópia que veio
+depois do LOOP o alocou numa FPR; o `CONV` `num.int` que existia antes do LOOP
+não veio junto (DEBT-067). `A64F_M(m)` é `(m << 16)` sem máscara: o 43 precisa de
+seis bits, e o sexto cai no **bit 21** da palavra, que separa a forma estendida da
+forma com deslocamento. Sai `cmp x19, x11, lsr #32` com o bit 21 ligado —
+codificação não alocada — e o `mov w11, w11` do caminho vira `mvn w11, w11`.
+
+**Decisão.** O `asm_ahuvload()` passa a olhar onde o destino está, não só o tipo:
+se o tipo é `num`, o caminho é o de sempre (carga em GPR de rascunho e `FMOV`
+para a FPR); se o tipo exige GPR e o destino está numa FPR, o valor só pode ser
+inteiro — a carga vai para um GPR de rascunho e a FPR recebe `FCVT_F64_S32`, que
+é exatamente a conversão que o IR não trouxe. Para `addr`, `nil` e `pri` num
+registrador de FPR o traço é abortado com `LJ_TRERR_BADRA`, em vez de emitir
+palavra não alocada. O `rset_clear()` que monta o conjunto de rascunho passa a
+usar `dest & 31`, porque `1u << 43` é deslocamento indefinido em C e o que ele
+fazia era limpar um GPR qualquer.
+
+**Consequências.**
+* A sonda 1562 sai `PASS` em 400 rodadas, em quatro execuções seguidas, num build
+  arm64 musl estático sob qemu-aarch64; antes a mesma sonda reprovava com `1
+  palavra(s) invalida(s)`, e o binário anterior (guardado para a contraprova)
+  continua reprovando. As quatro execuções cobrem rodadas de primeira falha de
+  18 a 284 na etapa 28, então o `PASS` não é de uma rodada de sorte.
+* O caso `test/cases/regression/22_arm64_int_aload_fp.lua` falha no binário sem a
+  correção (`1 palavra inválida` numa das traces formadas) e passa com ela, nas
+  duas variantes do runner. O caso tem dois oráculos: a varredura de todas as
+  traces formadas e a comparação do programa do relato compilado contra
+  interpretado (14 chamadas, 200 rodadas, cada valor comparado).
+* O valor sai **certo**, não só a instrução válida: a conversão `int` → `num` é a
+  que o IR pedia e não trazia. No x86-64 o mesmo programa, compilado contra
+  interpretado, 300 rodadas, dá **0 divergências** — o defeito visível é do
+  arm64.
+* O IR continua mal tipado: a raiz é a cópia de slot depois do LOOP sem o `CONV`,
+  e isso fica no DEBT-067 com sonda própria. Esta ADR é a defesa do back-end, e
+  vale para qualquer trace que chegue torta.
+* O defeito **é do upstream**: `src/lj_asm_arm64.h` do `v2.1` (`b82d612`) tem o
+  mesmo `tmp = irt_isnum(ir->t) ? … : dest`, sem olhar onde o destino está. A
+  correção é deste fork e é candidata a relato no #1562, junto com o DEBT-067.
+
+**Reabrir** se (a) o DEBT-067 for corrigido na origem (a cópia passa a trazer o
+`CONV`): o caminho novo fica sem uso e a defesa pode sair, mas só depois de uma
+rodada medida no arm64 mostrar que nenhuma trace chega torta; ou (b) aparecer
+outro IR inteiro alocado em FPR por um uso em FP — aí a defesa tem de subir para
+o ponto comum (`ra_alloc1()` com `allow` de FPR e tipo de GPR), não ficar só na
+carga com guarda de tipo.

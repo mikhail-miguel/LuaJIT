@@ -1084,12 +1084,27 @@ static void asm_ahuvload(ASMState *as, IRIns *ir)
 	     "bad load type %d", irt_type(ir->t));
   if (ra_used(ir)) {
     Reg dest = ra_dest(as, ir, allow);
-    tmp = irt_isnum(ir->t) ? ra_scratch(as, rset_clear(gpr, dest)) : dest;
+    if (irt_isnum(ir->t)) {
+      tmp = ra_scratch(as, rset_clear(gpr, (dest & 31)));
+    } else if (!rset_test(RSET_GPR, dest)) {
+      /* Um uso em ponto flutuante pegou esta carga sem CONV (ADR-058). A
+      ** carga tem de passar por um GPR: o número de um registrador de FPR não
+      ** cabe no campo de 5 bits de Rn/Rm e o bit que sobra liga o bit 21 da
+      ** instrução, que é a forma estendida. Sem isso, a guarda de tipo vira
+      ** `cmp x.., x.., lsr #32` com o bit 21 ligado, codificação não alocada.
+      */
+      if (!irt_isint(ir->t))
+	lj_trace_err(as->J, LJ_TRERR_BADRA);
+      tmp = ra_scratch(as, gpr);
+      emit_dn(as, A64I_FCVT_F64_S32, (dest & 31), tmp);
+    } else {
+      tmp = dest;
+    }
     if (irt_isaddr(ir->t)) {
       emit_dn(as, A64I_ANDx^emit_isk13(LJ_GCVMASK, 1), dest, dest);
     } else if (irt_isnum(ir->t)) {
       emit_dn(as, A64I_FMOV_D_R, (dest & 31), tmp);
-    } else if (irt_isint(ir->t)) {
+    } else if (irt_isint(ir->t) && tmp == dest) {
       emit_dm(as, A64I_MOVw, dest, dest);
     }
   } else {

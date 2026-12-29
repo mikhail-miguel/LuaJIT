@@ -43,7 +43,7 @@ ainda reproduzem defeito do upstream.
 | #1551 | `x ^ 2` difere entre traço e interpretador | todas | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1560 | `<<`, `>>` e `~>>` não mascaram a contagem | arm 32, ppc | sim, do relato | passa (não é o alvo) | **reproduzia** nos dois → corrigido | reproduzível, **corrigido** na etapa 23 |
 | #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2–3,4× (arm64), 1,5–3,9× (arm), 10,1–11,4× (ppc) | sem caso extraível; oráculo de forma do IR na sonda (2026-12-29): `PASS` em arm64/arm/ppc/riscv64 (pequeno 0 CONV/0 TOBIT, grande 2/2), `SKIP` no x86-64 (formas coincidem) e no s390x (sem JIT) |
-| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduz**: 1 palavra inválida (`0xeb6b827f`, +1132 de 1580 bytes) nas rodadas 18 a 224 | reproduzível, **em aberto** (DEBT-061) |
+| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida (`0xeb6b827f`, +1132 de 1580 bytes) nas rodadas 18 a 284; depois da correção, `PASS` em 400 rodadas, 4 execuções | corrigido no fork, **upstream em aberto** (DEBT-061 fechado, raiz no DEBT-067) |
 | #1563 | `int32_t` obsoleto depois de escrita em byte do mesmo union | x86-64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia** 1360457 contra 2042242 → **corrigido** na etapa 28 | reproduzível, **corrigido** na etapa 28 (ADR-057), sonda no `make upstream-gate` |
 | #1565 | cópia de struct por referência sem âncora durante a chamada | Windows x64, arm64 | sim, do relato (C + Lua) | pula: a ABI não passa struct por referência | **reproduzia**: 100 de 100 chamadas viram o argumento mudar | reproduzível, **em aberto** (DEBT-063) |
@@ -117,7 +117,7 @@ tratavam chamada Lua, e a fusão de XLOAD passa a pedir essa verificação.
 
 ## 4. O que falta, issue por issue
 
-### #1562 — instrução inválida no ARM64 (em aberto, DEBT-061)
+### #1562 — instrução inválida no ARM64 (corrigido na etapa 29, DEBT-061)
 
 A sonda varre o código de máquina de cada traço e acha a palavra inválida na
 rodada 105 a 224 de 400, em três runs do runner arm64 — o relato diz "em 6 de 6
@@ -151,12 +151,28 @@ palavra depois de cada `asm_ir()` e do bloco inteiro ao fim do laço **não** a
 encontra: sobram a cabeça e a cauda do traço (`asm_tail_*`) e os remendos de fim
 de assemblagem (`asm_mcode`/`patchtgt`) — é por aí que a próxima rodada começa.
 
-**O que falta:** é código do
-alocador de registros do `lj_asm_arm64.h` (uma cópia de `num MUL`/`num ULT` pega
-o ALOAD inteiro do mesmo slot, sem CONV, e o ALOAD acaba num FPR cujo número não
-cabe no campo de 5 bits da instrução inteira). Prioridade **P2**: é SIGILL em
-código compilado, mas só no arm64 e só depois de LOOP com pressão de registros.
-A sonda fica no job arm64, não bloqueante, até o dia em que ficar verde.
+**Correção (etapa 29) — a alça da etapa 28 era a instrumentação, não o
+assembler.** A varredura que não achava a palavra olhava o mapa de faixas do
+passe errado: `lj_asm_trace()` remonta o traço quando o IR cresce, e o mapa
+ficava no passe anterior. Varrendo o bloco já remendado e anotando o IR no ponto
+da emissão, a palavra sai com dono — `EMITNM curins=105 op=66 ai=eb40801f rn=19
+rm=43`: é `IR_ALOAD` inteiro (`dest = d11`, RID 43) recebendo a guarda de tipo de
+`asm_ahuvload()` com um registrador de FPR no campo `Rm`. `A64F_M(43)` sem
+máscara põe o sexto bit no **bit 21**, que é o da forma estendida; daí
+`cmp x19, x11, lsr #32` com o bit 21 ligado.
+
+O `CONV` que falta é da cópia de slot depois do LOOP (DEBT-067); a defesa do
+back-end é da [ADR-058](04-decisions.md): se o tipo exige GPR e o destino está
+numa FPR, a carga vai para um GPR de rascunho e a FPR recebe `FCVT_F64_S32` — a
+conversão que o IR pedia. Sonda 1562: `PASS` em 400 rodadas, quatro execuções;
+caso `test/cases/regression/22_arm64_int_aload_fp.lua`, que falha no binário sem
+a correção.
+
+**O que falta agora:** o upstream não corrigiu o #1562 (issue aberta em
+2026-12-20), então a divergência é declarada aqui e na ADR-058 e é candidata a
+relato; e a raiz — a cópia de slot que atravessa o LOOP sem o `CONV` do tipo do
+uso — fica no **DEBT-067** (P2), que exige rodada medida nos quatro alvos com
+JIT antes de mexer no IR.
 
 ### #1564 — aritmética inteira errada em laço no ARM64 (corrigido na etapa 28, DEBT-062)
 
