@@ -1524,6 +1524,22 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   e o `-Warray-bounds` do GCC 12 vira erro no `buildvm`. Consequência: a
   afirmação "sete back-ends" tem um backend que não pode ser compilado nem
   testado neste ambiente.
+- **Correção do diagnóstico (etapa 34, medido neste sandbox):** o comando que
+  a entrada trazia **não é uma prova de que o backend não monta** — ele é
+  inconsistente por construção. `TARGET_LJARCH=x86` só troca o *nome* do
+  backend; os `-D` que o DynASM recebe saem de `TARGET_TESTARCH`, que o
+  Makefile calcula com o **compilador do host** (`src/Makefile:238`), e num host
+  x86-64 ele diz `LJ_TARGET_X64` + `LJ_ARCH_BITS 64`, o que define `P64` e, por
+  consequência, `X64` dentro do `.dasc`. Resultado medido: o ramo x64 do
+  `BC_AD` de `vm_x86.dasc` é emitido dentro da VM de 32 bits e o `host/buildvm`
+  morre em **`'RDd' undeclared`** (`vm_x86.dasc:4487`, `dasm_put(... RDd ...)`
+  no `host/buildvm_arch.h`), e o `-Warray-bounds` de `FPRArg[1]` que a entrada
+  registrava é o caminho de FFI do **x64**, pelo mesmo motivo. O comando
+  correto usa compilador de alvo de 32 bits — `TARGET_CC="gcc -m32"` ou
+  `i686-linux-gnu-gcc`, com `HOST_CC` também de 32 bits, como as linhas `arm` e
+  `ppc` do `multiarch.yml` já fazem. Este sandbox não tem libc de 32 bits
+  (`bits/libc-header-start.h` ausente com `-m32`), então a prova roda no CI: a
+  matriz ganhou a linha **`x86`** (PR em andamento desta rodada).
 - **Contexto:** o `host/buildvm` é compilado com o compilador do host e inclui
   o `.dasc` do alvo para gerar o interpretador; warnings do alvo vazam para o
   build do host.

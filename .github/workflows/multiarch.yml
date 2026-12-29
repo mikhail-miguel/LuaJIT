@@ -218,6 +218,23 @@ jobs:
             emulator: qemu-arm-static
             # 32-bit target: the generator needs a 32-bit host buildvm.
             host32: true
+          # O backend de 32 bits x86, o unico dos sete que nunca foi executado
+          # por este projeto (DEBT-037). O comando que o catalogo trazia como
+          # prova de que ele "nao compila" (`TARGET_LJARCH=x86` num host x64)
+          # esta' errado por construcao: o `TARGET_TESTARCH`, que gera os `-D`
+          # do DynASM, sai do compilador do host, entao `X64` fica definido e o
+          # ramo x64 de `vm_x86.dasc` e' emitido dentro da VM de 32 bits
+          # (`RDd` indefinido, e o `-Warray-bounds` de `FPRArg[1]`). Com
+          # compilador de alvo de 32 bits o backend monta; e' o que esta linha
+          # passa a provar. Alvo de 32 bits: o gerador precisa de `buildvm` de
+          # 32 bits, como arm e ppc.
+          - arch: x86
+            packages: ''
+            cc: i686-linux-gnu-gcc
+            container: debian:bookworm
+            sysroot: /usr/i686-linux-gnu
+            emulator: qemu-i386-static
+            host32: true
           - arch: ppc
             packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
@@ -544,7 +561,10 @@ jobs:
         # itself; the build and the isolation step above stay gating, the state
         # below is published in the summary, and MIK-86 tracks the replacement
         # of the emulator.
-        continue-on-error: ${{ matrix.arch == 'ppc' }}
+        # x86 entra na mesma condicao do ppc enquanto a primeira execucao
+        # da suite la' nao fecha (DEBT-037): o backup, o resumo e o artefato
+        # continuam, so' o vermelho nao derruba o run.
+        continue-on-error: ${{ matrix.arch == 'ppc' || matrix.arch == 'x86' }}
         run: |
           emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           status=0
