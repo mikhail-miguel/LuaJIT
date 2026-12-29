@@ -382,15 +382,20 @@ jobs:
       - name: Locate the case file that died (only after a failure)
         if: failure()
         run: |
+          # `grep -c` exits 1 when the count is zero, and the runner uses
+          # `bash -e`: without `set +e` the step died *before* the annotation
+          # that the whole step exists to produce (measured: two runs, no line).
+          set +e
           test -f suite.out || exit 0
           grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out || exit 0
-          $emulator src/luajit test/run.lua --verbose > verbose.out 2>&1 || true
+          $emulator src/luajit test/run.lua --verbose > verbose.out 2>&1
           last=$(grep -E '^(ok|not ok) ' verbose.out | tail -n 3 \
             | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           died=$(grep -m 1 -E 'Illegal instruction|Segmentation fault|core dumped' verbose.out | sed 's/%/%25/g')
           done_count=$(grep -c -E '^(ok|not ok) ' verbose.out)
           printf '::error::${{ matrix.arch }}: the guest died after %s reported cases (%s). Last cases that finished: %s\n' \
-            "$done_count" "$died" "$last"
+            "${done_count:-0}" "$died" "$last"
+          exit 0
 
       # Issue #1560 says the compiled shift operators do not mask the count on
       # 32-bit ARM and PPC, so this is where the arm probe means something. The

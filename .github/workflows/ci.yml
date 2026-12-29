@@ -75,6 +75,24 @@ jobs:
           fi
           exit "$status"
 
+      # A case file that "refused to run" is a parse error from the guest, and
+      # the message alone does not say whether the tree is wrong or the file the
+      # runner read is. This replay answers that in the run itself: size, hash,
+      # what `loadfile` says on its own, and whether the case reproduces alone.
+      - name: Diagnose a case file that refused to load (only after a failure)
+        if: failure()
+        run: |
+          set +e
+          rel=$(sed -n 's/.*cannot load \([^:]*\.lua\):.*/\1/p' suite.out 2>/dev/null | head -n 1)
+          [ -n "$rel" ] && [ -f "$rel" ] || exit 0
+          sha=$(sha1sum "$rel" | cut -d' ' -f1)
+          lines=$(wc -l < "$rel")
+          load=$(./src/luajit -e "print(select(#'', loadfile('$rel')))" 2>&1 | head -n 2)
+          isolated=$(./src/luajit test/run.lua --filter="$(basename "$rel" .lua)" 2>&1 | tail -n 3)
+          msg=$(printf '%s | loadfile: %s | isolated: %s' "$rel ($lines lines, sha1 $sha)" "$load" "$isolated" \
+            | sed 's/%/%25/g')
+          printf '::error::${{ matrix.flag }}: the case file refused to load. %s\n' "$msg"
+
       - name: Compare the regenerated matrix with the committed one
         run: |
           if ! git diff --exit-code -- docs/compat/matrix.md docs/compat/baseline.txt; then
