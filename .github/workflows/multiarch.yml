@@ -46,11 +46,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build
-        # DEBT-067, so' nesta rodada: a sonda segura, dentro de
-        # `lj_opt_narrow_arith` (le' so' `rb`/`rc`). Diz se o operando
-        # mal tipado esta' em slot ou foi criado no registro da propria
-        # instrucao.
-        run: make -j"$(nproc)" XCFLAGS=-DLJ_IR_CHECK_TYPES
+        run: make -j"$(nproc)"
 
       - name: Smoke the target
         run: |

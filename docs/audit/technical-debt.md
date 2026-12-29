@@ -2698,21 +2698,52 @@ depende de etapa ou de hardware.
   slot) ou a forma é legal por convenção e o problema é só de alocação de
   registrador — no arm64 o `int ALOAD` foi alocado em FPR porque o uso `num`
   pediu FP, que é o que a ADR-058 defende.
-- **Próxima sonda (revisada):** construir o convidado com
-  `-DLUAJIT_USE_ASSERT` num job de diagnóstico. É a asserção do próprio
-  upstream, sem código novo: se o TRef mal tipado entra num slot,
-  `rec_check_slots()` imprime o slot e os dois tipos; se **não** dispara, a
-  crença nunca passa por um slot e o produtor é o caminho de fold/PHI.
+- **O gravador está limpo: a forma nasce no `lj_opt_loop` (medido).** Duas
+  sondas seguras responderam a pergunta da etapa 34. A primeira, dentro de
+  `lj_opt_narrow_arith` (lê só `rb`/`rc`), **não dispara** no arm64 — nem uma
+  linha `diag: narrow:`, embora a sonda externa acuse 6 usos (run
+  `52618510067`, verde). A segunda varre o IR no fim de cada estágio do
+  compilador e conta a mesma forma que a sonda externa (instrução `num` com
+  operando `int ALOAD`, `CONV` excluída por ser legal). No arm64, run
+  `52619042891`:
+
+  | estágio | sítios |
+  |---------|--------|
+  | `rec` (fim do registro, antes do `dce`) | **0** |
+  | `dce` | **0** |
+  | `loop` (depois de `lj_opt_loop`) | **2** — `uso=[0123] op=43 (MUL)`, `carga=[0105] op=66 (ALOAD)` |
+  | `split` | 2 (mesmo par) |
+  | `sink` | 2 (mesmo par) |
+  | `asm` (antes do assembler) | 2 (mesmo par) |
+
+  1806 varreduras na sonda `1562ir`, 12 com sítio; a sonda `1562` repete o mesmo
+  par. Ou seja: o par `MUL NUM`/`ALOAD INT` **não existe depois do registro**
+  e aparece no estágio do `lj_opt_loop`, sem mudar dali em diante. **O gravador
+  está fora de causa** — o pedido original do item ("emitir `CONV` no ponto em
+  que o `conv`/`conv` converge") aponta para o lugar errado.
+
+  O mecanismo está no código: `loop_unroll()` reemite cada instrução com
+  `ir->ot` (o tipo **original**) e os operandos **substituídos**
+  (`subst[op1]`/`subst[op2]`), e só conserta instabilidade de tipo do
+  **resultado** de dependência carregada pelo laço (`irt_sametype(t, irr->t)` →
+  `CONV`); o tipo dos **operandos** nunca é revalidado. Um operando cuja
+  substituição cai num ref `int` reemite a instrução `num` com ele cru.
+- **O conserto aponta para o `lj_opt_loop`, não para o gravador:** revalidar o
+  tipo dos operandos substituídos no ponto de reemissão do copy-substitution e
+  emitir o `CONV` que falta. A condição de fechamento passa a ser: sonda
+  `1562ir` vazia nos cinco alvos com JIT (hoje 12/293 no arm64), floor x86-64
+  de 300 rodadas compilado×interpretado mantendo 0 divergências e `make bench`
+  best-of-5 dentro do ruído — **medição antes e depois**, com a sonda virando
+  gate. As duas sondas de diagnóstico (a de `lj_opt_narrow_arith` e a varredura
+  por estágio) ficam no código sob `LJ_IR_CHECK_TYPES`, que compila a nada.
 - **Encerramento (proposto):** com (a) implementado, a sonda fica vazia nos
   quatro alvos e o caminho novo do `asm_ahuvload()` da ADR-058 vira defesa sem
   uso — a ADR diz quando reabrir. Enquanto a resposta for (b), a sonda acusa no
   alvo onde a forma existe e o `SKIP`/`PASS` dos outros fica registrado.
-- **Triagem (etapa 9):** bloqueio — depende de rodada medida nos alvos com JIT;
-  a sonda 1562 cobre o sintoma, não a causa. Na etapa 34 a rodada foi feita (a
-  leitura está acima, nos cinco alvos com JIT) e a infraestrutura da sonda
-  ficou pronta; o que falta é a sonda que nomeia o slot
-  (`-DLUAJIT_USE_ASSERT`), porque o caminho de checagem no ponto de emissão
-  derrubou o convidado arm64.
+- **Triagem (etapa 9):** bloqueio — depende de rodada medida nos alvos com JIT.
+  A rodada foi feita na etapa 34 nos cinco alvos com JIT, a causa está
+  localizada (`lj_opt_loop`, estágio medido) e o conserto é pontual; o que falta
+  é a correção com medição antes e depois.
 - **Relacionados:** ADR-058, DEBT-061, `08-upstream-triage.md` §4.
 
 ## DEBT-068 — a marcação de `for` read-only do 5.5 escrevia no vstack já realocado [resolvido na 31]
