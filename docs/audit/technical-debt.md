@@ -138,17 +138,17 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 71 |
-| fechados (marcador no título) | 63 |
-| **abertos** | **8** |
+| fechados (marcador no título) | 64 |
+| **abertos** | **7** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 4 |
+| abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 2 |
-| média | 4 |
+| média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -2590,8 +2590,27 @@ Fila antes da etapa 7: **vazia** — os dois itens baratos e bloqueantes (DEBT-0
 DEBT-025) fecharam, e o P1 que restava era o DEBT-001. O que sobra é P2/P3 e
 depende de etapa ou de hardware.
 
-## DEBT-067 — a cópia de slot depois do LOOP não traz o CONV que o tipo do uso pede
+## DEBT-067 — o copy-substitution do laço reemite `num` sobre operando `int` sem o CONV, do upstream #1562 [resolvido na 34]
 
+- **Resolução (cumprida na 34):** `loop_unroll()` (`src/lj_opt_loop.c`) reemite
+  cada instrução com `ir->ot` — o tipo **original** — e os operandos
+  **substituídos**, e só conserta instabilidade de tipo do *resultado* de
+  dependência carregada pelo laço. Um operando que a substituição devolvia como
+  `int` sob uma instrução `num` era emitido cru: o par que mente sobre si mesmo,
+  e no arm64 o `int ALOAD` acabava num registrador de ponto flutuante — o
+  `signal 11` do #1562. A correção revalida o tipo do operando na reemissão e
+  emite o `CONV NUM_INT` que falta (`IR_CONV` fica de fora, é a única que recebe
+  `int` e devolve `num` de propósito). **Medição:** a varredura por estágio
+  mostrou o par inexistente no fim do registro e no `dce` e presente a partir do
+  `lj_opt_loop`, com o gravador fora de causa (run `52619042891`); depois da
+  correção a sonda `1562ir` fica **vazia nos cinco alvos com JIT** — arm64 266
+  traços, arm 289, riscv64 295, ppc 285, loongarch64 293, s390x `SKIP` — e no
+  x86-64 a suíte fecha 842/834/0/8, `test/tools/rounds.lua` dá 300 rodadas
+  compilado×interpretado com 0 divergências e o `make bench` best-of-5 (mediana
+  de 3 execuções) não piora: laço numérico 13,83 → 13,03 ms, divisão inteira
+  1,36 → 1,32, `compile small chunk` 6,61 → 6,22. A sonda entrou no `GATE` do
+  `test/tools/upstream/run.sh`, então é a primeira coisa que reprova o job se a
+  forma voltar.
 - **Origem:** upstream (#1562; a raiz que a correção do DEBT-061 contorna) ·
   **Categoria:** JIT (gravador de traço) · **Criticidade:** média ·
   **Prioridade:** P2
@@ -2749,10 +2768,8 @@ depende de etapa ou de hardware.
   quatro alvos e o caminho novo do `asm_ahuvload()` da ADR-058 vira defesa sem
   uso — a ADR diz quando reabrir. Enquanto a resposta for (b), a sonda acusa no
   alvo onde a forma existe e o `SKIP`/`PASS` dos outros fica registrado.
-- **Triagem (etapa 9):** bloqueio — depende de rodada medida nos alvos com JIT.
-  A rodada foi feita na etapa 34 nos cinco alvos com JIT, a causa está
-  localizada (`lj_opt_loop`, estágio medido) e o conserto é pontual; o que falta
-  é a correção com medição antes e depois.
+- **Triagem (etapa 9):** execução — fechou na 34, com a causa medida no estágio
+  do `lj_opt_loop` e a sonda virando gate.
 - **Relacionados:** ADR-058, DEBT-061, `08-upstream-triage.md` §4.
 
 ## DEBT-068 — a marcação de `for` read-only do 5.5 escrevia no vstack já realocado [resolvido na 31]

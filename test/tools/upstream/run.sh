@@ -37,9 +37,14 @@ set -e
 #   1563  byte de union em int32 no arm64 (corrigida na etapa 25)
 #   1564  aritmética inteira em laço no arm64 (corrigida na etapa 28, DEBT-062)
 #   1562  instrução inválida no arm64 (corrigida na etapa 29, DEBT-061)
+#   1562ir  a causa do 1562 no IR: instrução `num` lendo `int ALOAD` sem CONV
+#           (corrigida na etapa 34, DEBT-067 -- `loop_unroll` não revalidava o
+#           tipo do operando substituído). É a sonda que fecha o item: um `num`
+#           sobre um `int` cru é o que manda um ALOAD inteiro para registrador
+#           de ponto flutuante no arm64.
 #   1565  struct por referência sem âncora (corrigida na etapa 30, DEBT-063)
 #   1565n o caso com duas cópias vivas ao mesmo tempo (idem)
-GATE="1551 1560 1562 1563 1564 1565 1565n"
+GATE="1551 1560 1562 1562ir 1563 1564 1565 1565n"
 
 gate_only=0
 if [ "$1" = "--gate" ]; then

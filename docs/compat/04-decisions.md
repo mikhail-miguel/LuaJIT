@@ -2320,9 +2320,21 @@ fazia era limpar um GPR qualquer.
   mesmo `tmp = irt_isnum(ir->t) ? … : dest`, sem olhar onde o destino está. A
   correção é deste fork e é candidata a relato no #1562, junto com o DEBT-067.
 
-**Reabrir** se (a) o DEBT-067 for corrigido na origem (a cópia passa a trazer o
-`CONV`): o caminho novo fica sem uso e a defesa pode sair, mas só depois de uma
-rodada medida no arm64 mostrar que nenhuma trace chega torta; ou (b) aparecer
+**Estado na etapa 34: a condição (a) do "reabrir" foi cumprida e a defesa está
+sem uso.** O DEBT-067 foi corrigido na origem — a causa não era a cópia de slot
+do gravador, era o `loop_unroll()` reemitindo `num` sobre um operando `int`
+substituído — e depois da correção a sonda `1562ir` fica vazia nos cinco alvos
+com JIT (arm64 266 traços, arm 289, riscv64 295, ppc 285, loongarch64 293), agora
+como **gate** do `make upstream-gate`. Nenhuma trace chega torta ao assembler
+nesta árvore, então `asm_ahuvload()` não tem o que defender. A defesa **fica no
+código**, de propósito: é a rede que transforma o defeito em conversão em vez de
+`signal 11`, custa uma comparação de tipo no caminho da carga e não muda o
+código gerado quando o par já está coerente. Sai só com uma rodada medida que
+mostre que ela nunca é tomada; e continua valendo a condição (b) abaixo.
+
+**Reabrir** se (a) a defesa passar a ser tomada em alguma trace (basta a sonda
+voltar a acusar forma torta), sinal de que outra passagem voltou a emitir par
+que mente sobre si mesmo; ou (b) aparecer
 outro IR inteiro alocado em FPR por um uso em FP — aí a defesa tem de subir para
 o ponto comum (`ra_alloc1()` com `allow` de FPR e tipo de GPR), não ficar só na
 carga com guarda de tipo.
