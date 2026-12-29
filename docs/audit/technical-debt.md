@@ -3211,10 +3211,43 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   `53_cdata_idiv`, `53_idiv`, `regression/08_bcdump` e o `make ffiabi` (struct de
   dois dobros devolvida por valor) nos dois alvos. Restam: `54_tbc`/`<close>`
   (morre nos dois; no mips64 o subteste `[on] "<close> closes at the end of the
-  block, in reverse order"` reprova **antes** da morte), `regression/11_close_jit`
-  (morre nos dois) e as três do `regression/13_math_round_sign` (`-0.0`
-  alternado).
+  block, in reverse order"` reprova **antes** da morte) e `regression/11_close_jit`
+  (morre nos dois). O `regression/13_math_round_sign` fechou junto: o
+  `math_round` do VM de mips e mips64 devolve **número** (`b ->fff_resn`), mas
+  `LJ_FPRND_NARROW` dizia que estreitava para inteiro, e o traço virava 0 onde o
+  interpretador mantinha `-0.0`; a alça passou a listar mips e mips64 no lado que
+  não estreita (run `52631596745`: mips **804/794/2/8**, mips64
+  **805/794/3/8**, e os quatro testes do caso passando nos dois).
 - **Lição de método:** mips e mips64 são dois dynasm independentes; corrigir um
   e ver o outro com o sintoma idêntico parecia código velho, e o que descartou
   isso foi o sha da fonte publicado pelo próprio job (`vm_mips.dasc` igual nos
   dois, `lj_vm.S` diferente).
+- **Segunda frente, `<close>` (medido, ainda aberto):** a sonda
+  `test/tools/mips/tbcprobe.lua` (`make tbcprobe`) caminha o fechamento de escopo
+  em treze passos, e o resultado é o mesmo nos **dois** alvos e nas **três**
+  configurações (JIT ligado, `IDIV_NOJIT=1`, e `TBC_NOGC=1` com o coletor
+  parado):
+
+  | passo | mips | mips64 |
+  |-------|------|--------|
+  | 1 — um ciclo completo do coletor com 2000 tabelas | passa | passa |
+  | 2 — `do local x <close> = nil end` | **morre** entre a declaração e a marca seguinte | **morre** no mesmo ponto |
+
+  Ou seja: **o coletor não tem culpa** (o ciclo do passo 1 passa) e a morte não
+  está na saída do bloco (`BC_UCLO`), e sim na **declaração** (`BC_TBC`) — a
+  marca `antes da declaração` sai, a `depois da declaração` não.
+- **O que o traço do emulador já descartou:** `lj_state_tbcopen` **é chamada e
+  volta** (a história de símbolos mostra `lj_BC_TBC` → `lj_state_tbcopen` ×6-9 →
+  `lj_BC_TBC` ×12 → morte), o argumento `o` é `BASE+RA` válido e o `kidx` vem do
+  campo D (`0x0003032a` = `BC_KSTR` a seguir, `a2 = 2` = o índice que o parser
+  gravou com `bcemit_AD`, que é onde ele mora: `_(TBC, base, ___, str, ___)`
+  declara o campo C, mas `lj_parse.c:2824` usa `bcemit_AD` — o mips lê D, que é
+  o certo, e é o `kidx` usado só na mensagem de "não fechável"). O que morre é o
+  **despacho imediatamente seguinte**: `jr at` com o slot de atraso já executado
+  e registradores coerentes (`INS` = `BC_KSTR`, `DISPATCH` = tabela, `RA` = 16).
+- **Próximo passo desta frente:** o binário não tem informação de depuração
+  (`addr2line` devolve `?? ??:0`), e sem ela o traço só nomeia símbolos. A rodada
+  seguinte começa construindo mips/mips64 com `-g` no `TARGET_CFLAGS` da linha
+  da matriz para o `addr2line` responder linha, e repete a sonda sob
+  `-singlestep -d in_asm` — com o cuidado de que o bloco registrado é o último
+  **traduzido**, não necessariamente o que estava no PC.
