@@ -125,10 +125,10 @@ processo — a estimativa é de 30 s a 3 min por arquitetura, folgado dentro dos
 | arquivos novos | `src/vm_loongarch64.dasc` 132 783 B, `src/lj_asm_loongarch64.h` 69 958 B, `dynasm/dasm_loongarch64.lua` 30 201 B (+ `.h` 13 105 B), `src/jit/dis_loongarch64.lua` 18 372 B, `src/lj_target_loongarch64.h` 9 644 B, `src/lj_emit_loongarch64.h` 9 484 B |
 | encaixes em arquivo existente | `lj_ccall.c` +147, `lj_ccallback.c` +57, `lj_arch.h` +34, `lj_ccall.h` +16, `lj_jit.h` +12/−8, `lj_gdbjit.c` +12, `src/Makefile` +9, `lj_frame.h` +9, `buildvm_asm.c` +9, `lj_trace.c` +6/−6, `lj_asm.c` +5, `lib_jit.c` +4, `lj_target.h` +3, `lj_mcode.c` +2, `lj_vmmath.c` +2, `buildvm.c` +2, `bcsave.lua` +1, `Makefile` +1 |
 | o que já existe na base | nada de LoongArch; nada do que ele precisa é exótico, mas os hunks são de **2022** e caem em `lj_ccall.c`, `lj_ccallback.c`, `lj_jit.h`, `lj_trace.c`, `lj_mcode.c`, `lj_gdbjit.c` — arquivos que mudaram muito em quatro anos de upstream **e** que a nossa árvore já mexeu. O custo não é escrever o back-end (ele vem pronto), é **rebasar** esses hunks |
-| prova | `qemu-loongarch64-static` (existe no QEMU 7.2 do `debian:bookworm`, **confirmar no passo 0**), mas o cross compiler **não** está no Debian 12: exige contêiner `debian:trixie`/`sid` (ou toolchain pré-compilada da Loongson), a confirmar antes de qualquer outra coisa. Sem runner hospedado para LoongArch |
-| CI | entrada na matriz do job `qemu`, com imagem de contêiner diferente da dos outros dois — é o único dos três que **não** roda no `debian:bookworm` padrão |
+| prova | **medido na rodada de toolchain (2026-12-29, §4.1)**: `qemu-loongarch64-static` existe nas duas imagens (7.2.22 no `bookworm`, 10.0.13 no `trixie`), mas o cross compiler **só** no `trixie`: `gcc-loongarch64-linux-gnu` (gcc 14.2.0) mais `libc6-dev-loong64-cross` — o Debian chama o port de `loongarch64` no compilador e de `loong64` na libc, e é por isso que a estimativa não conseguia nem confirmar a existência. No `bookworm` não há nenhum pacote cruzado do port |
+| CI | entrada na matriz do job `qemu`, com imagem de contêiner diferente da dos outros dois — é o único dos três que **não** roda no `debian:bookworm` padrão. O custo medido da troca: **um** `container: debian:trixie` naquela entrada e `gcc-loongarch64-linux-gnu libc6-dev-loong64-cross` (141 MB, instalação em 4 s) |
 | risco para as arquiteturas atuais | médio: os hunks de rebase são em código compartilhado (`lj_ccall.c`, `lj_ccallback.c`, `lj_trace.c`, `lj_mcode.c`) e vieram de uma árvore de 2022; um rebase errado aqui não quebra o alvo novo, quebra o **x86-64**, que é o que todos os jobs usam |
-| custo | **5 a 7 rodadas**: 1 para acertar a toolchain no contêiner; 1–2 para rebasar os hunks sobre 2026 e manter a suíte do x86-64 verde (é o critério de aceite que morde); 1 para compilar e rodar sob `qemu-loongarch64`; 1 para CI, docs e release; 1–2 de folga. **+2** se a toolchain tiver de ser construída em vez de baixada |
+| custo | **5 a 7 rodadas**: 1 para acertar a toolchain no contêiner — **feita, ver §4.1**: a toolchain é baixada, não construída, então os **+2** de folga não são necessários; 1–2 para rebasar os hunks sobre 2026 e manter a suíte do x86-64 verde (é o critério de aceite que morde); 1 para compilar e rodar sob `qemu-loongarch64`; 1 para CI, docs e release; 1–2 de folga |
 | valor | **baixo** — arch minoritária, sem hardware nosso, com o maior custo de rebase dos três |
 
 ## 5. Ordem recomendada
@@ -262,3 +262,37 @@ Uma decisão por linha, e nada começa antes dela:
    decisão de continuar tomada depois de ela dizer se o `trixie` resolve;
 5. os critérios de aceite da §5 valem como propostos, ou o dono muda algum
    antes de começar.
+
+### 4.1 A rodada de toolchain (item 12c, passo 0) — medida, sem código
+
+Antes de qualquer linha de porte, a pergunta era uma só: **o alvo pode ser
+construído na imagem que o resto do CI usa?** A sonda
+[`tools/toolchain/`](../../tools/toolchain/README.md)/`.github/workflows/toolchain.yml`
+respondeu com números (run `52513473433`, dois contêineres em paralelo, nenhum
+código de porte escrito):
+
+| medida | `debian:bookworm` (a imagem do CI hoje) | `debian:trixie` |
+|--------|------------------------------------------|------------------|
+| cross compiler | **não existe**: `E: Unable to locate package gcc-loongarch64-linux-gnu`; nenhum pacote `loong64`/`loongarch64` cruzado na lista do `apt-cache` | **existe**: `gcc-loongarch64-linux-gnu` = **gcc 14.2.0** (Debian 14.2.0-19) |
+| libc do alvo | — | **`libc6-dev-loong64-cross`** (o compilador é `loongarch64`, a libc é `loong64`: é o nome que a estimativa não tinha) |
+| instalação | falha em **0–1 s** | **4 s** |
+| tamanho em disco | — | **66 MB** (gcc-cross) + **75 MB** (sysroot) = **141 MB** |
+| emulador | `qemu-loongarch64-static` 7.2.22 | `qemu-loongarch64-static` 10.0.13 |
+| build cruzado de um `hello` com `floor`/`fmod` | não aplicável | **0 s**, 735 792 B, link **estático** ok |
+| o convidado roda | não aplicável | **sim**: `1.000000 1.000000` sob `qemu-loongarch64-static -L` |
+
+O que isso muda na estimativa, com exatidão:
+
+* **a toolchain é baixada, não construída.** Os **+2 rodadas** de folga previstos
+  para "toolchain construída em vez de baixada" **não são necessários**;
+* **a imagem tem de mudar** — e é o único dos três portes em que isso acontece:
+  um `container: debian:trixie` na entrada da matriz, mais os dois pacotes. O
+  `bookworm` não tem sequer o compilador para o port;
+* o **risco real do 12c continua sendo o rebase**, não a toolchain: hunks de 2022
+  em `lj_ccall.c`, `lj_ccallback.c`, `lj_trace.c`, `lj_mcode.c`, com a suíte do
+  x86-64 como critério de aceite.
+
+O que **não** foi feito nesta rodada, de propósito: importar os 12 commits
+(`3ab86b44^..204f6235`), tocar `lj_ccall.c` ou abrir entrada na matriz. A fila
+segue para o `gc` em tabelas (rodada de medição, flag desligada) e para o lote
+P2/P3 que corre em paralelo.
