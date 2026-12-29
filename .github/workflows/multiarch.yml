@@ -591,6 +591,31 @@ jobs:
       # publishes the last cases that *did* finish, which is the name the next
       # run needs. It only runs after a failure and never fails the job by
       # itself (the failure is already reported above).
+      - name: Diagnose the failing cases (only after a failure)
+        if: failure()
+        # O passo de diagnostico anterior so roda quando o smoke falha. Com o
+        # DEBT-069 corrigido o smoke passa e a falha vem da suite, entao o
+        # nome da falha nao basta: a mensagem tem de viajar junto.
+        run: |
+          set +e
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          diag=""
+          note() { diag="$diag$1|"; }
+          for caso in 52_table 53_ipairs 54_tbc; do
+            out=$(timeout 20 $emu src/luajit -e "package.path='test/?.lua;'..package.path; dofile('test/cases/$caso.lua')" 2>&1 | grep -E 'not ok|PANIC|Error|error' | head -n 3 | tr '\n' ' ')
+            note "caso $caso -> ${out:-sem falha}"
+          done
+          for sonda in 'erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))' \
+                        'erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))'; do
+            name=${sonda%%|*}
+            code=${sonda#*|}
+            out=$(timeout 5 $emu src/luajit -e "$code" 2>&1 | tail -n 2 | tr '\n' ' ')
+            note "sonda $name -> ${out:-vazio}"
+          done
+          esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
+          printf '::error::${{ matrix.arch }} casos com falha:%%0A%s\n' "$esc"
+          exit 0
+
       - name: Locate the case file that died (only after a failure)
         if: failure()
         run: |
