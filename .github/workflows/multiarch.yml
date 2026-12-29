@@ -276,9 +276,19 @@ jobs:
           $emulator src/luajit test/run.lua > suite.out 2>&1 || status=$?
           cat suite.out
           if [ "$status" -ne 0 ]; then
+            # The whole list travels in one annotation, not just the first
+            # failure: the log is an artifact on the blob store, and the
+            # environment that publishes these releases cannot reach it, so a
+            # one-line annotation would mean one run per failure found.
             first=$(grep -m 1 -A5 '^not ok' suite.out || head -n 6 suite.out)
             first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::${{ matrix.arch }}: the suite failed; the whole log is the artifact ${{ matrix.arch }}-logs. First failure: %s\n' "$first"
+            all=$(grep '^not ok' suite.out | head -n 40 \
+              | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            total=$(grep -c '^not ok' suite.out)
+            if [ -n "$all" ]; then
+              printf '::error::${{ matrix.arch }}: %s failures. %s\n' "$total" "$all"
+            fi
           fi
           # A signal, not a failing assertion: the guest died inside the VM and
           # the only evidence is the last block the emulator translated, so the
