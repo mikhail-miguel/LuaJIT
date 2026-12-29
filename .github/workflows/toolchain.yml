@@ -78,6 +78,26 @@ jobs:
           fi
           printf 'STATUS=%s\n' "$status" >> "$GITHUB_ENV"
 
+      # The cost in megabytes, before spending the megabytes: `apt-get -s`
+      # resolves the dependency closure and prints what would be downloaded and
+      # installed. A toolchain that is "available" but drags 400 MB is a
+      # different decision from one that drags 40.
+      - name: Ask apt what the toolchain would cost, without installing it
+        run: |
+          for pkg in gcc-loongarch64-linux-gnu libc6-dev-loongarch64-cross; do
+            out=$(apt-get install --simulate --no-install-recommends "$pkg" 2>&1 || true)
+            size=$(printf '%s' "$out" | grep -E 'Need to get|After this operation' | tr '\n' ' ')
+            if [ -n "$size" ]; then
+              printf '::notice::%s: %s -> %s\n' "${{ matrix.image }}" "$pkg" "$size"
+            else
+              printf '::notice::%s: %s -> not resolvable: %s\n' "${{ matrix.image }}" "$pkg" \
+                "$(printf '%s' "$out" | grep -m 1 -E '^E:' || echo 'no message')"
+            fi
+          done
+          printf '::notice::%s: packages with loongarch64 in the name: %s\n' \
+            "${{ matrix.image }}" \
+            "$(apt-cache search loongarch64 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')"
+
       - name: Cross-compile and run a guest program, when the toolchain exists
         if: env.STATUS == '0'
         run: |
