@@ -93,9 +93,13 @@ jobs:
             riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
             *) emulator="" ;;
           esac
+          # Unbuffered stdout: a process that dies on a signal loses whatever
+          # stdio had buffered, and the TAP line that names the test that
+          # killed it is exactly the one that would be lost.
           {
             echo "\$ test/run.lua --child $DIAG_CASE"
-            $emulator src/luajit test/run.lua --child "$DIAG_CASE" 2>&1 \
+            $emulator src/luajit -e 'io.stdout:setvbuf("no")' \
+              test/run.lua --child "$DIAG_CASE" 2>&1 \
               || echo "[exit $?]"
           } > case.out
           tail -n 40 case.out
