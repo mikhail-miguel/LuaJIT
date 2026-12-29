@@ -1438,6 +1438,19 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   finalizável no GC (fila, ressuscitação, ordem) — risco alto no coletor.
 - **Evidência:** o metamétodo nunca roda (probe: `false` após dois
   `collectgarbage()`); matriz `LUA52-GC-TABLE` ABSENT (med).
+- **Desenho para reabrir (etapa 34):** o dono pediu estimativa de desenho
+  antes de implementar. Ela está em `docs/audit/gc54-estimate.md` §8, com os
+  três fatos medidos na §7 (o `setmetatable` é *fast function* com caminho em
+  cada `vm_*.dasc`; a lista do GC é única, sem `finobj`; a `mmudata` é
+  compartilhada e marcada inteira) e uma resposta para cada um: lista própria
+  de tabelas a finalizar encadeada pelo `nextgc` que todo objeto já tem,
+  interceptação no `gc_sweep` (onde a tabela morre, nos dois modos),
+  `gc_mark_tabfin()` própria e ramo por `gct` em `gc_finalize` — **0 byte por
+  tabela** e nenhum arquivo de assembly tocado. O desenho **não fecha com
+  prova** sem a rodada de implementação (modo generacional e interação com o
+  traço são os dois pontos que reprovaram a primeira tentativa), então o item
+  segue **fechado pela ADR-010** e o plano fica registrado com as cinco
+  obrigações de prova da §8.5.
 - **Relacionados:** ADR-010.
 - **Impacto:** compatibilidade; código que usa `__gc` em tabela para liberar
   recursos não libera.
@@ -2611,6 +2624,18 @@ depende de etapa ou de hardware.
   1,36 → 1,32, `compile small chunk` 6,61 → 6,22. A sonda entrou no `GATE` do
   `test/tools/upstream/run.sh`, então é a primeira coisa que reprova o job se a
   forma voltar.
+- **Nota de histórico (consulta do dono ao DeepWiki com Codemap sobre
+  `LuaJIT/LuaJIT`, durante a investigação):** um `ALOAD` como operando de uma
+  instrução `num` **sem `CONV` é legal** quando o TRef já carrega a tag
+  `IRT_NUM` — quem decide é a tag embutida no TRef, não o opcode que produz o
+  valor — e em `lj_record_idx` o tipo nasce do valor observado
+  (`itype2irt(oldv)`). Isso é **compatível** com a causa medida aqui e a
+  confirma: no registro a tag estava certa (é por isso que a checagem dentro de
+  `lj_opt_narrow_arith` não dispara e a asserção de slot não pega nada); a
+  divergência nasce **depois** do registro, no desenrolamento do laço, que
+  reemite com o tipo da instrução e o operando substituído. A correção poderia
+  preservar a tag; optou por materializar o `CONV`, que é equivalente em
+  resultado e torna o IR legível pelo assembler de todos os alvos.
 - **Origem:** upstream (#1562; a raiz que a correção do DEBT-061 contorna) ·
   **Categoria:** JIT (gravador de traço) · **Criticidade:** média ·
   **Prioridade:** P2
