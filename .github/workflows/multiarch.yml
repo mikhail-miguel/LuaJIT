@@ -46,13 +46,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build
-        # LJ_IR_CHECK_TYPES: diagnostico do DEBT-067, so' nesta rodada. O
-        # recorder entrega a `emitir` um TRef cujo tipo pode discordar da
-        # instrucao que ele referencia, e o IR sai pedindo uma coisa e
-        # produzindo outra (o `MUL NUM` lendo `int ALOAD`). A checagem imprime
-        # `diag:` na coluna zero, que e' o que o publicador do job leva para a
-        # anotacao; sem a flag nao compila nada.
-        run: make -j"$(nproc)" XCFLAGS=-DLJ_IR_CHECK_TYPES
+        run: make -j"$(nproc)"
 
       - name: Smoke the target
         run: |

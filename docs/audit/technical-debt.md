@@ -2637,13 +2637,71 @@ depende de etapa ou de hardware.
   `[123] MUL NUM` lendo a carga `[105] ALOAD INT` — a mesma forma que o dump do
   relato mostra. É a primeira medição do item que separa alvo com JIT por
   *forma* e não por sintoma. Faltam arm e ppc para fechar os quatro.
+- **Rodada de medição (etapa 34) — a sonda virou leitura de todos os alvos com
+  JIT, e a janela de IR passou a viajar.** Duas mudanças de infraestrutura
+  vieram antes da medição, e as duas estão commitadas: o `ir.format` saía
+  indentado e o publicador do job só leva `diag:`/`pack:` da coluna zero, então
+  a janela nunca chegava à anotação — agora são três janelas (`uso:`, `laco:`,
+  `fim:`), cada linha com prefixo `diag:`; e a janela só vale em traço vivo (o
+  traço do primeiro acerto já tinha levado `jit.flush()`), então uma segunda
+  passada para no primeiro acerto. Leitura **antes** da correção, run
+  `52614542686`, cinco alvos com JIT:
+
+  | alvo | usos `num` sobre `int ALOAD` | traços |
+  |------|------------------------------|--------|
+  | arm64 (nativo) | 12 | 293 |
+  | arm 32 (qemu) | 18 | 288 |
+  | riscv64 (qemu) | 10 | 308 |
+  | ppc (qemu) | 8 | 295 |
+  | loongarch64 (qemu) | 2 | 292 |
+  | s390x | `SKIP` | sem JIT neste alvo |
+  | x86-64 (local, nativo) | **0** | 249 |
+
+  A forma, lida do arm64 no mesmo run: um `num MUL` com **um operando
+  convertido e o outro não**, logo depois do `LOOP`
+
+  ```
+  [100] AREF  P64  FLOAD#99  -6
+  [101] ALOAD INT  AREF#100 BASE#0
+  [102] LOOP  NIL
+  [105] ALOAD INT  AREF#104 BASE#0        <- carga inteira
+  [108] ALOAD INT  AREF#107 BASE#0        <- carga inteira
+  [122] CONV  NUM  ALOAD#108 #467         <- esta ganhou CONV
+  [123] MUL   NUM  CONV#122 ALOAD#105     <- esta usou o int ALOAD cru
+  ```
+
+  O que isso fecha: a carga sai inteira nos dois casos, então o defeito não está
+  na carga; `lj_opt_narrow_arith()` só emite `CONV` quando `!tref_isnum(rb/rc)`,
+  então o `MUL` recebeu para #105 um TRef que **diz** `num` e **aponta** para
+  uma instrução `int`. Quem carrega essa crença é o slot, e `rec_check_slots()`
+  já tem a invariante que a nomeia (`irt_t(ir->t) == tref_t(tr)`, "slot %d IR
+  type mismatch") — ela só não roda em build de release.
+- **Medição x86-64 (antes), o piso que não pode andar:** 300 rodadas do programa
+  do relato, compilado contra interpretado, **0 divergências** (dígito por
+  rodada, o mesmo número do item); `make bench` best-of-5 gravado como base para
+  a comparação depois da correção.
+- **Caminho morto declarado (não repetir):** uma checagem no ponto de emissão
+  (`LJ_IR_CHECK_TYPES` em `lj_ir_set`, comparando o tipo do TRef com o da
+  instrução) **derruba o convidado arm64** — `signal 11` em `52_base.lua`, na
+  sonda `exe_symbols`, nas duas formas testadas (imprimindo no recorder e
+  gravando cinco inteiros num vetor estático para despejo no `main`), enquanto o
+  x86-64 com a mesma flag fecha a suíte inteira. Runs `52615172971` e
+  `52615775339`. O código foi revertido; não vale insistir por esse caminho.
+- **Próxima sonda (a que fecha a crença do slot):** construir o convidado com
+  `-DLUAJIT_USE_ASSERT` num job de diagnóstico. É a asserção do próprio
+  upstream, sem código novo: se o TRef mal tipado entra num slot,
+  `rec_check_slots()` imprime o slot e os dois tipos; se **não** dispara, a
+  crença nunca passa por um slot e o produtor é o caminho de fold/PHI.
 - **Encerramento (proposto):** com (a) implementado, a sonda fica vazia nos
   quatro alvos e o caminho novo do `asm_ahuvload()` da ADR-058 vira defesa sem
   uso — a ADR diz quando reabrir. Enquanto a resposta for (b), a sonda acusa no
   alvo onde a forma existe e o `SKIP`/`PASS` dos outros fica registrado.
-- **Triagem (etapa 9):** bloqueio — depende de rodada medida nos quatro alvos
-  com JIT; a sonda 1562 cobre o sintoma, não a causa. Desde a etapa 32 a causa
-  tem sonda própria (`1562ir`), ainda sem rodada nos quatro alvos.
+- **Triagem (etapa 9):** bloqueio — depende de rodada medida nos alvos com JIT;
+  a sonda 1562 cobre o sintoma, não a causa. Na etapa 34 a rodada foi feita (a
+  leitura está acima, nos cinco alvos com JIT) e a infraestrutura da sonda
+  ficou pronta; o que falta é a sonda que nomeia o slot
+  (`-DLUAJIT_USE_ASSERT`), porque o caminho de checagem no ponto de emissão
+  derrubou o convidado arm64.
 - **Relacionados:** ADR-058, DEBT-061, `08-upstream-triage.md` §4.
 
 ## DEBT-068 — a marcação de `for` read-only do 5.5 escrevia no vstack já realocado [resolvido na 31]
