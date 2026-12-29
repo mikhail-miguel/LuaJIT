@@ -3353,6 +3353,15 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arithdiv fdiv.d
     break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    |  // Floor division has no integer fast path in any architecture: the
+    |  // semantics (integer quotient, error on a non-integral result) live in
+    |  // lj_vm_idiv, reached through lj_meta_arith. The operands are set up as
+    |  // the other arithmetic handlers do, then the metamethod path is taken.
+    |  ins_arithpre
+    |  add RA, BASE, RA
+    |  j ->vmeta_arith
+    break;
   case BC_MODVN:
     |  ins_arithmod fpmod, BC_MODVN
     break;
@@ -3637,6 +3646,20 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  call_intern BC_UCLO, lj_func_closeuv	// (lua_State *L, TValue *level)
     |  ld BASE, L->base
     |1:
+    |  ins_next
+    break;
+
+  case BC_TBC:
+    |  // RA = TBC register*8, RC = name str const index
+    |  srliw CARG3, INS, 13		// BCReg name_str_const: 8 bits at bit 13.
+    |   andi CARG3, CARG3, 0xff
+    |  sd BASE, L->base
+    |  add CARG2, BASE, RA
+    |   mv CARG1, L
+    |  sd PC, SAVE_PC(sp)		// May raise a non-closable value error.
+    |  // (lua_State *L, TValue *o, BCReg kidx)
+    |  call_intern BC_TBC, lj_state_tbcopen
+    |  ld BASE, L->base
     |  ins_next
     break;
 
