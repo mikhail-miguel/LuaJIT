@@ -224,6 +224,23 @@ chamada FFI com struct por referência, e duas cópias vivem ao mesmo tempo.
 A linha "100 de 100" é a prova de que a opção A (campo único) teria falhado
 exatamente aqui: a cópia de dentro, alocada depois, é a que sobrevive.
 
+**Onde isso ficou provado fora do build local.** A `1565n` entrou no gate
+(`GATE="1551 1560 1562 1563 1564 1565 1565n"`) e roda no `arm64-native` do
+`multiarch.yml`, que é o único lugar com a ABI afetada de verdade. Run
+`52543340615` (commit `84927bd`), job `arm64-native`:
+
+```
+1565n  verdict: PASS  as duas cópias sobreviveram ao callback em 100 chamadas
+1565   verdict: PASS  nenhuma das 100 chamadas viu o argumento mudar
+```
+
+Antes disso a `1565n` rodava e passava, mas o `verdict` **não saía nas
+anotações**: o passo filtrava as linhas com `^[0-9][0-9][0-9][0-9] `, e um nome
+de cinco caracteres (`1565n`) não casa com quatro dígitos. O resumo do job tinha
+a prova e o caminho de leitura deste ambiente não. Corrigido para
+`^[0-9][0-9][0-9][0-9][a-z]* ` nos quatro pontos (verdict e blocos `diag:`/`pack:`
+dos dois jobs com sondas) — sonda cujo veredito não se lê não é sonda.
+
 ## 7b. O que faltava medir antes de implementar (texto original)
 
 1. **Margem de pilha de verdade.** Quantos slots livres `L->maxstack - L->top`
