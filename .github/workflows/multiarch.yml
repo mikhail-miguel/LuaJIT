@@ -382,19 +382,31 @@ jobs:
       - name: Locate the case file that died (only after a failure)
         if: failure()
         run: |
-          # `grep -c` exits 1 when the count is zero, and the runner uses
-          # `bash -e`: without `set +e` the step died *before* the annotation
-          # that the whole step exists to produce (measured: two runs, no line).
           set +e
           test -f suite.out || exit 0
           grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out || exit 0
-          $emulator src/luajit test/run.lua --verbose > verbose.out 2>&1
-          last=$(grep -E '^(ok|not ok) ' verbose.out | tail -n 3 \
-            | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
-          died=$(grep -m 1 -E 'Illegal instruction|Segmentation fault|core dumped' verbose.out | sed 's/%/%25/g')
-          done_count=$(grep -c -E '^(ok|not ok) ' verbose.out)
-          printf '::error::${{ matrix.arch }}: the guest died after %s reported cases (%s). Last cases that finished: %s\n' \
-            "${done_count:-0}" "$died" "$last"
+          # `$emulator` is a shell variable of the build step, and shell
+          # variables do not survive from one step to the next: the first two
+          # versions of this step replayed the guest binary on the host and
+          # published "0 reported cases" with an empty tail. The matrix value is
+          # the only correct source here.
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          died=
+          finished=
+          for f in test/cases/*.lua test/cases/*/*.lua; do
+            [ -f "$f" ] || continue
+            $emu src/luajit test/run.lua "$f" --jit-only --verbose > one.out 2>&1
+            if grep -q 'Illegal instruction\|Segmentation fault\|core dumped' one.out; then
+              died="$f"
+              break
+            fi
+            finished="$f"
+          done
+          # The failing call itself is only visible in the guest's own words, so
+          # the last lines of the replay travel with the name.
+          tail_txt=$(tail -n 6 one.out | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::error::${{ matrix.arch }}: the guest crashed while running %s (the last case that finished was %s). Replay tail: %s\n' \
+            "${died:-<unknown>}" "${finished:-<none>}" "$tail_txt"
           exit 0
 
       # Issue #1560 says the compiled shift operators do not mask the count on
