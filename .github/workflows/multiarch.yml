@@ -46,7 +46,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build
-        run: make -j"$(nproc)"
+        # Diagnostico do DEBT-067, so' nesta rodada: as assercoes do
+        # proprio upstream, sem codigo novo. Se o TRef mal tipado entra num
+        # slot, `rec_check_slots` imprime o slot e os dois tipos; se nao
+        # dispara, a crenca nunca passa por um slot.
+        run: make -j"$(nproc)" XCFLAGS=-DLUA_USE_ASSERT
 
       - name: Smoke the target
         run: |
