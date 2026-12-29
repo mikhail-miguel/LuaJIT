@@ -1533,6 +1533,34 @@ Sonda: `test/tools/parse/vstack_ro.lua` (`make vstackro`, no `compat`, e no job
 das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
 **DEBT-068**, fechado nesta etapa.
 
+## Etapa 34
+
+1. **O defeito que derrubava o convidado loongarch64 está encontrado e
+   corrigido: o `lj_vm_num2int_check` devolvia o valor de falha sem a metade
+   baixa.** O caso mínimo é uma linha — `local x = 1.5` — e o `loadstring` do
+   mesmo texto também travava, o que põe o defeito no parser. A cadeia, medida
+   com o parser instrumentado no próprio convidado (`-DLUAJIT_PARSE_TRACE`):
+   `const_num` → `lj_tab_set` → `lj_tab_newkey` com a tabela cheia
+   (`NK:occ=2`, `NK:top=2`) → `rehashtab` → `countint` trata `1.5` como o
+   inteiro `0` (`CI:ok=1`, `CI:i64=8000000000000000`) → `bestasize` desconta
+   uma chave que não existe → `RH:total=2` com `hmask=1` escolhe `hsize=2`, o
+   tamanho que já existia → `NK:rehash` para sempre. Contraprova no mesmo
+   binário: `NV:2.0=2` e `NV:0.5=8000000000000000` corretos; só a falha
+   perdia o bit 31. Registro em DEBT-069 e na §7 do documento do porte.
+2. **Sonda que fica:** `test/tools/tab/num2int.lua` (`make num2int`, dentro do
+   `compat`) mede o efeito e não o registrador — tabela cheia de chaves
+   fracionárias, constante fracionária compilada, índice fracionário que não
+   pode cair no slot 0. `num2int: 3 ok` no x86.
+3. **Ferramenta que fica:** `-DLUAJIT_PARSE_TRACE` no parser e na inserção de
+   tabela. Escreve direto no descritor 2 porque um trace buferizado não
+   sobrevive ao SIGKILL do convidado, e foi o único jeito de ver onde a queda
+   acontecia: o `qemu` perde o log de `-d in_asm` e o `gdb` do host não entende
+   a arquitetura.
+4. **O diagnóstico do CI agora é confiável:** uma anotação só (o GitHub guarda
+   dez por nível por passo, e as peças soltas eram a décima primeira), com
+   `timeout` por execução, orçamento de 7 min e o relógio do parser publicado
+   junto. Sem isso a rodada anterior ficou 25 min pendurada e não publicou nada.
+
 ## Etapa 33
 
 1. **A hipótese do emulador está eliminada, com medida.** O `qemu-loongarch64`

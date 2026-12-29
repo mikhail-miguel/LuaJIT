@@ -2672,6 +2672,45 @@ depende de etapa ou de hardware.
 - **Relacionados:** ADR-029, `11-loongarch64-port.md` §2 (o achado veio do CI
   desse porte, mas o defeito é do parser e existe em qualquer alvo).
 
+## DEBT-069 — o `lj_vm_num2int_check` do LoongArch64 devolvia o valor de falha sem a metade baixa [resolvido na 33]
+
+- **Origem:** o `parse` do convidado loongarch64 morria em `unmatched target
+  signal 11` ou em laço infinito **ao carregar qualquer arquivo** da suíte
+  (`smoke.lua`, `harness.lua`, `abi.lua`), desde a entrada do porte · **Categoria:**
+  conversão numérica (`src/vm_loongarch64.dasc`, `lj_vm_num2int_check`) ·
+  **Criticidade:** crítica · **Prioridade:** P1
+- **Local:** `lj_vm_num2int_check`, a conversão `double -> int32_t` que
+  `lj_obj.h` documenta como “devolve o `int32_t` convertido em caso de sucesso e
+  `0x8000000080000000` em caso de falha”.
+- **Problema:** o porte devolvia `0x8000000000000000` — o valor de falha **sem a
+  metade baixa**. A metade baixa não é decorativa: `lj_num2int_cond()` decide a
+  validade com `(uint32_t)i64 < LJ_MAX_ASIZE`, e com os 32 bits baixos zerados
+  **toda chave não inteira “cabe na faixa”**. `countint()` passou a contar `1.5`
+  como o índice `0`, `bestasize()` descontou uma chave que não existe,
+  `rehashtab()` escolheu um tamanho **igual ao atual**, e `lj_tab_newkey()`
+  girou para sempre.
+- **Caso mínimo:** `local x = 1.5` (uma linha; `print(1.5)` passa porque a
+  tabela de constantes ainda cresce). O `loadstring` do mesmo texto também
+  travava, o que localiza o defeito no **parser**, não no interpretador.
+- **Prova do mecanismo (parser instrumentado no convidado, `-DLUAJIT_PARSE_TRACE`):**
+  `const_num` → `lj_tab_set` → `lj_tab_newkey` com `NK:hmask=1 NK:occ=2
+  NK:keyed=2 NK:top=2` (tabela cheia, sem nó livre) → `rehashtab` com
+  `CH:total=2` e `CI:ok=1`, `CI:i64=8000000000000000` → `RH:total=2`,
+  `RH:hbits=1`, `RS:hsize=2` (o mesmo tamanho) → `NK:rehash` repetido até o
+  timeout. `NV:1.5=8000000000000000` contra `NV:2.0=0000000000000002` no mesmo
+  binário fecha o caso: a conversão de `1.5` **não reprova**.
+- **Correção:** construir o valor documentado, como `arm64` e `mips` já fazem:
+  `(1 << 63) | (1 << 31)`.
+- **Sonda:** `test/tools/tab/num2int.lua` (`make num2int`, dentro do `compat`):
+  tabela cheia de chaves fracionárias, constante fracionária compilada por
+  `loadstring` e índice fracionário que não pode cair no slot 0. Três medições,
+  `num2int: 3 ok` em x86.
+- **Encerramento:** a sonda entra no `compat` (roda em todas as arquiteturas) e
+  o job do loongarch64 passa a carregar `smoke.lua`, `harness.lua` e `abi.lua`
+  — o efeito que o defeito produzia.
+- **Relacionados:** `11-loongarch64-port.md` §7, DEBT-067 (o mesmo convidado,
+  outro defeito).
+
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003
 (`//` em cdata), DEBT-032 (`_ENV`), DEBT-026 (harness), DEBT-008/020 (ABI e

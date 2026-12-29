@@ -204,3 +204,85 @@ O `XCFLAGS=-DLUAJIT_NO_UNWIND` não é enfeite: sem ele o `ld.lld` do zig para n
 `libgcc_eh` que o `LUAJIT_UNWIND_EXTERNAL` espera. Com ele o build fecha
 (`Successfully built LuaJIT 2.1`) e o binário estático é o que a tabela de 6.1
 usa como sonda do alvo.
+
+## 7. A queda do `parse` era a conversão `double -> int32_t` (dez/2026)
+
+O convidado loongarch64 abortava ao carregar `test/tools/smoke.lua`,
+`test/harness.lua` e `test/tools/ffi/abi.lua`. O sintoma dividia-se entre
+`uncaught target signal 11` e laço infinito, e a primeira pergunta — “é o
+emulador?” — está fechada na §6.
+
+### 7.1 O caso mínimo tem uma linha
+
+```
+local x = 1.5
+```
+
+`loadstring` do mesmo texto **também trava**, e é isso que localiza o defeito
+no **parser**, não no interpretador. Passam: `print(1.5)`, `local x = 1.5
+print(x)`, `local x = 1.5 return x`, `x = 1.5`, `local x, y = 1.5, 2`,
+`local t = {1.5, 2}` e `local x = 1` (que nem chega na tabela de constantes,
+porque `1` cabe em `BC_KSHORT`). Falham: `local x = 1.5`, `local x = 0.5`,
+`local x = 2.5`, `local x = 1.5 + 0`, `do local x = 1.5 end`, `local x = 1.5
+local y = 2` e `local x, y = 1.5, 2.5` — todos com **constante fracionária
+na tabela de constantes**.
+
+### 7.2 O rastro, medido no convidado
+
+O `qemu` perde o log de `-d in_asm` quando o processo é morto e o `gdb` do
+host não entende a arquitetura, então o parser ganhou um trace que escreve
+direto no descritor 2 (`-DLUAJIT_PARSE_TRACE`, §7.3). O rastro do caso que
+cai, comparado com o do caso que passa:
+
+```
+cai:  PA:chunk PL:lhs PL:expr ET:in ET:knum CN:set NK:rehash NK:in ... (gira)
+ok:   PA:chunk PL:lhs PL:expr ET:in ET:knum CN:set NK:free CN:new ET:ins ...
+```
+
+A queda é dentro de `lj_tab_set`, na primeira inserção da `kt`. As marcas com
+valor fecharam a cadeia:
+
+| marca | convidado | host |
+|---|---|---|
+| `NK:hmask` / `NK:occ` / `NK:keyed` / `NK:top` | `1` / `2` / `2` / `2` | `1` / `2` / `2` / `2` |
+| `CH:total` (o `counthash`) | `2` | `2` |
+| `CI:ok` / `CI:i64` (o `countint`) | `1` / `8000000000000000` | `0` / `8000000080000000` |
+| `RH:total` / `RH:hbits` / `RS:hsize` | `2` / `1` / `2` | `3` / `2` / `4` |
+| `NV:1.5` / `NV:2.0` / `NV:0.5` | `8000000000000000` / `2` / `8000000000000000` | `8000000080000000` / `2` / `8000000080000000` |
+
+A tabela está cheia (dois nós ocupados, nenhum livre), o `counthash` conta os
+dois corretamente e, mesmo assim, o `total` do rehash sai **2** em vez de 3: o
+`countint` da chave que está sendo inserida descontou uma chave que não existe.
+Ele desconta porque `1.5` “cabe na faixa” — e cabe porque o valor de falha da
+conversão perdeu a metade baixa.
+
+### 7.3 A causa e a correção
+
+`lj_obj.h` documenta `lj_vm_num2int_check()` como “o `int32_t` convertido em
+caso de sucesso, `0x8000000080000000` em caso de falha”, e `lj_num2int_cond()`
+decide a validade com `(uint32_t)i64 < LJ_MAX_ASIZE`. As duas metades têm
+função: a **baixa** é o que reprova a conversão. O porte devolvia
+`0x8000000000000000`, com os 32 bits baixos zerados, então toda chave não
+inteira passava pelo teste.
+
+```diff
+   |  bcnez FCC0, >1
+-  |  addi.d CRET1, r0, 1		// Fora de faixa: 0x8000000000000000.
+-  |  slli.d CRET1, CRET1, 63
++  |  addi.d CRET1, r0, 1
++  |  slli.d CRET1, CRET1, 63
++  |  addi.d TMP0, r0, 1
++  |  slli.d TMP0, TMP0, 31
++  |  or CRET1, CRET1, TMP0
+```
+
+O `arm64` e o `mips` já construíam o valor completo; o `riscv64` também. A
+sonda que fica é `test/tools/tab/num2int.lua` (`make num2int`, dentro do
+`compat`): mede o efeito, e não o registrador.
+
+### 7.4 O que o trace custa e por que ele fica
+
+`-DLUAJIT_PARSE_TRACE` não muda o código gerado sem a flag (as macros são
+vazias) e é a única forma de olhar um alvo em que não há depurador. Ele foi
+decisivo aqui: sem o rastro, o sintoma era “signal 11”; com ele, a diferença
+entre um `movgr2gr` e um `or` de uma constante.
