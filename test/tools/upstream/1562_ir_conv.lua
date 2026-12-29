@@ -169,6 +169,27 @@ else
   print(("diag: primeiro no traco %d, uso [%02d] %s %s, carga [%02d] %s %s")
         :format(f.tr, f.at, f.use.name, ir.type_name(f.use.ty),
                 f.load.i, f.load.name, ir.type_name(f.load.ty)))
+  -- The window travels as `diag:` lines: the runner publishes those and the
+  -- multiarch job greps for them, while the plain IR dump only reaches the
+  -- artifact, which the environment that iterates the probes cannot read
+  -- (DEBT-045). Three windows, because the question is *where* the CONV went:
+  -- around the accusation, around the LOOP that closes the trace, and the tail
+  -- where the PHIs and the RENAMEs are.
   local ops = ir.ops(f.tr)
-  if ops then print(ir.format(ops, math.max(0, f.at - 6), math.min(#ops, f.at + 3))) end
+  if ops then
+    local function window(label, from, to)
+      from = math.max(0, from)
+      to = math.min(#ops, to)
+      local text = ir.format(ops, from, to)
+      for line in text:gmatch("[^\r\n]+") do print("diag: " .. label .. " " .. line) end
+    end
+    window("uso:", f.at - 8, f.at + 3)
+    for i = 0, #ops do
+      if ops[i].name == "LOOP" or ops[i].name == "PHI" then
+        window("laco:", i - 2, i + 6)
+        break
+      end
+    end
+    window("fim:", #ops - 5, #ops)
+  end
 end
