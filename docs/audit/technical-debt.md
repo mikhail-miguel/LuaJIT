@@ -2687,7 +2687,18 @@ depende de etapa ou de hardware.
   gravando cinco inteiros num vetor estático para despejo no `main`), enquanto o
   x86-64 com a mesma flag fecha a suíte inteira. Runs `52615172971` e
   `52615775339`. O código foi revertido; não vale insistir por esse caminho.
-- **Próxima sonda (a que fecha a crença do slot):** construir o convidado com
+- **A crença não está em slot nenhum (medido):** com `-DLUA_USE_ASSERT` — as
+  asserções do próprio upstream, sem código novo — o convidado arm64 roda a
+  suíte **inteira verde** e a forma continua lá (`1562ir FAIL 4 usos em 280
+  traços`, run `52616281995`). `rec_check_slots()` afirma, a cada instrução, que
+  o tipo do TRef de um slot é o tipo da instrução que ele referencia; se ela não
+  disparou, o TRef mal tipado **nunca entra num slot**, e um build de depuração
+  não pega este defeito. O produtor está dentro do registro da própria
+  instrução (os temporários que `lj_opt_narrow_arith()` recebe não vêm todos de
+  slot) ou a forma é legal por convenção e o problema é só de alocação de
+  registrador — no arm64 o `int ALOAD` foi alocado em FPR porque o uso `num`
+  pediu FP, que é o que a ADR-058 defende.
+- **Próxima sonda (revisada):** construir o convidado com
   `-DLUAJIT_USE_ASSERT` num job de diagnóstico. É a asserção do próprio
   upstream, sem código novo: se o TRef mal tipado entra num slot,
   `rec_check_slots()` imprime o slot e os dois tipos; se **não** dispara, a
