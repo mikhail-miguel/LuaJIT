@@ -1,6 +1,8 @@
 # Builds and runs the compatibility suite on the architectures whose VM
 # assembly cannot be checked on the x86-64 machine that runs the other
-# workflows: arm64 on a native ARM runner, arm and ppc under qemu-user.
+# workflows: arm64 on a native ARM runner, arm, ppc and RISC-V 64 under
+# qemu-user. The RISC-V 64 port itself was imported in release 0.0.24
+# (docs/compat/09-riscv64-port.md); this workflow is where it is proven.
 #
 # The interpreter itself is assembly generated from src/vm_<arch>.dasc by
 # DynASM, so a handler that is never assembled for an architecture is a handler
@@ -11,7 +13,8 @@
 # The arm and ppc builds need a 32-bit host `buildvm` (the generator refuses to
 # run when its pointer size differs from the target's), hence gcc-i686-linux-gnu
 # with HOST_CC="i686-linux-gnu-gcc -static" for those entries. gcc-multilib is
-# not an option: it conflicts with every hard-float arm cross compiler.
+# not an option: it conflicts with every hard-float arm cross compiler. RISC-V 64
+# and arm64 are 64-bit targets, so their host `buildvm` is the runner's own.
 #
 # Both long steps repeat the tail of their output as `::error::` lines: the job
 # log of a failed run is otherwise the only place that says what went wrong,
@@ -60,6 +63,28 @@ jobs:
           fi
           exit "$status"
 
+      # arm64 is one of the two ABIs where a struct bigger than 16 bytes goes
+      # by reference and where the integer and the floating-point register files
+      # are counted separately, so the calling convention is checked here too,
+      # with the native compiler (no cross tooling needed).
+      - name: Check the FFI calling convention of this architecture
+        run: |
+          status=0
+          make ffiabi > ffiabi.out 2>&1 || status=$?
+          cat ffiabi.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 'verdict: FAIL' ffiabi.out || tail -n 3 ffiabi.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::arm64: a convencao de chamada do FFI falhou. Primeira: %s\n' "$first"
+          fi
+          {
+            echo "### arm64 — convencao de chamada do FFI"
+            echo '```'
+            cat ffiabi.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
       # Three of the eight open upstream issues triaged in
       # docs/compat/08-upstream-triage.md were reported against this
       # architecture (a SIGILL from a bad register in a loop trace, wrong integer
@@ -102,7 +127,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: arm64-logs
-          path: suite.out
+          path: |
+            suite.out
+            ffiabi.out
           if-no-files-found: warn
           retention-days: 30
 
@@ -123,11 +150,23 @@ jobs:
             cc: arm-linux-gnueabihf-gcc
             sysroot: /usr/arm-linux-gnueabihf
             emulator: qemu-arm-static
+            # 32-bit target: the generator needs a 32-bit host buildvm.
+            host32: true
           - arch: ppc
             packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
             sysroot: /usr/powerpc-linux-gnu
             emulator: qemu-ppc-static
+            host32: true
+          # The RISC-V 64 port imported in release 0.0.24
+          # (docs/compat/09-riscv64-port.md). 64-bit target, so the host
+          # buildvm stays the runner's own compiler: no i686 trick.
+          - arch: riscv64
+            packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
+            cc: riscv64-linux-gnu-gcc
+            sysroot: /usr/riscv64-linux-gnu
+            emulator: qemu-riscv64-static
+            host32: false
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -152,11 +191,18 @@ jobs:
       - name: Build
         run: |
           status=0
-          make -j"$(nproc)" \
-            CC="${{ matrix.cc }}" \
-            HOST_CC="i686-linux-gnu-gcc -static" \
-            TARGET_SYS=Linux \
-            TARGET_STRIP=: > build.out 2>&1 || status=$?
+          if [ "${{ matrix.host32 }}" = "true" ]; then
+            make -j"$(nproc)" \
+              CC="${{ matrix.cc }}" \
+              HOST_CC="i686-linux-gnu-gcc -static" \
+              TARGET_SYS=Linux \
+              TARGET_STRIP=: > build.out 2>&1 || status=$?
+          else
+            make -j"$(nproc)" \
+              CC="${{ matrix.cc }}" \
+              TARGET_SYS=Linux \
+              TARGET_STRIP=: > build.out 2>&1 || status=$?
+          fi
           cat build.out
           if [ "$status" -ne 0 ]; then
             first=$(grep -m 1 -E 'error:|Error' build.out || head -n 1 build.out)
@@ -177,6 +223,33 @@ jobs:
           EOF
           ${{ matrix.cc }} -o hello hello.c
           ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./hello
+
+      # The calling convention is the part of a port that compiles without
+      # complaining and still gets every argument wrong: a struct passed by
+      # value, an integer past the register file, an integer and a double
+      # interleaved. The suite case (test/cases/regression/19_ffi_call_abi.lua)
+      # covers the scalar half in every architecture; this step adds the half
+      # that needs a C compiler and a struct by value, built for the target with
+      # the same cross compiler as the tree and run through the same emulator.
+      - name: Check the FFI calling convention of this architecture
+        run: |
+          status=0
+          make ffiabi CC="${{ matrix.cc }}" > ffiabi.out 2>&1 || status=$?
+          cat ffiabi.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 'verdict: FAIL' ffiabi.out || tail -n 3 ffiabi.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::${{ matrix.arch }}: a convencao de chamada do FFI falhou. Primeira: %s\n' "$first"
+          fi
+          {
+            echo "### ${{ matrix.arch }} — convencao de chamada do FFI"
+            echo '```'
+            cat ffiabi.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
 
       - name: Run the suite (JIT on and off)
         id: suite
@@ -267,6 +340,7 @@ jobs:
           path: |
             apt.out
             build.out
+            ffiabi.out
             suite.out
             trace.txt
           if-no-files-found: ignore

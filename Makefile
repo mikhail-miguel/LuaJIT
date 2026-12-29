@@ -226,6 +226,13 @@ gdbtest:
 upstream: $(INSTALL_DEP)
 	sh test/tools/upstream/run.sh src/luajit
 
+# The FFI calling convention, including the half that needs a C compiler and a
+# struct by value (test/tools/ffi/). The suite case 19 covers the scalar half in
+# every architecture it is built for; this probe is the ABI proof of a port and
+# takes the same compiler as the build, so a cross build checks the target ABI.
+ffiabi: $(INSTALL_DEP)
+	sh test/tools/ffi/run.sh "$(CC)" src/luajit
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -256,11 +263,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream ffiabi coverage bench compat deb asan
 
 ##############################################################################
