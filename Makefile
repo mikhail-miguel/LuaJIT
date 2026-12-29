@@ -265,6 +265,13 @@ s390xvm: $(INSTALL_DEP)
 la64vm: $(INSTALL_DEP)
 	sh test/tools/loongarch64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
 
+# A sonda de fumaca de um alvo (test/tools/smoke.lua): a menor sequencia que
+# diz onde um binario recem-portado morre, com uma linha `step:` antes de cada
+# etapa. Nasceu do LoongArch64, que morria entre o `arg` e o `require` do
+# harness: sem isso, cada rodada de CI respondia uma pergunta.
+smoke: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/smoke.lua
+
 # A sonda do DEBT-068: o parse nao pode corromper o vstack quando ele cresce.
 # O defeito so aparece com `LUAJIT_ENABLE_LUA55COMPAT` (a marcacao VSTACK_RO do
 # `for` generico), mas a sonda roda em qualquer build: sem a flag ela mede que
@@ -303,11 +310,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi vstackro rv64vm s390xvm la64vm
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro rv64vm s390xvm la64vm
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi vstackro rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################

@@ -96,6 +96,7 @@ local é de **construção**, e está dita com esse escopo:
 | prova | resultado |
 |---|---|
 | construção cruzada (`zig cc -target loongarch64-linux-musl`, estática) | `OK Successfully built LuaJIT`; `readelf -h` → `ELF64`, `2's complement, little endian`, `Machine: LoongArch`, `EXEC` |
+| `make smoke` (novo alvo do `compat`) | sonda de fumaça do alvo, com uma linha `step:` antes de cada etapa; é o que diz *onde* um binário novo morre, e nasceu deste porte |
 | `make la64vm` (novo alvo do `compat`) | DynASM + `buildvm` de **host** geram a VM do alvo no x86-64: **3 338 linhas** de `lj_vm.S`, 174 de `vmdef.lua` |
 | `make rv64vm s390xvm` (controle) | continuam montando: 3 959 e 3 301 linhas |
 | x86-64 | **834 testes, 826 passando, 0 falhando, 8 pulados**; `make ffiabi` 16/16; `make compat` inteiro verde |

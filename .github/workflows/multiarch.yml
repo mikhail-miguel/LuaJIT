@@ -48,6 +48,18 @@ jobs:
       - name: Build
         run: make -j"$(nproc)"
 
+      - name: Smoke the target
+        run: |
+          status=0
+          ./src/luajit test/tools/smoke.lua > smoke.out 2>&1 || status=$?
+          cat smoke.out
+          if [ "$status" -ne 0 ]; then
+            last=$(tail -n 4 smoke.out | sed 's/%/%25/g; s/\r//g' \
+              | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::arm64: a sonda de fumaca parou em: %s\n' "$last"
+          fi
+          exit "$status"
+
       - name: Run the suite (JIT on and off)
         id: suite
         run: |
@@ -308,6 +320,22 @@ jobs:
           EOF
           ${{ matrix.cc }} -o hello hello.c
           ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./hello
+
+      # The smallest sequence that says *where* a new target dies: every step
+      # prints `step: <name>` with the buffer flushed before it runs, so a crash
+      # leaves the last line as the answer. The LoongArch64 died between `arg`
+      # and `require "harness"`, which no log could show.
+      - name: Smoke the target
+        run: |
+          status=0
+          ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit test/tools/smoke.lua > smoke.out 2>&1 || status=$?
+          cat smoke.out
+          if [ "$status" -ne 0 ]; then
+            last=$(tail -n 4 smoke.out | sed 's/%/%25/g; s/\r//g' \
+              | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.arch }}: a sonda de fumaca parou em: %s\n' "$last"
+          fi
+          exit "$status"
 
       - name: Run the suite (JIT on and off)
         id: suite
