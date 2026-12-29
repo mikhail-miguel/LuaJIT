@@ -416,9 +416,42 @@ static int luaopen_table_clear(lua_State *L)
   return lj_lib_postreg(L, lj_cf_table_clear, FF_table_clear, "clear");
 }
 
+/* table.nkeys(t) -- OpenResty extension: the number of keys, counting the
+** array part and the node part. It is not `#`: `#` is a border, nkeys counts
+** keys, so {1, 2, nil, 4} has three keys and a border of four.
+*/
+LJLIB_NOREG LJLIB_CF(table_nkeys)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  setintV(L->base, (int32_t)lj_tab_nkeys(src));
+  L->top = L->base+1;
+  return 1;
+}
+
+/* table.isempty(t) -- OpenResty extension: true when the table has no keys at
+** all, which is the same question as nkeys(t) == 0.
+*/
+LJLIB_NOREG LJLIB_CF(table_isempty)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  setboolV(L->base, lj_tab_isempty(src));
+  L->top = L->base+1;
+  return 1;
+}
+
 static int luaopen_table_clone(lua_State *L)
 {
   return lj_lib_postreg(L, lj_cf_table_clone, FF_table_clone, "clone");
+}
+
+static int luaopen_table_nkeys(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_nkeys, FF_table_nkeys, "nkeys");
+}
+
+static int luaopen_table_isempty(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_isempty, FF_table_isempty, "isempty");
 }
 
 /* ------------------------------------------------------------------------ */
@@ -449,6 +482,8 @@ LUALIB_API int luaopen_table(lua_State *L)
   lj_lib_prereg(L, LUA_TABLIBNAME ".new", luaopen_table_new, tabV(L->top-1));
   lj_lib_prereg(L, LUA_TABLIBNAME ".clear", luaopen_table_clear, tabV(L->top-1));
   lj_lib_prereg(L, LUA_TABLIBNAME ".clone", luaopen_table_clone, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".nkeys", luaopen_table_nkeys, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".isempty", luaopen_table_isempty, tabV(L->top-1));
   return 1;
 }
 

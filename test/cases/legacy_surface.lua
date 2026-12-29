@@ -99,6 +99,8 @@ H.test("legacy: LuaJIT additions stay available next to the standard ones", func
   H.ok(type(require "table.new") == "function", "table.new")
   H.ok(type(require "table.clear") == "function", "table.clear")
   H.ok(type(require "table.clone") == "function", "table.clone")
+  H.ok(type(require "table.nkeys") == "function", "table.nkeys")
+  H.ok(type(require "table.isempty") == "function", "table.isempty")
   H.ok(type(require "string.buffer") == "table", "string.buffer")
   H.eq(3, bit.band(7, 3))
 end)

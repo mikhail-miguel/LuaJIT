@@ -213,6 +213,54 @@ GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
   return tab_dup(L, kt, 0);
 }
 
+/* Number of keys of a table, counting the array part and the node part
+** separately: a hole in the array part is not a key (table.nkeys()).
+*/
+MSize LJ_FASTCALL lj_tab_nkeys(const GCtab *t)
+{
+  MSize narr = (MSize)t->asize;
+  cTValue *e;
+  Node *node;
+  MSize i, cnt = 0;
+  e = tvref(t->array);
+  for (i = 0; i < narr; i++)
+    if (LJ_LIKELY(!tvisnil(&e[i])))
+      cnt++;
+  if (t->hmask <= 0)
+    return cnt;
+  node = noderef(t->node);
+  for (i = 0; i <= (MSize)t->hmask; i++) {
+    Node *n = &node[i];
+    if (LJ_LIKELY(!tvisnil(&n->val)))
+      cnt++;
+  }
+  return cnt;
+}
+
+/* Whether a table has no keys at all (table.isempty()). Same walk as
+** lj_tab_nkeys(), stopping at the first key found.
+*/
+int LJ_FASTCALL lj_tab_isempty(const GCtab *t)
+{
+  MSize narr = (MSize)t->asize;
+  cTValue *e;
+  Node *node;
+  MSize i;
+  e = tvref(t->array);
+  for (i = 0; i < narr; i++)
+    if (LJ_LIKELY(!tvisnil(&e[i])))
+      return 0;
+  if (t->hmask <= 0)
+    return 1;
+  node = noderef(t->node);
+  for (i = 0; i <= (MSize)t->hmask; i++) {
+    Node *n = &node[i];
+    if (LJ_LIKELY(!tvisnil(&n->val)))
+      return 0;
+  }
+  return 1;
+}
+
 /* Shallow copy of a real table (table.clone()). */
 GCtab * LJ_FASTCALL lj_tab_clone(lua_State *L, const GCtab *kt)
 {
