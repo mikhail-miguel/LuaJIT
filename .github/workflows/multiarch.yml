@@ -384,6 +384,12 @@ jobs:
             > idivprobe_nojit.out 2>&1 || status=$?
           tail -n 6 idivprobe_jit.out
           tail -n 6 idivprobe_nojit.out
+          # A fonte que este job compilou: sem isso, "o mesmo defeito em dois
+          # alvos do mesmo arquivo" nao distingue codigo velho de codigo novo.
+          printf '::notice::${{ matrix.arch }} fonte | %s | vm_mips %s | lj_vm.S %s\n' \
+            "$(git rev-parse --short=12 HEAD)" \
+            "$(sha256sum src/vm_mips.dasc | cut -c1-16)" \
+            "$(sha256sum src/lj_vm.S 2>/dev/null | cut -c1-16 || echo 'sem lj_vm.S')"
           # One notice per engine, with the last three lines of the probe on a
           # single line: the job log and the artifacts are not reachable from
           # the outside, and this job already publishes more annotations than
