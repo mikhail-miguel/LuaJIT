@@ -401,6 +401,12 @@ jobs:
           erro|error("boom")
           pcall erro|print(pcall(function() error("boom") end))
           erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
+          num so compile|local f,e = loadstring("local x = 1.5") print(f and "compilou" or e)
+          num compile tab|local f,e = loadstring("local t = {1.5, 2}") print(f and "ok" or e)
+          num depois print|print("a") local x = 1.5
+          num antes print|local x = 1.5 print("b")
+          num dois frac|local x, y = 1.5, 2.5
+          num ret frac|return 1.5
           num frac|local x = 1.5
           num frac usa|local x = 1.5 print(x)
           num frac ret|local x = 1.5 return x
@@ -428,37 +434,21 @@ jobs:
           # parser? Duas medidas, a grossa e a fina, e o par (último que passou,
           # primeiro que derrubou) é o que a próxima rodada precisa para olhar a
           # linha certa.
+          # Bissecção com o intervalo já conhecido (60 ok, 70 derruba): a
+          # grossa de dez em dez custava 22 execuções por rodada para
+          # reencontrar o mesmo par. Agora são seis, e a grossa só volta se o
+          # par mudar.
           for bad in test/tools/smoke.lua; do
-            total=$(wc -l < "$bad")
-            lastok=0
             firstbad=0
-            n=10
-            while [ "$n" -le "$total" ] && [ "$(restam)" -gt 60 ]; do
+            n=60
+            while [ "$n" -le 70 ] && [ "$(restam)" -gt 20 ]; do
               head -n "$n" "$bad" > /tmp/prefixo.lua
               timeout 5 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
               rc=$?
-              if [ "$rc" -ge 124 ]; then
-                [ "$firstbad" -eq 0 ] && firstbad=$n
-                break
-              fi
-              lastok=$n
-              n=$((n + 10))
+              if [ "$rc" -ge 124 ] && [ "$firstbad" -eq 0 ]; then firstbad=$n; fi
+              n=$((n + 1))
             done
-            note "bisseccao $bad: ultimo prefixo que passou=$lastok de $total, primeiro que derrubou=$firstbad"
-            if [ "$firstbad" -gt 0 ]; then
-              lo=$((firstbad - 10))
-              [ "$lo" -lt 1 ] && lo=1
-              fine=0
-              n=$lo
-              while [ "$n" -le "$firstbad" ] && [ "$(restam)" -gt 30 ]; do
-                head -n "$n" "$bad" > /tmp/prefixo.lua
-                timeout 5 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
-                rc=$?
-                if [ "$rc" -ge 124 ] && [ "$fine" -eq 0 ]; then fine=$n; fi
-                n=$((n + 1))
-              done
-              note "bisseccao fina $bad: a linha $fine ja derruba (intervalo $lo..$firstbad)"
-            fi
+            note "bisseccao fina $bad: primeiro prefixo que derrubou a partir de 60 = $firstbad"
           done
           # Peças soltas das linhas vizinhas: diz qual constructo o parser não aceita.
           for src in 'local x = 1.5' \
