@@ -973,7 +973,7 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |->vmeta_len:
   |  // CARG2 already set by BC_LEN.
-#if LJ_52
+#if LJ_52META
   |  or MULTRES, CARG1, r0
 #endif
   |  st.d BASE, L->base
@@ -981,7 +981,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  st.d PC, SAVE_PC(sp)
   |  bl extern lj_meta_len		// (lua_State *L, TValue *o)
   |  // Returns NULL (retry) or TValue * (metamethod base).
-#if LJ_52
+#if LJ_52META
   |  bnez CRET1, ->vmeta_binop		// Binop call for compatibility.
   |  or CARG1, MULTRES, r0
   |  b ->BC_LEN_Z
@@ -1269,7 +1269,7 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_1 pairs
   |  checktp TAB:TMP1, CARG1, -LJ_TTAB, ->fff_fallback
   |  ld.d PC, FRAME_PC(BASE)
-#if LJ_52
+#if LJ_52META
   |  ld.d TAB:TMP2, TAB:TMP1->metatable
   |  ld.d TMP0, CFUNC:RB->upvalue[0]
   |  addi.d RA, BASE, -16
@@ -1324,12 +1324,12 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_1 ipairs
   |  checktp TAB:TMP1, CARG1, -LJ_TTAB, ->fff_fallback
   |  ld.d PC, FRAME_PC(BASE)
-#if LJ_52
+#if LJ_52META
   |  ld.d TAB:TMP2, TAB:TMP1->metatable
 #endif
   |  ld.d CFUNC:TMP0, CFUNC:RB->upvalue[0]
   |  addi.d RA, BASE, -16
-#if LJ_52
+#if LJ_52META
   |  bnez TAB:TMP2, ->fff_fallback
 #endif
   |  slli.d TMP1, TISNUM, 47
@@ -3031,7 +3031,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |2:
     |  addi.d TMP2, TMP1, -LJ_TTAB
     |  bnez TMP2, ->vmeta_len
-#if LJ_52
+#if LJ_52META
     |  ld.d TAB:TMP2, TAB:CARG1->metatable
     |  bnez TAB:TMP2, >9
     |3:
@@ -3040,7 +3040,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  bl extern lj_tab_len		// (GCtab *t)
     |  // Returns uint32_t (but less than 2^31).
     |  b <1
-#if LJ_52
+#if LJ_52META
     |9:
     |  ld.bu TMP0, TAB:TMP2->nomm
     |  andi TMP0, TMP0, 1<<MM_len

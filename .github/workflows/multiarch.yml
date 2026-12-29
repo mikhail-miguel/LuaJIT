@@ -587,6 +587,17 @@ jobs:
           # A signal, not a failing assertion: the guest died inside the VM and
           # the only evidence is the last block the emulator translated, so the
           # suite is replayed once under the emulator's instruction log.
+          # A skip names the flag that removed a surface, and these builds
+          # pass no flag: a surface skipped here is a surface the port does
+          # not implement, hidden behind the same reason (DEBT-072 -- the
+          # loongarch64 VM kept upstream's `#if LJ_52`, which this tree keeps
+          # at 0, and 54 tests of the 5.2 metatable surface were reported as
+          # skipped for two rounds).
+          if grep -q ' # SKIP .*LUAJIT_DISABLE_' suite.out; then
+            printf '::error::${{ matrix.arch }}: the suite skipped a surface naming a LUAJIT_DISABLE_* flag, but this build passes no flag (DEBT-072):\n'
+            grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' suite.out
+            status=1
+          fi
           if grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out; then
             $emulator -d in_asm -D trace.txt src/luajit test/run.lua > /dev/null 2>&1 || true
             last=$(grep -m 1 -E 'Illegal instruction|Segmentation fault|core dumped' suite.out | sed 's/%/%25/g')

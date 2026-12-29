@@ -137,17 +137,17 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 70 |
+| itens no catálogo | 71 |
 | fechados (marcador no título) | 62 |
-| **abertos** | **8** |
-| abertos: executáveis | 0 |
+| **abertos** | **9** |
+| abertos: executáveis | 1 |
 | abertos: bloqueados | 4 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 2 |
+| alta | 3 |
 | média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -2848,6 +2848,54 @@ depende de etapa ou de hardware.
 - **Relacionados:** DEBT-069, DEBT-070, `11-loongarch64-port.md` §9, o mesmo
   `->vm_ffi_call` dos outros `.dasc` (é comparação direta: x64, arm64 e riscv64
   usam `nsp` em bytes).
+
+## DEBT-072 — o `.dasc` do LoongArch64 guarda a superfície de 5.2 com `LJ_52`, e a suíte a pula
+
+- **Origem:** a anotação de pulos do job do loongarch64 no run `52607250182`
+  (`162788081461`): *"54 skipped because `LUAJIT_DISABLE_LUA52META` removes
+  `__len`/`__pairs`/`__ipairs` for tables (or this build does not implement
+  it)"* — num job que **não passa flag nenhuma** · **Categoria:** VM /
+  dispatch de metamétodo (`src/vm_loongarch64.dasc`) · **Criticidade:** alta ·
+  **Prioridade:** P1
+- **Problema:** o upstream tem um interruptor só — `LUAJIT_ENABLE_LUA52COMPAT`
+  define `LJ_52` — e este fork o partiu em três (`src/lj_arch.h:832-864`):
+  `LJ_52LIB` e `LJ_52META` (ligados por padrão, cada um desligável) e `LJ_52`
+  para o resto (relaxamento de `__lt`/`__le`, `os.execute`, ...), que continua
+  **opt-in**. O `.dasc` importado do PR #875 manteve os sete `#if LJ_52` do
+  texto de origem, e aqui eles são **0 no build padrão**: `#t` com `__len`,
+  `pairs` com `__pairs` e `ipairs` com `__ipairs` saem compilados fora do alvo.
+  O `riscv64`, importado antes, usa `LJ_52META` nos sete sítios equivalentes —
+  é comparação direta, não interpretação.
+- **Efeito medido:** a sonda do `harness` (`#setmetatable({}, {__len = function()
+  return 7 end}) == 7`, `test/run.lua:224-230`) devolve **falso** no convidado,
+  então `H.needs("meta52")` transforma **27 testes × dois modos** em pulos: a
+  suíte do alvo fecha "verde" com 62 pulos, e 54 deles são uma superfície
+  inteira que nunca rodou. O motivo do pulo já trazia a ressalva — *"(or this
+  build does not implement it)"* —, mas nada conferia a segunda metade: a
+  superfície faltava e a corrida dizia `success`.
+- **Prova na geração (sem cross compiler):** `sh test/tools/loongarch64/vmcheck.sh`,
+  que monta o `.dasc` com o dynasm e emite o `lj_vm.S` pelo `buildvm` de alvo.
+  Antes: `.size lj_BC_LEN, 100`. Depois: `.size lj_BC_LEN, 124` — as seis
+  instruções que voltam são a leitura da metatabela, o teste de `nomm` com
+  `1<<MM_len` e o protocolo de repetição do `lj_meta_len`.
+- **Correção:** os sete `#if LJ_52` viram `#if LJ_52META` (linhas 976, 984,
+  1272, 1327, 1332, 3034 e 3043 de `src/vm_loongarch64.dasc`), exatamente a
+  forma do `vm_riscv64.dasc`.
+- **Sonda que fica (o que impediria a repetição):** as suítes que **não**
+  passam flag — os jobs do `multiarch` e o `x86-64` do `ci` — passam a falhar
+  quando a saída traz um ` # SKIP ` citando um `LUAJIT_DISABLE_*`. O motivo do
+  pulo foi escrito para distinguir "build com a flag" de "build sem a
+  superfície"; faltava conferir a primeira metade.
+- **Encerra quando:** o job do loongarch64 fechar com **8 pulos** (os do
+  back-end arm64, que valem em qualquer alvo que não seja arm64) e os 54 testes
+  da superfície 5.2 passarem no convidado.
+- **Triagem (etapa 9):** execucao — a correção é de sete linhas e a prova
+  estrutural já está medida (`lj_BC_LEN` de 100 para 124 bytes); o que falta é
+  só a corrida do convidado, e ela roda no job já existente do `multiarch`.
+  Não é bloqueio nem decisão: é trabalho com condição de encerramento escrita.
+- **Relacionados:** DEBT-024 (o mecanismo de pulo por flag), DEBT-005
+  (`ipairs`/`__index`, que roda pelo mesmo caminho rápido), DEBT-070 e
+  DEBT-071 (os vizinhos do mesmo porte), `11-loongarch64-port.md` §9.3.
 
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003

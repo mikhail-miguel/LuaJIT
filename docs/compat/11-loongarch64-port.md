@@ -345,8 +345,8 @@ No CI (`qemu-loongarch64` 10.0.13, gcc `loongarch64-linux-gnu`, glibc,
 loongarch64 job: success
 ```
 
-Os 62 pulos são os de sempre: 54 por `LUAJIT_DISABLE_LUA52META`, 8 por serem do
-back-end arm64. O degrau anterior, run `52597908747` (commit `88a294d`, antes da
+Dos 62 pulos, 8 são os do back-end arm64; os outros 54 **não** eram "os de
+sempre" — eram a superfície de 5.2 compilada fora do alvo, medida na §9.3. O degrau anterior, run `52597908747` (commit `88a294d`, antes da
 correção do `vm_ffi_call`), mostra o quanto o último defeito custava:
 
 ```
@@ -404,3 +404,28 @@ loongarch64 job: success   (caminho padrao, libgcc)
 O caso que fica é `test/cases/regression/23_c_pcall_unwind.lua`, que mede o
 contrato nos dois caminhos de unwind. Com isso o alvo está **verde no build
 padrão**, que é a condição que a fila põe para a release do porte.
+
+### 9.3 Os 54 pulos que não eram "os de sempre" (DEBT-072)
+
+Fechar o DEBT-070 deixou a suíte do alvo verde com 62 pulos, e o verde escondia
+duas coisas diferentes. Oito são legítimos — o caso do back-end arm64 pula em
+qualquer alvo que não seja arm64. Os outros 54 saíam com o motivo
+*"`LUAJIT_DISABLE_LUA52META` removes `__len`/`__pairs`/`__ipairs`"* num job que
+**não passa flag nenhuma**: era o **porte** que não tinha a superfície.
+
+O upstream tem um interruptor só (`LUAJIT_ENABLE_LUA52COMPAT` → `LJ_52`); este
+fork o partiu em `LJ_52LIB`, `LJ_52META` (ligado por padrão) e `LJ_52` (opt-in,
+para o resto). O `.dasc` importado manteve os sete `#if LJ_52` do texto de
+origem, que aqui são 0 no build padrão, e com eles caíram o teste de metatabela
+do `BC_LEN`, o protocolo de repetição do `->vmeta_len` e as guardas dos caminhos
+rápidos de `ipairs`/`pairs`. A sonda do `harness` mede
+`#setmetatable({}, {__len = function() return 7 end}) == 7`, recebia **0** e
+mandava 27 testes × dois modos para o pulo. O `riscv64` usa `LJ_52META` nos
+mesmos sete lugares: a divergência é do import, não do desenho.
+
+Os sete sítios viraram `LJ_52META` e o `lj_BC_LEN` do alvo passa de 100 para
+**124 bytes** no `lj_vm.S` gerado pelo `vmcheck.sh`. A sonda que fecha o buraco
+é de processo, não de código: os jobs que não passam flag (`multiarch` e o
+`x86-64` do `ci`) agora **falham** quando aparece um ` # SKIP ` citando um
+`LUAJIT_DISABLE_*`, porque o motivo do pulo já sabia distinguir as duas coisas e
+ninguém conferia.

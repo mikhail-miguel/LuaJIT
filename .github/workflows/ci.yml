@@ -73,6 +73,13 @@ jobs:
             first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First failure: %s\n' "$first"
           fi
+          # Same gate as the multiarch jobs: this build passes no flag, so a
+          # skip that names one is a surface the tree lost (DEBT-072).
+          if [ "$status" -eq 0 ] && grep -q ' # SKIP .*LUAJIT_DISABLE_' compat.out; then
+            printf '::error::the suite skipped a surface naming a LUAJIT_DISABLE_* flag, but this build passes no flag (DEBT-072):\n'
+            grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' compat.out
+            exit 1
+          fi
           exit "$status"
 
       # A case file that "refused to run" is a parse error from the guest, and
