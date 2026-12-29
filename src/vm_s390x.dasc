@@ -2814,6 +2814,19 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arithfp ddbr
     break;
+  // Floor division has no integer fast path in any architecture: the
+  // semantics (integer quotient, error on a non-integral result) live in
+  // lj_vm_idiv, reached through lj_meta_arith. The vmeta_arith entries decode
+  // the operands from the PC themselves, so the jump is all that is needed.
+  case BC_IDIVVN:
+    |  j ->vmeta_arith_vno
+    break;
+  case BC_IDIVNV:
+    |  j ->vmeta_arith_nvo
+    break;
+  case BC_IDIVVV:
+    |  j ->vmeta_arith_vvo
+    break;
   // TODO: implement fast mod operation.
   // x86_64 does floating point mod, however it might be better to use integer mod.
   case BC_MODVN:
@@ -3088,14 +3101,33 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  branchPC RD				// Do this first to free RD.
     |  lg L:RB, SAVE_L
     |  ltg TMPR0, L:RB->openupval
+    |   llgf TMPR1, L:RB->ntbc		// To-be-closed variables of this scope.
+    |  ogr TMPR0, TMPR1
     |  je >1
     |  stg BASE, L:RB->base
     |  sllg RA, RA, 3
     |  la CARG2, 0(RA, BASE)
     |  lgr L:CARG1, L:RB
-    |  brasl r14, extern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  stg PC, SAVE_PC			// __close may raise an error.
+    |  brasl r14, extern lj_state_close	// (lua_State *L, TValue *level)
     |  lg BASE, L:RB->base
     |1:
+    |  ins_next
+    break;
+
+  case BC_TBC:
+    |  // RA = TBC register*8, RD = name str const index, same encoding as
+    |  // BC_KSTR: the C side does the ~kidx conversion.
+    |  llgc RA, PC_RA
+    |  sllg RA, RA, 3
+    |  la CARG2, 0(RA, BASE)		// TValue *o (Caveat: RA == CARG3).
+    |  llgh CARG3, PC_RD		// BCReg kidx
+    |  lg L:CARG1, SAVE_L
+    |  stg BASE, L:CARG1->base
+    |  stg PC, SAVE_PC			// May raise a non-closable value error.
+    |  lgr L:RB, L:CARG1
+    |  brasl r14, extern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |  lg BASE, L:RB->base
     |  ins_next
     break;
 
