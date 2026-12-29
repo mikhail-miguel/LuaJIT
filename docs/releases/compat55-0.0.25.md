@@ -14,26 +14,26 @@ O `ppc` constrói e passa a ABI, mas a execução da suíte morre dentro do emul
 (MIK-86) — então até hoje o caminho big-endian era compilado, nunca medido. O que
 ele mediu, e o que ele obrigou a consertar, está na §O que muda comportamento.
 
-* Tag da release: **`v2.1-compat55-0.0.25`** → o commit desta rodada (medido com
-  `git ls-remote` no fechamento; os commits de documento que vierem depois não a
-  movem).
+* Tag da release: **`v2.1-compat55-0.0.25`** → commit **`3bd5c75`** (medido com
+  `git ls-remote` antes e depois do run da release, `52512009269`; os commits de
+  documento que vierem depois não a movem).
 * **Commit exato da base herdada do LuaJIT: `b82d612`** (branch `v2.1`,
   intocada). A diferença entre as duas é `git log b82d612..refs/tags/v2.1-compat55`.
 * Referências no fechamento, medidas com `git ls-remote` (ADR-053):
 
   | ref | valor | avançou nesta sessão? |
   |-----|-------|-----------------------|
-  | `refs/tags/v2.1-compat55` | `71b99d8` → o commit desta release | **sim** (`--force-with-lease`, a cada release) |
-  | `refs/tags/v2.1-compat55-0.0.25` | criada nesta release | criada agora, imóvel depois |
+  | `refs/tags/v2.1-compat55` | `71b99d8` → **`3bd5c75`** | **sim** (`--force-with-lease`, a cada release) |
+  | `refs/tags/v2.1-compat55-0.0.25` | **`3bd5c75`** | criada nesta release, imóvel depois |
   | `refs/heads/v2.1-compat55` | `1ef0c0d` | **não** — sessão de trabalho só escreve na própria branch |
   | `refs/heads/v2.1` | `b82d612` | não, e não deve |
 
   O nome `v2.1-compat55` existe como **tag** e como **branch**, e as duas não
   andam juntas: a referência publicada é a **tag**, a branch é histórico. Sempre
   que esta página citar `v2.1-compat55` sem qualificar, leia a tag.
-* Binário: `luajit-2.1-compat55-0.0.25-linux-x86_64.tar.gz`.
-* Código-fonte: `luajit-2.1-compat55-0.0.25-src.tar.gz`.
-* Pacote Debian: `luajit_2.1+compat55-0.0.25-1_amd64.deb`, com o campo
+* Binário: `luajit-2.1-compat55-0.0.25-linux-x86_64.tar.gz` (721 809 B).
+* Código-fonte: `luajit-2.1-compat55-0.0.25-src.tar.gz` (1 765 167 B).
+* Pacote Debian: `luajit_2.1+compat55-0.0.25-1_amd64.deb` (437 116 B), com o campo
   `Version:` em **`1:2.1+compat55-0.0.25-1`** — a época **não** aparece no nome
   do arquivo (ADR-030).
 * Suíte: **413 casos, 826 execuções** (JIT ligado + desligado) no x86-64, em 46
