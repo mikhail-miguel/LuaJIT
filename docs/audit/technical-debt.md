@@ -43,7 +43,7 @@ concreto: os casos verificados e descartados estão na última seção.
 
 ## Resumo
 
-62 itens: `DEBT-001` a `DEBT-054` e `DEBT-056` a `DEBT-063`, contados por leitura mecânica do próprio
+63 itens: `DEBT-001` a `DEBT-054` e `DEBT-056` a `DEBT-064`, contados por leitura mecânica do próprio
 catálogo (o script de contagem está no relatório da etapa,
 [`6c-report.md`](6c-report.md)).
 
@@ -137,19 +137,19 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 62 |
+| itens no catálogo | 63 |
 | fechados (marcador no título) | 54 |
-| **abertos** | **8** |
+| **abertos** | **9** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 6 |
-| abertos: dependem de decisão | 2 |
+| abertos: dependem de decisão | 3 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 5 |
 | média | 2 |
-| baixa | 1 |
+| baixa | 2 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -2208,6 +2208,37 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   depende de decisão de desenho.
 - **Relacionados:** ADR-052, DEBT-058 (outro caso de memória que a chamada
   toca), `08-upstream-triage.md` §4.
+
+---
+
+## DEBT-064 — o back-end de RISC-V 64 é código importado e não acompanha o upstream sozinho
+
+- **Origem:** fork (entra com o item 12a, ADR-054) · **Categoria:** manutenção de
+  porte · **Criticidade:** baixa · **Prioridade:** P3
+- **Local:** `src/vm_riscv64.dasc`, `src/lj_asm_riscv64.h`,
+  `src/lj_emit_riscv.h`, `src/lj_target_riscv.h`, `dynasm/dasm_riscv.lua`,
+  `src/jit/dis_riscv*.lua` e os encaixes em `lj_ccall.c`/`lj_ccallback.c`.
+- **Problema:** o porte veio do `plctlab/LuaJIT` por cherry-pick (21 commits,
+  autoria preservada) e não tem sincronização automática com esta árvore nem
+  com a origem. Toda mudança de bytecode, de moldura ou de ABI passa a ter
+  **nove** VMs para conferir em vez de oito, e o alvo novo é o único que a
+  suíte exercita apenas sob emulação.
+- **Evidência:** verde de referência do alvo: run `52502715603` (suíte
+  804/804 e `make ffiabi` 16/16 no convidado). O que **não** existe: hardware,
+  runner hospedado, número de desempenho, e qualquer prova de que o back-end
+  acompanha o upstream da origem a partir de `2c509ee6`.
+- **O que falta:** não é correção — é procedimento. Uma rodada por mudança de
+  bytecode confere o `make rv64vm` (que falha se o `vmdef` não fechar os 108
+  opcodes) e a suíte no `qemu-riscv64` do CI, que já é bloqueante; o que falta é
+  alguém decidir se, e quando, sincronizar com a origem.
+- **Encerramento (proposto):** uma das duas: (a) o dono decide que o porte
+  **não** acompanha a origem, e aí este item fecha como decisão registrada; ou
+  (b) existe uma rotina de sincronização (mesmo manual, uma vez por release)
+  com o critério de aceite da 12a — suíte e `ffiabi` verdes no convidado.
+- **Triagem (etapa 9):** decisao — não há defeito reproduzível; o custo é de
+  manutenção e a escolha é do dono.
+- **Relacionados:** ADR-054, `09-riscv64-port.md` §4, DEBT-040 (o outro job de
+  arquitetura que não é gate cheio).
 
 ---
 

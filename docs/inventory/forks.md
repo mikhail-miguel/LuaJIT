@@ -350,9 +350,10 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapas 13 a 22):** os itens **1 a 11 estão incorporados**; resta o 12,
-os três portes de arquitetura, com a estimativa pronta e a ordem já decidida
-(RISC-V → s390x → LoongArch). Ver
+**Estado (etapas 13 a 24):** os itens **1 a 11 estão incorporados** e o item 12
+está **em curso**: o **12a (RISC-V 64)** fechou na etapa 24 (release `0.0.24`,
+ADR-054, [`../compat/09-riscv64-port.md`](../compat/09-riscv64-port.md)),
+restando o 12b (s390x) e o 12c (LoongArch), na ordem já decidida. Ver
 [`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
 DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5), §Etapa 16 (item 6),
 §Etapa 17 (item 7, com a ADR-047), §Etapa 18 (item 8), §Etapa 19 (item 9, com a
@@ -373,7 +374,7 @@ ficam com o registro de por que estavam ali.
 | 9 | ~~`lua_hashstring`~~ **feito** (F6, tarantool `b8587faf`) | baixo | médio | S | vira contrato público; decidir com calma |
 | 10 | ~~`luajit-gdb.py`~~ **feito** (F7, tarantool `7396a120`), adaptado — ADR-050; sonda `test/tools/gdb/`, job `gdb` | médio | baixo | M | útil e independente, mas é manutenção contínua |
 | 11 | ~~`thread.exdata` + variante `2`~~ **feito** (F8, openresty `c844a613` e `341aded9`) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
-| 12 | portes RISC-V → s390x → LoongArch (F9) — **estimativa pronta**, aguardando decisão: 4–5, 3–4 e 5–7 rodadas, [`../compat/07-estimate-ports.md`](../compat/07-estimate-ports.md) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |
+| 12 | portes RISC-V → s390x → LoongArch (F9) — **12a feito** (etapa 24: 21 commits importados, autoria preservada, suíte 804/804 e `ffiabi` 16/16 sob `qemu-riscv64` no gate); **12b é o próximo** (3–4 rodadas); 12c depois da rodada de toolchain, [`../compat/07-estimate-ports.md`](../compat/07-estimate-ports.md) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |
 
 Critério de aceitação, igual para todos os passos de código: `make -s compat`
 verde, caso de regressão em `test/cases/` quando o comportamento muda, sonda em

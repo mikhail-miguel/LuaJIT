@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 393 casos × 2 modos = 786 execuções
+make test             # 402 casos × 2 modos = 804 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory + docscheck + debtcheck + runnertest
@@ -186,6 +186,7 @@ hard-float do arquivo (foi o que motivou `gcc-i686-linux-gnu`).
 | ppc 32 bits (`vm_ppc.dasc`) | sim | **não**: `Illegal instruction` (`exit 132`, `fold_kfold_fpcall1`) no emulador | job `qemu (ppc)`, não bloqueante mas publicado no resumo do run (DEBT-040/037) |
 | x86 (`vm_x86.dasc`) | **não neste ambiente**: `-Warray-bounds` no `buildvm` (DEBT-036) | não | nenhum |
 | mips / mips64 | geração de `lj_vm.S` afirmada na 6b, **sem comando registrado** (DEBT-037) | não | nenhum |
+| **RISC-V 64** (`vm_riscv64.dasc`, RV64GC/LP64D, GC64) | sim, cruzado com `riscv64-linux-gnu-gcc`; **e a VM do alvo monta nesta máquina** com `make rv64vm`, sem toolchain | **sim**, 804/804 (as mesmas 804 do x86-64) e `make ffiabi` 16/16 sob `qemu-riscv64-static` | job `qemu (riscv64)` do `multiarch.yml`, **bloqueante** (etapa 24, [`compat/09-riscv64-port.md`](compat/09-riscv64-port.md)) |
 
 Verificação barata e reprodutível de geração, para x64:
 
@@ -194,7 +195,16 @@ make -C src TARGET_LJARCH=x64 lj_vm.S && grep -c '^lj_BC_' src/lj_vm.S   # 108
 ```
 
 Para as demais, `TARGET_LJARCH=<arch>` só funciona com `HOST_CC` do tamanho de
-ponteiro certo.
+ponteiro certo. A exceção é o RISC-V 64, que ganhou um alvo próprio porque não
+há toolchain dele nesta máquina:
+
+```sh
+make rv64vm    # DynASM com as flags do alvo + buildvm de host; 3959 linhas de
+               # lj_vm.S e 174 de vmdef.lua, e falha se um opcode não fechar
+```
+
+Ele está dentro do `make compat`, então um opcode novo sem handler no VM do
+RISC-V 64 quebra a rodada local — não o CI, uma rodada depois.
 
 ## 5. Sanitizadores
 

@@ -99,6 +99,7 @@ processo — a estimativa é de 30 s a 3 min por arquitetura, folgado dentro dos
 | risco para as arquiteturas atuais | baixo-médio e **localizado**: os encaixes caem em `lj_ccall.c`, `lj_ccallback.c`, `lj_arch.h`, `lj_jit.h`, `lib_jit.c` — justamente onde a nossa árvore diverge (+73 e +72 linhas nos dois últimos). Nenhum back-end existente é tocado **se** a sincronização de upstream for descartada; o patchset tem duas esquisitices de plataforma (`mremap()` não-móvel por causa do espaço de endereçamento e sincronização de icache via `lj_vm_fence_rw_rw`) que ficam dentro de `#if LJ_TARGET_RISCV64` |
 | custo | **4 a 5 rodadas**: 1 para importar só a série `riscv(...)` e conferir que nada de upstream entrou; 1 para compilar e rodar a suíte sob `qemu-riscv64`; 1–2 para o que a suíte achar (o lugar provável é a ABI do FFI, `lj_ccall.c`); 1 para o job de CI, `build.md` §4.3, `architecture.md` e a release |
 | valor | **alto** — é o único dos três com ecossistema de hardware real e em crescimento, e o único cujo patchset é recente (2026) e feito sobre a `v2.1` corrente |
+| **executado (etapa 24)** | **feito**, release `0.0.24`: **21 dos 22 commits** importados (o README da origem não entra, ADR-054), **30 arquivos, +11 292/−8**; job `qemu (riscv64)` **bloqueante** com suíte **804/804** e `make ffiabi` **16/16** no convidado; cinco defeitos do delta consertados; registro completo em [`09-riscv64-port.md`](09-riscv64-port.md) |
 
 ## 3. s390x (big-endian)
 
@@ -237,7 +238,7 @@ a estimativa chamava de "o custo real":
 | item | rodadas | risco para a base | valor | depende de |
 |------|---------|-------------------|-------|------------|
 | 10 — `luajit-gdb.py` | 2–3 (**feito: 2**) | zero no runtime | médio | só de um job com `gdb` |
-| 12a — RISC-V 64 | 4–5 | baixo-médio | alto | receita de `qemu` do job atual |
+| 12a — RISC-V 64 | 4–5 (**feito; custou mais, ver §2**) | baixo-médio | alto | receita de `qemu` do job atual |
 | 12b — s390x | 3–4 | baixo em superfície, alto em confiança (BE) | baixo | 12a ter provado a receita |
 | 12c — LoongArch64 | 5–7 (+2) | médio (rebase em código compartilhado) | baixo | decisão sobre toolchain fora do `bookworm` |
 | **total** | **14–19 (16–21 com a toolchain)** | | | |
@@ -255,7 +256,7 @@ número de máquina.
 Uma decisão por linha, e nada começa antes dela:
 
 1. **item 10**: aprovar 2–3 rodadas agora, ou manter adiado;
-2. **item 12a (RISC-V)**: aprovar 4–5 rodadas;
+2. ~~**item 12a (RISC-V)**: aprovar 4–5 rodadas~~ — **aprovado e executado** na etapa 24;
 3. **item 12b (s390x)**: aprovar 3–4 rodadas **depois** do 12a;
 4. **item 12c (LoongArch)**: aprovar só a **rodada 1** (toolchain), com a
    decisão de continuar tomada depois de ela dizer se o `trixie` resolve;

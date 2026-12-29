@@ -10,7 +10,7 @@ invariantes em [`interfaces.md`](interfaces.md). Linhas citadas: commit
 | caminho | responsabilidade |
 |---------|------------------|
 | `src/` | o interpretador: VM, compilador de bytecode, gravador de traços, GC, bibliotecas e API C (73 arquivos `.c`, ~43 500 linhas) |
-| `src/vm_*.dasc` | o interpretador escrito em DynASM, um arquivo por arquitetura (`x86`, `x64`, `arm`, `arm64`, `mips`, `mips64`, `ppc`); geram `src/lj_vm.S` |
+| `src/vm_*.dasc` | o interpretador escrito em DynASM, um arquivo por arquitetura (`x86`, `x64`, `arm`, `arm64`, `mips`, `mips64`, `ppc`, `riscv64`); geram `src/lj_vm.S` |
 | `src/lj_*.c` | núcleo: `lj_obj.h` (modelo de valor), `lj_gc.c` (coletor), `lj_parse.c` (parser e geração de bytecode), `lj_record.c` + `lj_ffrecord.c` (gravador de traços), `lj_asm.c` (alocação de registradores e emissão de máquina), `lj_meta.c` (metamétodos), `lj_state.c` (pilha, frames, threads) |
 | `src/lib_*.c` | bibliotecas padrão: `base`, `string`, `table`, `math`, `bit`, `io`, `os`, `package`, `debug`, `jit`, `ffi`, `buffer`, mais as portadas pelo fork (`utf8`, `strpack`) |
 | `src/host/` | ferramentas que rodam no host durante o build: `buildvm` (gera `lj_vm.S`, `lj_bcdef.h`, `lj_ffdef.h`, `lj_libdef.h`, `lj_recdef.h`, `lj_folddef.h`) e `minilua` |
@@ -20,7 +20,7 @@ invariantes em [`interfaces.md`](interfaces.md). Linhas citadas: commit
 | `tools/packaging/` | `make-deb.sh`, o único lugar que conhece o layout do pacote Debian |
 | `doc/` | manuais HTML do upstream (linguagem, FFI, API C, extensões) |
 | `etc/` | `luajit.1` (man page) e `luajit.pc` (pkg-config) |
-| `.github/workflows/` | `multiarch.yml` (por push: arm64 nativo + arm/ppc sob qemu) e `release.yml` (por tag `compat-*`: empacota, anexa e verifica) |
+| `.github/workflows/` | `multiarch.yml` (por push: arm64 nativo + arm/ppc/riscv64 sob qemu) e `release.yml` (por tag `compat-*`: empacota, anexa e verifica) |
 | `docs/` | este diretório |
 
 ## 2. Fluxo de execução
@@ -132,9 +132,12 @@ não geravam assembly).
 | `test/tools/runner-selftest.lua` | prova o runner: gera arquivos que morrem (segfault, laço, `os.exit`) e confere o relatório (`make runnertest`) |
 | `test/tools/bench.lua` | micro-benchmarks (`make bench`), números em `docs/compat/03-state.md` |
 | `test/tools/upstream/` | sonda de cada issue aberta do upstream triada (uma linha `verdict:` por issue, `make upstream`), com os reprodutores adaptados e a origem declarada |
+| `test/tools/riscv64/vmcheck.sh` | monta a VM do alvo RISC-V 64 **sem cross compiler** (DynASM do alvo + `buildvm` de host): 3959 linhas de `lj_vm.S`, 174 de `vmdef.lua`; alvo `make rv64vm`, dentro do `make compat` |
+| `test/tools/diag/riscv64.lua` | bancada do convidado sem runner: roda um script sob qemu e publica a saída numa anotação (`diag.yml`, não é gate). Foi o que separou, um por um, os cinco defeitos do porte |
+| `test/tools/ffi/` | a sonda da ABI do FFI: biblioteca C compilada na hora e 16 verificações (`make ffiabi`, no gate do `qemu (riscv64)`) |
 | `test/tools/gdb/` | prova da extensão de gdb `src/luajit-gdb.py`: programa determinístico, roteiro `--batch`, normalizador, régua de 71 linhas e contraprova (`make gdbtest`, job `gdb`) |
 | `test/README.md` | visão da suíte para quem só mexe em teste |
 
-Números de referência: 393 casos, 786 execuções, 44 arquivos de caso. A matriz
+Números de referência: 402 casos, 804 execuções, 45 arquivos de caso. A matriz
 tem 89 verificações com identificador único (DEBT-021 corrigiu quatro
 identificadores duplicados que a inflavam para 91).

@@ -2042,3 +2042,50 @@ gerar um registro que discorda do objeto compilado. **Reabrir** se algum dia
 existir um `#if` com nome de flag do fork em forma que a tabela não consiga
 expressar (por exemplo uma composição de duas flags do fork): aí a decisão é
 sobre o formato do `#if`, não sobre o gerador.
+
+## ADR-054 — O porte de RISC-V 64 entra pela série `riscv(...)`, com autoria preservada e o delta contra esta árvore declarado
+
+**Contexto.** O item 12a da fila (aprovado com a estimativa de
+[`07-estimate-ports.md`](07-estimate-ports.md) §2) é importar o porte de RISC-V
+64 do `plctlab/LuaJIT`. A branch de origem tem 99 commits acima de `v2.1`, e
+**três quartos deles não são porte**: são sincronização com o upstream, que esta
+árvore não quer nem precisa. O porte em si é a série `riscv(...)`: 22 commits,
+`1edc3e52..2c509ee6`, todos de um autor do ISRC/ISCAS, sob a **mesma licença
+MIT** da base (o fork não tem `LICENSE` próprio; o `COPYRIGHT` é o do LuaJIT).
+
+**Decisão.** Entram **só** os commits da série, um por um (cherry-pick), e o que
+o porte não sabe do nosso fork é escrito aqui e **declarado**:
+
+* **autoria preservada**: os 21 commits importados continuam assinados por
+  `gns <wangbingzhen.riscv@isrc.iscas.ac.cn>`, como qualquer contribuição de
+  terceiro; o que esta árvore escreveu por cima tem autoria própria e mensagem
+  que diz **qual defeito** o código da origem tinha. A rastreabilidade é por
+  `git log`, não por parágrafo de agradecimento;
+* **o README do porte não entra** (`2c509ee6`): o README desta árvore é a porta
+  de entrada dela, e um README de fork alheio no lugar esconderia o que este
+  projeto é. O que o README da origem **afirma** (qualidade "beta", "FFI struct
+  passing partially broken") está registrado em
+  [`09-riscv64-port.md`](09-riscv64-port.md) §4, com o resultado medido ao lado;
+* **nada da sincronização de upstream entra**, e nenhuma issue ou comentário do
+  upstream é publicado em nosso nome — a mesma regra da ADR-051;
+* **o delta é de compatibilidade, não de porte**: o VM importado é anterior às
+  etapas 1–9 desta árvore, então ele compila e não serve até receber
+  `BC_IDIV*`/`BC_TBC`, `LJ_52META`, a checagem de metatabela do `ipairs_aux`, o
+  `lj_state_close` do `BC_UCLO` e o `LJ_FPRND_NARROW` do alvo. Cada um desses
+  cinco é um commit com o sintoma no convidado na mensagem.
+
+**Custo, e por que ele é aceitável.** A árvore passa a ter **nove** VMs para
+conferir a cada mudança de bytecode, e o back-end novo não acompanha o upstream
+sozinho: isso é o **DEBT-064** (P3), não um parágrafo otimista. Em troca, o
+único dos três portes com ecossistema real e crescente ganha job bloqueante —
+suíte inteira sob `qemu-riscv64` e `make ffiabi` no gate — que é o que separa
+"tem back-end" de "roda".
+
+**Consequência.** O nível declarado é **"compila e roda a suíte inteira sob
+emulador"**, nunca "suportado": não há hardware, não há número de desempenho, e
+o que a sonda de ABI não cobre não é afirmado. **Reabrir** se algum dia houver
+runner de RISC-V com hardware (aí o nível sobe, e o `make bench` passa a
+valer), se o upstream do porte publicar correção que exija sincronização (aí
+esta ADR ganha o procedimento de trazer **só** a correção, com licença e origem
+registradas), ou se aparecer divergência de comportamento entre o convidado e o
+x86-64 que a suíte não pegue.

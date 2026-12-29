@@ -198,6 +198,19 @@ A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
     **LoongArch 5–7** (+2 se a toolchain tiver de ser construída). Total
     **12–16 rodadas** (o item 10 já saiu da conta), e cada porte é uma etapa
     com release própria.
+    * ~~**12a — RISC-V 64**~~ — **feito** na etapa 24 (release `0.0.24`):
+        21 commits importados com autoria preservada, cinco defeitos do delta
+        contra esta árvore consertados, suíte de **804 execuções** e `make
+        ffiabi` **16/16** no convidado, como job **bloqueante** (ADR-054,
+        [`09-riscv64-port.md`](09-riscv64-port.md)). Custo real: mais rodadas
+        que as 4–5 estimadas, porque a estimativa apontou o lugar errado (a ABI
+        do FFI passou de primeira; o que mordeu foi semântica de compatibilidade
+        e um offset de campo no `BC_TBC`).
+    * **12b — s390x** — **próximo**. Risco declarado: é o único alvo
+        big-endian, e a única testemunha BE do repositório (o ppc) não termina a
+        suíte sob emulador (DEBT-037/MIK-86).
+    * **12c — LoongArch** — só depois da rodada de toolchain (o cross compiler
+        não está no `debian:bookworm`).
 Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
 (`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do
 `LuaJITMT`, redesenho do RaptorJIT, `moonjit` (arquivado), ofuscador, a sintaxe

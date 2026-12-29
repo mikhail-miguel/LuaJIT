@@ -56,13 +56,18 @@ fila do inventário de forks: `-bl` com constantes e `-bL`, `jit.prngstate`,
 `lua_hashstring`/`lua_hash`, `thread.exdata`/`thread.exdata2` e a extensão de
 gdb `src/luajit-gdb.py`. A **etapa 23** abriu a triagem das issues abertas do
 upstream em paralelo, com quatro correções provadas e quatro defeitos herdados
-registrados. Resta o item 12, os três portes de arquitetura.
-Suíte: **393 casos, 786 execuções** (JIT ligado + desligado).
+registrados. A **etapa 24** fechou o item 12a da fila: o porte de **RISC-V 64**,
+importado de `plctlab/LuaJIT` com autoria preservada e com suíte e ABI do FFI no
+gate (ADR-054). Restam o item 12b (s390x) e o 12c (LoongArch).
+Suíte: **402 casos, 804 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
-arm64 e arm rodam a suíte a cada push; ppc constrói mas não executa (bloqueio do
-emulador, estado publicado no resumo do run); x86/mips/mips64 sem execução (ver
+arm64, arm e **RISC-V 64** rodam a suíte a cada push — o RISC-V 64 sob
+`qemu-riscv64-static`, com o `make ffiabi` no gate
+([`compat/09-riscv64-port.md`](compat/09-riscv64-port.md)); ppc constrói mas não
+executa (bloqueio do emulador, estado publicado no resumo do run);
+x86/mips/mips64 sem execução (ver
 [`audit/technical-debt.md`](audit/technical-debt.md), DEBT-037).
 
 ## Verificar tudo em um comando

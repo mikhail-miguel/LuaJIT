@@ -20,6 +20,7 @@ depender de ferramentas externas.
 | [`06-style.md`](06-style.md) | diretrizes de documentação e estilo de código, com a tabela de onde já foram aplicadas e onde ainda faltam |
 | [`08-upstream-triage.md`](08-upstream-triage.md) | triagem das issues abertas do `LuaJIT/LuaJIT`: o que reproduz nesta árvore, o que fica em aberto e o que falta para provar o resto (ADR-051/052) |
 | [`07-estimate-ports.md`](07-estimate-ports.md) | estimativas dos três portes do item 12 (RISC-V, s390x, LoongArch) — aprovados na ordem — e o resultado medido do item 10 (`luajit-gdb.py`, feito na etapa 22) |
+| [`09-riscv64-port.md`](09-riscv64-port.md) | o porte de RISC-V 64 (item 12a): origem e licença, o delta que esta árvore teve de escrever, o que prova, o que fica declarado (ADR-054) |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |
 | [`../audit/`](../audit/technical-debt.md) | catálogo de débitos técnicos e relatório da auditoria 6c |
