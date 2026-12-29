@@ -121,5 +121,28 @@ acc(check("laço quente do caso", function()
   return tonumber(acc2) .. " " .. tonumber(sum)
 end, "1535143 80200"))
 
+-- 10. O nono teste do caso ("agrees with the float path"), quebrado nas peças,
+--     porque é aí que o caso morre: `b * 1LL` (número com cdata), o `//` de
+--     número com cdata, e o `//` de número com número, que na linguagem é a
+--     divisão de piso em ponto flutuante.
+acc(check("b * 1LL (número com cdata)", function() return tonumber((-3) * 1LL) end, -3))
+acc(check("a // (b * 1LL)", function() return tonumber((-9) // ((-3) * 1LL)) end, 3))
+acc(check("número // número (-9 // -3)", function() return -9 // -3 end, 3))
+acc(check("número // número (-7 // 2)", function() return -7 // 2 end, -4))
+acc(check("número // número (-7 // -2)", function() return -7 // -2 end, 3))
+acc(check("número // número (7 // -2)", function() return 7 // -2 end, -4))
+acc(check("número // número (-1 // 2)", function() return -1 // 2 end, -1))
+acc(check("número // número (1 // 2)", function() return 1 // 2 end, 0))
+acc(check("o laço do nono teste inteiro", function()
+  local bad = 0
+  for _, a in ipairs({-9, -7, -2, -1, 0, 1, 2, 7, 9}) do
+    for _, b in ipairs({-3, -2, -1, 1, 2, 3}) do
+      local int = tonumber(a // (b * 1LL))
+      if int ~= a // b then bad = bad + 1 end
+    end
+  end
+  return bad
+end, 0))
+
 out(("verdict: %s  %d operações"):format(all_ok and "PASS" or "FAIL", n))
 if not all_ok then os.exit(1) end
