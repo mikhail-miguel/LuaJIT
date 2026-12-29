@@ -58,14 +58,18 @@ gdb `src/luajit-gdb.py`. A **etapa 23** abriu a triagem das issues abertas do
 upstream em paralelo, com quatro correções provadas e quatro defeitos herdados
 registrados. A **etapa 24** fechou o item 12a da fila: o porte de **RISC-V 64**,
 importado de `plctlab/LuaJIT` com autoria preservada e com suíte e ABI do FFI no
-gate (ADR-054). Restam o item 12b (s390x) e o 12c (LoongArch).
-Suíte: **402 casos, 804 execuções** (JIT ligado + desligado).
+gate (ADR-054), e do **s390x**, o único alvo **big-endian**, importado do
+`openresty/luajit2` com a metade L→C da ABI no gate e os callbacks do FFI
+declarados ausentes (ADR-055). Resta o item 12c (LoongArch), depois da rodada de
+toolchain.
+Suíte: **413 casos, 826 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
-arm64, arm e **RISC-V 64** rodam a suíte a cada push — o RISC-V 64 sob
-`qemu-riscv64-static`, com o `make ffiabi` no gate
-([`compat/09-riscv64-port.md`](compat/09-riscv64-port.md)); ppc constrói mas não
+arm64, arm, **RISC-V 64** e **s390x** rodam a suíte a cada push — os dois últimos
+sob `qemu`, com o `make ffiabi` no gate
+([`compat/09-riscv64-port.md`](compat/09-riscv64-port.md),
+[`compat/10-s390x-port.md`](compat/10-s390x-port.md)); ppc constrói mas não
 executa (bloqueio do emulador, estado publicado no resumo do run);
 x86/mips/mips64 sem execução (ver
 [`audit/technical-debt.md`](audit/technical-debt.md), DEBT-037).

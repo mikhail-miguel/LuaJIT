@@ -137,18 +137,18 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 63 |
+| itens no catálogo | 65 |
 | fechados (marcador no título) | 54 |
-| **abertos** | **9** |
+| **abertos** | **11** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 6 |
-| abertos: dependem de decisão | 3 |
+| abertos: dependem de decisão | 5 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 5 |
-| média | 2 |
+| média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -2239,6 +2239,99 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   manutenção e a escolha é do dono.
 - **Relacionados:** ADR-054, `09-riscv64-port.md` §4, DEBT-040 (o outro job de
   arquitetura que não é gate cheio).
+
+---
+
+## DEBT-065 — o s390x não tem callbacks do FFI e a metade C→Lua da ABI não é verificada
+
+- **Origem:** fork (entra com o item 12b, ADR-055) · **Categoria:** linguagem
+  (ABI) · **Criticidade:** média · **Prioridade:** P2
+- **Local:** `src/vm_s390x.dasc` (`->vm_ffi_callback`, stub "NYI On
+  big-endian"), `src/lj_ccallback.c` (sem `CALLBACK_MCODE_HEAD` para o alvo, logo
+  `CALLBACK_MAX_SLOT == 0`), `src/lj_errmsg.h` (mensagem própria desde
+  `f362f52`), `test/tools/ffi/abi.lua` (dois `SKIP`), `test/harness.lua`
+  (`ffi_callbacks`), `test/cases/regression/19_ffi_call_abi.lua`.
+- **Problema:** `ffi.cast("long (*)(long, …)", function … end)` falha com "no
+  support for callbacks on this architecture". A direção **L→C** da ABI funciona
+  (14 verificações do `make ffiabi`, structs por valor incluídos); a direção
+  **C→Lua** não existe no alvo, e portanto não é verificada — nem pelo gate nem
+  pela suíte.
+- **Evidência:** sonda do convidado, anotação do run `52511046588`
+  (`test/tools/diag/s390x.lua`, arch=s390x): `ffi callbacks: ausentes neste alvo
+  -- no support for callbacks on this architecture`; suíte do alvo: **5 pulados**
+  com o motivo "this architecture has no FFI callback trampoline" (o job publica
+  a contagem por motivo desde `6e8c0e7`). Antes de `f362f52` o mesmo caminho
+  morria com "too many callbacks" e a sonda de ABI saía com código 2, sem
+  `verdict: FAIL` — três rodadas de diagnóstico para chegar à causa.
+- **Impacto:** um programa que passa uma função Lua para uma C library que
+  guarda o ponteiro (qsort, callbacks de evento, `libuv`) **não roda** no s390x.
+  Ele falha cedo e com mensagem clara, que é o mínimo; o que não existe é
+  suporte.
+- **O que falta:** o trampolim. No x86-64 ele é gerado copiando bytes de
+  `lj_vm_ffi_callback` e remendando o slot; no arm64 montando três instruções.
+  No s390x seria: moldura de `->vm_ffi_callback` (salvar voláteis, apontar
+  `CTState`), o slot vindo num registrador, e a volta por `->cont_ffi_callback`.
+  É assembler de verdade, verificável só sob emulação.
+- **Encerramento (proposto):** uma das duas: (a) o trampolim existe, o `make
+  ffiabi` do alvo imprime `16 checks, 0 failed, 0 skipped` e o
+  `19_ffi_call_abi.lua` perde o portão `H.needs("ffi_callbacks")` (as 5 execuções
+  voltam a contar no convidado); ou (b) o dono decide que o alvo **não** terá a
+  direção C→Lua, e aí a ausência fica documentada como decisão e o `ffi.cast`
+  continua recusando com a mensagem atual. Em nenhum dos dois casos o item fecha
+  por "o tempo passou".
+- **Triagem (etapa 9):** decisao — a lacuna está declarada, medida e com erro
+  nomeado; o que falta é escolher entre escrever o trampolim e retirar o suporte.
+- **Relacionados:** ADR-055, `10-s390x-port.md` §2 e §4, DEBT-066 (a outra
+  divergência do mesmo alvo), DEBT-064 (manutenção do back-end importado).
+
+---
+
+## DEBT-066 — `math.floor`/`math.ceil` perdem o sinal do zero no s390x
+
+- **Origem:** fork (medido no item 12b) · **Categoria:** linguagem ·
+  **Criticidade:** média · **Prioridade:** P3
+- **Local:** `src/vm_s390x.dasc`, macro `vm_round` (`fidbra f0, mask, f0, 0` com
+  máscaras 7/6/5 para `floor`/`ceil`/`trunc`).
+- **Problema:** o sinal do zero se perde quando o resultado do arredondamento é
+  exatamente zero. `math.floor(-0.0)` e `math.ceil(-0.5)` devolvem `+0.0` no
+  alvo; a referência (Lua 5.4/5.5) e o x86-64 devolvem `-0.0`, e a diferença é
+  observável por `1/math.floor(-0.0)` (`+inf` no alvo, `-inf` no x86-64) e por
+  `tostring` ("0" contra "-0"). Os **modos de arredondamento estão certos**
+  (`floor(-1.5) = -2`, `floor(-0.5) = -1`, `ceil(-0.5) = 0`, `floor(0.5) = 0`),
+  então não é a máscara: é o bit de sinal do zero.
+- **Evidência:** sonda do convidado, anotação do run `52511046588`
+  (`test/tools/diag/s390x.lua`, arch=s390x):
+
+  ```
+  floor/ceil: 1/floor(-0.0)=inf 1/ceil(-0.5)=inf (x64: -inf -inf)
+  floor: -1.5=-2 -0.5=-1 -0.0=0 0.0=0 0.5=0 1.5=1 2.0=2
+  ceil:  -1.5=-1 -0.5=0 -0.0=0 0.0=0 0.5=1 1.5=2 2.0=2
+  ```
+- **Segundo sintoma, mesma forma, causa não provada:** `1/(0*-1)` dá `+inf` no
+  alvo e `-inf` no x86-64, isto é, um resultado zero negativo também se perde num
+  caminho aritmético. **Não** está provado que seja a mesma causa do `fidbra`;
+  antes de juntar os dois é preciso uma sonda que separe "o valor virou `+0.0`"
+  de "o valor virou o inteiro 0".
+- **Impacto:** baixo em código real e alto em contrato: a diferença é invisível
+  até alguém dividir por um arredondamento, que é justamente onde o sinal do zero
+  importa. O caso `regression/13_math_round_sign.lua` continua verde porque ele
+  pina *traço = interpretador* (o defeito do DEBT-054), não um valor absoluto —
+  no s390x não há traço, e a comparação é trivialmente satisfeita.
+- **O que falta:** decidir se a normalização é do VM (depois do `fidbra`, copiar
+  o bit de sinal do operando quando o resultado é zero) ou se o comportamento do
+  alvo é o documentado. A primeira exige confirmar na PoP do z/Architecture qual
+  é o resultado prescrito de `FIDBRA` para um zero exato — sem isso, "consertar"
+  é chutar contra o hardware.
+- **Encerramento (proposto):** uma das duas: (a) o VM normaliza o sinal do zero e
+  a sonda do `diag.yml` passa a imprimir `-inf -inf` nas duas linhas, com um caso
+  na suíte que pina o valor absoluto no alvo; ou (b) a PoP confirma que o
+  `FIDBRA` do alvo não preserva o sinal, a divergência entra declarada em ADR
+  (como a do `lua_hash` de BE, ADR-048) e a sonda do `diag.yml` fica como a
+  medida de referência.
+- **Triagem (etapa 9):** decisao — precisa de uma fonte (a PoP) antes de qualquer
+  código; a sonda já existe e roda no CI.
+- **Relacionados:** `10-s390x-port.md` §4, DEBT-065, DEBT-054 (o caso que pina
+  traço = interpretador e que **não** pega este defeito).
 
 ---
 

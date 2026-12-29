@@ -2089,3 +2089,50 @@ valer), se o upstream do porte publicar correção que exija sincronização (a�
 esta ADR ganha o procedimento de trazer **só** a correção, com licença e origem
 registradas), ou se aparecer divergência de comportamento entre o convidado e o
 x86-64 que a suíte não pegue.
+
+---
+
+## ADR-055 — O s390x entra com callbacks do FFI **declarados ausentes**: erro nomeado, `SKIP` contado e a lacuna no catálogo
+
+**Contexto.** O item 12b fecha com a suíte sob emulador e um caso de FFI cobrindo
+a ABI. No s390x a segunda metade dessa condição não pode ser cumprida do jeito
+que foi no riscv64: a direção **C→Lua** do FFI não existe no porte. O
+`vm_ffi_callback` importado é stub (`stg r0, 0 // NYI On big-endian`) e o
+`callback_mcode_init()` de `lj_ccallback.c` não tem gerador para a arquitetura,
+porque o trampolim é **código de máquina escrito à mão por alvo** — no x86-64 ele
+copia bytes de `lj_vm_ffi_callback` e remenda o número do slot; no arm64 ele
+monta instruções. Sem esse gerador, `CALLBACK_MAX_SLOT` vale 0 e a tabela de
+slots nasce vazia.
+
+Escrever o trampolim é trabalho de assembler de verdade: moldura do
+`->vm_ffi_callback`, salvamento de registradores voláteis, o slot passando por
+registrador, e o retorno pelo `->cont_ffi_callback` — tudo verificável apenas sob
+emulação, sem hardware. O porte tem sete anos e nunca o fez.
+
+**Decisão.** Não se escreve o trampolim nesta rodada. Em vez de fingir que a
+superfície existe, a ausência fica **declarada em três lugares** e o gate fica
+honesto:
+
+* **erro nomeado**: `lj_errmsg.h` dá ao s390x a mensagem *"no support for
+  callbacks on this architecture"* — antes o cast morria com "too many
+  callbacks", que descreve uma tabela cheia que nunca foi construída;
+* **sonda contada**: `make ffiabi` tenta o cast, e quando ele não existe as duas
+  verificações de callback saem como `verdict: SKIP` **com o motivo**, e o
+  resumo imprime `16 checks, 0 failed, 2 skipped`. Um verde que esconde metade da
+  ABI é pior que um amarelo que a nomeia;
+* **caso da suíte**: `test/cases/regression/19_ffi_call_abi.lua` põe sob
+  `H.needs("ffi_callbacks")` **só** os testes que passam por callback; a metade
+  que chama C (struct por valor, varargs, `ldexp`) continua rodando no alvo. A
+  sonda é de execução (`pcall(ffi.cast, …)`), não de flag de build — não há flag
+  que explique esta ausência.
+
+**Consequências.** O nível declarado do s390x é **"a direção L→C da ABI foi
+verificada; a direção C→Lua não existe"**, e não "a ABI do FFI está verificada".
+A lacuna é o **DEBT-065** (P2), com a condição de encerramento escrita: ou o
+trampolim existe e as 5 execuções puladas passam a rodar no convidado, ou o
+suporte é oficialmente retirado do alvo e o `ffi.cast` de função Lua passa a ser
+documentado como ausente. **Reabrir** se alguém escrever o trampolim (aí o
+`ffiabi` perde os dois `SKIP` e o caso da suíte perde o portão), se o upstream do
+porte publicar um, ou se aparecer um alvo novo sem compilador que precise da
+mesma declaração — neste caso a receita (mensagem própria + `SKIP` contado +
+`H.needs` por capacidade) é a que se repete.

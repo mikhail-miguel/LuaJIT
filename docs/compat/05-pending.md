@@ -147,7 +147,9 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 
 | risco | impacto | mitigação atual |
 |-------|---------|-----------------|
-| ppc sem execução (emulador não decodifica `0xfc17048e`) | regressão de ppc invisível | job não bloqueante, estado no resumo do run e artefato com o traço `-d in_asm` (DEBT-040, fechado); execução segue pendente em DEBT-037/MIK-93 |
+| ppc sem execução (emulador não decodifica `0xfc17048e`) | regressão de ppc invisível; e **nenhuma semântica big-endian medida** por essa via | job não bloqueante, estado no resumo do run e artefato com o traço `-d in_asm` (DEBT-040, fechado); execução segue pendente em DEBT-037/MIK-93. Desde o item 12b a testemunha BE que **termina** a suíte é o **s390x**, e é dela que sai a medida ([`10-s390x-port.md`](10-s390x-port.md) §5) |
+| s390x sem callbacks do FFI | a direção C→Lua da ABI não é verificada no único alvo BE que roda a suíte | erro nomeado, `SKIP` contado no `make ffiabi` e `H.needs("ffi_callbacks")` no caso da suíte; lacuna no **DEBT-065** (P2), com decisão na ADR-055 |
+| sinal do zero em `math.floor`/`math.ceil` no s390x | `1/math.floor(-0.0)` dá `+inf` no alvo e `-inf` na referência | sonda do `diag.yml` a cada push; **DEBT-066** (P3) depende da PoP do z/Architecture antes de qualquer código |
 | x86/mips/mips64 sem execução | handlers novos gerados e nunca rodados | catálogo DEBT-036/DEBT-037 |
 | modelo de número aproximado (ADR-002/021) | `math.type(3.0)` responde `integer` | desvio declarado na matriz e testado |
 | `_ENV` ausente | sandbox 5.2 não isola | documentado em [`../semantics.md`](../semantics.md) §6 e DEBT-032 |

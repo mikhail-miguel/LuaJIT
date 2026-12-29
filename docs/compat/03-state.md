@@ -6,17 +6,17 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050); 23 — triagem das issues do upstream, quatro correções e `make upstream` (ADR-051/052); 24 — **item 12a**: o porte de RISC-V 64 importado, com suíte e `ffiabi` no CI (ADR-054) |
-| etapa em andamento | nenhuma: a **etapa 24** está fechada (o porte de RISC-V 64, item 12a da fila: 21 commits importados com autoria preservada, cinco defeitos do delta contra esta árvore consertados e o alvo com suíte e ABI do FFI no gate, ADR-054) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050); 23 — triagem das issues do upstream, quatro correções e `make upstream` (ADR-051/052); 24 — **item 12a**: o porte de RISC-V 64 importado, com suíte e `ffiabi` no CI (ADR-054); 25 — **item 12b**: o porte de s390x, o único alvo big-endian, com suíte e `ffiabi` no CI, callbacks do FFI declarados ausentes (ADR-055) e duas divergências do alvo no catálogo (DEBT-065/066) |
+| etapa em andamento | nenhuma: a **etapa 25** está fechada (o porte de s390x, item 12b da fila: 14 commits importados com autoria preservada, oito defeitos do delta contra esta árvore consertados — quatro deles rotas de metatabela compiladas fora por `LJ_52` —, callbacks do FFI declarados ausentes e o alvo com suíte e `ffiabi` no gate, ADR-055) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **402 casos, 804 execuções** (JIT ligado + desligado), em 45 arquivos |
-| suíte verde? | sim, em quatro alvos (x86-64 nativo no job `x86-64`; arm64 nativo, arm 32 bits e **RISC-V 64** sob qemu no job `multiarch`, este último com o `make ffiabi` no gate), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`), mais o job `gdb` (extensão de depuração, sonda e guarda); ppc constrói e a execução segue pendente, publicada no resumo do run |
+| testes da suíte | **413 casos, 826 execuções** (JIT ligado + desligado), em 46 arquivos |
+| suíte verde? | sim, em **cinco** alvos (x86-64 nativo no job `x86-64`; arm64 nativo, arm 32 bits, **RISC-V 64** e **s390x** sob qemu no job `multiarch`, os dois últimos com o `make ffiabi` no gate), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 52/54/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`), mais o job `gdb` (extensão de depuração, sonda e guarda); ppc constrói e a ABI passa, mas a execução da suíte não termina no emulador (MIK-86) — a única testemunha big-endian que chega ao fim é o s390x |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.24` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **9 débitos abertos** de 63 (54 fechados): **zero executáveis**; 6 bloqueados com prova de ambiente — três deles do lote do upstream (DEBT-061/062/063, todos no arm64) — e 3 dependendo de decisão do dono (DEBT-051, DEBT-060 e DEBT-064, o porte importado) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| dívida técnica | **11 débitos abertos** de 65 (54 fechados): **zero executáveis**; 6 bloqueados com prova de ambiente — três deles do lote do upstream (DEBT-061/062/063, todos no arm64) — e 5 dependendo de decisão do dono (DEBT-051, DEBT-060, DEBT-064 e os dois do alvo novo, DEBT-065 e DEBT-066) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
 | referências publicadas | `refs/heads/v2.1` = **`b82d612`** (intocada); `refs/tags/v2.1-compat55` = `71b99d8` (que aponta para o commit `4b8c9d6`; avançou na 0.0.24, com `--force-with-lease`); `refs/tags/v2.1-compat55-0.0.24` = `59e4b92` → `4b8c9d6`; `refs/heads/v2.1-compat55` = **`1ef0c0d`, atrasada de propósito** — sessão de trabalho só escreve na própria branch, e a ref publicada é a tag (ADR-053) |
-| próximo passo | o **item 12b** da fila decidida: o porte de **s390x** (13 commits, `f3ffeda7` … `07425820`), com o risco declarado de ser o único alvo big-endian e o ppc — a única testemunha BE de hoje — não terminar a suíte; 12c LoongArch só depois da rodada de toolchain — [`07-estimate-ports.md`](07-estimate-ports.md) §3–§5. Em paralelo, P2/P3 e sem consumir a fila: o lote seguinte da triagem (arm64 #1562/#1564/#1565 e o oráculo de #1561, [`08-upstream-triage.md`](08-upstream-triage.md) §4) |
+| próximo passo | a **rodada de toolchain do LoongArch** (item 12c, só confirmação de cross compiler e custo real, sem código: o cross compiler **não** está no `debian:bookworm`) — [`07-estimate-ports.md`](07-estimate-ports.md) §4–§5 — e, sem consumir a fila, o lote P2/P3 da triagem (`08-upstream-triage.md` §4) e o oráculo de IR do DEBT-060; o `gc` em tabelas fica para depois, com uma rodada de medição e a flag desligada |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1445,6 +1445,41 @@ correções na ADR-052.
 Matriz **89 verificações — 61 OK, 6 partial, 22 absent**, inalterada (nenhuma
 issue tocava conformidade com o Lua 5.1–5.5). Bytecode e `*VERSION` intocados.
 A fila do inventário de forks segue parada no item 12, como decidido.
+
+## Etapa 25 — fila do inventário de forks, item 12b: o porte de s390x (concluída)
+
+O único alvo **big-endian** desta árvore entra no gate: 14 commits importados do
+`openresty/luajit2` (série `e978a61e..ad4bba9f`, nove autores, autoria
+preservada, MIT), **19 arquivos e +8 937/−1**, com suíte e `make ffiabi` no CI
+sob `qemu-s390x-static`. O alvo é 64 bits, BE, GC64, dual-number e **sem
+compilador de traço** (`LJ_ARCH_NOJIT 1`, do próprio porte), então a suíte roda
+**um** modo e diz isso na saída. Documento da obra:
+[`10-s390x-port.md`](10-s390x-port.md) (a etapa 24 não tem seção aqui: o
+registro dela é o [`09-riscv64-port.md`](09-riscv64-port.md)); a declaração dos callbacks é a
+**ADR-055**; as duas divergências do alvo são o **DEBT-065** e o **DEBT-066**.
+
+### O que a execução disse, e não a leitura
+
+| rodada | o que o convidado mostrou | conserto |
+|--------|---------------------------|----------|
+| 1 | `buildvm -m vmdef` recusa o alvo: 104 de 108 opcodes | `BC_IDIVVN/NV/VV`, `BC_TBC` e o `lj_state_close` do `BC_UCLO` no VM do alvo (`8d4e2459`) |
+| 2 | a suíte aborta 45 arquivos com "JIT compiler permanently disabled" | um modo só, com nota, e `H.needs("compiler")` nos oito casos que comparam compilado com interpretador (`cd31515`) |
+| 3 | `make ffiabi` sai com código 2 **sem** `verdict: FAIL` | bancada de anotações do `diag.yml` para o convidado: a causa era `ffi.cast` de função Lua morrendo em "too many callbacks" (`d05a2965`, `f362f52`) |
+| 4 | suíte: **402 testes, 13 falhas, 29 pulados** | 7 falhas de `ipairs` (o `ipairs_aux` do alvo), 4 de `strpack` (expectativa LE do próprio teste), 1 de `lua_hash` (`lj_getu32` nativo) e 16 pulos de metatabela (`LJ_52` onde a árvore usa `LJ_52META`) — `4c741bb`, `439ea5b` |
+| 5 | suíte: **413 testes, 400 verdes, 0 falhas, 13 pulados** | os 13 são 8 de `LJ_ARCH_NOJIT` e 5 de callback, publicados por motivo no resumo do job (`6e8c0e7`, `7cd2c2b`) |
+
+### O que fica declarado
+
+* **Callbacks do FFI não existem no alvo** (DEBT-065, ADR-055): o cast falha com
+  erro nomeado, o `ffiabi` conta **2 `SKIP`** e o caso da suíte roda só a metade
+  L→C. O nível declarado é "a direção C→Lua não foi verificada neste alvo".
+* **Sinal do zero** em `math.floor`/`math.ceil` (DEBT-066): `1/math.floor(-0.0)`
+  dá `+inf` no alvo e `-inf` no x86-64; os modos de arredondamento estão certos e
+  a sonda roda a cada push do `diag.yml`.
+* **Comparação com o `ppc`**: build e `ffiabi` verdes e bloqueantes, suíte
+  **não termina** (emulador, MIK-86) — logo as 13 falhas de semântica acima
+  **não** teriam sido encontradas pela outra testemunha BE
+  ([`10-s390x-port.md`](10-s390x-port.md) §5).
 
 ## Como reproduzir
 

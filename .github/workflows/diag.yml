@@ -42,9 +42,9 @@ jobs:
     container: debian:bookworm
     timeout-minutes: 60
     env:
-      DIAG_SCRIPT: ${{ inputs.script || 'test/tools/diag/s390x.lua' }}
-      DIAG_ARCH: ${{ inputs.arch || 's390x' }}
-      DIAG_CASE: ${{ inputs.case || 'test/cases/regression/19_ffi_call_abi.lua' }}
+      DIAG_SCRIPT: ${{ inputs.script || 'test/tools/diag/riscv64.lua' }}
+      DIAG_ARCH: ${{ inputs.arch || 'riscv64' }}
+      DIAG_CASE: ${{ inputs.case || 'test/cases/54_tbc.lua' }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
