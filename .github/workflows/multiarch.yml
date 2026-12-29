@@ -450,11 +450,13 @@ jobs:
         run: |-
           set +e
           emu="${{ matrix.emulator }}"
-          # `-one-insn-per-tb` translates one instruction at a time, right
-          # before it runs, so the last block in the log is the instruction that
-          # was executing when the guest died -- `-d in_asm` alone logs whole
-          # blocks at translation time and ends up naming some helper.
-          timeout 180 "$emu" -L "${{ matrix.sysroot }}" -one-insn-per-tb \
+          # `-singlestep` translates one instruction at a time, right before it
+          # runs (`-one-insn-per-tb` is the system emulator's name for it and
+          # qemu-user rejects it), so the last block in the log is the
+          # instruction that was executing when the guest died -- `-d in_asm`
+          # alone logs whole blocks at translation time and ends up naming some
+          # helper.
+          timeout 120 "$emu" -L "${{ matrix.sysroot }}" -singlestep \
             -d in_asm -D inasm.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
           saida=$(tail -n 3 tbc_fault.out | tr '\n' '|')
