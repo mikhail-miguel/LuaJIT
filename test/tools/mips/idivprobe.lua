@@ -14,6 +14,10 @@ local jit_on = true
 for i = 1, #arg do
   if arg[i] == "--no-jit" then jit_on = false end
 end
+-- O passo do CI passa pelo Makefile, que põe o binário e o emulador no comando:
+-- uma flag depois do nome do script vira opção do `luajit`, não argumento. A
+-- variável de ambiente é o caminho que não depende de ordem.
+if os.getenv("IDIV_NOJIT") then jit_on = false end
 if jit then
   if jit_on then jit.on() else jit.off() end
   jit.flush()
@@ -35,9 +39,11 @@ local function check(desc, f, want)
   end
   if want ~= nil and got ~= want then
     out(("check: %d DIFERENTE obtido %s esperado %s"):format(n, tostring(got), tostring(want)))
+    out(("feito: %d (diferente)"):format(n))
     return false
   end
   out(("check: %d ok %s"):format(n, tostring(got)))
+  out(("feito: %d"):format(n))
   return true
 end
 
@@ -143,8 +149,11 @@ acc(check("o laço do nono teste inteiro", function()
   local bad = 0
   for _, a in ipairs({-9, -7, -2, -1, 0, 1, 2, 7, 9}) do
     for _, b in ipairs({-3, -2, -1, 1, 2, 3}) do
+      -- Um par por linha: o último impresso é o par que morreu.
+      out(("par: %s // %s"):format(tostring(a), tostring(b)))
       local int = tonumber(a // (b * 1LL))
       if int ~= a // b then bad = bad + 1 end
+      out(("par: %s // %s ok"):format(tostring(a), tostring(b)))
     end
   end
   return bad

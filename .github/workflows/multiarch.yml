@@ -380,12 +380,12 @@ jobs:
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
           make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
             > idivprobe_jit.out 2>&1 || status=$?
-          make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu --no-jit" \
+          IDIV_NOJIT=1 make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
             > idivprobe_nojit.out 2>&1 || status=$?
           tail -n 6 idivprobe_jit.out
           tail -n 6 idivprobe_nojit.out
           for modo in jit nojit; do
-            last=$(grep -E '^(check|arch|verdict)' "idivprobe_$modo.out" | tail -n 2 || true)
+            last=$(grep -E '^(check|par|feito|arch|verdict)' "idivprobe_$modo.out" | tail -n 2 || true)
             last=$(printf '%s' "$last" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::notice::${{ matrix.arch }} divisao de cdata (%s): %s\n' "$modo" "$last"
           done
