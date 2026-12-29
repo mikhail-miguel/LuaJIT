@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 72 |
-| fechados (marcador no título) | 67 |
+| itens no catálogo | 73 |
+| fechados (marcador no título) | 68 |
 | **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -3115,3 +3115,28 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   fechar, o passo é não bloqueante, mas o *build* continua sendo o que reprova.
 - **Relacionados:** DEBT-036, DEBT-037, ADR-060 (o porte que trouxe o
   `<close>`), `src/lj_meta.c`.
+
+## DEBT-074 — o `.dasc` do mips e do mips64 chamam dois símbolos que não estão na GOT [resolvido na 34]
+
+- **Origem:** encontrado pela linha `mips64` da matriz, na etapa 34 (mesma rodada
+  do DEBT-037) · **Categoria:** build (VM assembly) · **Criticidade:** alta ·
+  **Prioridade:** P2
+- **Local:** `src/lj_dispatch.h` (`GOTDEF`), `src/vm_mips.dasc:4162,4176`,
+  `src/vm_mips64.dasc:4381,4395`.
+- **Problema:** os dois back-ends de MIPS não chamam o `lj_state_close` e o
+  `lj_state_tbcopen` por símbolo externo como todos os outros: usam
+  `load_got`/`call_intern`, que dependem de uma entrada na GOT
+  (`LJ_GOT_<nome>`). Nenhuma das duas estava no `GOTDEF`, então o
+  `buildvm` recusa:
+  `vm_mips64.dasc:320:62: error: 'LJ_GOT_lj_state_close' undeclared`.
+  Os handlers do `<close>` do 5.5 nunca tinham sido **montados** nesses dois
+  back-ends — a mesma classe do MIK-82 que o `multiarch.yml` cita no cabeçalho.
+- **Evidência (CI):** run `52624519149`, job `qemu (mips64)`, anotação
+  `the cross build failed … First error: vm_mips64.dasc:320:62: error:
+  'LJ_GOT_lj_state_close' undeclared`.
+- **Correção:** `_(lj_state_close)` e `_(lj_state_tbcopen)` no `GOTDEF`
+  (`src/lj_dispatch.h`), com o comentário de por que só o MIPS precisa. A GOT
+  ganha dois ponteiros; o x86-64 segue `842/834/0/8`.
+- **Sonda/gate:** as linhas `mips` e `mips64` da matriz — o defeito é de
+  compilação, então o gate é o passo `Build` do job.
+- **Relacionados:** DEBT-037, DEBT-073, ADR-060 (o porte que trouxe o `<close>`).

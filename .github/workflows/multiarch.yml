@@ -250,10 +250,12 @@ jobs:
           # mips and mips64 are the last two back-ends nobody has ever run here
           # (DEBT-037). Same recipe as the x86 row: the target compiler decides
           # the architecture, and the 32-bit target needs a 32-bit host buildvm.
+          # Both run on bookworm: the first attempt put mips on bullseye and the
+          # container's apt could not even fetch (run 52624519149).
           - arch: mips
             packages: gcc-mips-linux-gnu libc6-dev-mips-cross
             cc: mips-linux-gnu-gcc
-            container: debian:bullseye
+            container: debian:bookworm
             sysroot: /usr/mips-linux-gnu
             emulator: qemu-mips-static
             host32: true
