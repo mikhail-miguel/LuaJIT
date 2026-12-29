@@ -373,7 +373,11 @@ jobs:
         continue-on-error: true
         run: |
           status=0
-          make idivprobe CC="${{ matrix.cc }}" > idivprobe.out 2>&1 || status=$?
+          # The guest binary cannot run on the host: the emulator and the sysroot
+          # go in LUAJIT_TEST, which is what the target expands.
+          make idivprobe CC="${{ matrix.cc }}" \
+            LUAJIT_TEST="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit" \
+            > idivprobe.out 2>&1 || status=$?
           tail -n 25 idivprobe.out
           last=$(grep -E '^(check|arch|verdict)' idivprobe.out | tail -n 3 || true)
           last=$(printf '%s' "$last" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
