@@ -15,8 +15,11 @@
 #
 # As sondas de arquitetura (1560 no arm/ppc, 1562/1564/1565 no arm64) pulam
 # sozinhas nas outras. Rodar em CI: os jobs `arm64-native` e `qemu` do
-# multiarch.yml chamam `make upstream` e publicam o resumo no run; no x86-64 as
-# de arm64 pulam por construção.
+# multiarch.yml chamam `make upstream` (que só publica) e `make upstream-gate`
+# (que reprova o job se uma das já corrigidas voltar); no x86-64 as de arm64
+# pulam por construção. Sonda que precisa de compilador declara o pulo em vez de
+# morrer: num alvo sem JIT, `jit.opt.start` derruba o processo e o `verdict:`
+# vira `FAIL (sem verdict)`.
 #
 # Sob emulador, `LUAJIT_TEST_INTERPRETER` (a mesma variável que o test/run.lua
 # usa) traz o comando completo, emulador e sysroot incluídos, terminando no
