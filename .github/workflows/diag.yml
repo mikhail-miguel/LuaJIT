@@ -83,28 +83,6 @@ jobs:
             | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           printf '::notice::diagnostico: %s\n' "$body"
 
-      # The guest and the host do not run the same number of tests, and the
-      # difference has to have a name, not a shrug: this censuses what the guest
-      # registers per case file, so it can be diffed against the same list made
-      # on the host.
-      - name: Count the tests the guest registers per case file
-        if: always()
-        run: |
-          case "$DIAG_ARCH" in
-            riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
-            *) emulator="" ;;
-          esac
-          # The runner spawns one process per case file, and the binary it
-          # would spawn is the guest binary: the emulator goes through the same
-          # variable the suite job uses (DEBT-026).
-          export LUAJIT_TEST_INTERPRETER="$emulator src/luajit"
-          src/luajit test/run.lua --list > list.out 2>&1 || true
-          tail -n 3 list.out
-          sed 's/^ok   //' list.out | grep '^cases/' | cut -d: -f1 \
-            | uniq -c | awk '{printf "::notice::censo %s %s\n", $1, $2}'
-          printf '::notice::censo total %s\n' \
-            "$(grep -c '^ok   ' list.out)"
-
       # A case file that takes the process down says nothing on its own: the
       # runner prints one TAP line per test as the child reports it, so the
       # last line before the signal is the test that killed it.
