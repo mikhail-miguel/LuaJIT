@@ -460,106 +460,55 @@ jobs:
         run: |-
           set +e
           emu="${{ matrix.emulator }}"
-          # `-singlestep` translates one instruction at a time, right before it
-          # runs (`-one-insn-per-tb` is the system emulator's name for it and
-          # qemu-user rejects it), so the last block in the log is the
-          # instruction that was executing when the guest died -- `-d in_asm`
-          # alone logs whole blocks at translation time and ends up naming some
-          # helper.
+          prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
+          # Um passe so', com `-d in_asm,cpu`: `-singlestep` traduz uma
+          # instrucao por vez, entao o ultimo bloco registrado e' o que estava
+          # no PC, e o dump de registradores vem do mesmo ponto. Dois passes
+          # separados custavam o dobro e enchiam o disco com um binary de `-g`.
           timeout 120 "$emu" -L "${{ matrix.sysroot }}" -singlestep \
-            -d in_asm -D inasm.log \
+            -d in_asm,cpu -D traco.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
-          saida=$(tail -n 3 tbc_fault.out | tr '\n' '|')
-          printf '::notice::${{ matrix.arch }} sonda sob traco | %s\n' "${saida:-vazio}"
-          # O ultimo bloco traduzido antes da morte: a traducao e' sob demanda,
-          # entao ele e' o codigo que estava no PC, ou o helper que ele chamou.
-          ultimo=$(tail -n 14 inasm.log | tr '\n' '|')
-          printf '::notice::${{ matrix.arch }} ultimo bloco | %s\n' "${ultimo:-vazio}"
-          # A instrucao que morreu, traduzida de volta: a linha do fonte
-          # (addr2line) e as instrucoes em volta (objdump), para ler o campo que
-          # foi carregado e o laco em que ele esta.
-          prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
-          pc=$(grep -oE '0x[0-9a-f]+:' inasm.log | tail -n 1 | tr -d ':')
-          if [ -n "$pc" ]; then
-            pcn=$((pc))
-            linha=$(timeout 30 "${prefix}-addr2line" -f -C -e src/luajit "$pc" 2>&1 | tr '\n' ' ')
-            printf '::notice::${{ matrix.arch }} fonte | pc[%s] %s\n' "$pc" "${linha:-sem resposta}"
-            codigo=$(timeout 30 "${prefix}-objdump" -d \
-              --start-address=$((pcn-64)) --stop-address=$((pcn+32)) src/luajit 2>&1 |
-              head -n 6 | tr -s ' \t' ' ' | tr '\n' '|')
-            printf '::notice::${{ matrix.arch }} codigo | %s\n' "${codigo:-sem resposta}"
-            # O alvo do desvio: a tabela `lj_bc_ofs` e o rotulo `lj_BC_TBC` do
-            # asm gerado, que e' de onde sai o endereco do handler.
-            # A historia recente, simbolo por simbolo: se `lj_state_tbcopen`
-            # aparece antes do laco de despacho, a chamada aconteceu e o que
-            # morre e' o que vem depois dela; se nao aparece, a chamada nunca
-            # chegou na funcao.
-            hist=$(grep -E '^IN: ' inasm.log | tail -n 24 | tr '\n' '|')
-            printf '::notice::${{ matrix.arch }} historia | %s\n' "${hist:-vazia}"
-            conta=$(printf 'IN: lj_state_tbcopen %s %s' \
-              "$(grep -c 'IN: lj_state_tbcopen' inasm.log)" \
-              "$(grep -c 'IN: lj_BC_TBC' inasm.log)")
-            printf '::notice::${{ matrix.arch }} contagem | %s\n' "$conta"
-            # O bytecode em volta do TBC: se o opcode seguinte nao for um opcode
-            # de verdade, o `jr` do despacho salta para fora da tabela.
-            bc=$("$emu" -L "${{ matrix.sysroot }}" src/luajit -bl \
-              test/tools/mips/tbcprobe.lua 2>&1 | grep -B6 -A4 'TBC' | head -n 18 | tr '\n' '|') || true
-            printf '::notice::${{ matrix.arch }} bytecode | %s\n' "${bc:-vazio}"
-            # Os registradores do ultimo bloco: PC ($s2), DISPATCH ($s3) e INS
-            # ($t3) dizem se o indice do despacho saiu do bytecode ou da tabela.
-            timeout 60 "$emu" -L "${{ matrix.sysroot }}" -singlestep -d cpu \
-              -D cpu.log src/luajit test/tools/mips/tbcprobe.lua > /dev/null 2>&1
-            regs=$(tail -n 12 cpu.log | tr -s ' ' ' ' | tr '\n' '|')
-            printf '::notice::${{ matrix.arch }} registradores | %s\n' "${regs:-vazio}"
-            # Onde o `at` (destino do desvio) e o `ra` (quem chamou) estao: o
-            # simbolo mais proximo para baixo nomeia a funcao.
-            # O `nm` do alvo (`${prefix}-nm`) pode faltar; sem ele fica o "?".
-            nmout=$(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null || true)
-            simbolos=""
-            for par in at ra; do
-              val=$(grep -oE " $par [0-9a-f]{6,}" cpu.log 2>/dev/null | tail -n 1 | awk '{print $2}') || true
-              if [ -z "$val" ]; then simbolos="$simbolos $par=ausente"; continue; fi
-              want=$((16#$val))
-              best="?"
-              while read -r addr tipo nome; do
-                a=$((16#$addr)) 2>/dev/null || continue
-                [ "$a" -le "$want" ] && best="$nome+0x$(printf '%x' $((want-a)))"
-              done < <(printf '%s\n' "$nmout")
-              simbolos="$simbolos $par=0x$val:$best"
-            done
-            printf '::notice::${{ matrix.arch }} simbolos |%s\n' "$simbolos"
-            # Cada forma de declaracao no proprio processo: o que mata o
-            # convidado e' o codigo de saida de cada uma, nao a primeira que cai.
-            # Um aviso so: o GitHub descarta as anotacoes de um passo depois de
-            # dez, e treze avisos separados levariam embora os outros dados.
-            passos=""
-            for i in $(seq 1 13); do
-              cod=0
-              TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
-                test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1 || cod=$?
-              ultima=$(tail -n 1 "tbc_step_$i.out" 2>/dev/null) || ultima=""
-              case "$ultima" in
-                *"passo: $i ok"*) resumo="ok" ;;
-                *) resumo="${ultima:-vazio}" ;;
-              esac
-              passos="$passos [$i:$cod $resumo]"
-            done
-            printf '::notice::${{ matrix.arch }} passos%s\n' "$passos"
-          fi
-          excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
-          epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
-          printf '::notice::${{ matrix.arch }} excecao | %s\n' "${excecao:-nenhuma}"
-          prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
-          if [ -n "$epc" ]; then
-            alvo=$(printf '0x%s' "$epc")
-            simb=$(timeout 30 "${prefix}-addr2line" -f -C -e src/luajit "$alvo" 2>/dev/null | tr '\n' ' ')
-            if [ -z "$simb" ] || [ "$simb" = "??\n?? " ] || [ "${simb#??}" != "$simb" ]; then
-              simb=$(timeout 30 "${prefix}-nm" -n src/luajit 2>/dev/null |
-                     awk -v pc="$alvo" 'BEGIN{pc=strtonum(pc)} {a=strtonum("0x" $1); if (a && a <= pc) {s=$0}} END{print s}')
-            fi
-            printf '::notice::${{ matrix.arch }} falha | epc[0x%s] simbolo[%s]\n' "$epc" "${simb:-sem simbolo}"
-          fi
-          exit 0
+          # A historia recente, simbolo por simbolo: se `lj_state_tbcopen`
+          # aparece antes do laco de despacho, a chamada aconteceu e o que morre
+          # vem depois dela; se nao aparece, a chamada nunca chegou na funcao.
+          hist=$(grep -E '^IN: ' traco.log | tail -n 6 | tr '\n' ' ')
+          conta=$(printf 'tbcopen=%s tbc=%s' \
+            "$(grep -c 'IN: lj_state_tbcopen' traco.log)" \
+            "$(grep -c 'IN: lj_BC_TBC' traco.log)")
+          # Onde o `at` (destino do desvio) e o `ra` (quem chamou) estao: o
+          # simbolo mais proximo para baixo nomeia a funcao.
+          nmout=$(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null)
+          simbolos=""
+          for par in at ra; do
+            val=$(grep -oE " $par [0-9a-f]{6,}" traco.log 2>/dev/null | tail -n 1 | awk '{print $2}')
+            if [ -z "$val" ]; then simbolos="$simbolos $par=ausente"; continue; fi
+            want=$((16#$val)); best="?"
+            while read -r addr tipo nome; do
+              a=$((16#$addr)) 2>/dev/null || continue
+              [ "$a" -le "$want" ] && best="$nome+0x$(printf '%x' $((want-a)))"
+            done < <(printf '%s\n' "$nmout")
+            simbolos="$simbolos $par=0x$val:$best"
+          done
+          # Cada forma de declaracao no proprio processo: o que mata o convidado
+          # e' o codigo de saida de cada uma, nao a primeira que cai.
+          passos=""
+          for i in $(seq 1 13); do
+            cod=0
+            TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
+              test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1 || cod=$?
+            ultima=$(tail -n 1 "tbc_step_$i.out" 2>/dev/null)
+            case "$ultima" in
+              *"passo: $i ok"*) resumo="ok" ;;
+              *) resumo="${ultima:-vazio}" ;;
+            esac
+            passos="$passos [$i:$cod $resumo]"
+          done
+          # Duas anotacoes so': o GitHub descarta as de um passo depois de dez, e
+          # cada uma e' cortada para caber sem perder o inicio.
+          printf '::notice::${{ matrix.arch }} traco | pontos[%s] %s %s\n' \
+            "${hist:-vazio}" "$conta" "$simbolos"
+          printf '::notice::${{ matrix.arch }} passos |%s\n' "${passos:0:1400}"
+          rm -f traco.log
 
       # Separates the two things a red suite can mean: the emulator and the
       # sysroot it runs against do work, and what fails afterwards is this
