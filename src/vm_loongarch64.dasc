@@ -2354,8 +2354,17 @@ static void build_subroutines(BuildCtx *ctx)
   |  ffint.d.l FTMP3, FTMP2
   |  fcmp.ceq.d FCC0, FARG1, FTMP3
   |  bcnez FCC0, >1
-  |  addi.d CRET1, r0, 1		// Fora de faixa: 0x8000000000000000.
+  |  // Fora de faixa: 0x8000000080000000, exatamente o valor que lj_obj.h
+  |  // documenta. O bit 31 nao e decorativo: lj_num2int_cond() testa
+  |  // (uint32_t)i64 < LJ_MAX_ASIZE, e com os 32 bits baixos zerados toda
+  |  // chave nao inteira "cabe na faixa" -- foi assim que 1.5 virou o indice
+  |  // 0 em countint(), o total do rehash ficou menor que o tamanho atual e
+  |  // lj_tab_newkey girou para sempre na primeira constante fracionaria.
+  |  addi.d CRET1, r0, 1
   |  slli.d CRET1, CRET1, 63
+  |  addi.d TMP0, r0, 1
+  |  slli.d TMP0, TMP0, 31
+  |  or CRET1, CRET1, TMP0
   |1:
   |  jirl r0, ra, 0
   |

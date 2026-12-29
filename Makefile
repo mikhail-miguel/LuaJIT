@@ -280,6 +280,15 @@ smoke: $(INSTALL_DEP)
 vstackro: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/parse/vstack_ro.lua
 
+# A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
+# nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
+# `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo
+# que devolva os 32 bits baixos zerados faz 1.5 virar o indice 0 dentro de
+# `countint()`, e o rehash da tabela de constantes gira para sempre: foi assim
+# que `local x = 1.5` travou o parser no loongarch64.
+num2int: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/tab/num2int.lua
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -310,11 +319,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro rv64vm s390xvm la64vm
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro num2int rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################
