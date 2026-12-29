@@ -8,6 +8,9 @@ same program is built twice — or run twice — and the outputs are diffed.
 |-------|-----------|-------------------------|
 | `resetthread.c` | Lua 5.4.9 | the header of the file has the two `gcc` lines, one against `/tmp/lua549/liblua.a` and one against `src/libluajit.a` |
 | `table_clone.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`) | the header of the file has the `git archive`/`make` lines for `/tmp/lj2` and the two invocations to diff |
+| `table_count.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`) | same recipe as `table_clone.lua`: build `/tmp/lj2`, run with `LUA_PATH="src/?.lua;;"` in each tree, `diff` the two outputs |
+| `table_isarray.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`) | idem |
+| `bclist.lua` | the OpenResty fork (`refs/remotes/fork/openresty_luajit2`, LuaJIT 2.1.1796874287) | idem; the diff has exactly three `KN 0 …` lines, the declared divergence of ADR-047, and nothing else |
 
 Rules for adding one here:
 
