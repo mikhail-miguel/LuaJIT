@@ -1464,6 +1464,15 @@ literais. Duas coisas são ordenadas em vez de descartadas: as linhas de nó de 
 do `lj-tab` (a ordem depende da semente de `LUAJIT_SECURITY_STRHASH`, o mesmo
 motivo registrado na ADR-048) e, nelas, o elo `next` vira `NEXT`.
 
+Duas versões de gdb estão em jogo — o `gdb` da imagem do CI (15.x) e o gdb 17.2
+estático usado na prova local —, e as linhas de **cortesia** que uma diz e a
+outra não (`Using host libthread_db library`, `[Thread debugging using
+libthread_db enabled]`, `Reading symbols from <caminho>`, `Missing separate
+debuginfos`) entram na lista de descarte do normalizador: não falam da VM e duas
+delas trazem caminho absoluto, o que quebraria a régua em outro diretório de
+clone. Foi o primeiro run do job que mostrou isso — a régua reprovou por causa de
+uma linha de `libthread_db`, não de um valor.
+
 O job `gdb` do `ci.yml` roda `make gdbtest` **duas vezes**, em dois builds:
 com `CCDEBUG=-g`, onde a sonda tem de bater linha por linha com `expected.txt` e
 a **contraprova** tem de falhar (o `check.sh` troca `exdata` por `exdata2` numa

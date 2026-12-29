@@ -112,6 +112,14 @@ imprime alguma coisa, não que lê o campo que promete.
 
 *Guarda.* Build sem `-g`: a única saída aceita é a recusa declarada.
 
+*Duas versões de gdb.* A régua é comparada com o gdb da imagem do CI (15.x) e,
+na árvore de desenvolvimento, com um gdb 17.2 estático. As linhas de cortesia que
+uma versão diz e a outra não (`Using host libthread_db library`,
+`[Thread debugging using libthread_db enabled]`, `Reading symbols from
+<caminho>`, `Missing separate debuginfos`) são descartadas pelo normalizador, e o
+resto continua literal. O primeiro run do job reprovou exatamente por uma dessas
+linhas — o normalizador aprendeu a lista e o run seguinte passou.
+
 *Ambiente.* Não há `gdb` no ambiente de trabalho deste fork (medido: `gdb`,
 `lldb`, `gdb-multiarch` ausentes; compilar do fonte exige `m4`/`autoconf`/
 `makeinfo`/cabeçalhos de gmp-mpfr, que também não existem). A prova local usou um

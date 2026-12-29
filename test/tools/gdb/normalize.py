@@ -19,6 +19,15 @@ o **conteúdo** do hash e não a ordem em que ele caiu.
 Também são descartadas as linhas que são ruído do gdb e não da sonda: avisos de
 auto-load, eco do fonte da linha do breakpoint e o próprio anúncio do
 breakpoint (que traz a linha do fonte, que muda quando o fonte muda).
+
+O ruído que depende da **versão** do gdb entra na mesma lista, e por um motivo
+prático: a régua é comparada no CI (gdb da imagem, 15.x) e na árvore de
+desenvolvimento (gdb 17.2 estático). As linhas de cortesia que uma versão diz e a
+outra não — `Using host libthread_db library`, `[Thread debugging using
+libthread_db enabled]`, `Reading symbols from <caminho>`, `Missing separate
+debuginfos` — não falam da VM, e duas delas ainda trazem caminho absoluto, o que
+quebraria a régua em outro diretório de clone. O que a sonda promete continua
+literal: nada de estado, valor, moldura ou contagem é tocado.
 """
 
 import re
@@ -41,6 +50,13 @@ DROP = (
     re.compile(r'^\tinfo "\(gdb\)Auto-loading safe path"'),
     re.compile(r'^\tadd-auto-load-safe-path '),
     re.compile(r'^\tset auto-load safe-path '),
+    # Cortesia do gdb, versão a versão (ver o comentário do topo).
+    re.compile(r'^Using host libthread_db library '),
+    re.compile(r'^\[Thread debugging using libthread_db enabled\]'),
+    re.compile(r'^Reading symbols from '),
+    re.compile(r'^Expanding full symbols from '),
+    re.compile(r'^Missing separate debuginfo'),
+    re.compile(r'^Downloading separate debug info'),
     re.compile(r'^[0-9]+\t'),          # eco do fonte da linha parada
     re.compile(r'^$'),
 )

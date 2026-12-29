@@ -312,7 +312,10 @@ jobs:
           make gdbtest > gdb.out 2>&1 || status=$?
           cat gdb.out
           if [ "$status" -ne 0 ]; then
-            first=$(grep -m 1 -E 'FALHA|^[-+][^-+]' gdb.out || head -n 1 gdb.out)
+            # Up to five differing lines, joined: a golden mismatch is a diff,
+            # and one line of it is rarely enough to tell which side moved.
+            first=$(grep -m 5 -E 'FALHA|^[-+][^-+]' gdb.out | tr '\n' ' ')
+            if [ -z "$first" ]; then first=$(head -n 1 gdb.out); fi
             first=$(printf '%s' "$first" | sed 's/%/%25/g')
             printf '::error::the debugger probe failed against this tree; the whole log is the artifact gdb-logs. First failure: %s\n' "$first"
           fi
