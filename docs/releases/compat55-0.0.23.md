@@ -8,10 +8,21 @@ atravessando chamada C. Vem junto a frente de triagem das issues abertas do
 upstream — o documento `docs/compat/08-upstream-triage.md` e a sonda
 `test/tools/upstream/` (`make upstream`).
 
-* Tag: `v2.1-compat55-0.0.23` — âncora dos artefatos desta página.
-* **Commit exato da base herdada do LuaJIT: `b82d612`** (`v2.1`, intocada).
-  Todo o trabalho está em `v2.1-compat55`; a diferença entre as duas é
-  `git log b82d612..v2.1-compat55`.
+* Tag da release: **`v2.1-compat55-0.0.23`** → commit **`ea97548`** (o commit da
+  release; os dois commits de documento que vieram depois não a movem).
+* **Commit exato da base herdada do LuaJIT: `b82d612`** (branch `v2.1`,
+  intocada). A diferença entre as duas é `git log b82d612..refs/tags/v2.1-compat55`.
+* Referências no fechamento, medidas com `git ls-remote` (ADR-053):
+
+  | ref | valor | avançou nesta sessão? |
+  |-----|-------|-----------------------|
+  | `refs/tags/v2.1-compat55` | `0d7ee74` | **sim** (`--force-with-lease`, a cada release) |
+  | `refs/heads/v2.1-compat55` | `1ef0c0d` | **não** — sessão de trabalho só escreve na própria branch |
+  | `refs/heads/v2.1` | `b82d612` | não, e não deve |
+
+  O nome `v2.1-compat55` existe como **tag** e como **branch**, e as duas não
+  andam juntas: a referência publicada é a **tag**, a branch é histórico. Sempre
+  que esta página citar `v2.1-compat55` sem qualificar, leia a tag.
 * Binário: `luajit-2.1-compat55-0.0.23-linux-x86_64.tar.gz`.
 * Código-fonte: `luajit-2.1-compat55-0.0.23-src.tar.gz`.
 * Pacote Debian: `luajit_2.1+compat55-0.0.23-1_amd64.deb`, com o campo

@@ -1488,6 +1488,48 @@ A quarta corrige um valor silenciosamente errado. **Reabrir** se algum dia o
 custo de `pow()` em `x ^ 2` doer num programa real: aí a saída é um `pow(x, 2)`
 próprio que reproduza a libm, não a volta da dobra.
 
+## ADR-053 — Duas refs com o mesmo nome: a **tag** `v2.1-compat55` é a referência publicada, a **branch** é histórico
+
+**Contexto.** O repositório publica o nome `v2.1-compat55` em **dois** tipos de
+ref: a tag anotada `refs/tags/v2.1-compat55`, que aponta para o commit da última
+release e é movida com `--force-with-lease` a cada uma, e a branch
+`refs/heads/v2.1-compat55`, que parou em `1ef0c0d` (o commit de índice da
+0.0.22). Uma sessão de agente escreve **só** na branch de trabalho
+(`arena/<id>`) — é a regra do ambiente —, então ela move a tag e não move a
+branch. A nota da 0.0.23 dizia "todo o trabalho está em `v2.1-compat55`" e, no
+mesmo texto, que a branch não tinha avançado: as duas frases estão certas e
+juntas não se entendem. Ambiguidade de registro é defeito de registro.
+
+**Decisão.** Três regras:
+
+1. **A referência publicada é a tag.** `refs/tags/v2.1-compat55` aponta para o
+   commit da última release (ou do commit de documento imediatamente posterior,
+   quando houver) e é a ref que qualquer texto do repositório quer dizer ao
+   escrever `v2.1-compat55` sem qualificar.
+2. **A branch não avança por sessão de agente.** `refs/heads/v2.1-compat55`
+   só se move quando a escrita nela for permitida — pelo dono ou por uma sessão
+   autorizada. Enquanto isso, **todo documento que citar as duas refs diz o
+   valor medido de cada uma**, com `git ls-remote`, e não deixa implícito qual
+   delas avançou. O comando de conferência, no fechamento de toda release:
+
+   ```sh
+   git ls-remote origin refs/heads/v2.1 refs/heads/v2.1-compat55 \
+                           refs/tags/v2.1-compat55 refs/tags/v2.1-compat55-0.0.NN
+   ```
+
+3. **A tag da release é imóvel.** `v2.1-compat55-0.0.NN` aponta para o commit da
+   release e não é reescrita; commits de documento posteriores (índice de
+   releases, errata de medição) entram na branch e movem **só** a tag
+   `v2.1-compat55`.
+
+**Consequências.** Some a contradição de leitura: as notas da 0.0.23 passam a
+trazer a tabela das quatro refs com valor medido e a marca de qual avançou. O
+`03-state.md` segue a mesma tabela. A branch `refs/heads/v2.1-compat55` fica
+**atrasada de propósito** até a primeira rodada com escrita permitida — e é
+declarada como atrasada, não como avançada. **Reabrir** quando a escrita na
+branch for autorizada: aí a regra 2 muda para "avança em fast-forward no
+fechamento da release", e a tabela desaparece.
+
 ## ADR-050 — O `luajit-gdb.py` é porte **adaptado**: quatro pontos declarados e uma prova com gdb de verdade
 
 **Contexto.** O item 10 da fila do inventário de forks é o `luajit-gdb.py`, a
