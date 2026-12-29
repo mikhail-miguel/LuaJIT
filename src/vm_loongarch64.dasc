@@ -2282,58 +2282,57 @@ static void build_subroutines(BuildCtx *ctx)
   |//-- Math helper functions ----------------------------------------------
   |//-----------------------------------------------------------------------
   |
-  |// Hard-float round to integer.
-  |// Modifies TMP0, TMP1, FARG1, FARG5, FTMP1, FTMP3, FTMP4
+  |// Hard-float round to integer. Modifies TMP0, TMP1, FARG1, FARG5, FTMP1,
+  |// FTMP3, FTMP4.
+  |//
+  |// A sequencia anterior somava e subtraia 2^52 para arredondar e depois
+  |// ajustava +-1 conforme o sinal, e nesse ajuste o zero perdia o sinal:
+  |// ceil(-0.5) e ceil(-0.9) saiam +0 no lugar de -0 (regression/13, que
+  |// compara 1/resultado no interpretador e no traco). Aqui o truncamento e
+  |// exato (ftintrz.l.d + ffint.d.l, que so vale para |x| < 2^52 -- acima
+  |// disso todo double ja e inteiro, e inf/nan voltam como vieram), o ajuste
+  |// e uma soma ou subtracao de 1.0 escolhida por fsel, e o sinal do zero e
+  |// copiado de x no fim, que e a regra da IEEE 754 para arredondar para
+  |// integral: o zero gerado herda o sinal do operando.
   |.macro vm_round_hf, func
-  |  addu16i.d TMP0, r0, 0x4330		// Hiword of 2^52 (double).
+  |  fmov.d FTMP3, FARG1			// Por padrao: o proprio x.
+  |  fabs.d FTMP4, FARG1
+  |  addu16i.d TMP0, r0, 0x4330
   |  slli.d TMP0, TMP0, 32
-  |  movgr2fr.d FARG5, TMP0
-  |  fabs.d FTMP4, FARG1		// |x|
-  |  movfr2gr.d TMP1, FARG1
+  |  movgr2fr.d FARG5, TMP0		// 2^52
   |  fcmp.clt.d FCC0, FTMP4, FARG5
-  |  fadd.d FTMP3, FTMP4, FARG5		// (|x| + 2^52) - 2^52
-  |  fsub.d FTMP3, FTMP3, FARG5
-  |  bceqz FCC0, >1			// Truncate only if |x| < 2^52.
-  |  slt TMP1, TMP1, r0
+  |  bceqz FCC0, >9			// |x| >= 2^52: ja e inteiro (ou inf/nan).
+  |  ftintrz.l.d FTMP1, FARG1
+  |  ffint.d.l FTMP3, FTMP1		// r = trunc(x)
   |.if "func" == "ceil"
-  |  addu16i.d TMP0, r0, 0xbff0
-  |.else
-  |  addu16i.d TMP0, r0, 0x3ff0	// Hiword of +1 (double).
-  |.endif
-  |.if "func" == "trunc"
+  |  fcmp.clt.d FCC0, FTMP3, FARG1	// x > r?
+  |  addu16i.d TMP0, r0, 0x3ff0
   |  slli.d TMP0, TMP0, 32
-  |  movgr2fr.d FARG5, TMP0
-  |  fcmp.clt.d FCC0, FTMP4, FRET1	// |x| < result?
+  |  movgr2fr.d FARG5, TMP0		// 1.0
+  |  fadd.d FTMP4, FTMP3, FARG5
+  |  fsel FTMP3, FTMP3, FTMP4, FCC0	// fsel: fd = ca ? fk : fj.
+  |.endif
+  |.if "func" == "floor"
+  |  fcmp.clt.d FCC0, FARG1, FTMP3	// x < r?
+  |  addu16i.d TMP0, r0, 0x3ff0
+  |  slli.d TMP0, TMP0, 32
+  |  movgr2fr.d FARG5, TMP0		// 1.0
   |  fsub.d FTMP4, FTMP3, FARG5
-  |  fsel FTMP1, FTMP3, FTMP4, FCC0
-  |  movgr2fr.d FTMP3, TMP1
-  |  fneg.d FTMP4, FTMP1
-  |  movfr2cf FCC0, FTMP3
-  |  fsel FTMP3, FTMP1, FTMP4, FCC0
-  |  jirl r0, ra, 0
-  |.else
-  |  fneg.d FTMP4, FTMP3
-  |  slli.d TMP0, TMP0, 32
-  |  movgr2fr.d FARG5, TMP0
-  |  movgr2fr.d FTMP1, TMP1
-  |  movfr2cf FCC0, FTMP1
-  |  fsel FTMP1, FTMP3, FTMP4, FCC0
-  |.if "func" == "ceil"
-  |  fcmp.clt.d FCC0, FTMP1, FARG1	// x > result?
-  |.else
-  |  fcmp.clt.d FCC0, FARG1, FTMP1	// x < result?
+  |  fsel FTMP3, FTMP3, FTMP4, FCC0	// fsel: fd = ca ? fk : fj.
   |.endif
-  |  fsub.d FTMP4, FTMP1, FARG5		// If yes, subtract +-1.
-  |  fsel FTMP3, FTMP1, FTMP4, FCC0
+  |  movfr2gr.d TMP1, FTMP3
+  |  slli.d TMP1, TMP1, 1			// Zero? (o bit de sinal sai fora)
+  |  bnez TMP1, >9
+  |  movfr2gr.d TMP1, FARG1		// O zero herda o sinal de x.
+  |  bstrpick.d TMP1, TMP1, 63, 63
+  |  slli.d TMP1, TMP1, 63
+  |  movgr2fr.d FTMP3, TMP1
+  |9:
   |  fmov.d FARG1, FTMP3
   |  jirl r0, ra, 0
-  |.endif
-  |1:
-  |  fmov.d FTMP3, FARG1
-  |  jirl r0, ra, 0
   |.endmacro
-  |
-  |
+
+
   |->vm_floor:
   |  vm_round_hf floor
   |->vm_ceil:
