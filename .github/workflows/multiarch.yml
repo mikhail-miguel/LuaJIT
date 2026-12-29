@@ -60,6 +60,26 @@ jobs:
           fi
           exit "$status"
 
+      # Three of the eight open upstream issues triaged in
+      # docs/compat/08-upstream-triage.md were reported against this
+      # architecture (a SIGILL from a bad register in a loop trace, wrong integer
+      # arithmetic in a loop, and a struct passed by reference that the GC can
+      # collect). The probes reproduce them or prove they are gone. Non-blocking
+      # on purpose: they are inherited defects that are not fixed yet, and the
+      # step exists to publish the state — the day it is green is the day the
+      # probe becomes a gate.
+      - name: Probe the upstream issues reported for this architecture
+        continue-on-error: true
+        run: |
+          make upstream > upstream.out 2>&1 || true
+          cat upstream.out
+          {
+            echo "### arm64 — sondas das issues do upstream"
+            echo '```'
+            cat upstream.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish the state of this architecture in the run summary
         if: always()
         run: |
@@ -185,6 +205,24 @@ jobs:
             printf '::error::%s: the guest died inside the emulator (%s); the instruction trace is the file trace.txt of the artifact ${{ matrix.arch }}-logs\n' "${{ matrix.arch }}" "$last"
           fi
           exit "$status"
+
+      # Issue #1560 says the compiled shift operators do not mask the count on
+      # 32-bit ARM and PPC, so this is where the arm probe means something. The
+      # probe is handed the emulator, like the suite, and it is non-blocking for
+      # the same reason as on arm64: the defect is inherited and not fixed yet.
+      - name: Probe the upstream issues reported for this architecture
+        continue-on-error: true
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+        run: |
+          make upstream > upstream.out 2>&1 || true
+          cat upstream.out
+          {
+            echo "### ${{ matrix.arch }} — sondas das issues do upstream"
+            echo '```'
+            cat upstream.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the state of this architecture in the run summary
         if: always()

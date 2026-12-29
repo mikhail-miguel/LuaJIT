@@ -216,6 +216,15 @@ GDB ?= gdb
 gdbtest:
 	sh test/tools/gdb/check.sh src/luajit "$(GDB)"
 
+# The probes of the open upstream issues triaged in docs/compat/08-upstream-triage.md
+# (test/tools/upstream/). Each probe prints `verdict: PASS|FAIL|SKIP` and only the
+# ones for the architecture at hand do anything: on x86-64 the arm64 and arm/ppc
+# probes skip. In `compat`, so the three fixes of stage 23 cannot regress; the
+# arm64 and qemu jobs run it too, non-blocking, while the inherited defects they
+# reproduce are still open.
+upstream: $(INSTALL_DEP)
+	sh test/tools/upstream/run.sh src/luajit
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -246,11 +255,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest
+compat: test inventory docscheck debtcheck runnertest upstream
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream coverage bench compat deb asan
 
 ##############################################################################
