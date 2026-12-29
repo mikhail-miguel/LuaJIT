@@ -384,10 +384,14 @@ jobs:
             > idivprobe_nojit.out 2>&1 || status=$?
           tail -n 6 idivprobe_jit.out
           tail -n 6 idivprobe_nojit.out
+          # One notice per line: the job log and the artifacts are not
+          # reachable from the outside, and a single notice carrying several
+          # lines is rendered as only the first of them.
           for modo in jit nojit; do
-            last=$(grep -E '^(check|par|feito|arch|verdict)' "idivprobe_$modo.out" | tail -n 2 || true)
-            last=$(printf '%s' "$last" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
-            printf '::notice::${{ matrix.arch }} divisao de cdata (%s): %s\n' "$modo" "$last"
+            grep -E '^(check|par|feito|arch|verdict)' "idivprobe_$modo.out" | tail -n 12 |
+            while IFS= read -r line; do
+              printf '::notice::${{ matrix.arch }} %s | %s\n' "$modo" "$line"
+            done
           done
           {
             echo "### ${{ matrix.arch }} — sonda da divisao de cdata (DEBT-075)"
