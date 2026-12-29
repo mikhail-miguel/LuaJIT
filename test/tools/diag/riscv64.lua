@@ -141,3 +141,5 @@ if ffi_ok then
   out("ffi: cdef=%s err=%s; abs(-5)=%s", tostring(okc), tostring(errc),
     tostring(okc and ffi.C.abs(-5)))
 end
+
+-- (sonda reenviada)

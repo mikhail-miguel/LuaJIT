@@ -11,6 +11,12 @@
 name: diag
 
 on:
+  # `workflow_dispatch` needs the workflow to exist on the default branch, which
+  # this branch is not: a push that touches the probe is what dispatches it.
+  push:
+    paths:
+      - 'test/tools/diag/**'
+      - '.github/workflows/diag.yml'
   workflow_dispatch:
     inputs:
       script:
