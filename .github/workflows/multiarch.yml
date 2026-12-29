@@ -486,10 +486,16 @@ jobs:
             printf '::notice::${{ matrix.arch }} codigo | %s\n' "${codigo:-sem resposta}"
             # O alvo do desvio: a tabela `lj_bc_ofs` e o rotulo `lj_BC_TBC` do
             # asm gerado, que e' de onde sai o endereco do handler.
-            ofs=$(grep -n -A3 'lj_bc_ofs:' src/lj_vm.S | tr '\n' '|')
-            rotulo=$(grep -n -A6 '^lj_BC_TBC:' src/lj_vm.S | tr '\n' '|')
-            printf '::notice::${{ matrix.arch }} bc_ofs | %s\n' "${ofs:-ausente}"
-            printf '::notice::${{ matrix.arch }} rotulo TBC | %s\n' "${rotulo:-ausente}"
+            # A historia recente, simbolo por simbolo: se `lj_state_tbcopen`
+            # aparece antes do laco de despacho, a chamada aconteceu e o que
+            # morre e' o que vem depois dela; se nao aparece, a chamada nunca
+            # chegou na funcao.
+            hist=$(grep -E '^IN: ' inasm.log | tail -n 24 | tr '\n' '|')
+            printf '::notice::${{ matrix.arch }} historia | %s\n' "${hist:-vazia}"
+            conta=$(printf 'IN: lj_state_tbcopen %s %s' \
+              "$(grep -c 'IN: lj_state_tbcopen' inasm.log)" \
+              "$(grep -c 'IN: lj_BC_TBC' inasm.log)")
+            printf '::notice::${{ matrix.arch }} contagem | %s\n' "$conta"
           fi
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
           epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
