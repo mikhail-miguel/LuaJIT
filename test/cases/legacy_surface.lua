@@ -103,6 +103,9 @@ H.test("legacy: LuaJIT additions stay available next to the standard ones", func
   H.ok(type(require "table.isempty") == "function", "table.isempty")
   H.ok(type(require "table.isarray") == "function", "table.isarray")
   H.ok(type(require "string.buffer") == "table", "string.buffer")
+  -- jit.prngstate é extensão do fork no namespace do jit (etapa 18); não é
+  -- submódulo, é campo do módulo jit.
+  H.ok(type(jit.prngstate) == "function", "jit.prngstate")
   H.eq(3, bit.band(7, 3))
 end)
 

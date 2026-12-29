@@ -148,6 +148,71 @@ LJLIB_CF(jit_attach)
   return 0;
 }
 
+/* jit.prngstate([state]) — read or set the PRNG state of the JIT compiler. */
+LJLIB_CF(jit_prngstate)
+{
+  GCtab *cur = lj_tab_new(L, 8, 0);
+
+#if LJ_HASJIT
+  int i;
+  jit_State *J = L2J(L);
+
+  /* The old state. */
+  for (i = 1; i <= 4; i++) {
+    setintV(lj_tab_setint(L, cur, i*2-1), (int32_t)(J->prng.u[i-1] & 0xffffffff));
+    setintV(lj_tab_setint(L, cur, i*2), (int32_t)(J->prng.u[i-1] >> 32));
+  }
+
+  /* We need to set new state using the input array. */
+  if (L->base < L->top && !tvisnil(L->base)) {
+    PRNGState prng;
+    if (tvisnumber(L->base)) {
+      TValue *o = L->base;
+
+      if (!tvisint(o) && ((double)(uint32_t)numV(o) != numV(o)))
+	lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
+
+      prng.u[0] = numberVint(o);
+      for (i = 1; i < 4; i++)
+	prng.u[i] = 0;
+    } else {
+      GCtab *t = lj_lib_checktab(L, 1);
+      int len = (int)lj_tab_len(t);
+
+      /* The input array must have at most 8 elements. */
+      if (len > 8)
+	lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
+
+      for (i = 1; i <= len; i++) {
+	cTValue *v = lj_tab_getint(t, i);
+
+	if (!tvisint(v) && (!tvisnum(v) || (double)(uint32_t)numV(v) != numV(v)))
+	  lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
+
+	if (i & 1)
+	  prng.u[(i-1)/2] = numberVint(v);
+	else
+	  prng.u[(i-1)/2] = prng.u[(i-1)/2] |
+			    ((uint64_t)numberVint(v) << 32);
+      }
+      for (i /= 2; i < 4; i++)
+	prng.u[i] = 0;
+    }
+
+    /* Re-initialize the JIT prng. */
+    J->prng = prng;
+  }
+#else
+  {
+    int i;
+    for (i = 1; i <= 8; i++)
+      setintV(lj_tab_setint(L, cur, i), 0);
+  }
+#endif
+  settabV(L, L->top++, cur);
+  return 1;
+}
+
 LJLIB_PUSH(top-5) LJLIB_SET(os)
 LJLIB_PUSH(top-4) LJLIB_SET(arch)
 LJLIB_PUSH(top-3) LJLIB_SET(version_num)
