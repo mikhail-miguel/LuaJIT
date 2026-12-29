@@ -405,6 +405,8 @@ jobs:
           erro|error("boom")
           pcall erro|print(pcall(function() error("boom") end))
           erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
+          erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))
+          erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))
           num frac|local x = 1.5
           num frac usa|local x = 1.5 print(x)
           num int|local x = 1
@@ -491,6 +493,13 @@ jobs:
             note "queda: sem bloco em -d in_asm (o binario nao chegou a traduzir)"
           fi
           rm -f /tmp/qemu-asm.log
+          # O que sobra depois do DEBT-069: as falhas por caso, com a mensagem
+          # e nao so o nome, e o denominador comum que elas parecem ter --
+          # erro levantado dentro de funcao Lua chamada de C.
+          for caso in 52_table 53_ipairs 54_tbc; do
+            out=$(timeout 8 $emu src/luajit -e "package.path='test/?.lua;'..package.path; dofile('test/cases/$caso.lua')" 2>&1 | grep -E 'not ok|PANIC|Error' | head -n 2 | tr '\n' ' ')
+            note "caso $caso -> ${out:-sem falha}"
+          done
           # Rastro do parser: cada marca vai direto no fd 2, entao sobrevive ao
           # SIGKILL e a ultima marca escrita e o ponto da queda.
           timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5' >/dev/null 2>/tmp/trace-cai.txt
