@@ -95,5 +95,31 @@ acc(check("laço compilado de //", function()
   return tonumber(sum)
 end, 90300))  -- sum(2i, i=1..300)
 
+-- 9. O resto da superfície do caso `53_cdata_idiv`, que a primeira rodada da
+--    sonda não cobria: número com cdata nos dois sentidos, cdata de 32 bits,
+--    conversão que trunca, `ffi.istype`, e os extremos sem sinal.
+acc(check("7 // 2LL (número com cdata)", function() return tonumber(7 // 2LL) end, 3))
+acc(check("7LL // 2 (cdata com número)", function() return tonumber(7LL // 2) end, 3))
+acc(check("7.5 // 2LL (conversão trunca)", function() return tonumber(7.5 // 2LL) end, 3))
+acc(check("7LL // 2.5", function() return tonumber(7LL // 2.5) end, 3))
+acc(check("ffi.new int // ffi.new int", function()
+  return tonumber(ffi.new("int", 7) // ffi.new("int", 2))
+end, 3))
+acc(check("uint64 grande // 3", function()
+  return tonumber(0xFFFFFFFFFFFFFFFFULL // 3ULL)
+end, 6148914691236517205))
+acc(check("7ULL // -1 (uint64 vence)", function() return tonumber(7ULL // -1) end, 0))
+acc(check("ffi.istype int64", function()
+  return ffi.istype("int64_t", 7LL // 2LL) and ffi.istype("uint64_t", 7LL // 2ULL)
+end, true))
+acc(check("laço quente do caso", function()
+  local acc2, sum = 0LL, 0LL
+  for i = 1, 400 do
+    sum = sum + i * 1LL
+    acc2 = acc2 + sum // 7LL
+  end
+  return tonumber(acc2) .. " " .. tonumber(sum)
+end, "1535143 80200"))
+
 out(("verdict: %s  %d operações"):format(all_ok and "PASS" or "FAIL", n))
 if not all_ok then os.exit(1) end
