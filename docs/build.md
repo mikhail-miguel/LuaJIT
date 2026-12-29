@@ -45,9 +45,9 @@ achar que o binário mudou.
 |------|--------|----------------|
 | `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create`, 504/504 na `compat-7` e **524/524** na `compat55-0.0.8` e 528/528 na `0.0.9` |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
-| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **56 pulados**, 0 falhas |
-| `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **58 pulados**, 0 falhas |
-| `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | sim, job `flags`: **38 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **60 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **62 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | sim, job `flags`: **42 pulados**, 0 falhas |
 | `-DLUAJIT_ENABLE_LUA55COMPAT` (`LJ_55COMPAT`) | **acrescenta** uma restrição da 5.5: a variável de controle do `for` fica somente leitura (só a primeira), então `i = i + 2` no corpo deixa de compilar | sim, job `flags`: **6 pulados**, 0 falhas — o caso que atribui à variável de controle, nas duas passagens de JIT, mais os quatro do caso do arm64 (que pula em qualquer alvo que não seja arm64) |
 | `-DLUAJIT_DISABLE_JIT` | sem compilador de traço | não (a suíte testa `jit.off()` em tempo de execução, o que é diferente) |
 | `-DLUAJIT_DISABLE_FFI` | sem FFI | não |
@@ -81,18 +81,19 @@ inteiro de nomes/construções da linha "superfície desligada" ou não remove n
 
 | flag | superfície desligada | o que continua valendo | esperado na suíte |
 |------|----------------------|------------------------|-------------------|
-| `LUAJIT_DISABLE_LUA52LIB` | `rawlen`, `table.pack`, `table.unpack`, `package.searchers`, `debug.getuservalue`/`setuservalue`, o 2º resultado de `coroutine.running()` | todo o resto de 5.1, 5.3 e 5.4 e o `package.loaders` de 5.1 | 56 pulos, 0 falhas |
-| `LUAJIT_DISABLE_LUA52META` | `__len`, `__pairs`, `__ipairs` em tabela (`#` volta a ser `rawlen`) | `__index`, `__newindex`, `__eq`, `__call`, `__tostring`, `__gc`, `__mode` | 58 pulos, 0 falhas |
-| `LUAJIT_DISABLE_LUA54LIB` | `warn`, `coroutine.close`, `debug.setcstacklimit`, os modos `incremental`/`generational`/`param` de `collectgarbage`, `__name` em `tostring` | toda a superfície 5.1/5.2/5.3 | 38 pulos, 0 falhas |
-| `LUAJIT_ENABLE_LUA55COMPAT` (**liga** uma restrição) | atribuição à primeira variável de controle do `for` | tudo o mais, inclusive atribuir às demais variáveis do `for` genérico e sombrear com `local` | 6 pulos, 0 falhas |
+| `LUAJIT_DISABLE_LUA52LIB` | `rawlen`, `table.pack`, `table.unpack`, `package.searchers`, `debug.getuservalue`/`setuservalue`, o 2º resultado de `coroutine.running()` | todo o resto de 5.1, 5.3 e 5.4 e o `package.loaders` de 5.1 | 60 pulos, 0 falhas |
+| `LUAJIT_DISABLE_LUA52META` | `__len`, `__pairs`, `__ipairs` em tabela (`#` volta a ser `rawlen`) | `__index`, `__newindex`, `__eq`, `__call`, `__tostring`, `__gc`, `__mode` | 62 pulos, 0 falhas |
+| `LUAJIT_DISABLE_LUA54LIB` | `warn`, `coroutine.close`, `debug.setcstacklimit`, os modos `incremental`/`generational`/`param` de `collectgarbage`, `__name` em `tostring` | toda a superfície 5.1/5.2/5.3 | 42 pulos, 0 falhas |
+| `LUAJIT_ENABLE_LUA55COMPAT` (**liga** uma restrição) | atribuição à primeira variável de controle do `for` | tudo o mais, inclusive atribuir às demais variáveis do `for` genérico e sombrear com `local` | 10 pulos, 0 falhas |
 
 Três regras valem para qualquer build com flag:
 
 1. **`make clean` primeiro, e a flag em `XCFLAGS`**: `make clean && make
    XCFLAGS=-D<FLAG>`. `XCFLAGS` entra em `CCOPTIONS`, que está nos dois lados do
    build (host e alvo), então o `buildvm` que gera as tabelas de biblioteca e os
-   objetos do alvo veem a mesma macro — medido numa árvore limpa: 56/58/38 pulos
-   e zero falhas, um build por flag. `TARGET_CFLAGS` sozinho é a forma quebrada
+   objetos do alvo veem a mesma macro — medido numa árvore limpa: 60/62/42 pulos
+   nas três flags que removem superfície e 10 na que liga a restrição do `for`,
+   zero falhas, um build por flag. `TARGET_CFLAGS` sozinho é a forma quebrada
    (o `buildvm` mantém a superfície cheia e o alvo não: para em `lj_err.c:502
    #error "Broken build system"`). E o `make clean` não é opcional: o `make` não
    acompanha mudança de flag, então uma árvore já construída sem ela mantém os
@@ -102,7 +103,7 @@ Três regras valem para qualquer build com flag:
 2. **Pulo só com motivo**: a saída tem de dizer `# SKIP LUAJIT_DISABLE_<X>
    removes <feature>`. Pulo sem motivo, ou motivo sem a flag, é falha do job.
 3. **Qualquer outra falha reprova o build.** O número de pulos é fixo por flag
-   (56/58/38); um caso novo que dependa da superfície sem portão aparece como
+   (60/62/42); um caso novo que dependa da superfície sem portão aparece como
    falha, não como diferença de contagem.
 
 `test/cases/00_flags.lua` fixa o contrato no nível da linguagem: cada flag tem

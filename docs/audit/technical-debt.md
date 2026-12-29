@@ -2372,6 +2372,19 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   decidido: um campo novo em `lua_State` (caro e com barreira de GC) contra uma
   âncora no frame do próprio C (por exemplo empurrar a cópia para a stack do
   intérprete enquanto a chamada durar). É decisão de desenho, não de digitação.
+- **Estimativa (etapa 29):** [`debt063-estimate.md`](debt063-estimate.md) mede as
+  duas. A âncora no `lua_State` custa **+8 B por thread** (`sizeof(lua_State)` de
+  128 para 136 B), 3 escritas por argumento por referência, toca quatro arquivos
+  e **não** atende chamada aninhada nem o erro no meio sem virar pilha (campo
+  único é sobrescrito pela chamada de dentro; no `longjmp` a âncora vaza até a
+  próxima chamada). A âncora na pilha da chamada custa **0 B fixos**, 2 escritas
+  por argumento, atende os dois de graça e reaproveita o que a struct de retorno
+  já faz (`setcdataV(L, L->top++, cd)`); os pontos de integração são o índice do
+  retorno em `ccall_get_results()` (`L->top-1`), a margem de `LJ_STACK_EXTRA`
+  (8 slots) e a reserva dos slots antes do laço. A variante de copiar para o
+  `CCallState` (o caminho que o x64 SysV já usa) elimina o objeto do GC mas
+  impõe um teto de tamanho — regressão que só se aceita com medição. Falta
+  medir: margem real de pilha, tempo e chamada aninhada.
 - **Encerramento (proposto):** sonda verde no arm64; no Windows x64 fica
   declarado sem verificação (não há runner).
 - **Triagem (etapa 9):** bloqueio — reproduz no arm64 do CI, mas a correção

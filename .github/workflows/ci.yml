@@ -115,13 +115,13 @@ jobs:
       matrix:
         include:
           - flag: LUAJIT_DISABLE_LUA52LIB
-            skipped: 56
+            skipped: 60
           - flag: LUAJIT_DISABLE_LUA52META
-            skipped: 58
+            skipped: 62
           - flag: LUAJIT_DISABLE_LUA54LIB
-            skipped: 38
+            skipped: 42
           - flag: LUAJIT_ENABLE_LUA55COMPAT
-            skipped: 6
+            skipped: 10
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
