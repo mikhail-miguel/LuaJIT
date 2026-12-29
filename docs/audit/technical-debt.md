@@ -2141,13 +2141,18 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   volta no `lj_opt_narrow.c` (estreitar qualquer constante inteira que caiba em
   int64, truncando para 32 bits): razão de **1,2× para 1,0×**, caso grande de
   **39 para 40 instruções** e o **mesmo resultado** (`-57032416`). Logo, no
-  x86-64 a diferença é **custo**, não forma: a sonda devolve `SKIP` ali e o
-  `PASS` só sai num alvo onde o desperdício vire instrução por iteração.
-- **Encerramento:** a sonda sai `PASS` num alvo onde a forma se separe (arm64 ou
-  ppc, pelo `make upstream` do CI, sem bloqueio) **e** a decisão do dono sobre
-  pagar o risco do estreitamento está registrada; a contraprova acima já foi
-  feita e está descrita. Enquanto a decisão não vier, o item fica aberto com a
-  medida pronta.
+  x86-64 a diferença é **custo**, não forma, e a sonda devolve `SKIP` ali.
+- **Medido no CI (run `52516502896`):** nos quatro alvos com JIT a forma separa
+  os dois casos com os mesmos números — caso pequeno **0 `CONV` / 0 `TOBIT` /
+  39 instruções** (a constante é dobrada no `ADD` inteiro) contra caso grande
+  **2 `CONV` / 2 `TOBIT` / 40 instruções** em arm64, arm, ppc e riscv64; `SKIP`
+  no x86-64 (formas coincidem) e no s390x (alvo sem JIT, sem
+  `jit.util.traceir`). Isto é o oráculo que esta entrada pedia, medindo em CI.
+- **Encerramento:** o oráculo já sai `PASS` nos quatro alvos com JIT e a
+  contraprova já está feita; falta a **decisão do dono** sobre pagar o risco do
+  estreitamento. Quando ela vier, o encerramento é a sonda virando `SKIP` com a
+  forma do caso pequeno (o custo sumiu) e este item fechando por decisão
+  registrada. Hoje o que resta é só essa decisão.
 - **Triagem (etapa 9):** decisao — a correção é de desempenho, mexe no
   estreitamento de todo `bit.tobit`, e o dono ainda não decidiu se o fork paga
   esse risco por um ganho que só aparece em código com constantes de hash. Em
