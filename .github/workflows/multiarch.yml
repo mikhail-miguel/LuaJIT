@@ -470,13 +470,20 @@ jobs:
           # entao ele e' o codigo que estava no PC, ou o helper que ele chamou.
           ultimo=$(tail -n 14 inasm.log | tr '\n' '|')
           printf '::notice::${{ matrix.arch }} ultimo bloco | %s\n' "${ultimo:-vazio}"
-          # Os registradores da ultima instrucao: sem eles, "carregou de um
-          # ponteiro invalido" nao diz se o ponteiro veio da pilha, do frame ou
-          # de uma lista do coletor.
-          timeout 60 "$emu" -L "${{ matrix.sysroot }}" -singlestep -d cpu \
-            -D cpu.log src/luajit test/tools/mips/tbcprobe.lua > /dev/null 2>&1
-          regs=$(tail -n 6 cpu.log | tr '\n' '|')
-          printf '::notice::${{ matrix.arch }} registradores | %s\n' "${regs:-vazio}"
+          # A instrucao que morreu, traduzida de volta: a linha do fonte
+          # (addr2line) e as instrucoes em volta (objdump), para ler o campo que
+          # foi carregado e o laco em que ele esta.
+          prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
+          pc=$(grep -oE '0x[0-9a-f]+:' inasm.log | tail -n 1 | tr -d ':')
+          if [ -n "$pc" ]; then
+            pcn=$((pc))
+            linha=$(timeout 30 "${prefix}-addr2line" -f -C -e src/luajit "$pc" 2>&1 | tr '\n' ' ')
+            printf '::notice::${{ matrix.arch }} fonte | pc[%s] %s\n' "$pc" "${linha:-sem resposta}"
+            codigo=$(timeout 30 "${prefix}-objdump" -d \
+              --start-address=$((pcn-64)) --stop-address=$((pcn+32)) src/luajit 2>&1 |
+              grep -E '^ +[0-9a-f]+:' | tr -s ' \t' ' ' | tr '\n' '|')
+            printf '::notice::${{ matrix.arch }} codigo | %s\n' "${codigo:-sem resposta}"
+          fi
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
           epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
           printf '::notice::${{ matrix.arch }} excecao | %s\n' "${excecao:-nenhuma}"
