@@ -7,15 +7,15 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray` |
-| etapa em andamento | nenhuma: a **etapa 18** está fechada (item 8 da fila do inventário, `jit.prngstate`, com sonda diferencial contra a origem e duas contraprovas) |
+| etapa em andamento | nenhuma: a **etapa 19** está fechada (item 9 da fila do inventário, `lua_hashstring`/`lua_hash`, com sonda C contra a origem, ADR-048 e duas contraprovas) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **351 casos, 702 execuções** (JIT ligado + desligado) |
+| testes da suíte | **359 casos, 718 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.17` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 9 em diante (`lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | a fila do inventário de forks, do item 10 em diante (`luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1137,6 +1137,50 @@ Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado*
 do PRNG da penalização para `J->prng` muda **qual** fluxo aleatório o compilador
 consome, não o resultado de programa nenhum — é consequência necessária da
 função, e é o que a origem faz.
+
+## Etapa 19 — fila do inventário de forks, item 9: `lua_hashstring` (concluída)
+
+Item 9 da §8, a primeira entrada da fila que é **API C**: nada de comportamento
+de programa Lua, nada na matriz (ADR-046). O contrato vem de
+`tarantool/luajit` `b8587faf`, e a sonda mostrou que ele não atravessa as duas
+árvores do mesmo jeito — daí a ADR-048.
+
+**O que a sonda mediu antes do código.** `test/tools/refprobe/lua_hashstring.c`
+é um programa compilado contra o `libluajit.a` de cada árvore (o
+`tarantool/luajit` sai com `make -f Makefile.original`, porque a árvore usa
+CMake). Ela tem três seções: `lua_hash` (sem semente), propriedades de
+`lua_hashstring` e os valores de `lua_hashstring`. Seções 1 e 2 saem
+**idênticas** nas duas árvores — 24 entradas, inclusive vazia, NUL embutido e
+byte alto —, e a seção 3 **não**: na origem `lua_hashstring(s) == lua_hash(s)`
+porque a tabela de strings de lá não tem semente; aqui a tabela é chaveada
+(`LUAJIT_SECURITY_STRHASH` mais a semente do `global_State`), então o valor muda
+de `lua_State` para `lua_State`. Com `-DLUAJIT_SECURITY_PRNG=0` a seção 3 fica
+reproduzível; sem isso, muda a cada run.
+
+**O que entrou.** `lua_hashstring()` em `src/lj_api.c` devolvendo `s->hash` — o
+hash que a tabela desta árvore realmente usa — e `lua_hash()` como o algoritmo
+sem semente da origem, com as duas declarações em `src/lua.h` (mais
+`<stdint.h>`). O comentário de `lua_hash` diz, com essas palavras, que ele **não**
+é o hash da tabela aqui.
+
+**Prova diferencial.** Seções 1 e 2 da sonda: **idênticas** à origem
+(tarantool/luajit `tarantool/master`), com a mesma tabela de 24 entradas usada
+no caso. Seção 3: divergente por construção, declarada na ADR-048.
+
+**Contraprovas (duas, ambas de estado).** (a) Fazendo `lua_hashstring` devolver
+`lua_hash(...)` em vez de `s->hash`, o caso falha em 4 execuções — "o hash é
+chaveado: dois estados dão hashes diferentes" e "`lua_hashstring` não é
+`lua_hash` nesta árvore". (b) Zerando a semente em `lj_str_init`
+(`g->str.seed = 0`), falham exatamente as mesmas 4. Com o código no lugar, os 8
+testes (16 execuções) passam.
+
+**Números do fechamento.** 359 casos, 718 execuções, verdes nos dois modos.
+Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
+(54 itens, 4 abertos, nenhum P1). `make compat` verde.
+
+**Desvios declarados.** Um, o da ADR-048: `lua_hashstring` e `lua_hash` não
+coincidem nesta árvore, ao contrário da origem. O resto do contrato é o da
+origem, valor por valor.
 
 ## Como reproduzir
 

@@ -1388,6 +1388,41 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-048 — `lua_hashstring` devolve o hash chaveado desta árvore; `lua_hash` não é o hash da tabela
+
+**Contexto.** O item 9 da fila do inventário porta `tarantool/luajit`
+`b8587faf`, que introduziu duas funções de API: `lua_hashstring(L, idx)` —
+devolve o hash que o LuaJIT usa para aquela string na tabela de strings, para
+que código C possa procurar por nome sem recalcular — e `lua_hash(str, len)`, o
+algoritmo sem semente que alimenta a tabela. Na origem as duas coincidem, porque
+a tabela de strings de lá **não** tem semente: `lua_hashstring(s) ==
+lua_hash(strdata(s), s->len)` sempre. Nesta árvore, que é LuaJIT 2.1 com
+`LUAJIT_SECURITY_STRHASH` e a semente de `global_State`, o hash da tabela é
+chaveado: a mesma string dá hashes diferentes em dois `lua_State` e não há como
+reproduzir o valor sem a semente. A sonda
+`test/tools/refprobe/lua_hashstring.c` mede as duas coisas: a seção 1
+(`lua_hash`) é **idêntica** nas duas árvores, as seções 2 e 3 (`lua_hashstring`)
+mostram que os valores não são comparáveis.
+
+**Decisão.** As duas funções entram, com papéis separados e declarados:
+
+1. `lua_hashstring()` devolve `s->hash`, isto é, **o** hash usado pela tabela
+   desta árvore, inclusive quando ele veio do algoritmo denso depois de um
+   rehash. É a função que serve ao propósito da origem;
+2. `lua_hash()` entra como o algoritmo **sem semente** — o mesmo que a origem
+   publica, com os mesmos valores — e não é apresentado como "o hash da tabela";
+   o comentário no `src/lj_api.c` e a documentação dizem isso com essas palavras.
+   Ele existe para interoperar com código escrito contra a origem e para que a
+   sonda tenha uma superfície comparável entre as duas árvores.
+
+**Consequência.** Quem escrever código novo nesta árvore usa `lua_hashstring`;
+quem calcular `lua_hash` e comparar com `lua_hashstring` vai encontrar valores
+diferentes — de propósito, e documentado. A seção 3 da sonda não é comparável
+entre árvores; com `-DLUAJIT_SECURITY_PRNG=0` ela passa a ser reprodutível,
+porque a semente do hash vem do PRNG global. **Reabrir** se a árvore adotar hash
+de string sem semente (por configuração de build, por exemplo): aí as duas
+funções voltam a coincidir e a divergência some sem mudar código.
+
 ## ADR-047 — A lista de constantes do `-bl` numera os números a partir de 0, não da origem
 
 **Contexto.** O item 7 da fila do inventário de forks porta duas features da

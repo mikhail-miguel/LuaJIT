@@ -222,6 +222,9 @@ a licença deste repositório.
 * **Risco**: médio — vira contrato público e o hash depende de
   `LUAJIT_SECURITY_PRNG`; precisa ser documentado como não estável entre builds.
 * **Custo**: S.
+* **Incorporado na etapa 19**, com a divergência declarada na ADR-048: aqui o
+  hash da tabela é chaveado, então `lua_hashstring` não coincide com `lua_hash`
+  (na origem coincide). `lua_hash` entra como o algoritmo sem semente da origem.
 
 ### F7 — `luajit-gdb.py` (extensão GDB/LLDB)
 
@@ -329,12 +332,12 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapas 13 a 18):** os itens **1 a 8 estão incorporados** — ver
+**Estado (etapas 13 a 19):** os itens **1 a 9 estão incorporados** — ver
 [`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
 DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5), §Etapa 16 (item 6),
-§Etapa 17 (item 7, com a ADR-047) e §Etapa 18 (item 8). A tabela abaixo continua
-sendo a ordem do que resta; os oito primeiros ficam com o registro de por que
-estavam ali.
+§Etapa 17 (item 7, com a ADR-047), §Etapa 18 (item 8) e §Etapa 19 (item 9, com a
+ADR-048). A tabela abaixo continua sendo a ordem do que resta; os nove primeiros
+ficam com o registro de por que estavam ali.
 
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
@@ -346,7 +349,7 @@ estavam ali.
 | 6 | ~~`table.isarray`~~ **feito** (F1) | baixo-médio | médio | M | 402 linhas, o maior dos quatro; por último, com 4 e 5 já provados |
 | 7 | ~~`-bl` com constantes + opção `L`~~ **feito** (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
 | 8 | ~~`jit.prngstate`~~ **feito** (F4, openresty `8b510167`) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
-| 9 | `lua_hashstring` (F6) | baixo | médio | S | vira contrato público; decidir com calma |
+| 9 | ~~`lua_hashstring`~~ **feito** (F6, tarantool `b8587faf`) | baixo | médio | S | vira contrato público; decidir com calma |
 | 10 | `luajit-gdb.py` (F7) | médio | baixo | M | útil e independente, mas é manutenção contínua |
 | 11 | `thread.exdata` (F8) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
 | 12 | portes RISC-V → s390x → LoongArch (F9) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |

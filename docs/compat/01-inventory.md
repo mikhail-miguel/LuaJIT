@@ -131,6 +131,16 @@ o exercita pela API C em todas as arquiteturas do CI
 60 para 120 (inventário de forks, F3): isso muda o que **compila**, não o que
 existe em tempo de execução.
 
+**Fora da matriz, porque é extensão de fork:** `lua_hashstring(L, idx)` e
+`lua_hash(str, len)` (tarantool/luajit `b8587faf`, item 9 da fila do inventário
+de forks). A primeira devolve o hash que **esta** árvore usa para a string na
+tabela de strings; a segunda é a variante **sem semente** do mesmo algoritmo da
+origem. Aqui elas não coincidem — a tabela desta árvore é chaveada
+(`LUAJIT_SECURITY_STRHASH` e a semente do `global_State`) —, e é isso que a
+ADR-048 declara. Prova em `test/tools/refprobe/lua_hashstring.c` (valores de
+`lua_hash` idênticos aos da origem) e caso em `test/cases/ext_lua_hashstring.lua`,
+pela API C, no CI.
+
 O uso disso é diferente do uso da biblioteca padrão: quem embute LuaJIT em C
 sofre com a ausência; quem escreve Lua puro, não. Por isso a C API vem depois
 da biblioteca padrão no plano.
