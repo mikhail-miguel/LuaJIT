@@ -1560,10 +1560,13 @@ das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
    dez por nível por passo, e as peças soltas eram a décima primeira), com
    `timeout` por execução, orçamento de 7 min e o relógio do parser publicado
    junto. Sem isso a rodada anterior ficou 25 min pendurada e não publicou nada.
-5. **O convidado fechou verde: 822 testes, 734 passam, 0 falham, 88 pulados**
-   (QEMU 11.1.4 sem compressão, musl estático, `-DLUAJIT_NO_UNWIND`); host
-   `make compat` 834/826/0/8. A caminhada foi 675 → 713 → 719 → 723 → 724 →
-   734, cada degrau com a causa medida e não com o sintoma escondido.
+5. **O convidado fechou verde, e no CI também: 834 testes, 772 passam, 0
+   falham, 62 pulados** no run `52599084295` (commit `8c0fc26`,
+   `qemu-loongarch64` 10.0.13, gcc cruzado, glibc, `-DLUAJIT_NO_UNWIND`), com o
+   job do alvo em `success`. No banco de provas local (QEMU 11.1.4 sem
+   compressão, musl estático) são 822/734/0/88; host `make compat` 834/826/0/8.
+   A caminhada foi 675 → 713 → 719 → 723 → 724 → 734 → 772, cada degrau com a
+   causa medida e não com o sintoma escondido.
 6. **Duas causas independentes do arredondamento, uma delas já catalogada:** o
    `ceil`/`floor` do traço perdia o sinal do zero (`regression/13`) porque o
    `LJ_FPRND_NARROW` de `src/lj_arch.h` não listava o loongarch64 — o macro

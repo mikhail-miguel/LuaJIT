@@ -336,14 +336,24 @@ contraprova própria. O placar local (QEMU 11.1.4 sem compressão, `musl` estát
 834 tests, 826 passed, 0 failed, 8 skipped (on+off)       host, make compat
 ```
 
-No CI, o run `52597908747` (commit `88a294d`, antes da correção do `vm_ffi_call`)
-já mostrava o efeito do grosso do trabalho:
+No CI (`qemu-loongarch64` 10.0.13, gcc `loongarch64-linux-gnu`, glibc,
+`-DLUAJIT_NO_UNWIND`), o run **`52599084295`**, commit `8c0fc26`, fecha **verde**:
+
+```
+834 tests, 772 passed, 0 failed, 62 skipped (on+off)
+loongarch64 job: success
+```
+
+Os 62 pulos são os de sempre: 54 por `LUAJIT_DISABLE_LUA52META`, 8 por serem do
+back-end arm64. O degrau anterior, run `52597908747` (commit `88a294d`, antes da
+correção do `vm_ffi_call`), mostra o quanto o último defeito custava:
 
 ```
 817 tests, 754 passed, 1 failed, 62 skipped (on+off)
 ```
 
-e a única falha era o `19_ffi_call_abi`, que morria antes do primeiro teste.
+isto é, o `19_ffi_call_abi` morria antes do primeiro teste e levava junto os 17
+testes seguintes daquele arquivo.
 
 ### 9.1 As três causas que sobravam
 
