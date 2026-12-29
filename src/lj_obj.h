@@ -745,6 +745,8 @@ struct lua_State {
   uint32_t *tbcvec;	/* Stack offsets of pending to-be-closed variables. */
   uint32_t ntbc;		/* Number of pending entries. */
   uint32_t sizetbc;	/* Allocated capacity of tbcvec. */
+  void *exdata;		/* User extra data pointer (OpenResty thread.exdata). */
+  void *exdata2;		/* Second user data pointer (thread.exdata2). */
 };
 
 #define G(L)			(mref(L->glref, global_State))
