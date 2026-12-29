@@ -29,6 +29,23 @@
 -- asked for and prints TAP numbered from 1. Nothing outside this file is
 -- expected to pass it.
 
+-- `--verbose` also marks the milestones before the first test (options,
+-- harness, the compiler probe, case discovery, the feature probe). A build
+-- where the runner dies before printing anything leaves an empty log, and the
+-- milestone names the stage instead of the whole file: measured on loongarch64,
+-- where the suite died with no line at all.
+local VERBOSE = false
+for _, a in ipairs(arg) do
+  if a == "--verbose" or a == "-v" then VERBOSE = true end
+end
+local function mark(name)
+  if VERBOSE then
+    io.write("mark: ", name, "\n")
+    io.stdout:flush()
+  end
+end
+mark("start")
+
 local script = arg[0]:gsub("\\", "/")
 local testdir = script:match("^(.*)/[^/]*$") or "."
 local rootdir = testdir:gsub("/test$", "")
@@ -42,6 +59,7 @@ package.path = table.concat({
 }, ";")
 
 local H = require "harness"
+mark("harness loaded")
 
 --------------------------------------------------------------------------
 -- Options
@@ -83,6 +101,7 @@ while i <= #arg do
   end
   i = i + 1
 end
+mark("options")
 if #opts.jit_modes == 0 then opts.jit_modes = {"on", "off"} end
 
 -- A build without a compiler backend (LJ_ARCH_NOJIT, e.g. s390x) refuses
@@ -90,6 +109,7 @@ if #opts.jit_modes == 0 then opts.jit_modes = {"on", "off"} end
 -- the two modes there would produce zero tests and one abort per file, which
 -- says nothing about the architecture; the interpreter is all there is, so one
 -- mode is what gets measured -- and it is declared, not silently assumed.
+mark("compiler probe")
 local compiler_ok = pcall(jit and jit.on or function() error("no jit") end)
 if jit then pcall(jit.off) end
 if not compiler_ok then
@@ -150,6 +170,8 @@ for _, spec in ipairs(opts.dofiles) do
     files[#files+1] = full
   end
 end
+
+mark("case discovery: " .. #files .. " files")
 
 --------------------------------------------------------------------------
 -- Binary feature probe: recorded once and exposed to the cases.
@@ -236,7 +258,9 @@ local function probe_features()
   f.compiler = compiler_ok
   return f
 end
+mark("feature probe")
 H.features = probe_features()
+mark("features measured")
 if opts.no_compiler then
   io.write("note: this build has no compiler backend (LJ_ARCH_NOJIT); ",
            "the suite runs one mode, interpreter only\n")

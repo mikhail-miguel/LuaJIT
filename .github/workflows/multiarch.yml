@@ -408,7 +408,7 @@ jobs:
           done
           # The failing call itself is only visible in the guest's own words, so
           # the last lines of the replay travel with the name.
-          tail_txt=$(tail -n 6 one.out | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          tail_txt=$(tail -n 12 one.out | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           printf '::error::${{ matrix.arch }}: the guest crashed while running %s (the last case that finished was %s). Replay tail: %s\n' \
             "${died:-<unknown>}" "${finished:-<none>}" "$tail_txt"
           exit 0
