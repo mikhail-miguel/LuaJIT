@@ -431,10 +431,11 @@ jobs:
           tail -n 6 tbcprobe_nojit.out
           tail -n 6 tbcprobe_nogc.out
           for modo in jit nojit nogc; do
-            linha=$(grep -E '^(passo|arch|verdict)' "tbcprobe_$modo.out" |
-                    tail -n 3 | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')
-            [ -n "$linha" ] || linha="(sem saida) $(tail -n 1 "tbcprobe_$modo.out" 2>/dev/null)"
-            printf '::notice::${{ matrix.arch }} close %s | %s\n' "$modo" "$linha"
+            # As ultimas linhas cruas, sem filtro: as marcas de dentro de um
+            # passo nao tem prefixo e sao justamente elas que dizem onde parou.
+            linha=$(tail -n 4 "tbcprobe_$modo.out" 2>/dev/null |
+                    awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')
+            printf '::notice::${{ matrix.arch }} close %s | %s\n' "$modo" "${linha:-vazio}"
           done
           {
             echo "### ${{ matrix.arch }} — sonda do <close> (DEBT-075)"
