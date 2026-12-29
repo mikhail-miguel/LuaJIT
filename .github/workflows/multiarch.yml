@@ -321,6 +321,53 @@ jobs:
           ${{ matrix.cc }} -o hello hello.c
           ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./hello
 
+      # When even the smoke probe dies with no output, the question is whether
+      # the guest dies *parsing* a file, *running* it, or in the VM itself. Each
+      # line below runs in its own process, so one crash does not hide the rest,
+      # and the answer travels in the annotation.
+      - name: Diagnose the guest (only after a failure)
+        if: failure()
+        run: |
+          set +e
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          run() {
+            out=$($emu src/luajit -e "$2" 2>&1)
+            rc=$?
+            case "$rc" in
+              0) verdict="ok" ;;
+              139) verdict="CRASH (signal 11)" ;;
+              *) verdict="exit $rc: $(printf '%s' "$out" | tail -n 1)" ;;
+            esac
+            printf '  %-28s %s\n' "$1" "$verdict"
+          }
+          {
+            echo "### ${{ matrix.arch }} — diagnóstico do convidado"
+            echo '```'
+            run "hello"            'print("hello")'
+            run "versao"           'print(jit.version, jit.arch)'
+            run "parse smoke.lua"  'local f,e=loadfile("test/tools/smoke.lua") print(f and "ok" or e)'
+            run "parse run.lua"    'local f,e=loadfile("test/run.lua") print(f and "ok" or e)'
+            run "parse abi.lua"    'local f,e=loadfile("test/tools/ffi/abi.lua") print(f and "ok" or e)'
+            run "parse harness.lua" 'local f,e=loadfile("test/harness.lua") print(f and "ok" or e)'
+            run "string longa"     'print(#string.rep("x", 20000))'
+            run "require ffi"      'print(pcall(require, "ffi"))'
+            run "io.open"          'local f=assert(io.open("VERSION","r")) print(f:read("*l"))'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # The summary is not readable from outside the runner, so the same
+          # lines go out as a notice per line: that is what the next run reads.
+          for e in 'print("hello")'                    'local f,e=loadfile("test/tools/smoke.lua") print(f and "parse-ok" or e)'                    'local f,e=loadfile("test/run.lua") print(f and "parse-ok" or e)'                    'local f,e=loadfile("test/tools/ffi/abi.lua") print(f and "parse-ok" or e)'                    'print(pcall(require, "ffi"))' ; do
+            out=$($emu src/luajit -e "$e" 2>&1); rc=$?
+            msg=$(printf '%s' "$out" | tail -n 1 | sed 's/%/%25/g; s/\r//g')
+            case "$rc" in
+              0) level=notice; verdict="ok: $msg" ;;
+              139) level=error; verdict="CRASH on signal 11" ;;
+              *) level=error; verdict="exit $rc: $msg" ;;
+            esac
+            printf '::%s::${{ matrix.arch }} diagnostico: %s -> %s\n' "$level" "${e:0:48}" "$verdict"
+          done
+          exit 0
+
       # The smallest sequence that says *where* a new target dies: every step
       # prints `step: <name>` with the buffer flushed before it runs, so a crash
       # leaves the last line as the answer. The LoongArch64 died between `arg`
