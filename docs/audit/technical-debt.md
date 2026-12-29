@@ -2180,9 +2180,22 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   `1 palavra(s) invalida(s)`, entre as rodadas 105 e 224 em três runs (o relato
   diz "6 de 6 execuções, dentro de 250 rodadas"; a nossa cai na mesma faixa).
 - **O que falta:** a correção em si. O caminho de investigação que o relato
-  deixa pronto é `-jdump=tbimrs` no laço, comparando o `ALOAD`/`CONV` antes e
-  depois de LOOP; a sonda (varredura de `tracemc` procurando o padrão de
-  instrução não alocada) já está versionada e roda no CI a cada push.
+  deixa pronto é comparar o `ALOAD`/`CONV` antes e depois de LOOP; a sonda
+  (varredura de `tracemc` procurando o padrão de instrução não alocada) já está
+  versionada e roda no CI a cada push.
+- **Medição (etapa 27):** a sonda passou a anotar, no CI, o traço que reprovou e
+  a palavra inválida. No `arm64-native` de `c369b590`: `primeira palavra
+  0xeb6b827f no traço 2, +1132 de 1580 bytes`, num traço de **170 ins**
+  (`ABC 18, ALOAD 19, AREF 19, CONV 14, FLOAD 21, HLOAD 1, HREFK 1, HSTORE 2,
+  MUL 6, MULOV 4, TNEW 2, UGT 2, ULT 2`; 42 NUM contra 74 INT) — o `MULOV`/`ULT`
+  do relato, com o `ALOAD` inteiro e o `CONV` no meio. A rodada da primeira
+  palavra varia entre os runs (24, 29, 77), como o relato previa: as penalidades
+  de aborto do `jit` são aleatórias, então o traço que sai errado muda de forma.
+- **Instrumentação (etapa 27):** `test/tools/upstream/irshape.lua` lê o IR
+  (`jit.util.traceir` + `jit.vmdef.irnames`) e desmonta o `mcode` com o
+  decodificador de `src/jit/dis_<arch>.lua`; o `run.sh` e o `multiarch.yml`
+  levam esse bloco para uma anotação do check, que é o único caminho de volta
+  deste ambiente (o log do job e os artefatos voltam `EOF` daqui).
 - **Encerramento (proposto):** a sonda 1562 sai `PASS` no `arm64-native` em
   três runs seguidos e o passo de sonda do job é promovido de não bloqueante a
   gate, com um caso em `test/cases/regression/`.
@@ -2203,6 +2216,32 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
 - **Evidência (CI):** sonda 1564 no `arm64-native`:
   `compilado 1360457 ~= interpretado 2042242` — os números exatos do relato.
 - **O que falta:** a correção. A sonda roda no CI a cada push, não bloqueante.
+- **Medição (etapa 27):** o IR do traço que reprova é **diferente do x86-64**, e
+  é isso que explica por que o defeito só aparece lá. No x86-64 o traço começa
+  no corpo do laço, com os catorze locais já como `num` (49 NUM, nenhum
+  `ADDOV`): 63 ins. No arm64 ele começa na entrada do laço, com os locais ainda
+  inteiros, e o estreitamento dispara: **70 ins** com `ADDOV 18, SUBOV 10,
+  PHI 14, RENAME 13` e 55 INT — o caminho inteiro, com verificação de estouro,
+  que o x86-64 nem constrói. mcode de 564 bytes, laço a partir de +324.
+- **Achado da desmontagem (etapa 27, hipótese ainda não provada):** no alto do
+  laço o arm64 materializa a constante 681854 em `w28` (`mov w28, #26494` +
+  `movk w28, #10, lsl #16`) e deriva as outras treze dela, cada uma no seu
+  registrador (`sub w27, w28, #2058` = 679796, `add w26, w28, #9` = 681863,
+  ...). O corpo depois **escreve valores por cima desses registradores**, e uma
+  dessas escritas é `subs w27, w27, w23` (v12 = 679796 − v7). Oito bytes depois,
+  `add w23, w27, #1676` materializa 681472 **a partir de w27** — que já não vale
+  679796: 679796 + 1676 = 681472 é exato antes da escrita, e `679796 − v7 + 1676`
+  é o que a instrução calcula depois dela. É o mesmo tipo de reuso de registrador
+  que o #1562 mostra do outro lado (`mov w11, w11` virando `mvn w11, w11`), e a
+  diferença medida (681785) não é múltiplo de nenhuma das constantes, então a
+  hipótese **não está provada**: o que a prova tem de responder é qual das
+  catorze variáveis sai errada e de quanto.
+- **Medida seguinte (etapa 27):** a sonda ganhou um **localizador** — a mesma
+  função devolvendo os catorze valores, comparada entre interpretada e compilada
+  no mesmo processo. Se a variável errada for a `v9` com diferença `−v7`, a
+  hipótese acima se confirma; se for outra, a hipótese cai e o número diz onde
+  olhar. O localizador não substitui o oráculo (outra forma de saída pode mudar
+  o traço): ele só é lido quando o oráculo reprova.
 - **Encerramento (proposto):** sonda verde no arm64 e caso em
   `test/cases/regression/` comparando as duas execuções no mesmo processo (é o
   que a sonda já faz).

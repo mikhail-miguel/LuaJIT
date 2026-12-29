@@ -50,10 +50,44 @@ if ir.available() then
   end, "trace")
 end
 
+-- Localizador: o mesmo corpo, devolvendo os catorze valores em vez de um. O
+-- oráculo continua sendo `f` -- devolver catorze valores é outra forma de saída,
+-- e a diferença pode perfeitamente sumir só por causa dela. Ele serve para dizer
+-- *qual* variável sai errada e de quanto, quando o oráculo reprova: uma diferença
+-- igual a uma das constantes, ou a uma das variáveis, aponta a instrução.
+local function g(n)
+  local v1,v2,v3,v5,v6,v7,v8,v9,v10,v11,v12,v13,v14 = 1,2,3,5,6,7,8,9,10,11,12,13,14
+  for i = 1, n do
+    v7 = v3 + 680572
+    v5 = v6 + 680170
+    v10 = v8 + 681863
+    v14 = 681854 - v11
+    v3 = 681788 - v7
+    v8 = v2 + 681103
+    v11 = v1 + 679702
+    v12 = 679796 - v7
+    v2 = 679669 - v2
+    v7 = v13 + 679668
+    v6 = 681828 - v9
+    v1 = v1 + 679981
+    v13 = v8 + 680503
+    v9 = v8 + 681472
+  end
+  return v1, v2, v3, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14
+end
+
+local VN = {"v1", "v2", "v3", "v5", "v6", "v7", "v8", "v9", "v10", "v11",
+            "v12", "v13", "v14"}
+
 jit.off(f)
 local interpreted = f()
 jit.on(f)
 local compiled = f()
+
+jit.off(g)
+local gs = {g(200)}
+jit.on(g)
+local gc = {g(200)}
 
 local function diag(fmt, ...)
   print("diag: " .. fmt:format(...))
@@ -64,6 +98,17 @@ if compiled == interpreted then
 else
   print("verdict: FAIL  compilado " .. compiled .. " ~= interpretado " .. interpreted)
   diag("%d traço(s) de f; compilado %d, interpretado %d", #traces, compiled, interpreted)
+  local first_bad = false
+  for i = 1, #VN do
+    if gs[i] ~= gc[i] then
+      first_bad = true
+      diag("%s: compilado %s, interpretado %s (diferença %s)", VN[i],
+           tostring(gc[i]), tostring(gs[i]), tostring(gc[i] - gs[i]))
+    end
+  end
+  if not first_bad then
+    diag("o localizador concorda nos 14 valores: a diferença está na saída de f")
+  end
   local tr = traces[#traces]
   local ops = ir.ops(tr)
   if not ops then

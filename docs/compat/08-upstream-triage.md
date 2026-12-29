@@ -100,7 +100,23 @@ tratavam chamada Lua, e a fusão de XLOAD passa a pedir essa verificação.
 
 A sonda varre o código de máquina de cada traço e acha a palavra inválida na
 rodada 105 a 224 de 400, em três runs do runner arm64 — o relato diz "em 6 de 6
-execuções, dentro de 250 rodadas", e o nosso número cai na mesma faixa. **O que falta:** é código do
+execuções, dentro de 250 rodadas", e o nosso número cai na mesma faixa; em
+`c369b590`, nas rodadas 24, 29 e 77, o que é a mesma coisa vista de outro ângulo:
+o traço que sai errado depende das penalidades de aborto, que são aleatórias.
+
+**Medição (etapa 27).** A sonda passou a anotar o traço que reprova e o
+deslocamento da palavra. No `arm64-native`: `primeira palavra 0xeb6b827f no
+traço 2, +1132 de 1580 bytes`, num traço de **170 ins** — `ABC 18, ALOAD 19,
+AREF 19, CONV 14, FLOAD 21, HLOAD 1, HREFK 1, HSTORE 2, MUL 6, MULOV 4, TNEW 2,
+UGT 2, ULT 2`, com 42 NUM contra 74 INT. É a forma do relato: o `MULOV` e o `ULT`
+inteiros convivendo com o `ALOAD` e o `CONV` no meio, no mesmo traço.
+
+O caminho de volta desses dados é uma anotação do check, montada em
+`test/tools/upstream/irshape.lua` (leitor de IR e desmontagem) mais o `run.sh` e
+o `multiarch.yml`: o log do job e os artefatos ficam num armazenamento que este
+ambiente não alcança, e sem esse caminho a iteração no arm64 não existe.
+
+**O que falta:** é código do
 alocador de registros do `lj_asm_arm64.h` (uma cópia de `num MUL`/`num ULT` pega
 o ALOAD inteiro do mesmo slot, sem CONV, e o ALOAD acaba num FPR cujo número não
 cabe no campo de 5 bits da instrução inteira). Prioridade **P2**: é SIGILL em
@@ -113,6 +129,30 @@ Reproduz **exatamente** os números do relato: `1360457` compilado contra
 `2042242` interpretado. **O que falta:** o mesmo tipo de investigação do #1562
 — o relato já isolou que o registro em excesso (`v14`) é o gatilho, o que
 aponta para a alocação de registradores do laço, não para a aritmética.
+
+**Medição (etapa 27).** O IR do traço que reprova **não é o mesmo do x86-64**, e
+isso explica por que o defeito só aparece lá:
+
+| alvo | forma do traço | contagem |
+|------|----------------|----------|
+| x86-64 (local) | começa no corpo do laço, locais já como `num`, sem `ADDOV` | 63 ins, 49 NUM |
+| arm64 (CI) | começa na entrada do laço, locais inteiros, estreitamento dispara | 70 ins, `ADDOV 18`, `SUBOV 10`, `PHI 14`, `RENAME 13`, 55 INT |
+
+O mcode do arm64 é de 564 bytes, laço a partir de +324. No alto do laço a
+constante 681854 é materializada em `w28` (`mov w28, #26494` + `movk w28, #10,
+lsl #16`) e as outras treze são derivadas dela, cada uma no seu registrador
+(`sub w27, w28, #2058` = 679796, `add w26, w28, #9` = 681863, ...). O corpo
+escreve valores por cima desses registradores — uma dessas escritas é `subs w27,
+w27, w23` (v12 = 679796 − v7) — e oito bytes depois `add w23, w27, #1676`
+materializa 681472 **a partir de w27**: 679796 + 1676 = 681472 é exato antes
+daquela escrita. É a hipótese em teste, não a conclusão: a diferença medida
+(681785) não é múltiplo de nenhuma das constantes.
+
+**Medida seguinte.** A sonda ganhou um **localizador**: a mesma função
+devolvendo os catorze valores, comparada entre interpretada e compilada no mesmo
+processo, com a diferença de cada variável numa linha `diag:`. Se a variável
+errada for a `v9` com diferença `−v7`, a hipótese do registrador de constante
+reciclado se confirma; se for outra, cai, e o número diz onde olhar.
 Prioridade **P2** (resultado errado, sem crash, um caso de 14 locais).
 
 ### #1565 — struct por referência sem âncora (em aberto, DEBT-063)
