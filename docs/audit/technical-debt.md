@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 67 |
-| fechados (marcador no título) | 59 |
+| itens no catálogo | 69 |
+| fechados (marcador no título) | 61 |
 | **abertos** | **8** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 4 |
