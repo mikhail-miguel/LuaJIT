@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 71 |
-| fechados (marcador no título) | 64 |
+| itens no catálogo | 72 |
+| fechados (marcador no título) | 65 |
 | **abertos** | **7** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 3 |
@@ -3073,3 +3073,29 @@ Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003
 (`//` em cdata), DEBT-032 (`_ENV`), DEBT-026 (harness), DEBT-008/020 (ABI e
 corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
+
+## DEBT-073 — a declaração de `lj_meta_close` sem `LJ_FASTCALL` quebra o build de 32 bits [resolvido na 34]
+
+- **Origem:** encontrado pela linha `x86` da matriz do `multiarch.yml`, na
+  etapa 34 (mesma rodada do DEBT-036) · **Categoria:** build (portabilidade) ·
+  **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_meta.h:38` (declaração) contra `src/lj_meta.c:561`
+  (definição).
+- **Problema:** o `<close>` do 5.5 declarou `lj_meta_close` com `LJ_FUNCA`
+  (`LJ_NOAPI`, visibilidade) mas **sem** `LJ_FASTCALL`, enquanto a definição usa
+  `LJ_FASTCALL`. Em x86-64 (SysV) `LJ_FASTCALL` expande para nada e as duas
+  batem; em i386 ele expande para `__attribute__((fastcall))`, e o compilador
+  recusa:
+  `lj_meta.c:561:18: error: conflicting types for 'lj_meta_close'`.
+  É o único ponto do arquivo sem o par — as outras quatro declarações de
+  `lj_meta.h` têm `LJ_FUNCA ... LJ_FASTCALL`.
+- **Evidência (CI):** run `52621656302`, job `qemu (x86)`, anotação
+  `the cross build failed … First error: lj_meta.c:561:18: error: conflicting
+  types for 'lj_meta_close'`.
+- **Correção:** `LJ_FUNCA void LJ_FASTCALL lj_meta_close(...)` na declaração. No
+  x86-64 é inócuo (a macro expande para nada), e a suíte segue `842/834/0/8`.
+- **Sonda/gate:** a própria linha `x86` da matriz — o defeito é de compilação,
+  então o gate é o `build` do job; enquanto a primeira execução da suíte lá não
+  fechar, o passo é não bloqueante, mas o *build* continua sendo o que reprova.
+- **Relacionados:** DEBT-036, DEBT-037, ADR-060 (o porte que trouxe o
+  `<close>`), `src/lj_meta.c`.
