@@ -1,18 +1,18 @@
 # Diagnostic runs for an architecture that has no runner of its own.
 #
-# Dispatch-only on purpose: this workflow is a workbench, not a gate. It
-# cross-builds the tree for RISC-V 64 and runs a Lua script under qemu-riscv64,
-# then publishes the script's output as an annotation -- which is the only
-# channel by which this environment can read back what a guest did (the job log
-# and the artifacts live on hosts it cannot reach).
+# A workbench, not a gate: it cross-builds the tree for RISC-V 64 and runs a Lua
+# script under qemu-riscv64, then publishes the script's output as an
+# annotation -- which is the only channel by which this environment can read
+# back what a guest did (the job log and the artifacts live on hosts it cannot
+# reach). Used to separate "the port is wrong" from "the emulator is wrong"
+# while bringing up the architecture, one probe at a time; nothing here asserts.
 #
-# Used to separate "the port is wrong" from "the emulator is wrong" while
-# bringing up the architecture, one probe at a time; nothing here asserts.
+# Dispatch: `workflow_dispatch` needs the workflow to exist on the default
+# branch, which this branch is not, so a push that touches the probe (or this
+# file) is what dispatches it.
 name: diag
 
 on:
-  # `workflow_dispatch` needs the workflow to exist on the default branch, which
-  # this branch is not: a push that touches the probe is what dispatches it.
   push:
     paths:
       - 'test/tools/diag/**'
@@ -37,20 +37,26 @@ jobs:
     runs-on: ubuntu-22.04
     container: debian:bookworm
     timeout-minutes: 60
+    env:
+      DIAG_SCRIPT: ${{ inputs.script || 'test/tools/diag/riscv64.lua' }}
+      DIAG_ARCH: ${{ inputs.arch || 'riscv64' }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
 
       - name: Install the cross compiler and the emulator
         run: |
+          extra=""
+          if [ "$DIAG_ARCH" = "riscv64" ]; then
+            extra="gcc-riscv64-linux-gnu libc6-dev-riscv64-cross"
+          fi
           apt-get update
           apt-get install --yes --no-install-recommends \
-            build-essential ca-certificates git qemu-user-static \
-            ${{ inputs.arch == 'riscv64' && 'gcc-riscv64-linux-gnu libc6-dev-riscv64-cross' || '' }}
+            build-essential ca-certificates git qemu-user-static $extra
 
       - name: Build
         run: |
-          if [ "${{ inputs.arch }}" = "riscv64" ]; then
+          if [ "$DIAG_ARCH" = "riscv64" ]; then
             make -j"$(nproc)" CC=riscv64-linux-gnu-gcc HOST_CC=gcc \
               TARGET_SYS=Linux TARGET_STRIP=:
           else
@@ -59,16 +65,15 @@ jobs:
 
       - name: Run the script in the guest
         run: |
-          case "${{ inputs.arch }}" in
+          case "$DIAG_ARCH" in
             riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
             *) emulator="" ;;
           esac
-          script="${{ inputs.script }}"
           {
-            echo "\$ $script  (arch=${{ inputs.arch }})"
-            $emulator src/luajit "$script" 2>&1 || echo "[exit $?]"
+            echo "\$ $DIAG_SCRIPT  (arch=$DIAG_ARCH)"
+            $emulator src/luajit "$DIAG_SCRIPT" 2>&1 || echo "[exit $?]"
           } > diag.out
           cat diag.out
-          body=$(sed 's/%/%25/g; s/\r//g' diag.out | head -n 60 \
+          body=$(sed 's/%/%25/g; s/\r//g' diag.out | head -n 80 \
             | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           printf '::notice::diagnostico: %s\n' "$body"
