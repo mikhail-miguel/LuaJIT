@@ -73,6 +73,12 @@ jobs:
         run: |
           make upstream > upstream.out 2>&1 || true
           cat upstream.out
+          # One annotation per verdict: the run summary is not reachable from
+          # where these releases are published, and the log lives on the blob
+          # store, but the annotations travel with the check.
+          grep '^[0-9][0-9][0-9][0-9] ' upstream.out | while read -r line; do
+            printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+          done
           {
             echo "### arm64 — sondas das issues do upstream"
             echo '```'
@@ -217,6 +223,9 @@ jobs:
         run: |
           make upstream > upstream.out 2>&1 || true
           cat upstream.out
+          grep '^[0-9][0-9][0-9][0-9] ' upstream.out | while read -r line; do
+            printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+          done
           {
             echo "### ${{ matrix.arch }} — sondas das issues do upstream"
             echo '```'
