@@ -34,7 +34,39 @@ um bit. Isso muda o custo de lugar — sai do ciclo, entra no `setmetatable`.
 | bit de marcação | `GCtab.marked` bit **0x80** | **0 byte** por tabela |
 | `lj_gc_separateudata()` | aceitar `~LJ_TTAB` marcada, como já aceita udata/cdata | **1 teste de bit** por objeto branco, dentro do laço que já existe |
 | `gc_finalize()` | devolver a tabela à lista e chamar o `__gc` do metatable | igual ao caminho de userdata, que já existe |
-| lista de finalizáveis | a mesma (`g->gc.mmudata`), pelo `nextgc` que todo objeto GC já tem | **0 byte** |
+| lista de finalizáveis | **não** é a mesma — ver a correção da §2.1 | **0 B** por tabela comum, ~40 B por tabela *com* `__gc` |
+
+### 2.1 A correção que a medição trouxe: o laço de `lj_gc_separateudata()` não vê tabelas
+
+A linha "a mesma lista" da primeira versão desta estimativa estava **errada**, e a
+instrumentação temporária de `lj_gc_separateudata()` mostrou por quê: com
+200 000 tabelas vivas, o laço foi chamado 8 vezes e viu **32 objetos, todos
+userdata/cdata** (`tab=0`). O motivo está no código:
+
+| fato | onde |
+|---|---|
+| userdata e cdata nascem encadeados em `mainthread(g)->nextgc` | `src/lj_udata.c:27`, `src/lj_cdata.c` |
+| o laço de separação começa exatamente em `mainthread(g)->nextgc` | `src/lj_gc.c:146` |
+| tabela nasce em `g->gc.root`, isto é, **antes** do mainthread na lista | `lj_gc_new()` |
+| `g->gc.mmudata` reusa o **mesmo** campo `nextgc` | `src/lj_gc.c` |
+
+Ou seja: o laço percorre a cauda da lista global, e é ali que udata/cdata moram.
+Uma tabela nunca aparece ali, e movê-la para a cauda ou para a `mmudata` exige
+**desencadeá-la** da lista global — o que precisa do antecessor (que o laço tem,
+mas só para os objetos que ele percorre) ou de um campo próprio.
+
+Duas saídas, com custos medidos:
+
+| opção | custo | onde |
+|---|---|---|
+| (a) campo `nextfin` em `GCtab` | **+8 B em toda tabela** (~8% sobre os 96 B/tabela medidos) | `src/lj_obj.h` |
+| (b) entrada em `gcroot[GCROOT_TAB_FIN]`, tabela com chave fraca | **0 B** por tabela comum, ~40 B por tabela finalizável; a separação percorre **só** as finalizáveis | `src/lj_gc.h`, `src/lj_api.c` |
+
+A (b) tem o mesmo desenho que o `ffi` já usa para finalizador de cdata
+(`GCROOT_FFI_FIN`) e mantém o custo proporcional ao número de tabelas que de
+fato declaram `__gc`, que é raro; é a recomendada. A separação deixa de varrer
+a lista inteira e passa a varrer uma tabela que só tem entradas quando alguém
+declara `__gc` — o ciclo fica **mais barato** que hoje para quem não usa.
 
 O bit 0x80 de `marked` está **livre em tabelas**: `src/lj_gc.h` usa 0x01/0x02
 (brancos), 0x04 (preto), 0x08 (`WEAKKEY`), 0x10 (`WEAKVAL`), 0x20 (`FIXED`),
@@ -86,9 +118,11 @@ encerramento, que precisam passar a fechar tabelas também.
 
 1. `LUAJIT_ENABLE_LUA54GC` (nome de trabalho) em `lj_arch.h`, **desligada** por
    padrão; `LJ_HAS54GC`.
-2. Marcação no `lua_setmetatable` e no `lj_tab_set` do caminho que copia
-   metatable; separação e finalização em `lj_gc.c`; o caso 02 ganha a variante
-   que **só** roda com a flag.
+2. `GCROOT_TAB_FIN` (opção (b) da §2.1): `lua_setmetatable` marca o bit e
+   registra o finalizador na tabela-raiz de chave fraca; a separação percorre
+   **essa** tabela (não a lista global), e `gc_finalize` devolve a tabela ao
+   ciclo pelo caminho que o cdata já usa. O caso 02 ganha a variante que **só**
+   roda com a flag.
 3. Sonda própria, com o mesmo formato das outras: cria tabelas com `__gc`, força
    dois ciclos, conta quantas vezes o metamétodo rodou, testa ressurreição e
    `__gc` repetido.
