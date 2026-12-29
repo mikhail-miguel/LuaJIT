@@ -190,6 +190,7 @@ inventory: $(INSTALL_DEP)
 # forgets the README fails here instead of advertising a stale number.
 docscheck: $(INSTALL_DEP)
 	$(LUAJIT_TEST) tools/docs/readme.lua
+	$(LUAJIT_TEST) tools/docs/releases.lua
 
 # The debt catalogue counts itself: every open item must carry its stage-9
 # triage line, and the number quoted in docs/compat/03-state.md must match the
