@@ -9,6 +9,13 @@
 -- The probe compares the fourth iteration (already compiled, hotloop=1) with
 -- the same expression evaluated with the JIT off, in the same process.
 
+-- Sem compilador não há traço para comparar com o interpretador: o alvo
+-- sem JIT (s390x) declara o pulo em vez de morrer em `jit.opt.start`.
+if not jit.status() then
+  print("verdict: SKIP  JIT desligado nesta construção (alvo sem JIT ou -joff)")
+  return
+end
+
 jit.opt.start("hotloop=1")
 
 local X = 123456789

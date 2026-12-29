@@ -116,7 +116,24 @@ jobs:
       # constante do registrador que a própria instrução escreve (ADR-057,
       # DEBT-062 fechado). Daqui em diante ela é gate: se voltar, o job reprova.
       - name: Gate the upstream probes already fixed here
-        run: make upstream-gate
+        run: |
+          status=0
+          make upstream-gate > gate.out 2>&1 || status=$?
+          cat gate.out
+          if [ "$status" -ne 0 ]; then
+            # One line, because this environment cannot read the job log: the
+            # verdict that failed (or the make error) travels in the annotation.
+            first=$(grep -m 1 -E 'verdict: FAIL|^make|Error [0-9]' gate.out || head -n 3 gate.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g')
+            printf '::error::sonda de gate reprovando (exit %s): %s\n' "$status" "$first"
+          fi
+          {
+            echo "### arm64 — sondas já corrigidas (gate)"
+            echo '```'
+            cat gate.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
       # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas
@@ -390,7 +407,22 @@ jobs:
       - name: Gate the upstream probes already fixed here
         env:
           LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
-        run: make upstream-gate
+        run: |
+          status=0
+          make upstream-gate > gate.out 2>&1 || status=$?
+          cat gate.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'verdict: FAIL|^make|Error [0-9]' gate.out || head -n 3 gate.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g')
+            printf '::error::${{ matrix.arch }}: sonda de gate reprovando (exit %s): %s\n' "$status" "$first"
+          fi
+          {
+            echo "### ${{ matrix.arch }} — sondas já corrigidas (gate)"
+            echo '```'
+            cat gate.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
       # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas

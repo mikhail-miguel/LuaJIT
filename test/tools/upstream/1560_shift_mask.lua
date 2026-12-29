@@ -11,6 +11,12 @@
 -- expected result; the probe exists to be run where the defect was reported and
 -- to keep the contract written down.
 
+-- O contrato é do código compilado: sem compilador, pulo declarado (s390x).
+if not jit.status() then
+  print("verdict: SKIP  JIT desligado nesta construção (alvo sem JIT ou -joff)")
+  return
+end
+
 jit.opt.start("hotloop=1")
 
 local bit = require "bit"
