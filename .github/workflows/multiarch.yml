@@ -989,6 +989,7 @@ jobs:
           timeout 120 "$emu" -L "${{ matrix.sysroot }}" -singlestep \
             -d in_asm,cpu -D traco.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
+          printf '::notice::${{ matrix.arch }} etapa A\n'
           # A historia recente, simbolo por simbolo: se `lj_state_tbcopen`
           # aparece antes do laco de despacho, a chamada aconteceu e o que morre
           # vem depois dela; se nao aparece, a chamada nunca chegou na funcao.
@@ -999,6 +1000,7 @@ jobs:
           # Onde o `at` (destino do desvio) e o `ra` (quem chamou) estao: o
           # simbolo mais proximo para baixo nomeia a funcao.
           nmout=$(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null)
+          printf '::notice::${{ matrix.arch }} etapa B\n'
           simbolos=""
           for par in at ra; do
             val=$(grep -oE " $par [0-9a-f]{6,}" traco.log 2>/dev/null | tail -n 1 | awk '{print $2}')
@@ -1010,6 +1012,7 @@ jobs:
             done < <(printf '%s\n' "$nmout")
             simbolos="$simbolos $par=0x$val:$best"
           done
+          printf '::notice::${{ matrix.arch }} etapa C\n'
           # Cada forma de declaracao no proprio processo: o que mata o convidado
           # e' o codigo de saida de cada uma, nao a primeira que cai.
           passos=""
@@ -1024,6 +1027,7 @@ jobs:
             esac
             passos="$passos [$i:$cod $resumo]"
           done
+          printf '::notice::${{ matrix.arch }} etapa D\n'
           # Duas anotacoes so': o GitHub descarta as de um passo depois de dez, e
           # cada uma e' cortada para caber sem perder o inicio.
           printf '::notice::${{ matrix.arch }} traco | pontos[%s] %s %s\n' \
