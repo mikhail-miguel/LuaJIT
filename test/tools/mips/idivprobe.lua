@@ -58,6 +58,17 @@ out(("arch: %s  jit: %s"):format(jit and jit.arch or "sem jit", tostring(jit_on)
 --    também, é determinístico; se passa aqui e morre lá, depende do estado.
 acc(check("isolado: 1 // 2", function() return 1 // 2 end, 0))
 acc(check("isolado: 1 // 2 de novo", function() return 1 // 2 end, 0))
+-- `1 // 2` com as duas constantes pode ser dobrado no carregamento: o teste que
+-- importa é o operando vindo de variável, que é o que o caso faz.
+acc(check("math.floor(-9/3)", function() return math.floor(-9/3) end, -3))
+acc(check("variável: x // y", function()
+  local x, y = -9, -3
+  return x // y
+end, 3))
+acc(check("tabela: t[1] // u[1]", function()
+  local t, u = {-9}, {-3}
+  return t[1] // u[1]
+end, 3))
 
 -- 1. O divisor de dois int64 pequenos, cada combinação de sinal. É o caminho
 --    C (`lj_carith.c`), igual em todo alvo: se morre aqui, o problema é de
@@ -149,10 +160,18 @@ acc(check("o laço do nono teste inteiro", function()
   local bad = 0
   for _, a in ipairs({-9, -7, -2, -1, 0, 1, 2, 7, 9}) do
     for _, b in ipairs({-3, -2, -1, 1, 2, 3}) do
-      -- Um par por linha: o último impresso é o par que morreu.
+      -- Um passo por linha: o último impresso é o passo que morreu.
       out(("par: %s // %s"):format(tostring(a), tostring(b)))
-      local int = tonumber(a // (b * 1LL))
-      if int ~= a // b then bad = bad + 1 end
+      out("  passo 1: b * 1LL")
+      local c = b * 1LL
+      out("  passo 2: a // c (número com cdata)")
+      local q = a // c
+      out("  passo 3: tonumber")
+      local int = tonumber(q)
+      out("  passo 4: a // b (número com número)")
+      local num = a // b
+      out("  passo 5: a comparação")
+      if int ~= num then bad = bad + 1 end
       out(("par: %s // %s ok"):format(tostring(a), tostring(b)))
     end
   end
