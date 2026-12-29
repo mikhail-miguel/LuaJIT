@@ -294,12 +294,13 @@ jobs:
             # defaults to CC, which here is the cross compiler -- and then the
             # host tools (minilua, buildvm) come out as guest binaries and the
             # shell that runs them reports a syntax error in an ELF file.
-            # O loongarch64 leva o trace do parser: e o unico alvo em que o
-            # caso minimo (local x = 1.5) cai, e o rastro diz onde.
+            # `XCFLAGS=-DLUAJIT_PARSE_TRACE` liga o trace do parser e da
+            # insercao de tabela (ver src/lj_parse.c e src/lj_tab.c). Foi o
+            # que localizou o DEBT-069 no loongarch64; desligado, o trace nao
+            # custa nada e nao contamina a saida da suite.
             make -j"$(nproc)" \
               CC="${{ matrix.cc }}" \
               HOST_CC="gcc" \
-              XCFLAGS="${{ matrix.arch == 'loongarch64' && '-DLUAJIT_PARSE_TRACE' || '' }}" \
               TARGET_SYS=Linux \
               TARGET_STRIP=: > build.out 2>&1 || status=$?
           fi
