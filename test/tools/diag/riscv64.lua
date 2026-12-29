@@ -7,6 +7,9 @@
 -- one commit to the suite. Each line is self-contained; nothing here asserts,
 -- it reports. When a line becomes an assertion it moves into the suite.
 
+-- Sem buffer: uma sonda que derruba o processo tem de dizer onde parou.
+io.stdout:setvbuf("no")
+
 local ffi_ok, ffi = pcall(require, "ffi")
 
 local function out(fmt, ...)
@@ -87,6 +90,23 @@ local ok3, err3 = pcall(function()
 end)
 out("close on error: ok=%s err=%s log=%s", tostring(ok3), tostring(err3),
   table.concat(log, ","))
+
+-- A non-closable value must raise, one type at a time: the case file that
+-- dies in the guest dies somewhere in here, and a segfault needs to know which
+-- declaration killed it.
+local function trial(label, src)
+  local chunk = assert(loadstring(src))
+  local ok, err = pcall(chunk)
+  out("%s: ok=%s err=%s", label, tostring(ok), tostring(err))
+end
+trial("close on a number", "local x <close> = 1")
+trial("close on a table", "local x <close> = {}")
+trial("close on a table with a metatable", "local x <close> = setmetatable({}, {})")
+trial("close on a string", "local x <close> = 'str'")
+trial("close on a function", "local x <close> = function() end")
+trial("close on a cdata", "local x <close> = require('ffi').new('int', 1)")
+trial("close on nil", "local x <close> = nil")
+trial("close on false", "local x <close> = false")
 
 -- A non-closable value must raise.
 local ok4, err4 = pcall(loadstring("local x <close> = 42"))
