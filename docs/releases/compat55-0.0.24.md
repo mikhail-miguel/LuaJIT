@@ -8,16 +8,17 @@ que a fila mandou: **só os commits do porte**, com autoria preservada — e o q
 o porte não sabia deste fork foi escrito aqui, com o defeito nomeado em cada
 commit (ADR-054, `docs/compat/09-riscv64-port.md`).
 
-* Tag da release: **`v2.1-compat55-0.0.24`** → commit **`RELEASE_COMMIT`** (o
-  commit da release; commits de documento que vierem depois não a movem).
+* Tag da release: **`v2.1-compat55-0.0.24`** → commit **`4b8c9d6`** (o commit da
+  release; os commits de documento que vierem depois não a movem — a tag foi
+  medida com `git ls-remote` depois de publicada).
 * **Commit exato da base herdada do LuaJIT: `b82d612`** (branch `v2.1`,
   intocada). A diferença entre as duas é `git log b82d612..refs/tags/v2.1-compat55`.
 * Referências no fechamento, medidas com `git ls-remote` (ADR-053):
 
   | ref | valor | avançou nesta sessão? |
   |-----|-------|-----------------------|
-  | `refs/tags/v2.1-compat55` | `TAG_COMPAT55` | **sim** (`--force-with-lease`, a cada release) |
-  | `refs/tags/v2.1-compat55-0.0.24` | `RELEASE_COMMIT` | criada nesta release, imóvel depois |
+  | `refs/tags/v2.1-compat55` | `71b99d8` → commit `4b8c9d6` | **sim** (`--force-with-lease`, a cada release) |
+  | `refs/tags/v2.1-compat55-0.0.24` | `59e4b92` → commit `4b8c9d6` | criada nesta release, imóvel depois |
   | `refs/heads/v2.1-compat55` | `1ef0c0d` | **não** — sessão de trabalho só escreve na própria branch |
   | `refs/heads/v2.1` | `b82d612` | não, e não deve |
 
