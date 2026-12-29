@@ -27,6 +27,10 @@ on:
         description: Architecture to cross-build for
         required: false
         default: riscv64
+      case:
+        description: Case file to run through the runner in the guest
+        required: false
+        default: test/cases/54_tbc.lua
 
 concurrency:
   group: diag-${{ github.ref }}
@@ -40,6 +44,7 @@ jobs:
     env:
       DIAG_SCRIPT: ${{ inputs.script || 'test/tools/diag/riscv64.lua' }}
       DIAG_ARCH: ${{ inputs.arch || 'riscv64' }}
+      DIAG_CASE: ${{ inputs.case || 'test/cases/54_tbc.lua' }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -77,3 +82,23 @@ jobs:
           body=$(sed 's/%/%25/g; s/\r//g' diag.out | head -n 80 \
             | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
           printf '::notice::diagnostico: %s\n' "$body"
+
+      # A case file that takes the process down says nothing on its own: the
+      # runner prints one TAP line per test as the child reports it, so the
+      # last line before the signal is the test that killed it.
+      - name: Run a case file in the guest
+        if: always()
+        run: |
+          case "$DIAG_ARCH" in
+            riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
+            *) emulator="" ;;
+          esac
+          {
+            echo "\$ test/run.lua --child $DIAG_CASE"
+            $emulator src/luajit test/run.lua --child "$DIAG_CASE" 2>&1 \
+              || echo "[exit $?]"
+          } > case.out
+          tail -n 40 case.out
+          body=$(tail -n 30 case.out | sed 's/%/%25/g; s/\r//g' \
+            | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::notice::caso: %s\n' "$body"

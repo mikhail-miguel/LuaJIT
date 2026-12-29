@@ -153,3 +153,5 @@ if ffi_ok then
 end
 
 -- (sonda reenviada)
+
+-- (mais um envio da sonda)
