@@ -515,30 +515,36 @@ jobs:
             # simbolo mais proximo para baixo nomeia a funcao.
             # O `nm` do alvo (`${prefix}-nm`) pode faltar; sem ele fica o "?".
             nmout=$(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null || true)
+            simbolos=""
             for par in at ra; do
               val=$(grep -oE " $par [0-9a-f]{6,}" cpu.log 2>/dev/null | tail -n 1 | awk '{print $2}') || true
-              if [ -z "$val" ]; then
-                printf '::notice::${{ matrix.arch }} %s: ausente no dump\n' "$par"
-                continue
-              fi
+              if [ -z "$val" ]; then simbolos="$simbolos $par=ausente"; continue; fi
               want=$((16#$val))
               best="?"
               while read -r addr tipo nome; do
                 a=$((16#$addr)) 2>/dev/null || continue
                 [ "$a" -le "$want" ] && best="$nome+0x$(printf '%x' $((want-a)))"
               done < <(printf '%s\n' "$nmout")
-              printf '::notice::${{ matrix.arch }} %s[0x%s] -> %s\n' "$par" "$val" "$best"
+              simbolos="$simbolos $par=0x$val:$best"
             done
+            printf '::notice::${{ matrix.arch }} simbolos |%s\n' "$simbolos"
             # Cada forma de declaracao no proprio processo: o que mata o
             # convidado e' o codigo de saida de cada uma, nao a primeira que cai.
+            # Um aviso so: o GitHub descarta as anotacoes de um passo depois de
+            # dez, e treze avisos separados levariam embora os outros dados.
+            passos=""
             for i in $(seq 1 13); do
               cod=0
               TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
                 test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1 || cod=$?
               ultima=$(tail -n 1 "tbc_step_$i.out" 2>/dev/null) || ultima=""
-              printf '::notice::${{ matrix.arch }} passo %s: exit %s | %s\n' \
-                "$i" "$cod" "${ultima:-vazio}"
+              case "$ultima" in
+                *"passo: $i ok"*) resumo="ok" ;;
+                *) resumo="${ultima:-vazio}" ;;
+              esac
+              passos="$passos [$i:$cod $resumo]"
             done
+            printf '::notice::${{ matrix.arch }} passos%s\n' "$passos"
           fi
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
           epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
