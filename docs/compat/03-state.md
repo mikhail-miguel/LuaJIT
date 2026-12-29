@@ -1608,9 +1608,9 @@ das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
     quando um pulo cita `LUAJIT_DISABLE_*` (DEBT-072). O run `52610244518`
     prova: o job do loongarch64 passa de `842/780/0/62` para **842/834/0/8**, o
     mesmo placar do build nativo.
-11. **A release `0.0.28` publicou o porte:** run `52610944142` **verde** (15
-    passos, o único não verde é o upload do log de falha, pulado de propósito
-    num run verde — DEBT-045), tag `v2.1-compat55-0.0.28` em `6a62ca0`
+11. **A release `0.0.28` publicou o porte:** run `52610944142` **verde** (18
+    passos, 17 verdes e o *Upload the verification log* pulado de propósito num
+    run verde — DEBT-045), tag `v2.1-compat55-0.0.28` em `6a62ca0`
     conferida por `git ls-remote` antes e depois do run, **quatro** anexos
     (`linux-x86_64.tar.gz` 723 509 B, `src.tar.gz` 1 941 405 B, `.deb`
     439 984 B, `SHA256SUMS.txt` 328 B), `make deb` dando
