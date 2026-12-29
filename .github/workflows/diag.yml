@@ -1,0 +1,68 @@
+# Diagnostic runs for an architecture that has no runner of its own.
+#
+# Dispatch-only on purpose: this workflow is a workbench, not a gate. It
+# cross-builds the tree for RISC-V 64 and runs a Lua script under qemu-riscv64,
+# then publishes the script's output as an annotation -- which is the only
+# channel by which this environment can read back what a guest did (the job log
+# and the artifacts live on hosts it cannot reach).
+#
+# Used to separate "the port is wrong" from "the emulator is wrong" while
+# bringing up the architecture, one probe at a time; nothing here asserts.
+name: diag
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Lua file to run inside the guest
+        required: false
+        default: test/tools/diag/riscv64.lua
+      arch:
+        description: Architecture to cross-build for
+        required: false
+        default: riscv64
+
+concurrency:
+  group: diag-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    container: debian:bookworm
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install the cross compiler and the emulator
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends \
+            build-essential ca-certificates git qemu-user-static \
+            ${{ inputs.arch == 'riscv64' && 'gcc-riscv64-linux-gnu libc6-dev-riscv64-cross' || '' }}
+
+      - name: Build
+        run: |
+          if [ "${{ inputs.arch }}" = "riscv64" ]; then
+            make -j"$(nproc)" CC=riscv64-linux-gnu-gcc HOST_CC=gcc \
+              TARGET_SYS=Linux TARGET_STRIP=:
+          else
+            make -j"$(nproc)"
+          fi
+
+      - name: Run the script in the guest
+        run: |
+          case "${{ inputs.arch }}" in
+            riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
+            *) emulator="" ;;
+          esac
+          script="${{ inputs.script }}"
+          {
+            echo "\$ $script  (arch=${{ inputs.arch }})"
+            $emulator src/luajit "$script" 2>&1 || echo "[exit $?]"
+          } > diag.out
+          cat diag.out
+          body=$(sed 's/%/%25/g; s/\r//g' diag.out | head -n 60 \
+            | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::notice::diagnostico: %s\n' "$body"

@@ -611,12 +611,13 @@
 /* Whether the VM fast function of math.floor()/math.ceil() narrows an integral
 ** result to an integer when it fits. Every target does it (x86 and x64 in
 ** dual-number mode and ppc jump to `->fff_resi`, arm builds the integer and
-** returns the int tag, mips and mips64 jump to `->fff_resi`) except arm64,
-** whose macro ends in `b ->fff_resn` and hands back a number. The recorder has
-** to follow the VM: narrowing where it does not, or not narrowing where the VM
-** hands back a number, would make a trace disagree with the interpreter for
-** the same expression (DEBT-054). */
-#if LJ_TARGET_ARM64
+** returns the int tag, mips and mips64 jump to `->fff_resi`) except arm64 and
+** riscv64, whose macros end in `b ->fff_resn` and hand back a number. The
+** recorder has to follow the VM: narrowing where it does not, or not narrowing
+** where the VM hands back a number, would make a trace disagree with the
+** interpreter for the same expression (DEBT-054). A new target starts here:
+** read its `math_round` macro before deciding which side it is on. */
+#if LJ_TARGET_ARM64 || LJ_TARGET_RISCV64
 #define LJ_FPRND_NARROW		0
 #else
 #define LJ_FPRND_NARROW		1
