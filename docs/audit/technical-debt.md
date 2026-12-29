@@ -2728,6 +2728,15 @@ depende de etapa ou de hardware.
   **resultado** de dependência carregada pelo laço (`irt_sametype(t, irr->t)` →
   `CONV`); o tipo dos **operandos** nunca é revalidado. Um operando cuja
   substituição cai num ref `int` reemite a instrução `num` com ele cru.
+- **Piso medido, para a comparação depois e para a variabilidade:** o `make
+  bench` já é best-of-5 interno e o que importa é ordem de grandeza, não o
+  dígito. Floor x86-64 desta árvore: laço numérico 2,73 ns/op, acesso a vetor
+  ~1,0 ns/op, divisão inteira `//` 1,41 ns/op, divisão `/` 1,40 ns/op, chamada
+  de função 0,73–0,77 ns/op, `compile small chunk` ~3034 ns/op. **A contagem da
+  sonda no arm64 varia entre execuções** (4, 6, 8 e 12 usos em 282–294 traços,
+  conforme o conjunto de traços que o alvo forma no run), então o gate não pode
+  ser "menos usos": tem de ser **zero sítios**, e o "antes" é a distribuição,
+  não um número.
 - **O conserto aponta para o `lj_opt_loop`, não para o gravador:** revalidar o
   tipo dos operandos substituídos no ponto de reemissão do copy-substitution e
   emitir o `CONV` que falta. A condição de fechamento passa a ser: sonda
