@@ -20,3 +20,6 @@ src/buildvm
 src/minilua
 src/jit/*.lua.gen
 *.so
+*.gcda
+*.gcno
+*.gcov
