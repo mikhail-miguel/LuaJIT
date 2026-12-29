@@ -20,6 +20,11 @@
 # log of a failed run is otherwise the only place that says what went wrong,
 # and the check summary is what a reviewer sees first.
 #
+# The x86 row (stage 34) was the first execution of the 32-bit backend ever, and
+# it gates: with the right target compiler the build works and the suite closes
+# with the same score as the native one, which is what DEBT-036 and DEBT-037
+# were about.
+#
 # The ppc suite step is the only non-gating one, because the guest dies inside
 # the emulator before the interpreter starts (DEBT-037). It is not silent: the
 # step result, the composition of the run and the tail of the output go to the
@@ -561,10 +566,7 @@ jobs:
         # itself; the build and the isolation step above stay gating, the state
         # below is published in the summary, and MIK-86 tracks the replacement
         # of the emulator.
-        # x86 entra na mesma condicao do ppc enquanto a primeira execucao
-        # da suite la' nao fecha (DEBT-037): o backup, o resumo e o artefato
-        # continuam, so' o vermelho nao derruba o run.
-        continue-on-error: ${{ matrix.arch == 'ppc' || matrix.arch == 'x86' }}
+        continue-on-error: ${{ matrix.arch == 'ppc' }}
         run: |
           emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           status=0

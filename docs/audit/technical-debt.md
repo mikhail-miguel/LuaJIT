@@ -138,16 +138,16 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 72 |
-| fechados (marcador no título) | 65 |
-| **abertos** | **7** |
+| fechados (marcador no título) | 67 |
+| **abertos** | **5** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 3 |
+| abertos: bloqueados | 1 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 2 |
+| alta | 0 |
 | média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -1505,7 +1505,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 # Débitos herdados do upstream com impacto demonstrado
 - **Triagem (etapa 9):** decisao — não é defeito: é o roteiro das etapas 7/8 descrito como item. Decisão que falta: encerrá-lo como item de escopo (apontando `02-plan.md`) ou destrinchá-lo em itens verificáveis.
 
-## DEBT-036 — Backend `x86` não monta com GCC atual
+## DEBT-036 — Backend `x86` não monta com GCC atual [resolvido na 34]
 
 - **Origem:** upstream · **Categoria:** build · **Criticidade:**
   alta · **Prioridade:** P2
@@ -1540,6 +1540,15 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `ppc` do `multiarch.yml` já fazem. Este sandbox não tem libc de 32 bits
   (`bits/libc-header-start.h` ausente com `-m32`), então a prova roda no CI: a
   matriz ganhou a linha **`x86`** (PR em andamento desta rodada).
+- **Resolução (cumprida na 34):** o backend monta e **executa**. A linha `x86`
+  da matriz do `multiarch.yml` (compilador de alvo de 32 bits,
+  `i686-linux-gnu-gcc`, com `HOST_CC` de 32 bits, como `arm` e `ppc`) ficou
+  verde com **842 testes, 834 passam, 0 falham, 8 pulos** — o mesmo placar do
+  nativo — em `qemu-i386-static`, e o passo da suíte passou a **bloquear**
+  (run `52622275641`). No caminho, a linha encontrou dois defeitos reais: a
+  declaração de `lj_meta_close` sem `LJ_FASTCALL` (DEBT-073, quebrava o build de
+  32 bits) e a lista de alvos de 32 bits do caso `53_strpack`, que não citava o
+  `x86` (a biblioteca estava certa).
 - **Contexto:** o `host/buildvm` é compilado com o compilador do host e inclui
   o `.dasc` do alvo para gerar o interpretador; warnings do alvo vazam para o
   build do host.
@@ -1558,7 +1567,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   (ou nativo com libc multilib) num job de CI.
 - **Triagem (etapa 9):** bloqueio — `make TARGET_LJARCH=x86` nesta árvore morre em `cc1: error: CPU you selected does not support x86-64 instruction set` (sem multilib e sem `i686-linux-gnu-gcc`; `command -v qemu-i386` → MISSING). A condição de encerramento pede execução em qemu-i386 num job de CI: o build nem chega a existir aqui. Precisa de runner com toolchain i686 + qemu (o CI tem), não deste ambiente.
 
-## DEBT-037 — Cobertura de arquitetura: x86, mips e mips64 sem execução em lugar nenhum
+## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum [x86 feito na 34]
 
 - **Origem:** upstream + processo · **Categoria:** cobertura de teste ·
   **Criticidade:** alta · **Prioridade:** P2
@@ -1572,6 +1581,13 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `lj_vm.S` do `x64` tem 108 `lj_BC_*`; as demais arquiteturas são evidência de
   CI (arm, arm64, ppc) ou documentação sem comando reproduzível (mips,
   mips64, x86).
+- **Progresso (etapa 34):** o **x86** saiu da lista. A linha `x86` da matriz
+  compila com `i686-linux-gnu-gcc` e roda a suíte inteira sob `qemu-i386-static`
+  com **842/834/0/8** — mesmo placar do nativo — e o passo é bloqueante
+  (run `52622275641`). Restam **mips** e **mips64**, e a receita é a mesma das
+  outras linhas: `gcc-mips-linux-gnu`/`gcc-mips64-linux-gnuabi64` com
+  `qemu-mips-static`/`qemu-mips64-static`, `host32: true` no mips (alvo de 32
+  bits) e a linha inteira bloqueante desde a primeira execução, como o x86 fez.
 - **Contexto:** qemu-user cobre arm/ppc; mips/mips64 também têm `qemu-*-static`
   no Debian, então a lacuna é de configuração, não de ferramenta.
 - **Evidência:** `make -C src TARGET_LJARCH=mips lj_vm.S` →
