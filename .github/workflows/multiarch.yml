@@ -410,6 +410,37 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
+      # The other front of DEBT-075: `<close>` dies on mips and mips64 in the
+      # first test of `54_tbc` and of `regression/11_close_jit`, with the JIT on
+      # and with it off, so the probe walks the scope exit one step at a time
+      # and the last line published is the step that died.
+      - name: Probe the to-be-closed variables of this architecture
+        continue-on-error: true
+        run: |-
+          status=0
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > tbcprobe_jit.out 2>&1 || status=$?
+          IDIV_NOJIT=1 make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > tbcprobe_nojit.out 2>&1 || status=$?
+          tail -n 6 tbcprobe_jit.out
+          tail -n 6 tbcprobe_nojit.out
+          for modo in jit nojit; do
+            linha=$(grep -E '^(passo|arch|verdict)' "tbcprobe_$modo.out" |
+                    tail -n 3 | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')
+            [ -n "$linha" ] || linha="(sem saida) $(tail -n 1 "tbcprobe_$modo.out" 2>/dev/null)"
+            printf '::notice::${{ matrix.arch }} close %s | %s\n' "$modo" "$linha"
+          done
+          {
+            echo "### ${{ matrix.arch }} — sonda do <close> (DEBT-075)"
+            echo '```'
+            tail -n 40 tbcprobe_jit.out
+            echo '--- sem jit'
+            tail -n 40 tbcprobe_nojit.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
       # Separates the two things a red suite can mean: the emulator and the
       # sysroot it runs against do work, and what fails afterwards is this
       # repository.

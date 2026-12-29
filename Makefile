@@ -287,6 +287,11 @@ vstackro: $(INSTALL_DEP)
 idivprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/mips/idivprobe.lua
 
+# A sonda do `<close>` (a outra frente do DEBT-075): um passo por linha, para o
+# último impresso nomear o que morreu.
+tbcprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/mips/tbcprobe.lua
+
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
 # `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo
@@ -331,6 +336,6 @@ compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vsta
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################
