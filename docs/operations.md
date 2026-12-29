@@ -176,6 +176,15 @@ log inteiro está no artifact `release-verify-logs` (DEBT-045).
   existir em vez de criá-la, e confere `git ls-remote` contra o commit
   construído antes de construir qualquer coisa. Continue criando a tag com
   `git tag` + `git push origin <tag>`; `--target` está fora do procedimento.
+* **As notas não podem ter marcador no commit que a tag aponta.** O corpo da
+  release nasce do `docs/releases/<versão>.md` **do commit tagueado**; se as
+  notas só ficam completas num commit posterior (é o que acontece quando o
+  número da própria tag e o commit da release só existem depois), o corpo
+  publicado fica com o marcador. As notas dizem **o que** será medido e o
+  commit seguinte mede — e a correção do corpo publicado é
+  `gh release edit <tag> --notes-file docs/releases/<versão>.md`, com a tag e
+  os anexos intocados (foi o que a `0.0.24` fez, medida por
+  `gh release view <tag> --json body`).
 * Workflow novo (`gh workflow run`) só existe no remoto depois de estar na
   branch padrão.
 * O log de job do Actions não é legível neste ambiente (o `gh` busca o log em
