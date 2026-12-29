@@ -737,12 +737,23 @@ jobs:
           # printed plus the harness detail of the failures before it.
           for caso in 53_cdata_idiv 53_idiv 54_tbc regression/11_close_jit regression/13_math_round_sign; do
             base=$(printf '%s' "$caso" | tr '/' '_')
-            timeout 60 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose > "caso_$base.out" 2>&1
-            falhas=$(grep -E '^not ok' "caso_$base.out" | head -n 3 | tr '\n' ' ')
-            detalhe=$(grep -E '^#' "caso_$base.out" | grep -vE '^# (tests|the process|\|)' | head -n 3 | tr '\n' ' ')
-            ultimo=$(grep -E '^(ok|not ok)' "caso_$base.out" | tail -n 1)
-            printf '::notice::${{ matrix.arch }} %s | falhas[%s] ultimo[%s] detalhe[%s]\n' \
-              "$caso" "${falhas:-nenhuma}" "$ultimo" "${detalhe:-nenhum}"
+            # `54_tbc` and `11_close_jit` die with the JIT on and may be fine
+            # with it off: replaying both modes is what tells "the JIT path" from
+            # "the interpreter path", instead of one run to find out.
+            case "$caso" in
+              54_tbc|regression/*) modos="--jit-only --no-jit" ;;
+              *) modos="" ;;
+            esac
+            for modo in $modos; do
+              rotulo=$(printf '%s' "$caso$modo" | tr '/' '_')
+              timeout 60 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose $modo > "caso_$rotulo.out" 2>&1
+              # O caso que morre nao tem `not ok` da falha: o que o localiza e'
+              # o ultimo `ok` impresso antes da morte.
+              passou=$(grep -E '^ok' "caso_$rotulo.out" | tail -n 1)
+              falhas=$(grep -E '^not ok' "caso_$rotulo.out" | head -n 2 | tr '\n' ' ')
+              printf '::notice::${{ matrix.arch }} %s%s | ultimo_ok[%s] falhas[%s]\n' \
+                "$caso" "$modo" "${passou:-nenhum}" "${falhas:-nenhuma}"
+            done
           done
           for sonda in 'erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))' \
                         'erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))'; do
