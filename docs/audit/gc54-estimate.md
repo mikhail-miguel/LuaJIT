@@ -143,3 +143,39 @@ encerramento, que precisam passar a fechar tabelas também.
   antigo é o compilado por padrão);
 * ADR nova revogando a recomendação da ADR-010, com os números desta medição e
   os que a implementação produzir.
+
+## 7. O experimento: a primeira implementação, medida e revertida
+
+O desenho da §2.1 foi implementado atrás de `LUAJIT_ENABLE_LUA54GC` (desligada
+por padrão) e medido. **Não entrou na árvore**: com a flag ligada a suíte não
+fica verde. O que segue é o resultado, porque é ele que muda o plano.
+
+**O que funcionou.** Com a flag **desligada** a suíte é idêntica à de hoje
+(834 testes, 826 verdes, 8 pulos). Com a flag ligada, os casos simples batem:
+uma tabela com `__gc` é finalizada **uma** vez; ressuscitar a tabela dentro do
+`__gc` funciona e ela não é finalizada de novo; trocar o metatable antes da
+coleta não finaliza (a decisão é tomada na coleta, não no `setmetatable`); 100
+tabelas mantidas vivas durante a criação são finalizadas **100 de 100**.
+
+**O que não funcionou.** Com a flag ligada: **530 testes, 499 verdes, 23
+falhas, 8 pulos**, e dois deles morrem com **SIGSEGV** (`52_base.lua` e
+`52_table.lua`, ambos no teste de `gc_modes`, isto é, no modo generacional). E,
+no caso que interessa à semântica: **43 das 100 tabelas** criadas e descartadas
+dentro de um laço compilado nunca são finalizadas — com `jit.off()` são 100 de
+100, o que localiza o problema na interação com o traço, não no laço do
+coletor.
+
+**Três fatos que a estimativa não previa**, e que são o motivo de o item
+precisar de uma rodada própria:
+
+| fato | consequência |
+|---|---|
+| `setmetatable` é *fast function* com caminho rápido escrito à mão em **cada** `vm_*.dasc`; ele grava o campo `metatable` direto e nunca passa pelo `lua_setmetatable` nem pelo `lib_base.c` | marcar a tabela no `setmetatable` exige editar oito arquivos de assembly — ou decidir na coleta, que foi o caminho do experimento |
+| a lista de objetos do GC é **única** (`nextgc` serve `root`, `mmudata` e as listas de cinza); o Lua 5.4 tem `finobj` separada desde o `luaC_checkfinalizer` | não dá para "mover para a lista de finalizáveis" no `setmetatable`, como a referência faz; a separação tem de esperar a fase atômica, e uma tabela que morre **depois** dela só é salva no `gc_sweep` (foi o segundo ponto tocado) |
+| a `mmudata` é compartilhada com udata e cdata, e `gc_mark_mmudata()` a marca **inteira** a cada ciclo | o caso da tabela no `gc_finalize` interage com o modo generacional, que é exatamente onde os dois SIGSEGV aparecem |
+
+**Próximo passo, com o que está medido:** separar tabelas nos **dois** pontos
+(fase atômica e `gc_sweep`) e revisar `gc_mark_mmudata()`/modo generacional com o
+caso de tabela antes de qualquer coisa. O critério de encerramento da §6 não
+muda; o que muda é o tamanho: não é "uma flag e um bit", é uma rodada dedicada
+ao coletor, com a suíte e o ASan como gate nas duas configurações.

@@ -1533,6 +1533,45 @@ Sonda: `test/tools/parse/vstack_ro.lua` (`make vstackro`, no `compat`, e no job
 das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
 **DEBT-068**, fechado nesta etapa.
 
+## Etapa 32 — a fila do dono: a causa do #1562 virou sonda, e o `__gc` em tabela virou medição (concluída)
+
+Três itens da fila, nenhum deles "implementado sem prova".
+
+**A causa do #1562 tem sonda própria.** `test/tools/upstream/1562_ir_conv.lua`
+(`1562ir` no `run.sh`) lê o **IR** de cada traço do programa do relato e conta
+uso `num` cujo operando é `ALOAD` de tipo `int` sem `CONV`: é a causa que o
+DEBT-067 descreve, e a irmã `1562` só via o sintoma no código de máquina do
+arm64. `--self-test` alimenta o classificador com a forma montada à mão e exige
+1 acusação — sonda que não saberia reprovar não prova nada quando passa. No
+x86-64: `PASS`, 250 traços, 0 acusações (aqui o slot é `num`, como o item já
+dizia). Falta a rodada nos quatro alvos com JIT; o arm64 é onde a forma deve
+aparecer, e é lá que o `verdict` da sonda vira a leitura comparável.
+
+**O `__gc` em tabela foi medido, implementado e revertido com números.** A
+estimativa virou `docs/audit/gc54-estimate.md`, com uma correção que a
+instrumentação obrigou: o laço de `lj_gc_separateudata()` **não percorre
+tabelas** (8 chamadas, 32 objetos vistos, `tab=0`, porque só udata/cdata nascem
+depois do `mainthread` na lista). A implementação experimental atrás da flag
+`LUAJIT_ENABLE_LUA54GC` funciona nos casos simples (finaliza uma vez,
+ressuscitação, metatable trocado) e **não** fica verde com a flag ligada:
+530 testes, 499 verdes, **23 falhas**, dois SIGSEGV no modo generacional, e 43
+de 100 tabelas perdidas quando o laço é compilado (com `jit.off()`: 100/100). O
+§7 do documento guarda os três fatos de desenho que a estimativa não previa — o
+fast path de `setmetatable` em cada `vm_*.dasc`, a lista única do coletor e a
+`mmudata` compartilhada — e o que eles mudam no plano. Nada desse código entrou
+na árvore: com a flag desligada a suíte é idêntica (834/826) e a árvore não tem
+caminho novo no coletor.
+
+**O CI do LoongArch64 continua sem fechar.** A sonda de fumaça acrescentada na
+etapa anterior mostra que o convidado morre **antes da primeira linha
+executável** (`step: boot` não sai), então o passo de diagnóstico do
+`multiarch.yml` passou a rodar em falha e a publicar uma anotação por comando —
+`hello`, versão, `loadfile` de quatro arquivos, string longa, `require "ffi"`,
+`io.open`. O primeiro desenho desse passo falhava ele mesmo com `exit 2` (array
+bash sob `sh`); agora é POSIX sh. O veredito do run que o exercita
+(`multiarch 52567541749`, commit `8314f4b`) é `in_progress` no fecho desta
+rodada, e é a próxima leitura.
+
 ## Etapa 30 — a âncora da cópia por referência, medida antes do código (concluída)
 
 O DEBT-063 (upstream #1565) era corrupção de dados: a cópia de struct que a ABI
