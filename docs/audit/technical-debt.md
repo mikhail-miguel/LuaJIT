@@ -3183,3 +3183,38 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   `0.0.28` (lá foram cinco defeitos, um por vez, cada um com caso ou sonda);
   não é ajuste de uma linha.
 - **Relacionados:** DEBT-037, DEBT-074, ADR-060.
+- **Progresso (etapa 34, medido):** a sonda `test/tools/mips/idivprobe.lua`
+  (`make idivprobe`, passo "Probe the cdata division of this architecture" da
+  matriz, nas duas configurações — JIT ligado e `IDIV_NOJIT=1`) localizou o
+  `signal 11`. O que morria era o `x // y` de **dois números em tempo de
+  execução**, com ou sem JIT; `1 // 2` com as duas constantes passa porque o
+  parser dobra constante em tempo de carregamento (`lj_parse.c` chama
+  `lj_vm_idiv`), e por isso a primeira sonda — feita de constantes e de operações
+  de cdata — dava `verdict: PASS` com o defeito intacto. A sonda passou a
+  imprimir um passo por linha e a alimentar o operando por variável/tabela, que
+  é o que o caso faz.
+- **Mecanismo:** os handlers `BC_IDIVVN/NV/VV` dos **dois** dynasm do mips
+  (`src/vm_mips.dasc` e `src/vm_mips64.dasc`, arquivos separados, `DASM_ARCH` =
+  `mips` e `mips64`) desviavam para `->vmeta_arith` direto do `ins_arithpre`.
+  Essa macro entrega RB e RC como **ponteiros** (`BASE+off`), mas deixa **RA como
+  número de registrador** (`dst*8`); os outros handlers rebaseiam RA para
+  `BASE+RA` no slot de atraso do próprio desvio, e este caso não tinha desvio
+  próprio porque o desvio mora dentro da macro. `lj_meta_arith` grava o
+  resultado em `ra` (`setnumV(ra, lj_vm_idiv(...))`), então o `setnumV` escrevia
+  em `BASE+0`.
+- **Correção:** `ins_arithpre none`, desvio próprio e `addu`/`daddu RA, BASE, RA`
+  no slot de atraso, nos dois arquivos — a mesma forma que `vm_riscv64.dasc` e
+  `vm_loongarch64.dasc` já usavam (`daddu` no mips64: `addu` sinal-extende o
+  resultado de 32 bits e estragaria o ponteiro).
+- **Placar depois da correção (run `52631164384`):** mips **804/791/5/8** e
+  mips64 **805/791/6/8** (antes: 766/750/8/8 e 767/750/9/8). Fecharam
+  `53_cdata_idiv`, `53_idiv`, `regression/08_bcdump` e o `make ffiabi` (struct de
+  dois dobros devolvida por valor) nos dois alvos. Restam: `54_tbc`/`<close>`
+  (morre nos dois; no mips64 o subteste `[on] "<close> closes at the end of the
+  block, in reverse order"` reprova **antes** da morte), `regression/11_close_jit`
+  (morre nos dois) e as três do `regression/13_math_round_sign` (`-0.0`
+  alternado).
+- **Lição de método:** mips e mips64 são dois dynasm independentes; corrigir um
+  e ver o outro com o sintoma idêntico parecia código velho, e o que descartou
+  isso foi o sha da fonte publicado pelo próprio job (`vm_mips.dasc` igual nos
+  dois, `lj_vm.S` diferente).
