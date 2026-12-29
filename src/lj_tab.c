@@ -16,6 +16,14 @@
 
 #include <math.h>  /* rint, for lj_tab_isarray */
 
+/* Mesmo trace do parser (ver lj_parse.c): escreve direto no fd 2. */
+#ifdef LUAJIT_PARSE_TRACE
+#include <unistd.h>
+#define PTRACE(s)	((void)write(2, (s), sizeof(s)-1))
+#else
+#define PTRACE(s)	((void)0)
+#endif
+
 /* -- Object hashing ------------------------------------------------------ */
 
 /* Hash an arbitrary key and return its anchor position in the hash table. */
@@ -533,13 +541,18 @@ cTValue *lj_tab_get(lua_State *L, GCtab *t, cTValue *key)
 TValue *lj_tab_newkey(lua_State *L, GCtab *t, cTValue *key)
 {
   Node *n = hashkey(t, key);
+  PTRACE("NK:in\n");
   if (!tvisnil(&n->val) || t->hmask == 0) {
     Node *nodebase = noderef(t->node);
     Node *collide, *freenode = getfreetop(t, nodebase);
+#if defined(LUAJIT_PARSE_TRACE)
+    unsigned traceguard = 0;
+#endif
     lj_assertL(freenode >= nodebase && freenode <= nodebase+t->hmask+1,
 	       "bad freenode");
     do {
       if (freenode == nodebase) {  /* No free node found? */
+	PTRACE("NK:rehash\n");
 	rehashtab(L, t, key);  /* Rehash table. */
 	return lj_tab_set(L, t, key);  /* Retry key insertion. */
       }
@@ -547,9 +560,16 @@ TValue *lj_tab_newkey(lua_State *L, GCtab *t, cTValue *key)
     setfreetop(t, nodebase, freenode);
     lj_assertL(freenode != &G(L)->nilnode, "store to fallback hash");
     collide = hashkey(t, &n->key);
+    PTRACE("NK:free\n");
     if (collide != n) {  /* Colliding node not the main node? */
-      while (noderef(collide->next) != n)  /* Find predecessor. */
+      PTRACE("NK:pred\n");
+      while (noderef(collide->next) != n) {  /* Find predecessor. */
 	collide = nextnode(collide);
+#if defined(LUAJIT_PARSE_TRACE)
+	if ((++traceguard & 1023) == 0) PTRACE("NK:loop\n");
+#endif
+      }
+      PTRACE("NK:predok\n");
       setmref(collide->next, freenode);  /* Relink chain. */
       /* Copy colliding node into free node and free main node. */
       freenode->val = n->val;
