@@ -470,6 +470,13 @@ jobs:
           # entao ele e' o codigo que estava no PC, ou o helper que ele chamou.
           ultimo=$(tail -n 14 inasm.log | tr '\n' '|')
           printf '::notice::${{ matrix.arch }} ultimo bloco | %s\n' "${ultimo:-vazio}"
+          # Os registradores da ultima instrucao: sem eles, "carregou de um
+          # ponteiro invalido" nao diz se o ponteiro veio da pilha, do frame ou
+          # de uma lista do coletor.
+          timeout 60 "$emu" -L "${{ matrix.sysroot }}" -singlestep -d cpu \
+            -D cpu.log src/luajit test/tools/mips/tbcprobe.lua > /dev/null 2>&1
+          regs=$(tail -n 6 cpu.log | tr '\n' '|')
+          printf '::notice::${{ matrix.arch }} registradores | %s\n' "${regs:-vazio}"
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
           epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
           printf '::notice::${{ matrix.arch }} excecao | %s\n' "${excecao:-nenhuma}"
