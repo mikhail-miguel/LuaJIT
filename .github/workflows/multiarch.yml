@@ -89,10 +89,10 @@ jobs:
       # docs/compat/08-upstream-triage.md were reported against this
       # architecture (a SIGILL from a bad register in a loop trace, wrong integer
       # arithmetic in a loop, and a struct passed by reference that the GC can
-      # collect). The probes reproduce them or prove they are gone. Non-blocking
-      # on purpose: they are inherited defects that are not fixed yet, and the
-      # step exists to publish the state — the day it is green is the day the
-      # probe becomes a gate.
+      # collect). The probes reproduce them or prove they are gone. This step is
+      # non-blocking and only publishes: 1562 and 1565 are still inherited
+      # defects. The probe whose defect is fixed here (1564, ADR-057) is in the
+      # next step, which does gate.
       - name: Probe the upstream issues reported for this architecture
         continue-on-error: true
         run: |
@@ -110,6 +110,13 @@ jobs:
             cat upstream.out
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A sonda 1564 reprovava com os mesmos números do relato e passou a passar
+      # quando o alocador de registradores do arm64 deixou de derivar uma
+      # constante do registrador que a própria instrução escreve (ADR-057,
+      # DEBT-062 fechado). Daqui em diante ela é gate: se voltar, o job reprova.
+      - name: Gate the upstream probes already fixed here
+        run: make upstream-gate
 
       # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
       # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas
@@ -358,8 +365,8 @@ jobs:
 
       # Issue #1560 says the compiled shift operators do not mask the count on
       # 32-bit ARM and PPC, so this is where the arm probe means something. The
-      # probe is handed the emulator, like the suite, and it is non-blocking for
-      # the same reason as on arm64: the defect is inherited and not fixed yet.
+      # probe is handed the emulator, like the suite. This step only publishes:
+      # the probes whose defect is fixed here are in the gate step below.
       - name: Probe the upstream issues reported for this architecture
         continue-on-error: true
         env:
@@ -376,6 +383,14 @@ jobs:
             cat upstream.out
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # As sondas corrigidas nesta árvore (1551, 1560, 1563, 1564) não são mais
+      # informativas sob o emulador: `make upstream-gate` reprova o job se uma
+      # delas voltar. O resto segue no passo acima, que só publica.
+      - name: Gate the upstream probes already fixed here
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+        run: make upstream-gate
 
       # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
       # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas

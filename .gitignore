@@ -23,3 +23,7 @@ src/jit/*.lua.gen
 *.gcda
 *.gcno
 *.gcov
+
+# Cópia local da biblioteca de toolchains (Dropbox): binários e catálogo que não
+# fazem parte da árvore. Ver tools/toolchain/README.md para o que é versionado.
+/dropbox/

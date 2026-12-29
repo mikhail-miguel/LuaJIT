@@ -59,6 +59,11 @@ typedef struct ASMState {
   RegSet weakset;	/* Set of weakly referenced registers. */
   RegSet phiset;	/* Set of PHI registers. */
 
+  Reg hazard;		/* Register written by the instruction being assembled.
+			** A value materialised *from* it in the same instruction lands
+			** after the write, so it must not be used as a base (arm64
+			** emit_kdelta()). RID_NONE outside ra_dest(). */
+
   uint32_t flags;	/* Copy of JIT compiler flags. */
   int loopinv;		/* Loop branch inversion (0:no, 1:yes, 2:yes+CC_P). */
 
@@ -363,6 +368,7 @@ static void ra_setup(ASMState *as)
   /* Initially all regs (except the stack pointer) are free for use. */
   as->freeset = RSET_INIT;
   as->modset = RSET_EMPTY;
+  as->hazard = RID_NONE;
   as->weakset = RSET_EMPTY;
   as->phiset = RSET_EMPTY;
   memset(as->phireg, 0, sizeof(as->phireg));
@@ -781,6 +787,16 @@ static Reg ra_dest(ASMState *as, IRIns *ir, RegSet allow)
     }
     ir->r = dest;
   }
+  /* Mark the register this instruction writes. The next operand of the same
+  ** instruction may still materialise a value out of it -- arm64 derives a
+  ** constant from a live register with emit_kdelta() -- and that derivation
+  ** is emitted *before* the instruction that performs the write, i.e. it runs
+  ** after it. See asm_intop(): `subs w27, w27, w23` (v12 = K13 - v7, dest and
+  ** left both in the register of K13) followed by `add w23, w27, #1676`,
+  ** which is K19 = 681472 derived from a w27 that this instruction is about
+  ** to overwrite with v12 = -1989. Upstream #1564; #1562 is the same hazard.
+  */
+  as->hazard = dest;
   if (LJ_UNLIKELY(ra_hasspill(ir->s))) ra_save(as, ir, dest);
   return dest;
 }
@@ -2587,6 +2603,7 @@ void lj_asm_trace(jit_State *J, GCtrace *T)
 	asm_snap_prep(as);
       RA_DBG_REF();
       checkmclim(as);
+      as->hazard = RID_NONE;
       asm_ir(as, ir);
     }
 

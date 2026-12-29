@@ -227,6 +227,15 @@ gdbtest:
 upstream: $(INSTALL_DEP)
 	sh test/tools/upstream/run.sh src/luajit
 
+# As sondas cujo defeito já foi corrigido nesta árvore (`GATE`, em
+# test/tools/upstream/run.sh): 1551, 1560, 1563 e 1564. Para elas uma reprovação
+# é regressão de correção feita, não dívida herdada, então este alvo não leva
+# `|| true` em lugar nenhum -- é o que o CI chama como gate. As demais (1562,
+# 1565, 1567 onde o alvo não tem FFI, 1561 na 55) seguem no alvo `upstream`, que
+# só publica.
+upstream-gate: $(INSTALL_DEP)
+	sh test/tools/upstream/run.sh --gate src/luajit
+
 # The FFI calling convention, including the half that needs a C compiler and a
 # struct by value (test/tools/ffi/). The suite case 19 covers the scalar half in
 # every architecture it is built for; this probe is the ABI proof of a port and
@@ -283,6 +292,6 @@ compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm s39
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream ffiabi rv64vm s390xvm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi rv64vm s390xvm coverage bench compat deb asan
 
 ##############################################################################

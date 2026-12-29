@@ -138,16 +138,16 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 65 |
-| fechados (marcador no título) | 55 |
-| **abertos** | **10** |
+| fechados (marcador no título) | 56 |
+| **abertos** | **9** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 6 |
+| abertos: bloqueados | 5 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 5 |
+| alta | 4 |
 | média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -2196,14 +2196,34 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   decodificador de `src/jit/dis_<arch>.lua`; o `run.sh` e o `multiarch.yml`
   levam esse bloco para uma anotação do check, que é o único caminho de volta
   deste ambiente (o log do job e os artefatos voltam `EOF` daqui).
+- **Medição (etapa 28) — o que este defeito *não* é.** Com o arm64 local sob
+  qemu-aarch64 (build musl estático), a sonda reprova igual ao CI: `primeira
+  palavra 0xeb6b827f`, `+1132 de 1580 bytes`, traço 2 ou 4, com a rodada da
+  primeira falha variando de 18 a 213 em oito execuções — e numa delas as 400
+  rodadas passaram, o que confirma que o traço culpado depende do hashing do
+  processo (ASLR), não de um caminho fixo. A correção do #1564 (ADR-057) **não**
+  muda nada aqui: com e sem ela a sonda reprova nas mesmas rodadas e com a mesma
+  palavra. São dois furos, no mesmo arquivo.
+- **Decodificação da palavra (etapa 28):** `0xeb6b827f` cai na classe
+  *add/subtract (shifted register)* com `sf=1`, `op=SUB`, `S=0`, `Rm=11`,
+  `imm6=32`, `Rn=19`, `Rd=31` e o **bit 21 ligado** — campo que essa classe exige
+  zero, logo instrução não alocada. É a assinatura da hipótese já registrada
+  acima (um número de registrador de 5 bits escrito num campo que não é dele):
+  com `Rd=31` o destino é `xzr`, o que não existe no IR.
+- **Onde não está (etapa 28):** um build com varredura da palavra inválida depois
+  de **cada** `asm_ir()` e do bloco inteiro ao fim do laço não a encontra. Sobram
+  as regiões que não passam por `asm_ir()`: a cabeça e a cauda do traço
+  (`asm_tail_*`) e os remendos de fim de assemblagem (`asm_mcode`/`patchtgt`).
+  É a alça da próxima rodada, e ela é curta: basta estender a varredura para o
+  bloco já remendado e descer até a instrução de origem.
 - **Encerramento (proposto):** a sonda 1562 sai `PASS` no `arm64-native` em
-  três runs seguidos e o passo de sonda do job é promovido de não bloqueante a
-  gate, com um caso em `test/cases/regression/`.
+  três runs seguidos, com um caso em `test/cases/regression/`, e entra no
+  `GATE` de `test/tools/upstream/run.sh` (`make upstream-gate`).
 - **Triagem (etapa 9):** bloqueio — reproduz, mas a verificação depende do
   runner arm64; não há arm64 neste ambiente de trabalho.
 - **Relacionados:** ADR-052, DEBT-062 (mesmo arquivo), `08-upstream-triage.md` §4.
 
-## DEBT-062 — aritmética inteira errada em laço no arm64, do upstream #1564
+## DEBT-062 — aritmética inteira errada em laço no arm64, do upstream #1564 [resolvido na 28]
 
 - **Origem:** upstream (#1564, relato de 2026-12-22; **reproduzido** com os
   mesmos números) · **Categoria:** JIT (alocador de registradores, arm64) ·
@@ -2215,7 +2235,7 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   desaparecer, o que aponta para a alocação, não para a aritmética.
 - **Evidência (CI):** sonda 1564 no `arm64-native`:
   `compilado 1360457 ~= interpretado 2042242` — os números exatos do relato.
-- **O que falta:** a correção. A sonda roda no CI a cada push, não bloqueante.
+- **O que falta:** a correção — feita na etapa 28, ver o fecho deste item.
 - **Medição (etapa 27):** o IR do traço que reprova é **diferente do x86-64**, e
   é isso que explica por que o defeito só aparece lá. No x86-64 o traço começa
   no corpo do laço, com os catorze locais já como `num` (49 NUM, nenhum
@@ -2263,11 +2283,40 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   ganhou (a mesma função devolvendo os catorze valores) continua sendo lido
   quando o oráculo reprova: ele não substitui o oráculo, porque outra forma de
   saída pode mudar o traço.
-- **Encerramento (proposto):** sonda verde no arm64 e caso em
-  `test/cases/regression/` comparando as duas execuções no mesmo processo (é o
-  que a sonda já faz).
+- **Causa (etapa 28) — o furo, com o alocador no circuito.** O registrador de
+  destino de IR[34] é tomado primeiro (`ra_dest`, em `asm_intop()`), com o
+  registrador de constante do laço recém-liberado; a constante 679796 é então
+  alocada **no mesmo** registrador, como operando da mesma instrução — legítimo
+  para uma instrução de três operandos, que lê antes de escrever. O que sobra
+  errado é a leitura **implícita** de `emit_kdelta()` para IR[35], que é emitida
+  antes e executa depois. A instrumentação de um build arm64 local
+  (`-DLUAJIT_DEBUG_RA` + um `fprintf` em `emit_kdelta()`) mostra os dois lados:
+  `alloc K013 x27`, `remat K019 x23` e `KDELTA rd=23 k=681472 base=27 ref=32755
+  iskref=0 kx=679796`. Um primeiro remédio — gravar o custo do destino em
+  `ra_dest()` — **não** resolve, porque a alocação da constante vem depois e
+  sobrescreve o custo: o que falta não é o custo, é o aviso de que o registrador
+  vai ser escrito.
+- **Correção (etapa 28):** `ASMState.hazard` guarda o registrador que a instrução
+  em assemblagem escreve (posto em `ra_dest()`, zerado por instrução em
+  `lj_asm_trace()`) e `emit_kdelta()` recusa essa base — ADR-057. Sem ela, a
+  derivação cai na materialização completa, que é sempre correta.
+- **Prova (etapa 28):** sonda 1564 sob qemu-aarch64 com build local: antes
+  `compilado 1360457 ~= interpretado 2042242` (idêntico ao CI e ao relato, em
+  0,23 s), depois `compilado 2042242 == interpretado 2042242`; mcode do traço
+  **564 bytes, laço a partir de +324**, o mesmo tamanho de antes. O caso
+  `test/cases/regression/21_arm64_kdelta_dest.lua` falha sem a correção com
+  `expected 2042242, got 1360457` e passa com ela (4/4 no arm64, 4 pulos no
+  x86-64). Suíte x86-64: **830 execuções, 826 verdes, 4 pulos**.
+- **Upstream:** o defeito **não é do fork**. `src/lj_emit_arm64.h` é idêntico ao
+  `v2.1` (`b82d612`), `src/lj_asm.c` difere em onze linhas que não tocam a
+  alocação (o encaixe dos back-ends de RISC-V e s390x) e o `ra_dest()` é o do
+  upstream: o `v2.1` em arm64 tem o mesmo furo. A correção é deste fork.
+- **Fechamento (etapa 28):** sonda verde e promovida a **gate**
+  (`make upstream-gate`, sem `|| true` nos jobs arm64 e qemu do
+  `multiarch.yml`), caso na suíte e correção versionada. Sem release: é correção
+  de defeito de runtime, entra no próximo ciclo de release.
 - **Triagem (etapa 9):** bloqueio — precisa do runner arm64.
-- **Relacionados:** DEBT-061, `08-upstream-triage.md` §4.
+- **Relacionados:** ADR-057, DEBT-061, `08-upstream-triage.md` §4.
 
 ## DEBT-063 — cópia de struct por referência não fica ancorada durante a chamada, do upstream #1565
 

@@ -2,10 +2,16 @@
 # Sondas das issues abertas do upstream (docs/compat/08-upstream-triage.md).
 #
 #   sh test/tools/upstream/run.sh [caminho-do-luajit]
+#   sh test/tools/upstream/run.sh --gate [caminho-do-luajit]
 #
 # Cada sonda imprime uma linha `verdict: PASS|FAIL|SKIP` e sai com 1 só quando
 # reprova. Este roteiro roda todas e resume; ele não decide nada — a
 # classificação de cada issue está no documento e nas entradas do catálogo.
+#
+# `--gate` roda só as sondas cujo defeito já está corrigido nesta árvore
+# (`GATE` abaixo): para elas uma reprovação é regressão, não dívida herdada, e é
+# o modo que o CI chama sem `|| true`. As outras continuam informativas — o
+# defeito que elas reproduzem está aberto no upstream.
 #
 # As sondas de arquitetura (1560 no arm/ppc, 1562/1564/1565 no arm64) pulam
 # sozinhas nas outras. Rodar em CI: os jobs `arm64-native` e `qemu` do
@@ -18,6 +24,28 @@
 # convidado do mesmo jeito que a suíte.
 
 set -e
+
+# Sondas que já são gate. Entra aqui quem tem o defeito corrigido nesta árvore e
+# coberto por um caso da suíte (test/cases/regression/), de modo que a sonda
+# serve para provar que a correção vale também no alvo do relato:
+#   1551  potência de dois em ponto flutuante no arm64 (corrigida na etapa 23)
+#   1560  deslocamento sem máscara no arm/ppc (corrigida na etapa 23)
+#   1563  byte de union em int32 no arm64 (corrigida na etapa 25)
+#   1564  aritmética inteira em laço no arm64 (corrigida na etapa 28, DEBT-062)
+GATE="1551 1560 1563 1564"
+
+gate_only=0
+if [ "$1" = "--gate" ]; then
+  gate_only=1
+  shift
+fi
+
+in_gate() {
+  case " $GATE " in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 top=$(CDPATH= cd -- "$here/../../.." && pwd)
@@ -48,7 +76,8 @@ mkdir -p "$tmp"
 # A sonda 1565 precisa de uma biblioteca compartilhada; só vale a pena compilar
 # onde a ABI afetada existe (arm64) e há compilador.
 so=""
-if [ "$(run_luajit -e 'io.write(jit.arch)')" = "arm64" ] && command -v cc >/dev/null 2>&1; then
+if [ "$gate_only" -eq 0 ] && [ "$(run_luajit -e 'io.write(jit.arch)')" = "arm64" ] &&
+   command -v cc >/dev/null 2>&1; then
   if cc -O2 -shared -fPIC -o "$tmp/lib1565.so" "$here/1565_struct_ref.c" 2>"$tmp/cc.err"; then
     so="$tmp/lib1565.so"
   else
@@ -65,13 +94,20 @@ fail=0
 # sondas já ocupam oito. Sem isso a 1565 e a 1567 ficavam sem verdict publicado.
 run() {
   name=$1; shift
+  if [ "$gate_only" -eq 1 ] && ! in_gate "$name"; then
+    return 0
+  fi
   out=$("$@" 2>&1) || fail=1
   printf '%-6s %s\n' "$name" "$(printf '%s' "$out" | grep -m 1 '^verdict:' || printf 'verdict: FAIL  (sem verdict)')"
   printf '%s\n' "$out" | grep -E '^(diag:|pack:)' | head -n 300 | sed "s/^/$name   /"
   printf '%s\n' "$out" | grep -vE '^(verdict:|diag:|pack:)' | sed 's/^/       /'
 }
 
-echo "== sondas ($(run_luajit -v 2>&1 | head -n 1 | sed 's/,.*//'), $(run_luajit -e 'io.write(jit.arch)'))"
+if [ "$gate_only" -eq 1 ]; then
+  echo "== sondas de gate ($GATE) — $(run_luajit -v 2>&1 | head -n 1 | sed 's/,.*//'), $(run_luajit -e 'io.write(jit.arch)')"
+else
+  echo "== sondas ($(run_luajit -v 2>&1 | head -n 1 | sed 's/,.*//'), $(run_luajit -e 'io.write(jit.arch)'))"
+fi
 
 run 1551 run_luajit "$here/1551_pow2.lua"
 run 1560 run_luajit "$here/1560_shift_mask.lua"
@@ -88,8 +124,16 @@ run 1567 run_luajit "$here/1567_xload_fusion.lua"
 
 echo
 if [ "$fail" -eq 0 ]; then
-  echo "todas as sondas passaram ou pularam"
+  if [ "$gate_only" -eq 1 ]; then
+    echo "todas as sondas de gate passaram ou pularam"
+  else
+    echo "todas as sondas passaram ou pularam"
+  fi
 else
-  echo "ha sonda reprovando: ver docs/compat/08-upstream-triage.md" >&2
+  if [ "$gate_only" -eq 1 ]; then
+    echo "ha sonda de gate reprovando: e regressao de correcao ja feita, ver docs/compat/08-upstream-triage.md" >&2
+  else
+    echo "ha sonda reprovando: ver docs/compat/08-upstream-triage.md" >&2
+  fi
 fi
 exit "$fail"

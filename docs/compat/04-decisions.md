@@ -2188,3 +2188,72 @@ int32 numa cadeia de TOBIT — o que apontaria para um caminho rápido seguro po
 outro desenho —, ou (b) houver **custo medido relevante em carga real** (bench
 ou carga de usuário com constantes de hash), com número antes e depois e o alvo
 nomeado. Fora desses dois, o desvio é definitivo.
+
+## ADR-057 — No arm64, o registrador que a instrução escreve não serve de base para materializar constante
+
+**Contexto.** O DEBT-062 (upstream #1564) é resultado errado, não custo: um laço
+com catorze inteiros locais devolve `1360457` compilado e `2042242` interpretado,
+no arm64. A instrução que fecha a conta é
+
+```
+subs  w27, w27, w23      ; IR[34]: v12 = 679796 - v7, destino e operando em w27
+add   w23, w27, #1676    ; IR[35]: a constante 681472, derivada de 679796
+```
+
+A segunda é `emit_kdelta()` (`src/lj_emit_arm64.h`) materializando uma constante a
+partir de um registrador **vivo** que ele acredita valer 679796, e que a primeira
+instrução — emitida *antes*, portanto executada *depois* — acabou de trocar por
+v12. Com v12 = −1989 o adendo vira −313 no lugar de 681472 e o `v9` do laço sai
+errado pela diferença medida, −681785.
+
+**Diagnóstico.** O alocador de registradores entrega o **mesmo** registrador ao
+destino de IR[34] e à constante 679796: em `asm_intop()` (`lj_asm_arm64.h`) o
+destino é tomado primeiro (`ra_dest`), com o registrador do laço liberado, e o
+operando constante da mesma instrução é alocado em seguida (`ra_hintalloc` com o
+destino como dica) — reuso legítimo para uma instrução de três operandos, que lê
+o registrador antes de escrevê-lo. O que não é legítimo é a **leitura implícita**
+que `emit_kdelta()` faz desse registrador para outro valor: ela é emitida antes da
+instrução que escreve, logo executa depois dela, e o valor que lê já é outro. A
+instrumentação de um build arm64 local confirma os dois lados: `alloc K013 x27`,
+`remat K019 x23` e, dentro de `emit_kdelta()` para 681472, `base=27 ref=32755`
+(= constante 679796) `kx=679796` — o delta de 1676 que aparece no código.
+
+A correção óbvia — gravar o custo do registrador de destino em `ra_dest()` — **não
+resolve**: a alocação da constante acontece *depois* de `ra_dest()` e sobrescreve
+esse custo, então o `emit_kdelta()` seguinte lê um registrador de constante
+correto e verdadeiro. O que falta não é o custo, é o aviso de que o registrador
+está prestes a ser escrito.
+
+**Decisão.** O estado do assembler ganha o registrador que a instrução em
+assemblagem escreve — `ASMState.hazard` (`src/lj_asm.c`), posto em `ra_dest()`,
+zerado a cada instrução em `lj_asm_trace()` — e `emit_kdelta()` recusa essa base
+(`src/lj_emit_arm64.h`). É uma mudança de três linhas de código útil, no ponto em
+que o valor é materializado, e vale para toda derivação, não só para a do relato:
+se o registrador não pode ser base, a constante cai na materialização completa
+(`mov`/`movk`), que é sempre correta e só custa uma instrução a mais.
+
+**Consequências.**
+* A sonda 1564 passa: `compilado 2042242 == interpretado 2042242`, também sob
+  qemu-aarch64 num build local (antes da correção ela reproduzia os números do
+  relato em 0,23 s).
+* O caso `test/cases/regression/21_arm64_kdelta_dest.lua` compara compilado com
+  interpretado no mesmo processo e falha sem a correção com exatamente
+  `1360457` contra `2042242` — a contraprova está feita.
+* O #1562 **não** é este defeito e continua aberto (DEBT-061): com e sem esta
+  correção ele reprova nas mesmas rodadas, com a mesma palavra inválida.
+* A derivação `emit_kdelta()` só existe no arm64; o x86-64 não tem esse caminho e
+  a suíte local segue 826/826. Nos outros alvos com JIT o campo `hazard` é escrito
+  e não lido, sem efeito.
+* O defeito **é do upstream**: `src/lj_emit_arm64.h` é idêntico ao `v2.1`
+  (`b82d612`), `src/lj_asm.c` difere em onze linhas que não tocam `ra_dest`
+  (o encaixe dos back-ends de RISC-V e s390x), e o `ra_dest()` do fork é o do
+  upstream — ou seja, o `v2.1` em arm64 tem o mesmo furo. A correção é deste fork
+  e é candidata a relato no #1564.
+
+**Reabrir** se (a) o custo em código medido de laço real mostrar que perder a
+derivação de um registrador escrevido importa (hoje o preço é uma instrução a
+mais na materialização daquela constante, e a sonda 1564 mede 564 bytes de mcode
+antes e depois); ou (b) aparecer um caso em que a base da derivação é um
+registrador **escrito por uma instrução do mesmo IR depois de `emit_kdelta()`** —
+o `hazard` cobre a ordem inversa, que é a dos handlers de hoje (destino primeiro),
+e um handler novo que inverta a ordem precisaria de outro aviso.

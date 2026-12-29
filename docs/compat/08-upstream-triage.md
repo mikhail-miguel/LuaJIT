@@ -32,14 +32,20 @@ repositório:
 um `verdict:` por issue. No x86-64, `LUAJIT_TEST_INTERPRETER` vazio, todas rodam;
 em arm64 e sob qemu os jobs do `multiarch.yml` chamam o mesmo alvo.
 
+`make upstream-gate` roda só as sondas cujo defeito **já está corrigido** nesta
+árvore (`GATE`, em `test/tools/upstream/run.sh`: 1551, 1560, 1563 e 1564). Para
+elas uma reprovação é regressão, não dívida herdada, e é esse alvo que o CI chama
+sem `|| true` — o `make upstream` continua publicando todas, inclusive as que
+ainda reproduzem defeito do upstream.
+
 | issue | relato | arquitetura citada | caso extraído | x86-64 | arquitetura citada | classificação |
 |-------|--------|--------------------|---------------|--------|--------------------|---------------|
 | #1551 | `x ^ 2` difere entre traço e interpretador | todas | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1560 | `<<`, `>>` e `~>>` não mascaram a contagem | arm 32, ppc | sim, do relato | passa (não é o alvo) | **reproduzia** nos dois → corrigido | reproduzível, **corrigido** na etapa 23 |
 | #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2–3,4× (arm64), 1,5–3,9× (arm), 10,1–11,4× (ppc) | sem caso extraível; oráculo de forma do IR na sonda (2026-12-29): `PASS` em arm64/arm/ppc/riscv64 (pequeno 0 CONV/0 TOBIT, grande 2/2), `SKIP` no x86-64 (formas coincidem) e no s390x (sem JIT) |
-| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida entre as rodadas 105 e 224 | reproduzível, **em aberto** (DEBT-061) |
+| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduz**: 1 palavra inválida (`0xeb6b827f`, +1132 de 1580 bytes) nas rodadas 18 a 224 | reproduzível, **em aberto** (DEBT-061) |
 | #1563 | `int32_t` obsoleto depois de escrita em byte do mesmo union | x86-64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
-| #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia**: 1360457 compilado contra 2042242 interpretado | reproduzível, **em aberto** (DEBT-062) |
+| #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia** 1360457 contra 2042242 → **corrigido** na etapa 28 | reproduzível, **corrigido** na etapa 28 (ADR-057), sonda no `make upstream-gate` |
 | #1565 | cópia de struct por referência sem âncora durante a chamada | Windows x64, arm64 | sim, do relato (C + Lua) | pula: a ABI não passa struct por referência | **reproduzia**: 100 de 100 chamadas viram o argumento mudar | reproduzível, **em aberto** (DEBT-063) |
 | #1567 | fusão de XLOAD atravessa chamada C que escreve o mesmo buffer | x64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 
@@ -47,7 +53,7 @@ As **56 issues restantes** não foram triadas nesta rodada: o dono nomeou os
 relatos de dezembro, e a fila decidida (item 12) tem precedência sobre alargar a
 triagem. Elas continuam no backlog, sem promessa de data.
 
-## 3. As três correções, com contraprova
+## 3. As correções, com contraprova
 
 Cada uma tem sonda em `test/tools/upstream/` e caso em `test/cases/regression/`.
 A contraprova foi medida **com as três correções revertidas**, no mesmo binário
@@ -84,6 +90,21 @@ dois acessos **inteiros** de larguras diferentes só são descartados quando
 `aa_cnew()` prova que as alocações diferem; o resto força recarga. O par
 fp/inteiro continua disjunto como antes (é outro caso, declarado em aberto).
 
+### #1564 — derivação de constante a partir do registrador escrito (etapa 28)
+
+Não é `src/lj_asm_arm64.h` que estava errado, e sim o contrato entre ele e
+`src/lj_emit_arm64.h`: `asm_intop()` toma o destino primeiro e depois aloca o
+operando constante — que pode cair no **mesmo** registrador, o que é legítimo
+para uma instrução de três operandos (lê antes de escrever); mas
+`emit_kdelta()` materializa uma constante *derivando* de um registrador vivo, e
+essa derivação executa **depois** da instrução que a escreve. `ASMState.hazard`
+(`src/lj_asm.c`) passa a marcar o registrador que a instrução em assemblagem
+escreve, e `emit_kdelta()` recusa essa base. Contraprova: o caso
+`test/cases/regression/21_arm64_kdelta_dest.lua` reprova sem a correção com
+`expected 2042242, got 1360457` e passa com ela; a sonda 1564 vai de
+`1360457 ~= 2042242` a `2042242 == 2042242` no arm64 local sob qemu
+([ADR-057](04-decisions.md)).
+
 ### #1567 — fusão de XLOAD através de chamada C
 
 O assembler funde a carga (`IR_XLOAD`) no operando da instrução que a consome, o
@@ -116,6 +137,20 @@ O caminho de volta desses dados é uma anotação do check, montada em
 o `multiarch.yml`: o log do job e os artefatos ficam num armazenamento que este
 ambiente não alcança, e sem esse caminho a iteração no arm64 não existe.
 
+**Medição (etapa 28).** O arm64 local sob qemu-aarch64 reprova igual ao CI, com
+a mesma palavra e o mesmo deslocamento (`0xeb6b827f`, +1132 de 1580 bytes), em
+traço 2 ou 4, e a rodada da primeira falha varia de 18 a 213 em oito execuções —
+uma delas passou as 400, o que mostra que o traço culpado depende do hashing do
+processo. A palavra cai na classe *add/subtract (shifted register)* com `S=0`,
+`Rd=31` (`xzr`) e o **bit 21 ligado**: campo que a classe exige zero, logo
+instrução não alocada — a assinatura da hipótese registrada acima, de um número
+de registrador de 5 bits escrito num campo que não é dele. A correção do #1564
+([ADR-057](04-decisions.md)) **não** muda nada aqui (com e sem ela, as mesmas
+rodadas e a mesma palavra), então são dois furos distintos. E uma varredura da
+palavra depois de cada `asm_ir()` e do bloco inteiro ao fim do laço **não** a
+encontra: sobram a cabeça e a cauda do traço (`asm_tail_*`) e os remendos de fim
+de assemblagem (`asm_mcode`/`patchtgt`) — é por aí que a próxima rodada começa.
+
 **O que falta:** é código do
 alocador de registros do `lj_asm_arm64.h` (uma cópia de `num MUL`/`num ULT` pega
 o ALOAD inteiro do mesmo slot, sem CONV, e o ALOAD acaba num FPR cujo número não
@@ -123,7 +158,7 @@ cabe no campo de 5 bits da instrução inteira). Prioridade **P2**: é SIGILL em
 código compilado, mas só no arm64 e só depois de LOOP com pressão de registros.
 A sonda fica no job arm64, não bloqueante, até o dia em que ficar verde.
 
-### #1564 — aritmética inteira errada em laço no ARM64 (em aberto, DEBT-062)
+### #1564 — aritmética inteira errada em laço no ARM64 (corrigido na etapa 28, DEBT-062)
 
 Reproduz **exatamente** os números do relato: `1360457` compilado contra
 `2042242` interpretado. **O que falta:** o mesmo tipo de investigação do #1562
@@ -168,9 +203,38 @@ pode ser o próprio registrador da constante — correto para IR[34], que lê an
 de escrever, e fatal para a leitura implícita de IR[35], que em ordem de execução
 vem depois. É a mesma família do #1562.
 
-**Medida seguinte.** O registrador já está localizado; falta o ponto em que o
-alocador o entrega como destino, e a alça é `-DLUAJIT_DEBUG_RA` (`ra_dprintf` em
-`src/lj_asm.c`), num build do runner arm64 rodando a sonda 1564.
+**Causa (etapa 28), com o alocador no circuito.** A alça era `-DLUAJIT_DEBUG_RA`
+(`ra_dprintf` em `src/lj_asm.c`) num arm64 local sob qemu-aarch64 — e ela mostra
+os dois lados do furo. Em `asm_intop()` (`lj_asm_arm64.h`) o destino é tomado
+primeiro (`ra_dest`, que libera o registrador do laço) e o operando constante da
+mesma instrução é alocado **no mesmo registrador** logo depois: `alloc K013 x27`,
+`remat K019 x23`. Reuso legítimo — `subs w27, w27, w23` lê antes de escrever. O
+que sobra errado é a leitura **implícita** que `emit_kdelta()` faz desse
+registrador para IR[35]: um `fprintf` dentro da função imprime
+`KDELTA rd=23 k=681472 base=27 ref=32755 iskref=0 kx=679796`, que é exatamente o
+delta de 1676 do código. Gravar o custo do destino em `ra_dest()` **não** resolve
+(a alocação da constante vem depois e sobrescreve o custo): o que falta não é o
+custo, é o aviso de que o registrador vai ser escrito.
+
+**Correção (etapa 28).** `ASMState.hazard` (em `src/lj_asm.c`) guarda o
+registrador que a instrução em assemblagem escreve — posto em `ra_dest()`, zerado
+a cada instrução em `lj_asm_trace()` — e `emit_kdelta()` recusa essa base,
+caindo na materialização completa da constante, que é sempre correta
+([ADR-057](04-decisions.md)).
+
+**Prova.** Sonda 1564 no arm64 local sob qemu-aarch64: antes
+`compilado 1360457 ~= interpretado 2042242` (os números do relato, em 0,23 s),
+depois `compilado 2042242 == interpretado 2042242`, com o traço do mesmo tamanho
+(564 bytes, laço a partir de +324). O caso
+`test/cases/regression/21_arm64_kdelta_dest.lua` falha sem a correção com
+`expected 2042242, got 1360457` e passa com ela. O **#1562 não muda** com isso: é
+outro furo, no mesmo arquivo.
+
+**Isto é do upstream.** `src/lj_emit_arm64.h` é idêntico ao `v2.1` (`b82d612`),
+`src/lj_asm.c` difere em onze linhas que não tocam a alocação (o encaixe dos
+back-ends de RISC-V e s390x) e o `ra_dest()` do fork é o do upstream: o `v2.1` em
+arm64 tem o mesmo defeito, e a correção é deste fork — candidata a relato no
+#1564.
 
 ### #1565 — struct por referência sem âncora (em aberto, DEBT-063)
 

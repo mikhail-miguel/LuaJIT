@@ -185,6 +185,10 @@ static int emit_kdelta(ASMState *as, Reg rd, uint64_t k, int is64)
     Reg r = rset_picktop(work);
     IRRef ref = regcost_ref(as->cost[r]);
     lj_assertA(r != rd, "dest reg %d not free", rd);
+    if (r == as->hazard) {  /* Written by the instruction being assembled. */
+      rset_clear(work, r);
+      continue;
+    }
     if (ref < REF_TRUE) {
       uint64_t kx = ra_iskref(ref) ? (uint64_t)ra_krefk(as, ref) :
 				     get_k64val(as, ref);

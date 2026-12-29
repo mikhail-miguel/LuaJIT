@@ -6,6 +6,11 @@
 -- Commenting out v14 made the difference go away, which points at the register
 -- allocation of the loop body, not at the arithmetic.
 --
+-- Fixed on stage 28: the constant that IR[35] needed was derived by emit_kdelta()
+-- from the register IR[34] writes (ADR-057). The probe is now part of the gate
+-- (`make upstream-gate`) and the case that keeps it honest is
+-- test/cases/regression/21_arm64_kdelta_dest.lua.
+--
 -- The probe runs the same function with the JIT off and on, in the same process,
 -- and compares. It is gated to arm64 because that is where it was reported;
 -- elsewhere the numbers agree and the probe would only be a repeat of the
