@@ -493,9 +493,10 @@ jobs:
           # Rastro do parser: cada marca vai direto no fd 2, entao sobrevive ao
           # SIGKILL e a ultima marca escrita e o ponto da queda.
           timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5' >/dev/null 2>/tmp/trace-cai.txt
-          note "trace cai: $(tail -c 400 /tmp/trace-cai.txt | tr '\n|' ' /')"
+          note "trace cai inicio: $(head -c 1200 /tmp/trace-cai.txt | tr '\n|' ' /')"
+          note "trace cai fim: $(tail -c 400 /tmp/trace-cai.txt | tr '\n|' ' /')"
           timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5 print(x)' >/dev/null 2>/tmp/trace-ok.txt
-          note "trace ok: $(tail -c 400 /tmp/trace-ok.txt | tr '\n|' ' /')"
+          note "trace ok: $(tail -c 500 /tmp/trace-ok.txt | tr '\n|' ' /')"
           rm -f /tmp/trace-cai.txt /tmp/trace-ok.txt
           esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
           n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
