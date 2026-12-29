@@ -669,18 +669,18 @@
 #endif
 
 /* Whether the VM fast function of math.floor()/math.ceil() narrows an integral
-** result to an integer when it fits. Every target does it (x86 and x64 in
-** dual-number mode and ppc jump to `->fff_resi`, arm builds the integer and
-** returns the int tag, mips and mips64 jump to `->fff_resi`) except arm64,
-** riscv64 and loongarch64, whose macros end in `b ->fff_resn` and hand back a
-** number -- the loongarch64 `math_round` macro does exactly that, so the
-** recorder has to hand back a number too or the trace turns floor(-0.0) into
-** the int 0 while the interpreter keeps -0.0 (regression/13). The
+** result to an integer when it fits. x86 and x64 in dual-number mode, ppc and
+** s390x do it (they jump to `->fff_resi`), and arm builds the integer and
+** returns the int tag. arm64, riscv64, loongarch64, mips and mips64 do not:
+** their `math_round` macros end in `b ->fff_resn` and hand back a number, so
+** the recorder has to hand back a number too, or the trace turns floor(-0.0)
+** into the int 0 while the interpreter keeps -0.0 (regression/13). The
 ** recorder has to follow the VM: narrowing where it does not, or not narrowing
 ** where the VM hands back a number, would make a trace disagree with the
 ** interpreter for the same expression (DEBT-054). A new target starts here:
 ** read its `math_round` macro before deciding which side it is on. */
-#if LJ_TARGET_ARM64 || LJ_TARGET_RISCV64 || LJ_TARGET_LOONGARCH64
+#if LJ_TARGET_ARM64 || LJ_TARGET_RISCV64 || LJ_TARGET_LOONGARCH64 || \
+    LJ_TARGET_MIPS
 #define LJ_FPRND_NARROW		0
 #else
 #define LJ_FPRND_NARROW		1
