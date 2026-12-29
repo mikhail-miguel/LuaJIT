@@ -1286,6 +1286,8 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |.ffunc_2 ipairs_aux
   |  checktab CARG1, ->fff_fallback
+  |  ld.d TAB:TMP0, TAB:CARG1->metatable
+  |  bnez TAB:TMP0, ->fff_fallback	// __index: the C function answers.
   |  checkint CARG2, ->fff_fallback
   |  ld.w TMP0, TAB:CARG1->asize
   |  ld.d TMP1, TAB:CARG1->array
@@ -2347,11 +2349,17 @@ static void build_subroutines(BuildCtx *ctx)
   |//-----------------------------------------------------------------------
   |
   |// int64_t lj_vm_num2int_check(double x)
+  |// O contrato de lj_obj.h e int32_t: exato *e* dentro da faixa de 32 bits, com
+  |// o resultado zero-estendido. A versao anterior convertia para int64 e
+  |// comparava: 1e10, 2^31 e 2^32 sao exatos em 64 bits e passavam, entao
+  |// lj_tab_set() gravava a constante como o int32 truncado (1e10 virava
+  |// 1410065408 no kt do parser) e as checagens de faixa de table.create() e
+  |// jit.prngstate() aceitavam o que deviam recusar.
   |->vm_num2int_check:
-  |  ftintrz.l.d FTMP1, FARG1
-  |  movfr2gr.d CRET1, FTMP1
-  |  movgr2fr.d FTMP2, CRET1
-  |  ffint.d.l FTMP3, FTMP2
+  |  ftintrz.w.d FTMP1, FARG1	// int32(x); fora de faixa satura.
+  |  movfr2gr.s CRET1, FTMP1	// int32 com extensao de sinal.
+  |  movgr2fr.w FTMP2, CRET1
+  |  ffint.d.w FTMP3, FTMP2	// (double)(int32)x
   |  fcmp.ceq.d FCC0, FARG1, FTMP3
   |  bcnez FCC0, >1
   |  // Fora de faixa: 0x8000000080000000, exatamente o valor que lj_obj.h
@@ -2365,7 +2373,10 @@ static void build_subroutines(BuildCtx *ctx)
   |  addi.d TMP0, r0, 1
   |  slli.d TMP0, TMP0, 31
   |  or CRET1, CRET1, TMP0
+  |  b >2
   |1:
+  |  bstrpick.d CRET1, CRET1, 31, 0	// Zero-estende o int32, como o contrato.
+  |2:
   |  jirl r0, ra, 0
   |
   |// int64_t lj_vm_num2i64(double x)
@@ -3446,12 +3457,15 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
   case BC_UCLO:
     |  // RA = level*8, RD = target
     |  ld.d TMP2, L->openupval
+    |  st.d PC, SAVE_PC(sp)		// __close may raise an error.
     |  branch_RD			// Do this first since RD is not saved.
+    |  ld.w TMP0, L->ntbc		// Pending to-be-closed variables?
+    |  or TMP2, TMP2, TMP0		// Close upvalues and/or TBC variables.
     |  st.d BASE, L->base
     |  or CARG1, L, r0
     |  beqz TMP2, >1
     |  add.d CARG2, BASE, RA
-    |  bl extern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  bl extern lj_state_close	// (lua_State *L, TValue *level)
     |  ld.d BASE, L->base
     |1:
     |  ins_next
