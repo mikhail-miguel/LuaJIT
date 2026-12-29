@@ -78,7 +78,7 @@ if not ok_cdef then
   os.exit(0)
 end
 
-local failures, checks = 0, 0
+local failures, checks, skipped = 0, 0, 0
 
 local function check(name, got, expected, tolerance)
   checks = checks + 1
@@ -184,27 +184,47 @@ check("varargs alternando inteiro e dobro",
 
 --------------------------------------------------------------------------
 -- The callback direction: C calls into Lua.
+--
+-- The trampoline that turns a Lua function into a C function pointer is machine
+-- code written per architecture (lj_ccallback.c). An architecture without one
+-- refuses the cast with a named error; the checks are then reported as SKIP and
+-- counted, so the summary line never pretends the direction was verified.
+-- Probed, not assumed: the cast is attempted here.
 --------------------------------------------------------------------------
 
-local cb10 = ffi.cast("long (*)(long,long,long,long,long,long,long,long,long,long)",
-  function(a, b, c, d, e, f, g, h, i, j)
-    return a + 2*b + 3*c + 4*d + 5*e + 6*f + 7*g + 8*h + 9*i + 10*j
-  end)
-check("callback com dez inteiros", tonumber(lib.abi_call_cb10(cb10)),
-  tonumber(lib.abi_call_cb10_expected()))
+local callbacks_ok, callbacks_err = pcall(ffi.cast, "int (*)(int)",
+  function(x) return x end)
 
-local cbmix = ffi.cast("double (*)(int,double,int,double,int,double,int,double,"
-  .. "int,double,double,double)",
-  function(a, b, c, d, e, f, g, h, i, j, k, l)
-    return a + b + 10*c + d + 100*e + f + 1000*g + h + 10000*i + j + 1e5*k
-      + 1e6*l
-  end)
-check("callback com inteiros e dobros alternados", lib.abi_call_cbmix(cbmix),
-  lib.abi_call_cbmix_expected(), 1e-9)
+local function skip(name, why)
+  checks, skipped = checks + 1, skipped + 1
+  print(string.format("verdict: SKIP  %s: %s", name, why))
+end
+
+if not callbacks_ok then
+  skip("callback com dez inteiros", tostring(callbacks_err))
+  skip("callback com inteiros e dobros alternados", tostring(callbacks_err))
+else
+  local cb10 = ffi.cast(
+    "long (*)(long,long,long,long,long,long,long,long,long,long)",
+    function(a, b, c, d, e, f, g, h, i, j)
+      return a + 2*b + 3*c + 4*d + 5*e + 6*f + 7*g + 8*h + 9*i + 10*j
+    end)
+  check("callback com dez inteiros", tonumber(lib.abi_call_cb10(cb10)),
+    tonumber(lib.abi_call_cb10_expected()))
+
+  local cbmix = ffi.cast("double (*)(int,double,int,double,int,double,int,double,"
+    .. "int,double,double,double)",
+    function(a, b, c, d, e, f, g, h, i, j, k, l)
+      return a + b + 10*c + d + 100*e + f + 1000*g + h + 10000*i + j + 1e5*k
+        + 1e6*l
+    end)
+  check("callback com inteiros e dobros alternados", lib.abi_call_cbmix(cbmix),
+    lib.abi_call_cbmix_expected(), 1e-9)
+end
 
 --------------------------------------------------------------------------
 
-print(string.format("%d checks, %d failed", checks, failures))
+print(string.format("%d checks, %d failed, %d skipped", checks, failures, skipped))
 if failures > 0 then
   print("verdict: FAIL  " .. failures .. " de " .. checks .. " verificacoes")
   os.exit(1)

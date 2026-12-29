@@ -20,9 +20,13 @@
 --   * variadic calls -- the default argument promotions and the varargs area,
 --     which is a different code path from the fixed arguments.
 --
--- Everything goes through a Lua callback cast to a C function pointer, so one
--- call exercises both halves of the convention: the argument setup in lj_ccall
--- and the argument reading in lj_ccallback.
+-- The first block goes through a Lua callback cast to a C function pointer, so
+-- one call exercises both halves of the convention: the argument setup in
+-- lj_ccall and the argument reading in lj_ccallback. That block is gated on the
+-- build having a callback trampoline; the blocks below it call C through the
+-- library (struct by value, variadic) and run everywhere. s390x is the
+-- architecture where the two halves differ in what exists: it has the call
+-- direction and no callback direction (DEBT-065).
 --
 -- Note on variadic calls: the FFI infers the type of a vararg from the Lua
 -- value, and a Lua number becomes a *double* (lj_ccall_ctid_vararg). Passing an
@@ -45,7 +49,16 @@ if not ok_cdef then return end
 
 --------------------------------------------------------------------------
 -- Integer arguments: registers first, then the stack.
+--
+-- From here to the "narrow integers" block the argument arrives through a Lua
+-- callback cast to a C function pointer, so these tests need the callback
+-- trampoline. An architecture without one (s390x, DEBT-065) skips them with the
+-- reason instead of failing; the C-call half below -- a struct returned by
+-- value, variadic calls, a fixed-argument call with mixed types -- does not use
+-- a callback and keeps running there.
 --------------------------------------------------------------------------
+
+H.needs("ffi_callbacks")
 
 H.test("ten integer arguments arrive in the declared order", function()
   local f = ffi.cast("int (*)(int,int,int,int,int,int,int,int,int,int)",
@@ -115,6 +128,8 @@ H.test("narrow integer arguments are extended, not truncated", function()
   H.eq(4295033085, tonumber(u(255, 65535, 4294967295)),
     "soma de inteiros estreitos sem sinal")
 end)
+
+H.needs()
 
 --------------------------------------------------------------------------
 -- A struct returned by value, from the C side.

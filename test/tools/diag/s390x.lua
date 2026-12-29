@@ -26,7 +26,20 @@ local function f()
   return a, b
 end
 local fa, fb = f()
-out("floor/ceil: 1/floor(-0.0)=%s 1/ceil(-0.5)=%s", tostring(fa), tostring(fb))
+out("floor/ceil: 1/floor(-0.0)=%s 1/ceil(-0.5)=%s (x64: -inf -inf)",
+  tostring(fa), tostring(fb))
+-- Bateria: modo de arredondamento errado aparece como inteiro errado; sinal de
+-- zero perdido aparece só onde o resultado é zero.
+out("floor: -1.5=%s -0.5=%s -0.0=%s 0.0=%s 0.5=%s 1.5=%s 2.0=%s",
+  tostring(math.floor(-1.5)), tostring(math.floor(-0.5)),
+  tostring(math.floor(-0.0)), tostring(math.floor(0.0)),
+  tostring(math.floor(0.5)), tostring(math.floor(1.5)), tostring(math.floor(2.0)))
+out("ceil:  -1.5=%s -0.5=%s -0.0=%s 0.0=%s 0.5=%s 1.5=%s 2.0=%s",
+  tostring(math.ceil(-1.5)), tostring(math.ceil(-0.5)),
+  tostring(math.ceil(-0.0)), tostring(math.ceil(0.0)),
+  tostring(math.ceil(0.5)), tostring(math.ceil(1.5)), tostring(math.ceil(2.0)))
+out("sinal do zero: 1/(-0.0)=%s 1/(0*-1)=%s 1/floor(-0.5)=%s",
+  tostring(1/(-0.0)), tostring(1/(0*-1)), tostring(1/math.floor(-0.5)))
 
 -- Divisão inteira (5.3): o handler do VM foi escrito nesta árvore.
 out("idiv: 17//5=%s -17//5=%s 7//2=%s", tostring(17//5), tostring(-17//5), tostring(7//2))
@@ -58,47 +71,56 @@ local ok4, err4 = pcall(function() local y <close> = setmetatable({}, {}) end)
 out("close on a table with a metatable: ok=%s err=%s", tostring(ok4), tostring(err4))
 
 -- FFI: ida (Lua -> C) e volta (C -> Lua). A volta é o que a sonda de ABI do CI
--- viu morrer depois de 12 verificações.
+-- viu morrer depois das verificações escalares.
 local ffi_ok, ffi = pcall(require, "ffi")
-if ffi_ok then
-  out("ffi: abi=%s", tostring(ffi.abi("64bit")), tostring(ffi.abi("le")))
+if not ffi_ok then
+  out("ffi: ausente")
+else
+  out("ffi: abi64=%s abi_le=%s", tostring(ffi.abi("64bit")), tostring(ffi.abi("le")))
   ffi.cdef[[double fabs(double); void qsort(void *base, size_t nmemb, size_t size,
     int (*compar)(const void *, const void *));]]
   local lib = ffi.load("m")
-  out("ffi call: fabs(-5.5)=%s", tostring(lib.fabs(-5.5)))
+  local call_ok, call_r = pcall(function() return lib.fabs(-5.5) end)
+  out("ffi call: fabs(-5.5)=%s ok=%s", tostring(call_r), tostring(call_ok))
 
-  local cb = ffi.cast("int (*)(int)", function(x) return x * 2 end)
-  out("ffi callback cast: ok=%s", tostring(type(cb)))
+  -- O trampolim que transforma uma função Lua em ponteiro de função C é código
+  -- de máquina escrito por arquitetura (lj_ccallback.c). Sem ele o cast falha
+  -- com erro nomeado -- lacuna declarada no DEBT-065, não "too many callbacks".
+  local cb_ok, cb = pcall(ffi.cast, "int (*)(int)", function(x) return x * 2 end)
+  if not cb_ok then
+    out("ffi callbacks: ausentes neste alvo -- %s", tostring(cb))
+  else
+    out("ffi callback cast: ok=%s %s", tostring(cb_ok), tostring(type(cb)))
 
-  -- A chamada de volta de verdade, com a função C do próprio processo: qsort é
-  -- o caminho mais curto entre "há um ponteiro de função" e "o trampolim roda".
-  local buf = ffi.new("int[4]", {4, 1, 3, 2})
-  local calls = 0
-  local cmp = ffi.cast("int (*)(const void *, const void *)", function(a, b)
-    calls = calls + 1
-    local x, y = ffi.cast("const int *", a)[0], ffi.cast("const int *", b)[0]
-    if x < y then return -1 elseif x > y then return 1 else return 0 end
-  end)
-  local ok5, err5 = pcall(function()
-    lib.qsort(buf, 4, ffi.sizeof("int"), cmp)
-    return buf[0] * 1000 + buf[1] * 100 + buf[2] * 10 + buf[3]
-  end)
-  out("ffi callback qsort: ok=%s err=%s calls=%d sorted=%s",
-    tostring(ok5), tostring(err5), calls,
-    ok5 and tostring(buf[0] * 1000 + buf[1] * 100 + buf[2] * 10 + buf[3]) or "-")
-
-  -- O callback com dez inteiros long, que é o que morreu no CI.
-  local cb10 = ffi.cast("long (*)(long,long,long,long,long,long,long,long,long,long)",
-    function(a, b, c, d, e, f, g, h, i, j)
-      return a + 2*b + 3*c + 4*d + 5*e + 6*f + 7*g + 8*h + 9*i + 10*j
+    -- A chamada de volta de verdade: qsort é o caminho mais curto entre "há um
+    -- ponteiro de função" e "o trampolim roda".
+    local buf = ffi.new("int[4]", {4, 1, 3, 2})
+    local calls = 0
+    local cmp = ffi.cast("int (*)(const void *, const void *)", function(a, b)
+      calls = calls + 1
+      local x, y = ffi.cast("const int *", a)[0], ffi.cast("const int *", b)[0]
+      if x < y then return -1 elseif x > y then return 1 else return 0 end
     end)
-  local ok6, r6 = pcall(function() return cb10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) end)
-  out("ffi callback 10 ints direto: ok=%s r=%s (esperado 385)", tostring(ok6), tostring(r6))
-else
-  out("ffi: ausente")
+    local ok5, err5 = pcall(function()
+      lib.qsort(buf, 4, ffi.sizeof("int"), cmp)
+      return buf[0] * 1000 + buf[1] * 100 + buf[2] * 10 + buf[3]
+    end)
+    out("ffi callback qsort: ok=%s err=%s calls=%d (esperado 1234)",
+      tostring(ok5), tostring(err5), calls)
+
+    -- O callback com dez inteiros long, que é o que morreu no CI.
+    local cb10 = ffi.cast(
+      "long (*)(long,long,long,long,long,long,long,long,long,long)",
+      function(a, b, c, d, e, g, h, i, j, k)
+        return a + 2*b + 3*c + 4*d + 5*e + 6*g + 7*h + 8*i + 9*j + 10*k
+      end)
+    local ok6, r6 = pcall(cb10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+    out("ffi callback 10 ints direto: ok=%s r=%s (esperado 385)",
+      tostring(ok6), tostring(r6))
+  end
 end
 
--- Metatabelas do fork: ipairs com __index e __len/__pairs/__ipairs.
+-- Metatabelas do fork: ipairs com __index e __len.
 local t = setmetatable({1, 20}, {__index = function(_, k)
   if k <= 5 then return k * 10 end
 end})

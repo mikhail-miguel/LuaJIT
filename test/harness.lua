@@ -61,6 +61,11 @@ local FEATURE_FLAG = {
   -- a test that compares the compiler against the interpreter has nothing to
   -- compare.
   compiler = {"LJ_ARCH_NOJIT", "the compiler backend"},
+  -- Also not a LUAJIT_DISABLE_* flag: the callback trampoline is machine code
+  -- written per architecture, and one architecture (s390x) has none, so the
+  -- cast that would create it fails with a named error (DEBT-065). The entry
+  -- carries the reason verbatim, because no flag name explains it.
+  ffi_callbacks = {why = "this architecture has no FFI callback trampoline"},
 }
 
 H.FEATURE_FLAG = FEATURE_FLAG
@@ -94,6 +99,7 @@ local function unmet_reason()
     if not H.features[feature] then
       local spec = FEATURE_FLAG[feature]
       if spec then
+        if spec.why then return spec.why end
         return spec[1] .. " removes " .. spec[2]
       end
       return "missing feature " .. feature

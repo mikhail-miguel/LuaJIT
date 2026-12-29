@@ -194,6 +194,13 @@ ERRDEF(FFI_NODECL,	"missing declaration for symbol " LUA_QS)
 ERRDEF(FFI_BADCBACK,	"bad callback")
 #if LJ_OS_NOJIT
 ERRDEF(FFI_CBACKOV,	"no support for callbacks on this OS")
+#elif LJ_TARGET_S390X
+/* No callback trampoline was written for this architecture (the port's
+** vm_ffi_callback is a stub and lj_ccallback.c has no CALLBACK_MCODE_HEAD for
+** it), so the slot table is empty by construction. Saying "too many callbacks"
+** would describe a table that was never built. DEBT-065.
+*/
+ERRDEF(FFI_CBACKOV,	"no support for callbacks on this architecture")
 #else
 ERRDEF(FFI_CBACKOV,	"too many callbacks")
 #endif

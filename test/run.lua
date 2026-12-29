@@ -202,6 +202,16 @@ local function probe_features()
   -- matters is the one the parser gives.
   f.for_readonly = (loadstring or load)("for i = 1, 2 do i = 1 end") == nil
   f.jit = jit and jit.version or "none"
+  -- Whether the FFI can turn a Lua function into a C function pointer. The
+  -- trampoline is machine code written per architecture (lj_ccallback.c), and
+  -- the s390x port does not have one: the cast fails with a named error
+  -- (DEBT-065), so the cases that call into Lua are reported as skipped
+  -- instead of failing against a surface the architecture never had.
+  f.ffi_callbacks = (function()
+    local ok, ffi = pcall(require, "ffi")
+    if not ok then return false end
+    return (pcall(ffi.cast, "int (*)(int)", function(x) return x end))
+  end)()
   -- Whether this build has a compiler at all: cases that assert something
   -- about compiled code have nothing to assert against when it does not.
   f.compiler = compiler_ok
