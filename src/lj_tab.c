@@ -35,9 +35,21 @@ static void PTRACEV(const char *tag, uint32_t v)
   (void)write(2, b, k);
 }
 #define PTRACEV(t, v)	PTRACEV((t), (v))
+static void PTRACEV64(const char *tag, uint64_t v)
+{
+  char b[56];
+  size_t k = 0;
+  int i;
+  while (*tag) b[k++] = *tag++;
+  b[k++] = '=';
+  for (i = 60; i >= 0; i -= 4) b[k++] = "0123456789abcdef"[(v >> i) & 15];
+  b[k++] = '\n';
+  (void)write(2, b, k);
+}
 #else
 #define PTRACE(s)	((void)0)
 #define PTRACEV(t, v)	((void)0)
+#define PTRACEV64(t, v)	((void)0)
 #endif
 
 /* -- Object hashing ------------------------------------------------------ */
@@ -420,7 +432,12 @@ static uint32_t countint(cTValue *key, uint32_t *bins)
   if (tvisnum(key)) {
     int64_t i64;
     int32_t k;
-    if (lj_num2int_cond(numV(key), i64, k, (uint32_t)i64 < LJ_MAX_ASIZE)) {
+    int okc = lj_num2int_cond(numV(key), i64, k, (uint32_t)i64 < LJ_MAX_ASIZE);
+#if defined(LUAJIT_PARSE_TRACE)
+    PTRACEV("CI:ok", (uint32_t)okc);
+    PTRACEV64("CI:i64", (uint64_t)i64);
+#endif
+    if (okc) {
       bins[(k > 2 ? lj_fls((uint32_t)(k-1)) : 0)]++;
       return 1;
     }
@@ -497,6 +514,14 @@ static void rehashtab(lua_State *L, GCtab *t, cTValue *ek)
   asize += countint(ek, bins);
   na = bestasize(bins, &asize);
   total -= na;
+#if defined(LUAJIT_PARSE_TRACE)
+  {
+    volatile double d15 = 1.5, d20 = 2.0, d05 = 0.5;
+    PTRACEV64("NV:1.5", (uint64_t)lj_vm_num2int_check(d15));
+    PTRACEV64("NV:2.0", (uint64_t)lj_vm_num2int_check(d20));
+    PTRACEV64("NV:0.5", (uint64_t)lj_vm_num2int_check(d05));
+  }
+#endif
   PTRACEV("RH:total", total);
   PTRACEV("RH:hmask", (uint32_t)t->hmask);
   PTRACEV("RH:hbits", hsize2hbits(total));
