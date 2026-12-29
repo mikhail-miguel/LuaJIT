@@ -137,17 +137,17 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 73 |
+| itens no catálogo | 74 |
 | fechados (marcador no título) | 68 |
-| **abertos** | **5** |
+| **abertos** | **6** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 1 |
+| abertos: bloqueados | 2 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 0 |
+| alta | 1 |
 | média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -1581,7 +1581,15 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `lj_vm.S` do `x64` tem 108 `lj_BC_*`; as demais arquiteturas são evidência de
   CI (arm, arm64, ppc) ou documentação sem comando reproduzível (mips,
   mips64, x86).
-- **Progresso (etapa 34):** o **x86** saiu da lista. A linha `x86` da matriz
+- **Progresso (etapa 34, medido):** o **x86** saiu da lista — verde inteiro — e
+  **mips e mips64 passaram a executar**: montam com `i686` de host, rodam a
+  suíte sob `qemu-*` e o resultado é medido e registrado (8 e 9 falhas, o
+  **DEBT-075** é o que falta para fecharem). O **ppc** segue sendo o único sem
+  execução: o convidado morre dentro do emulador antes do interpretador. A
+  condição de encerramento do item ("cada um dos sete back-ends com um comando
+  registrado e uma execução da suíte, com a saída no CI") só é cumprida quando o
+  ppc executar.
+ A linha `x86` da matriz
   compila com `i686-linux-gnu-gcc` e roda a suíte inteira sob `qemu-i386-static`
   com **842/834/0/8** — mesmo placar do nativo — e o passo é bloqueante
   (run `52622275641`). Restam **mips** e **mips64**, e a receita é a mesma das
@@ -3140,3 +3148,38 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
 - **Sonda/gate:** as linhas `mips` e `mips64` da matriz — o defeito é de
   compilação, então o gate é o passo `Build` do job.
 - **Relacionados:** DEBT-037, DEBT-073, ADR-060 (o porte que trouxe o `<close>`).
+
+## DEBT-075 — mips e mips64 montam e executam, mas a suíte não fecha: `<close>`, `//` em cdata, `bcdump` e o sinal de `math.round`
+
+- **Origem:** encontrado pelas linhas `mips` e `mips64` da matriz, na etapa 34
+  (a primeira execução da suíte nos dois back-ends) · **Categoria:** VM
+  assembly / FFI / ABI · **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/vm_mips.dasc`, `src/vm_mips64.dasc`, `src/lj_ccall.c` (ABI de
+  mips), `src/lj_ir.c`/`src/lj_asm_mips*.h` (divisão inteira e arredondamento).
+- **Problema (medido, run `52624904343`):**
+
+  | alvo | falhas | primeira | o que é |
+  |------|--------|----------|---------|
+  | mips | 8 | `53_cdata_idiv` | `signal 11`: o convidado morre na divisão de cdata |
+  | mips64 | 9 | `53_cdata_idiv` | o mesmo, mais `53_idiv` |
+
+  Nos dois: `53_idiv`, `54_tbc` (`<close>`), `regression/11_close_jit`,
+  `regression/08_bcdump` terminam o processo, e
+  `regression/13_math_round_sign` devolve valor errado no `-0.0` alternado. No
+  `mips`, o `make ffiabi` também reprova em **struct de dois dobros devolvida por
+  valor** (`obtido 1.0869923418311e-311, esperado 1497.75`).
+
+  O padrão é o da superfície nova do 5.5 (ADR-060 trouxe o `<close>`) e do `//`
+  em cdata: os dois back-ends **montam** depois do DEBT-074, mas os handlers
+  novos e a ABI de retorno por valor nunca foram exercitados.
+- **Sondas:** as próprias linhas `mips`/`mips64` da matriz (suíte + `ffiabi`),
+  hoje **não bloqueantes** por causa deste item; os passos publicam a lista de
+  casos com falha e o artefato `mips-logs`/`mips64-logs` guarda o `trace.txt` da
+  morte no emulador.
+- **Triagem (etapa 9):** bloqueio — a causa não está localizada ainda; o que
+  existe é o conjunto medido de falhas por alvo. Precisa de rodada dedicada,
+  como a do DEBT-069 a DEBT-072 no LoongArch64.
+- **Tamanho:** é uma rodada dedicada, do mesmo tipo que o LoongArch64 exigiu na
+  `0.0.28` (lá foram cinco defeitos, um por vez, cada um com caso ou sonda);
+  não é ajuste de uma linha.
+- **Relacionados:** DEBT-037, DEBT-074, ADR-060.

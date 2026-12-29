@@ -252,6 +252,7 @@ acontece em tabela com metatable.
 5. ADR nova revogando a recomendação da ADR-010, com os números das duas
    rodadas.
 
+
 ### 8.6 Veredito desta rodada
 
 **O desenho fecha no papel e não fecha com prova.** Cada um dos três fatos tem
@@ -264,3 +265,23 @@ justamente onde o papel não decide — modo generacional e interação com o tr
 Fica **registrado** como o plano de reabertura do DEBT-033 (fechado pela
 ADR-010) e **não implementado** nesta rodada, como o dono autorizou: a fila
 segue para pendências menores, sem abrir frente nova.
+
+### 8.7 Orientação do upstream (consulta do dono ao DeepWiki com Codemap)
+
+O dono consultou o Codemap sobre o `LuaJIT/LuaJIT` e trouxe o desenho que a
+referência usa hoje. Ele **confirma** a forma da §8.1 e acrescenta um ponto que
+a estimativa não tinha:
+
+| peça do upstream | como o desenho daqui usa |
+|---|---|
+| separa **userdata branco com `__gc`** na etapa atômica para a lista circular `mmudata` | é o que `lj_gc_separateudata()` faz hoje; para tabela, a interceptação vai no `gc_sweep`, que é o ponto onde a tabela morre (fato (ii)) |
+| **ressuscita por um ciclo** antes de finalizar | é o efeito de marcar a lista a cada ciclo (`gc_mark_tabfin()`), igual ao que `gc_mark_mmudata()` faz |
+| finaliza em **estado dedicado, com chamada protegida** | `gc_call_finalizer()` já é esse caminho; o ramo de tabela entra nele por `gct` |
+| separação **forçada no fechamento, repetindo até 10 vezes** | é o laço de `lj_gc_finalize_udata()`; falta o equivalente para tabela, e ele entra na rodada de implementação como `lj_gc_finalize_tab()` |
+| *fast path* de `setmetatable` nos `.dasc` **só com barreira de cor, sem noção de finalizador** | é a confirmação do fato (i): o caminho rápido não sabe de finalizador, então marcar ali exigiria editar oito arquivos — a decisão fica na coleta |
+| **limpeza de tabela fraca** tem regra especial **só** para userdata finalizado | **ponto novo**: uma tabela finalizada que está como chave ou valor de tabela fraca precisa da mesma regra; o desenho tem de tocar `gc_cleartab()`/`gc_traverse_tab()` e isso vira obrigação de prova própria |
+
+Com isso a lista de obrigações da §8.5 ganha a sexta: *tabela finalizada em
+tabela fraca* (chave e valor, com e sem `__mode`), nas duas configurações de GC.
+O veredito da §8.6 não muda — o desenho continua fechando no papel e **não**
+fechando com prova sem a rodada de implementação.
