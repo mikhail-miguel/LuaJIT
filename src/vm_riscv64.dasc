@@ -3657,8 +3657,8 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     break;
 
   case BC_TBC:
-    |  // RA = TBC register*8, RC = name str const index
-    |  srliw CARG3, INS, 13		// BCReg name_str_const: 8 bits at bit 13.
+    |  // RA = TBC register*8, RC = name str const index (~kidx)
+    |  srliw CARG3, INS, 16		// C field: 8 bits at bit 16, not scaled.
     |   andi CARG3, CARG3, 0xff
     |  sd BASE, L->base
     |  add CARG2, BASE, RA
