@@ -454,14 +454,23 @@ static uint32_t counthash(const GCtab *t, uint32_t *bins, uint32_t *narray)
 {
   uint32_t total, na, i, hmask = t->hmask;
   Node *node = noderef(t->node);
+#if defined(LUAJIT_PARSE_TRACE)
+  PTRACEV("CH:hmask", hmask);
+#endif
   for (total = na = 0, i = 0; i <= hmask; i++) {
     Node *n = &node[i];
+#if defined(LUAJIT_PARSE_TRACE)
+    PTRACEV(i ? "CH:v1" : "CH:v0", tvisnil(&n->val) ? 0 : 1);
+#endif
     if (!tvisnil(&n->val)) {
       na += countint(&n->key, bins);
       total++;
     }
   }
   *narray += na;
+#if defined(LUAJIT_PARSE_TRACE)
+  PTRACEV("CH:total", total);
+#endif
   return total;
 }
 
