@@ -1006,18 +1006,25 @@ jobs:
           done
           # Cada forma de declaracao no proprio processo: o que mata o convidado
           # e' o codigo de saida de cada uma, nao a primeira que cai.
-          passos=""
+          # O convidado morre por `Bus error` varias vezes aqui, e cada morte
+          # deixa um core do emulador no disco. Sem core, e com cada passo num
+          # subshell, uma morte nao leva embora os outros nem enche o disco.
+          ulimit -c 0
+          : > passos.txt
           for i in $(seq 1 13); do
-            cod=0
-            TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
-              test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1 || cod=$?
-            ultima=$(tail -n 1 "tbc_step_$i.out" 2>/dev/null)
-            case "$ultima" in
-              *"passo: $i ok"*) resumo="ok" ;;
-              *) resumo="${ultima:-vazio}" ;;
-            esac
-            passos="$passos [$i:$cod $resumo]"
+            (
+              cod=0
+              TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
+                test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1 || cod=$?
+              ultima=$(tail -n 1 "tbc_step_$i.out" 2>/dev/null)
+              case "$ultima" in
+                *"passo: $i ok"*) resumo="ok" ;;
+                *) resumo="${ultima:-vazio}" ;;
+              esac
+              printf '[%s:%s %s]' "$i" "$cod" "$resumo"
+            ) >> passos.txt 2>&1 || true
           done
+          passos=$(tr -d '\n' < passos.txt)
           # Duas anotacoes so': o GitHub descarta as de um passo depois de dez, e
           # cada uma e' cortada para caber sem perder o inicio.
           printf '::notice::${{ matrix.arch }} traco | pontos[%s] %s %s\n' \
