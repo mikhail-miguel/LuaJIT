@@ -66,6 +66,12 @@ local FEATURE_FLAG = {
   -- cast that would create it fails with a named error (DEBT-065). The entry
   -- carries the reason verbatim, because no flag name explains it.
   ffi_callbacks = {why = "this architecture has no FFI callback trampoline"},
+  -- Also not a flag: a fully static binary is not linked against libdl and its
+  -- own symbols never reach .dynsym, so ffi.C cannot resolve luaL_newstate of
+  -- the running executable. The test that needs a second lua_State driven from
+  -- C says so instead of failing against a table that is not there.
+  exe_symbols = {why = "this build does not export its own C symbols " ..
+    "(a fully static binary has no dynamic symbol table)"},
 }
 
 H.FEATURE_FLAG = FEATURE_FLAG

@@ -2559,7 +2559,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  or TMP2, sp, r0
   |  sub.d sp, sp, TMP1
   |  st.d ra, -8(TMP2)
-  |  slli.w CARG2, CARG2, 3
+  |  // CARG2 = nsp ja esta em bytes (ver ccall_set_args): nao deslocar.
   |  st.d r23, -16(TMP2)
   |  st.d CCSTATE, -24(TMP2)
   |  or r23, TMP2, r0

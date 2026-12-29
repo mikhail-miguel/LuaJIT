@@ -253,6 +253,23 @@ local function probe_features()
     if not ok then return false end
     return (pcall(ffi.cast, "int (*)(int)", function(x) return x end))
   end)()
+  -- Whether the running executable exports its own C symbols, i.e. whether
+  -- ffi.C can reach luaL_newstate/lua_pcall of this very binary. A fully static
+  -- build has no dynamic symbol table, so dlsym finds nothing and the cases that
+  -- drive a second lua_State from C are reported as skipped with the reason
+  -- instead of failing (the release builds of every target are shared).
+  probe("exe_symbols")
+  f.exe_symbols = (function()
+    local ok, ffi = pcall(require, "ffi")
+    if not ok then return false end
+    -- A declaracao e a mesma que o caso faz: `ffi.C.nome` so resolve depois de
+    -- um cdef, e redeclarar o mesmo tipo e aceito (o parser ignora o repetido).
+    local okd = pcall(ffi.cdef, "typedef struct lua_State lua_State;\n"
+      .. "lua_State *luaL_newstate(void);")
+    if not okd then return false end
+    local ok2, fn = pcall(function() return ffi.C.luaL_newstate end)
+    return ok2 and fn ~= nil
+  end)()
   -- Whether this build has a compiler at all: cases that assert something
   -- about compiled code have nothing to assert against when it does not.
   f.compiler = compiler_ok

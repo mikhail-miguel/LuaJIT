@@ -173,6 +173,10 @@ H.test("argumento que nao e cdata e erro nomeado", function()
   H.eq(NULL, exdata(), "o erro nao mexeu no campo")
 end)
 
+-- Este caso cria um segundo lua_State a partir do C do proprio binario, e um
+-- binario estatico nao exporta os seus simbolos para o dlsym.
+H.needs("exe_symbols")
+
 H.test("sem ffi carregado a leitura e erro nomeado", function()
   -- Estado novo: `luaL_openlibs` registra `thread.exdata`, mas o `CTState` só
   -- nasce no `require "ffi"`, que este chunk não faz.
@@ -188,6 +192,8 @@ H.test("sem ffi carregado a leitura e erro nomeado", function()
     "mensagem: " .. msg)
   ffi.C.lua_close(L)
 end)
+
+H.needs()
 
 H.test("sob JIT a leitura compilada ve o valor atual", function()
   if not has_jit then return end

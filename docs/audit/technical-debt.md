@@ -1193,6 +1193,18 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   reproduzido aqui, o laço alternado sai `inf`/`inf` depois e `inf`/`nan` antes.
 - **Relacionados:** DEBT-002 (traço abortado), DEBT-011 e ADR-002/ADR-021
   (modelo de número), `docs/inventory/forks.md` F10 e item 1 da §8.
+- **Reaberto e fechado de novo na etapa 34, no loongarch64:** o mesmo contrato
+  apareceu no alvo novo, com a forma do DEBT-054 (`regression/13` falhava só no
+  traço: `ceil(-0.5)` dava `-0.0` no interpretador e `+0.0` no traço). A causa
+  não era o `vm_round_hf` do `.dasc` — uma reescrita dele não mudou nenhuma
+  saída, e o arquivo foi restaurado —, e sim o `LJ_FPRND_NARROW` de
+  `src/lj_arch.h` listando só `arm64` e `riscv64` como alvos que **não**
+  estreitam. O macro `math_round` do loongarch64 (`vm_loongarch64.dasc:1520`)
+  termina em `b ->fff_resn`, isto é, devolve **número**: o alvo é do lado 0,
+  como arm64 e riscv64. Medido no convidado (QEMU 11.1.4 sem compressão):
+  `regression/13_math_round_sign.lua` sai de `1 failed` para **4 de 4**, e
+  `1/ceil(-0.5)` passa a dar `-inf` nos quatro caminhos (interpretador e traço,
+  com e sem `g`), idêntico ao host.
 - **Fora do escopo, declarado:** o *tipo* do resultado em `arm64` continua
   divergente por desenho do modelo (lá o interpretador devolve número onde os
   outros alvos devolvem inteiro); o caso fixa valor e sinal do zero, não o
@@ -2745,6 +2757,67 @@ depende de etapa ou de hardware.
   caem — ou ficam comprovadamente com outra causa.
 - **Relacionados:** DEBT-069 (o vizinho que aparecia primeiro),
   `11-loongarch64-port.md` §8.
+
+## DEBT-071 — o `vm_ffi_call` do LoongArch64 copiava oito vezes demais os argumentos de pilha [resolvido na 34]
+
+- **Origem:** o `test/cases/regression/19_ffi_call_abi.lua` morria em
+  `signal 11` no convidado loongarch64 antes de rodar o primeiro teste (runs
+  `52596939812` e anteriores) · **Categoria:** ABI de chamada FFI
+  (`src/vm_loongarch64.dasc`, `->vm_ffi_call`) · **Criticidade:** alta ·
+  **Prioridade:** P1
+- **Sintoma:** toda chamada FFI a uma função C com **argumento na pilha** —
+  isto é, o nono argumento inteiro de um protótipo, ou um argumento depois da
+  oitava posição de registro — derrubava o processo com `Segmentation fault`
+  do convidado. Oito argumentos inteiros funcionavam; nove não.
+- **Caso mínimo (medido no convidado, QEMU 11.1.4):**
+
+  ```lua
+  local ffi = require "ffi"
+  local f = ffi.cast("int (*)(int,int,int,int,int,int,int,int,int)",
+    function(...) return select("#", ...) end)
+  print(f(1,2,3,4,5,6,7,8,9))     -- SIGSEGV; com 8 argumentos, imprime 8
+  ```
+
+  O mesmo com dez argumentos (`19_ffi_call_abi.lua`, soma ponderada 385) e com
+  `int64_t`. Não depende do tipo de retorno: `double (*)(int x9)` também
+  morria, e `int (*)(double x9)` não, porque o nono `double` ainda cabe num
+  GPR na convenção do alvo e não vai para a pilha.
+- **Causa:** `ccall_set_args()` guarda `cc->nsp` **em bytes**
+  (`(nsp + CTSIZE_PTR-1) & ~(CTSIZE_PTR-1)`, em `src/lj_ccall.c`), e
+  `cc->spadj` reserva 32 bytes (`CCALL_SPS_FREE 1 + CCALL_SPS_EXTRA 3`). O
+  `->vm_ffi_call` do loongarch64 copiava os argumentos com
+  `slli.w CARG2, CARG2, 3`, tratando `nsp` como **contagem de slots**: com um
+  argumento na pilha (`nsp = 8`) ele copiava **64 bytes** para dentro da área
+  de 32. As 24 palavras de estouro caíam exatamente em cima das três palavras
+  que o próprio `vm_ffi_call` grava alí — `CCSTATE` em `-24(sp)`, `r23` em
+  `-16(sp)` e `ra` em `-8(sp)`.
+- **Prova (instrumentação `fprintf` em `lj_ccallback_enter`/`lj_ccallback_leave`
+  lendo `cts->cb.stack`, no convidado):** com 9 argumentos, o slot que devia
+  conter o `CCallState` trazia `0x7f90490faa78` (um ponteiro para a página de
+  mcode dos callbacks) e o slot do `ra` trazia `0x104ac7c` (`lj_tab_setinth+0x9c`)
+  em vez de `lj_ccall_func+0x8d4`; com 8 argumentos os dois estavam certos
+  (`[1] = CCallState`, `[3] = lj_ccall_func+0x8d4`). O epílogo do
+  `vm_ffi_call` então "voltava" para `lj_tab_setinth+0x9c`, executava o
+  epílogo daquela função como se fosse o seu, e morria no `st.d` seguinte,
+  gravando no endereço 9. Repetir `st.d ra, -8(r23)` logo antes do `jirl` do
+  salto restaurava o `ra` e mudava o sintoma (a chamada passava a devolver 1 em
+  vez de 9, porque o `CCSTATE` continuava trocado), o que fecha a cadeia.
+- **Correção:** copiar `nsp` bytes, como o `riscv64` vizinho já faz
+  (`src/vm_riscv64.dasc:2734`: `add TMP3, TMP1, CARG2`, sem deslocamento). Saiu
+  a linha `slli.w CARG2, CARG2, 3` e ficou o comentário dizendo que `nsp` está
+  em bytes.
+- **Contraprova:** `19_ffi_call_abi.lua` passa de "o processo morreu" para
+  **10 de 10** no convidado, incluindo os dez `int`, os dez `int64_t`
+  negativos, os `double` além do banco de registradores e as structs; o
+  `f(1..9)` mínimo imprime 9 e o `f(1..10)` ponderado imprime 385. Suíte do
+  convidado: **822 testes, 734 passam, 0 falham, 88 pulados**; host:
+  **834/826/0/8**.
+- **Encerramento (cumprido):** o caso que morria roda inteiro e a suíte do alvo
+  fecha sem falha. O defeito não tem como aparecer em CI sem o convidado — é
+  código de arquitetura.
+- **Relacionados:** DEBT-069, DEBT-070, `11-loongarch64-port.md` §9, o mesmo
+  `->vm_ffi_call` dos outros `.dasc` (é comparação direta: x64, arm64 e riscv64
+  usam `nsp` em bytes).
 
 Depois da etapa 7, na ordem em que o custo cresce: DEBT-036 + DEBT-037
 (x86/mips/ppc), DEBT-002 (`<close>` e traço), DEBT-005 (`ipairs`), DEBT-003

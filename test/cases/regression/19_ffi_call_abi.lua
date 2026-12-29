@@ -10,7 +10,11 @@
 -- What it covers, and why each one is a place where an architecture gets the
 -- convention wrong:
 --
---   * integer arguments past the register file -- read from the stack;
+--   * integer arguments past the register file -- read from the stack. This
+--     one is the loongarch64 regression test of DEBT-071: the VM's
+--     ->vm_ffi_call copied eight times too many bytes of stack arguments, over
+--     the CCState/r23/ra words it had just saved, and the process died with
+--     signal 11 before the first test ran;
 --   * integers and doubles *interleaved* -- an ABI with separate integer and
 --     floating-point register files (riscv64, arm64) counts the two
 --     independently, and that is where index arithmetic goes wrong;
