@@ -1533,7 +1533,7 @@ Sonda: `test/tools/parse/vstack_ro.lua` (`make vstackro`, no `compat`, e no job
 das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
 **DEBT-068**, fechado nesta etapa.
 
-## Etapa 34
+## Etapa 34 — o convidado loongarch64 fecha verde (concluída, com o DEBT-070 em aberto)
 
 1. **O defeito que derrubava o convidado loongarch64 está encontrado e
    corrigido: o `lj_vm_num2int_check` devolvia o valor de falha sem a metade
@@ -1560,6 +1560,35 @@ das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
    dez por nível por passo, e as peças soltas eram a décima primeira), com
    `timeout` por execução, orçamento de 7 min e o relógio do parser publicado
    junto. Sem isso a rodada anterior ficou 25 min pendurada e não publicou nada.
+5. **O convidado fechou verde: 822 testes, 734 passam, 0 falham, 88 pulados**
+   (QEMU 11.1.4 sem compressão, musl estático, `-DLUAJIT_NO_UNWIND`); host
+   `make compat` 834/826/0/8. A caminhada foi 675 → 713 → 719 → 723 → 724 →
+   734, cada degrau com a causa medida e não com o sintoma escondido.
+6. **Duas causas independentes do arredondamento, uma delas já catalogada:** o
+   `ceil`/`floor` do traço perdia o sinal do zero (`regression/13`) porque o
+   `LJ_FPRND_NARROW` de `src/lj_arch.h` não listava o loongarch64 — o macro
+   `math_round` do `.dasc` termina em `b ->fff_resn` e devolve número, como
+   arm64 e riscv64. Uma reescrita do `vm_round_hf` foi tentada antes e
+   **descartada**: nenhuma saída mudou, o arquivo foi restaurado, e o defeito
+   era só o flag. DEBT-054 (reaberto e fechado no alvo novo).
+7. **O SIGSEGV da FFI era um deslocamento a mais:** `cc->nsp` está em bytes e o
+   `->vm_ffi_call` do loongarch64 fazia `slli.w CARG2, CARG2, 3` antes do laço
+   de cópia, então um argumento de pilha copiava 64 bytes para uma área de 32 e
+   o estouro caía em cima do `CCState`/`r23`/`ra` do próprio frame. Com o `ra`
+   trocado, o epílogo "voltava" para o meio de outra função e morria no primeiro
+   `st.d`. Caso mínimo: `ffi.cast("int (*)(int x9)")` chamado com 9 argumentos;
+   oito funcionavam, nove não. DEBT-071.
+8. **Um caso da suíte era do banco de provas, não do alvo:** `ext_thread_exdata`
+   cria um segundo `lua_State` a partir do C do binário, e um binário
+   totalmente estático não exporta os próprios símbolos. Entrou a sonda
+   `exe_symbols` no `run.lua` com a razão no `harness.lua`; o caso é pulado
+   nesse build e roda nos compartilhados. Fecha o padrão de skip com razão do
+   DEBT-024 em vez de esconder a falha atrás de um `H.skip` mudo.
+9. **O que falta para declarar o alvo pronto:** só o **DEBT-070** (o unwind
+   externo transforma erro em `PANIC` no build padrão). O placar verde é do
+   build com `-DLUAJIT_NO_UNWIND`; a contraprova que fecha o item é a mesma
+   sonda sem a flag. Registro do placar e das três causas em
+   `11-loongarch64-port.md` §9.
 
 ## Etapa 33
 

@@ -324,3 +324,52 @@ Ainda não medido caso a caso — o que se sabe é que eles **não** dependem do
 caminho de erro (com o unwind interno continuam falhando) e que `52_table.lua`,
 que travava, passou a terminar. A próxima rodada começa pela mensagem de cada
 um, que o passo `Diagnose the failing cases` publica.
+
+## 9. O convidado fecha verde: 822 testes, 734 passam, 0 falham (dez/2026)
+
+A etapa 34 fechou as falhas do convidado uma a uma, cada uma com caso mínimo e
+contraprova própria. O placar local (QEMU 11.1.4 sem compressão, `musl` estático,
+`-DLUAJIT_NO_UNWIND`):
+
+```
+822 tests, 734 passed, 0 failed, 88 skipped (on+off)      convidado
+834 tests, 826 passed, 0 failed, 8 skipped (on+off)       host, make compat
+```
+
+No CI, o run `52597908747` (commit `88a294d`, antes da correção do `vm_ffi_call`)
+já mostrava o efeito do grosso do trabalho:
+
+```
+817 tests, 754 passed, 1 failed, 62 skipped (on+off)
+```
+
+e a única falha era o `19_ffi_call_abi`, que morria antes do primeiro teste.
+
+### 9.1 As três causas que sobravam
+
+1. **O `ceil`/`floor` perdia o sinal do zero no traço** (`regression/13`). Não
+   era o `vm_round_hf` do `.dasc` — uma reescrita dele não mudou nenhuma saída,
+   e o arquivo foi restaurado. Era o `LJ_FPRND_NARROW` de `src/lj_arch.h`
+   listando só `arm64` e `riscv64` como alvos que **não** estreitam o resultado
+   de `math.floor`/`ceil`/`trunc` para inteiro: o macro `math_round` do
+   loongarch64 (`vm_loongarch64.dasc:1520`) termina em `b ->fff_resn` e devolve
+   número, então o alvo é do lado 0. É a mesma família do DEBT-054.
+2. **`19_ffi_call_abi` morria em `signal 11`** e levava junto todos os casos
+   seguintes. O `->vm_ffi_call` copiava oito vezes demais os argumentos de pilha
+   (`nsp` já está em bytes) e o estouro caía em cima do `CCState`/`r23`/`ra`
+   que ele mesmo acabara de gravar. DEBT-071.
+3. **`ext_thread_exdata` falhava em dois casos** por um motivo do *banco de
+   provas*, não do alvo: o binário estático não exporta os próprios símbolos
+   para o `dlsym`, e o caso cria um segundo `lua_State` a partir do C do
+   binário. Agora existe a sonda `exe_symbols` no `run.lua` e o caso é
+   **pulado com a razão** nesse build; nos builds compartilhados (todos os do
+   CI e da release) ele roda inteiro.
+
+### 9.2 O que continua aberto
+
+Só o **DEBT-070**: no build *padrão* do alvo (unwind externo, o caminho do
+`libgcc`) um erro levantado dentro de função Lua chamada a partir de C não é
+apanhado pelo `pcall` e vira `PANIC`. O job compila com `-DLUAJIT_NO_UNWIND`
+enquanto o item estiver aberto, e é essa a única razão de o alvo não ser
+declarado pronto para release: o contrato medido é do build com a flag, não do
+build padrão. A sonda de encerramento é a mesma de §8.1 sem a flag.
