@@ -296,6 +296,17 @@ jobs:
           if [ -n "$summary" ]; then
             printf '::notice::${{ matrix.arch }}: %s\n' "$summary"
           fi
+          # Why a test did not count travels with the run: the log is an
+          # artifact on a host this environment cannot reach, and a skip whose
+          # reason nobody can read is indistinguishable from a test that was
+          # quietly dropped. One line per distinct reason, with the count.
+          grep ' # SKIP ' suite.out \
+            | sed 's/.* # SKIP //' | sort | uniq -c | sort -rn \
+            | while read -r count reason; do
+                reason=$(printf '%s' "$reason" | sed 's/%/%25/g')
+                printf '::notice::${{ matrix.arch }}: %s skipped because %s\n' \
+                  "$count" "$reason"
+              done
           if [ "$status" -ne 0 ]; then
             # The whole list travels in one annotation, not just the first
             # failure: the log is an artifact on the blob store, and the
