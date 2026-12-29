@@ -1555,6 +1555,26 @@ das flags do CI), **388 de 2000** antes e **0 de 2000** depois. Catálogo:
    loongarch64 do run `52571744090` ficou `in_progress` por mais de 20 min sem
    publicar anotação, e um prefixo que trave o parser não pode pendurar o job
    até o limite de 60 min do runner.
+5. **O emulador que reproduz a queda, nomeado:** `qemu-loongarch64 version
+   10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)`, pacote `qemu-user-static
+   1:10.0.13+ds-0+deb13u1`, instalado pelo `apt` — **sem UPX no caminho**. É o
+   segundo controle da §6.1 do documento do porte.
+6. **A bisseção fina apontou a linha:** no run `52575154100`, o primeiro
+   prefixo que derruba `test/tools/smoke.lua` é o de **65 linhas**, e o de 60
+   passa. A linha 65 é `assert(("abc"):rep(3) == "abcabcabc")` — o primeiro
+   construto com **literal de string entre parênteses seguido de chamada de
+   método**, logo depois de `string.format("%d/%s/%.2f", …)`, que passa.
+7. **O diagnóstico estava mentindo por omissão:** o GitHub guarda no máximo
+   **dez anotações por nível por passo**, e as cinco peças soltas eram a
+   décima primeira `notice` — elas nunca chegaram ao run, em duas rodadas
+   seguidas. Agora o passo acumula tudo e publica **uma** anotação (com
+   `%0A`) mais o `$GITHUB_STEP_SUMMARY`; medido no host: 32 linhas, 22 `ok:` e
+   um `exit 1` esperado (o caso `erro`).
+8. **Dois casos do diagnóstico eram falsos positivos:** `io.open` e
+   `loadfile longo` liam `VERSION` e `test/tools/harness.lua`, que **não
+   existem** na árvore (agora `test/tools/smoke.lua` e `test/harness.lua`);
+   o `exit 1` deles não era defeito do alvo. O gabarito do host passa a ser
+   publicado junto, para a próxima rodada comparar linha a linha.
 
 ## Etapa 32 — a fila do dono: a causa do #1562 virou sonda, e o `__gc` em tabela virou medição (concluída)
 

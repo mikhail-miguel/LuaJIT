@@ -345,17 +345,22 @@ jobs:
         if: failure()
         # POSIX sh, no bash arrays: this step exists to explain a crash, and it
         # was itself dying with `exit 2` (a bash-only construct under `sh`)
-        # before printing a single line.
+        # before printing a single line. Since then the findings are gathered
+        # into one string and published as a single annotation: GitHub keeps at
+        # most ten annotations per level per step, and the loose pieces below
+        # were the eleventh notice of the run -- silently dropped, two runs in
+        # a row, which is how a diagnostic lies by omission.
         run: |
           set +e
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
-          # O emulador que reproduz a queda, com nome e versao: e a primeira
-          # pergunta de qualquer diagnostico de alvo cruzado, e a resposta tem
-          # de viajar com o run.
-          ev=$(timeout 20 $emu --version 2>&1 | head -n 1 | sed 's/%/%25/g')
+          diag=""
+          # `diag` is a `|`-separated list, not a newline-separated one: a
+          # command substitution drops the trailing newline, which glued every
+          # line into one and reported "0 linhas".
+          note() { diag="$diag$1|"; }
+          ev=$(timeout 20 $emu --version 2>&1 | head -n 1)
           pk=$(dpkg-query -W -f='${Package} ${Version}' qemu-user-static 2>/dev/null | head -n 1)
-          printf '::notice::%s emulador: %s (pacote: %s)\n' \
-            "${{ matrix.arch }}" "${ev:-?}" "${pk:-?}"
+          note "emulador: ${ev:-?} (pacote: ${pk:-?})"
           # "name|code", one per line: each runs in its own process, so one crash
           # does not hide the rest. The answer is whether the guest dies
           # *parsing* a file, *running* it, or in the VM before either.
@@ -364,14 +369,12 @@ jobs:
             out=$(timeout 20 $emu src/luajit -e "$code" 2>&1)
             rc=$?
             case "$rc" in
-              0)   level=notice; verdict="ok: $(printf '%s' "$out" | tail -n 1)" ;;
-              139) level=error;  verdict="CRASH (signal 11)" ;;
-              124) level=error;  verdict="TIMEOUT (20 s, o comando nao voltou)" ;;
-              *)   level=error;  verdict="exit $rc: $(printf '%s' "$out" | tail -n 1)" ;;
+              0)   verdict="ok: $(printf '%s' "$out" | tail -n 1)" ;;
+              139) verdict="CRASH (signal 11)" ;;
+              124) verdict="TIMEOUT (20 s, o comando nao voltou)" ;;
+              *)   verdict="exit $rc: $(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')" ;;
             esac
-            verdict=$(printf '%s' "$verdict" | sed 's/%/%25/g')
-            printf '::%s::%s diagnostico: %s -> %s\n' \
-              "$level" "${{ matrix.arch }}" "$name" "$verdict"
+            note "diagnostico: $name -> $verdict"
           done <<'CASES'
           hello|print("hello")
           versao|print(jit.version, jit.arch)
@@ -381,17 +384,26 @@ jobs:
           parse harness|local f,e=loadfile("test/harness.lua") print(f and "ok" or e)
           string longa|print(#string.rep("x", 20000))
           require ffi|print(pcall(require, "ffi"))
-          io.open|local f=assert(io.open("VERSION","r")) print(f:read("*l"))
+          io.open puro|local f,e=io.open("test/tools/smoke.lua","r") print(f and "F" or "nil", e)
+          io.open|local f=assert(io.open("test/tools/smoke.lua","r")) print(#f:read("*l"))
+          file read|local f=io.open("test/tools/smoke.lua","r") if f then local ok,s=pcall(f.read, f, "*l") print(ok, type(s)=="string" and #s or s) end
+          loadfile longo|local f=assert(io.open("test/harness.lua")) local t=f:read("*a") print(#t)
+          erro|error("boom")
+          pcall erro|print(pcall(function() error("boom") end))
+          erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
+          rep paren|local s = ("abc"):rep(3) print(s)
+          rep solto|local s = ("abc") print(s)
+          metodo paren|local s = ("abc"):upper() print(s)
           longstr 1|local s = [[abc]] print(#s)
           longstr nl|local s = [[\nabc\n]] print(#s)
           longstr sep|local s = [==[abc]==] print(#s)
           longcomment|--[[ c ]] print(1)
           longstr 100|local s = [[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]] print(#s)
-          loadfile longo|local f=assert(io.open("test/tools/harness.lua")) local t=f:read("*a") print(#t)
           CASES
           # Bissecção: quando um arquivo não parseia, qual prefixo já derruba o
-          # parser? Uma anotação só, com o intervalo de dez linhas onde a queda
-          # começa — é o que a próxima rodada precisa para olhar a linha certa.
+          # parser? Duas medidas, a grossa e a fina, e o par (último que passou,
+          # primeiro que derrubou) é o que a próxima rodada precisa para olhar a
+          # linha certa.
           for bad in test/tools/smoke.lua; do
             total=$(wc -l < "$bad")
             lastok=0
@@ -403,17 +415,17 @@ jobs:
               rc=$?
               if [ "$rc" -ge 124 ]; then
                 [ "$firstbad" -eq 0 ] && firstbad=$n
-              else
-                lastok=$n
+                break
               fi
+              lastok=$n
               n=$((n + 10))
             done
-            printf '::error::%s bisseccao %s: ultimo prefixo que passou=%d de %d, primeiro que derrubou=%d\n' \
-              "${{ matrix.arch }}" "$bad" "$lastok" "$total" "$firstbad"
-            # Segunda passada, linha a linha, dentro do intervalo de dez.
-            if [ "$firstbad" -gt 0 ] && [ $((firstbad - lastok)) -le 11 ]; then
-              n=$((lastok + 1))
+            note "bisseccao $bad: ultimo prefixo que passou=$lastok de $total, primeiro que derrubou=$firstbad"
+            if [ "$firstbad" -gt 0 ]; then
+              lo=$((firstbad - 10))
+              [ "$lo" -lt 1 ] && lo=1
               fine=0
+              n=$lo
               while [ "$n" -le "$firstbad" ]; do
                 head -n "$n" "$bad" > /tmp/prefixo.lua
                 timeout 20 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
@@ -421,22 +433,31 @@ jobs:
                 if [ "$rc" -ge 124 ] && [ "$fine" -eq 0 ]; then fine=$n; fi
                 n=$((n + 1))
               done
-              printf '::error::%s bisseccao fina %s: a linha %d ja derruba (intervalo %d..%d)\n' \
-                "${{ matrix.arch }}" "$bad" "$fine" "$lastok" "$firstbad"
+              note "bisseccao fina $bad: a linha $fine ja derruba (intervalo $lo..$firstbad)"
             fi
           done
           # Peças soltas das linhas vizinhas: diz qual constructo o parser não aceita.
           for src in 'local x = 1.5' \
                      'local s = string.format("%.2f", 1.5)' \
                      'local s = ("abc"):rep(3)' \
+                     'local s = ("abc"):upper()' \
+                     'local s = ("abc")' \
                      'local t = {} for i = 1, 10 do t[i] = i * 2 end' \
                      'local s = "a" .. tostring(1)'; do
-            timeout 20 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1 | {
-              read -r out
-              printf '::notice::%s peca: %s -> %s\n' "${{ matrix.arch }}" "$src" "$out"
-            }
-            true
+            out=$(timeout 20 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1)
+            note "peca: $src -> ${out:-CRASH/vazio}"
           done
+          esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
+          n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
+          printf '::error::%s diagnostico (%s linhas):%%0A%s\n' \
+            "${{ matrix.arch }}" "$n" "$esc"
+          if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+            {
+              printf '### diagnostico %s\n\n```\n' "${{ matrix.arch }}"
+              printf '%s' "$diag" | tr '|' '\n'
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit 0
 
       - name: Run the suite (JIT on and off)
