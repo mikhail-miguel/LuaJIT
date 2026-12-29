@@ -1,0 +1,111 @@
+-- Sonda do convidado do s390x (item 12b): o que o porte de 2019 não sabe.
+--
+-- Sem stdout com buffer: uma sonda que derruba o processo tem de dizer onde
+-- parou. Cada seção é independente e cada chamada de risco vai dentro de
+-- pcall, para que a primeira linha ausente seja o diagnóstico.
+--
+-- Uso no CI: `diag.yml` com arch=s390x e script=test/tools/diag/s390x.lua.
+
+io.stdout:setvbuf("no")
+
+local function out(fmt, ...) print(string.format(fmt, ...)) end
+
+out("version=%s arch=%s", jit.version, jit.arch)
+local jon, joff = jit.status()
+out("jit.status: on=%s off=%s", tostring(jon), tostring(joff))
+
+-- Números: o s390x é big-endian, dual-number e 64 bits.
+out("nummode: 1+1=%s %s; 2^31=%s %s; 2147483648==2^31 %s",
+  tostring(1+1), type(1+1), tostring(2^31), type(2^31), tostring(2147483648 == 2^31))
+
+-- floor/ceil devolvem número nas duas pontas; o sinal do zero é o que o
+-- DEBT-054 mediu no arm64, e agora há um alvo big-endian para comparar.
+local function f()
+  local a = 1/math.floor(-0.0)
+  local b = 1/math.ceil(-0.5)
+  return a, b
+end
+local fa, fb = f()
+out("floor/ceil: 1/floor(-0.0)=%s 1/ceil(-0.5)=%s", tostring(fa), tostring(fb))
+
+-- Divisão inteira (5.3): o handler do VM foi escrito nesta árvore.
+out("idiv: 17//5=%s -17//5=%s 7//2=%s", tostring(17//5), tostring(-17//5), tostring(7//2))
+
+-- <close>: o VM do porte não tinha BC_TBC nem o caminho de TBC no UCLO.
+local log = {}
+local function close_case()
+  local a <close> = setmetatable({}, {__close = function() log[#log+1] = "a" end})
+  local b <close> = setmetatable({}, {__close = function() log[#log+1] = "b" end})
+  log[#log+1] = "body"
+end
+local ok1, err1 = pcall(close_case)
+out("close block: ok=%s err=%s log=%s", tostring(ok1), tostring(err1), table.concat(log, ","))
+
+log = {}
+local ok2 = pcall(function()
+  for i = 1, 2 do
+    local t <close> = setmetatable({}, {__close = function() log[#log+1] = "i"..i end})
+    log[#log+1] = "iter"..i
+  end
+end)
+out("close loop: ok=%s log=%s", tostring(ok2), table.concat(log, ","))
+
+-- Valor não-closável: levanta erro com o nome da variável (o BC_TBC passou o
+-- índice do nome como campo D inteiro nesta árvore).
+local ok3, err3 = pcall(function() local x <close> = 42 end)
+out("close on a number: ok=%s err=%s", tostring(ok3), tostring(err3))
+local ok4, err4 = pcall(function() local y <close> = setmetatable({}, {}) end)
+out("close on a table with a metatable: ok=%s err=%s", tostring(ok4), tostring(err4))
+
+-- FFI: ida (Lua -> C) e volta (C -> Lua). A volta é o que a sonda de ABI do CI
+-- viu morrer depois de 12 verificações.
+local ffi_ok, ffi = pcall(require, "ffi")
+if ffi_ok then
+  out("ffi: abi=%s", tostring(ffi.abi("64bit")), tostring(ffi.abi("le")))
+  ffi.cdef[[double fabs(double); void qsort(void *base, size_t nmemb, size_t size,
+    int (*compar)(const void *, const void *));]]
+  local lib = ffi.load("m")
+  out("ffi call: fabs(-5.5)=%s", tostring(lib.fabs(-5.5)))
+
+  local cb = ffi.cast("int (*)(int)", function(x) return x * 2 end)
+  out("ffi callback cast: ok=%s", tostring(type(cb)))
+
+  -- A chamada de volta de verdade, com a função C do próprio processo: qsort é
+  -- o caminho mais curto entre "há um ponteiro de função" e "o trampolim roda".
+  local buf = ffi.new("int[4]", {4, 1, 3, 2})
+  local calls = 0
+  local cmp = ffi.cast("int (*)(const void *, const void *)", function(a, b)
+    calls = calls + 1
+    local x, y = ffi.cast("const int *", a)[0], ffi.cast("const int *", b)[0]
+    if x < y then return -1 elseif x > y then return 1 else return 0 end
+  end)
+  local ok5, err5 = pcall(function()
+    lib.qsort(buf, 4, ffi.sizeof("int"), cmp)
+    return buf[0] * 1000 + buf[1] * 100 + buf[2] * 10 + buf[3]
+  end)
+  out("ffi callback qsort: ok=%s err=%s calls=%d sorted=%s",
+    tostring(ok5), tostring(err5), calls,
+    ok5 and tostring(buf[0] * 1000 + buf[1] * 100 + buf[2] * 10 + buf[3]) or "-")
+
+  -- O callback com dez inteiros long, que é o que morreu no CI.
+  local cb10 = ffi.cast("long (*)(long,long,long,long,long,long,long,long,long,long)",
+    function(a, b, c, d, e, f, g, h, i, j)
+      return a + 2*b + 3*c + 4*d + 5*e + 6*f + 7*g + 8*h + 9*i + 10*j
+    end)
+  local ok6, r6 = pcall(function() return cb10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) end)
+  out("ffi callback 10 ints direto: ok=%s r=%s (esperado 385)", tostring(ok6), tostring(r6))
+else
+  out("ffi: ausente")
+end
+
+-- Metatabelas do fork: ipairs com __index e __len/__pairs/__ipairs.
+local t = setmetatable({1, 20}, {__index = function(_, k)
+  if k <= 5 then return k * 10 end
+end})
+local acc = {}
+for i, v in ipairs(t) do acc[#acc+1] = i .. "=" .. tostring(v) end
+out("ipairs[__index function] -> %s", table.concat(acc, " "))
+out("__len: %s", tostring(#setmetatable({}, {__len = function() return 7 end})))
+
+-- Final: se esta linha não aparecer, o que morreu foi o que veio antes.
+out("fim")
