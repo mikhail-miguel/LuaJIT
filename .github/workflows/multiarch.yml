@@ -349,10 +349,14 @@ jobs:
             # apanhado pelo pcall. Se o job voltar a falhar com PANIC, o
             # contorno e' -DLUAJIT_NO_UNWIND em XCFLAGS -- mas so com o
             # diagnostico medido, porque o numero de falhas muda de causa.
+            # `XCFLAGS=-g`: sem informacao de depuracao o `addr2line` devolve
+            # "?? ??:0" e o traco do emulador so nomeia simbolos. E' o que
+            # permite nomear a linha do defeito que estiver sendo cacado.
             make -j"$(nproc)" \
               CC="${{ matrix.cc }}" \
               HOST_CC="gcc" \
               TARGET_SYS=Linux \
+              XCFLAGS=-g \
               TARGET_STRIP=: > build.out 2>&1 || status=$?
           fi
           cat build.out
@@ -507,6 +511,19 @@ jobs:
               -D cpu.log src/luajit test/tools/mips/tbcprobe.lua > /dev/null 2>&1
             regs=$(tail -n 12 cpu.log | tr -s ' ' ' ' | tr '\n' '|')
             printf '::notice::${{ matrix.arch }} registradores | %s\n' "${regs:-vazio}"
+            # Onde o `at` (destino do desvio) e o `ra` (quem chamou) estao: o
+            # simbolo mais proximo para baixo nomeia a funcao.
+            for par in at ra; do
+              val=$(grep -oE " $par [0-9a-f]{6,}" cpu.log | tail -n 1 | awk '{print $2}')
+              [ -n "$val" ] || continue
+              want=$((16#$val))
+              best="?"
+              while read -r addr tipo nome; do
+                a=$((16#$addr)) || continue
+                [ "$a" -le "$want" ] && best="$nome+0x$(printf '%x' $((want-a)))"
+              done < <(timeout 60 "${prefix}-nm" -n src/luajit 2>/dev/null | awk 'NF==3')
+              printf '::notice::${{ matrix.arch }} %s[0x%s] -> %s\n' "$par" "$val" "$best"
+            done
           fi
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
           epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
