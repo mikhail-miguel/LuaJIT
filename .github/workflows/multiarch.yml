@@ -496,6 +496,17 @@ jobs:
               "$(grep -c 'IN: lj_state_tbcopen' inasm.log)" \
               "$(grep -c 'IN: lj_BC_TBC' inasm.log)")
             printf '::notice::${{ matrix.arch }} contagem | %s\n' "$conta"
+            # O bytecode em volta do TBC: se o opcode seguinte nao for um opcode
+            # de verdade, o `jr` do despacho salta para fora da tabela.
+            bc=$("$emu" -L "${{ matrix.sysroot }}" src/luajit -bl \
+              test/tools/mips/tbcprobe.lua 2>&1 | grep -B6 -A4 'TBC' | head -n 18 | tr '\n' '|')
+            printf '::notice::${{ matrix.arch }} bytecode | %s\n' "${bc:-vazio}"
+            # Os registradores do ultimo bloco: PC ($s2), DISPATCH ($s3) e INS
+            # ($t3) dizem se o indice do despacho saiu do bytecode ou da tabela.
+            timeout 60 "$emu" -L "${{ matrix.sysroot }}" -singlestep -d cpu \
+              -D cpu.log src/luajit test/tools/mips/tbcprobe.lua > /dev/null 2>&1
+            regs=$(tail -n 12 cpu.log | tr -s ' ' ' ' | tr '\n' '|')
+            printf '::notice::${{ matrix.arch }} registradores | %s\n' "${regs:-vazio}"
           fi
           excecao=$(grep -E 'signal|Segmentation|exception' inasm.log | tail -n 2 | tr '\n' ' ')
           epc=$(grep -oE 'PC=[0-9a-f]{4,}' inasm.log | tail -n 1 | cut -d= -f2)
