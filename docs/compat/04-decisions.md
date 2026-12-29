@@ -1388,6 +1388,47 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-049 — `thread.exdata` e `thread.exdata2` entram juntos, e o `lua_resetthread` desta árvore não copia ponteiro
+
+**Contexto.** O item 11 da fila do inventário porta o contexto por thread do
+OpenResty: um `void *` opaco guardado em cada `lua_State`, lido e escrito por
+`thread.exdata([ptr])` no Lua e por `lua_getexdata`/`lua_setexdata` em C, com um
+segundo campo (`exdata2`) e as funções correspondentes. Na origem são **dois
+commits** — `c844a613` traz o primeiro par e `341aded9` o segundo, 24 dias
+depois —, e o segundo é cópia mecânica do primeiro. O campo é herdado pela
+corrotina filha (`lj_state_new` copia o ponteiro), mas o armazenamento é por
+thread: gravar no filho não muda o pai. A origem também mantém a variante de
+`lua_resetthread` da 5.3 (`lua_resetthread(L, th)`), que reinicia `th` e, no
+commit `6c78faaa`, passou a copiar `L->exdata` e `L->exdata2` para `th`.
+
+**Decisão.** Três pontos, todos deliberados:
+
+1. **Os dois campos entram na mesma entrega.** `exdata` sozinho deixaria a
+   superfície pela metade sem reduzir risco: os dois campos são o mesmo código,
+   o segundo é cópia do primeiro e a origem os publica como um recurso só. Quem
+   compara as duas árvores com `thread.exdata2` na mão encontraria um buraco que
+   só existe porque o porte foi fatiado por commit de origem, não por contrato.
+2. **O `lua_resetthread` desta árvore não copia ponteiro nenhum.** Aqui ele é a
+   forma da **5.4** — `lua_resetthread(L)`, um argumento, que reinicia a própria
+   thread e devolve status (ADR-045) —, então não há de onde copiar para onde: a
+   thread reiniciada continua com o `exdata` que já era dela. A cópia da origem
+   existe porque a função de lá recebe duas threads; não é um contrato que se
+   possa "portar" para a assinatura da 5.4.
+3. **A leitura é compilável; a escrita não.** O gravador emite `IR_LREF
+   IRT_THREAD` → `IR_FLOAD IRFL_THREAD_EXDATA` → `IR_CNEWI` (cdata `void *`), e
+   a escrita cai em `recff_nyiu`, como na origem. A leitura é o caso quente
+   (todo handler do OpenResty a chama); a escrita é configuração de thread.
+
+**Consequência.** `thread.exdata`/`thread.exdata2` são extensão de fork: ficam
+fora da matriz (ADR-046), com registro na seção de extensões do
+[`01-inventory.md`](01-inventory.md), caso na suíte e sonda diferencial
+(`test/tools/refprobe/thread_exdata.c`). A API C existe mesmo em construção sem
+FFI, mas a biblioteca **não** é registrada nesse caso — as duas coisas, como na
+origem, e o `require` então diz que o módulo não existe. **Reabrir** se a árvore
+adotar `lua_resetthread` de dois argumentos (aí a cópia da origem volta a fazer
+sentido) ou se aparecer um uso de terceiro que dependa de o ponteiro de uma
+thread ser invalidado no reúso.
+
 ## ADR-048 — `lua_hashstring` devolve o hash chaveado desta árvore; `lua_hash` não é o hash da tabela
 
 **Contexto.** O item 9 da fila do inventário porta `tarantool/luajit`

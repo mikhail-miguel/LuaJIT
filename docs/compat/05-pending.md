@@ -181,12 +181,16 @@ O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
 | 7 | `-bl` com constantes + opção `L` (openresty `9f6ec7f4` e `608553a7`) | **feito** (etapa 17); só ferramenta — sonda `refprobe/bclist.lua`, caso `ext_bclist.lua`, contraprova do repasse da linha; ADR-047 declara a divergência da lista `KN` (aqui começa no índice 0) |
 | 8 | `jit.prngstate` (openresty `8b510167`) | **feito** (etapa 18); sonda `refprobe/jit_prngstate.lua` (21 linhas idênticas), caso `ext_jit_prngstate.lua`, duas contraprovas (semente de `g->prng` e escrita do estado) |
 | 9 | `lua_hashstring` (tarantool `b8587faf`) | **feito** (etapa 19); sonda C `refprobe/lua_hashstring.c` (seções 1 e 2 idênticas), caso `ext_lua_hashstring.lua` pela API C, duas contraprovas de estado; ADR-048 declara que o hash é chaveado aqui |
+| 10 | `luajit-gdb.py` (F7) | **adiado por decisão** — não há `gdb`/`lldb` no ambiente de trabalho, então a verificação ficaria só num job de CI; a estimativa e o critério estão na decisão registrada no fechamento da etapa 19 |
+| 11 | `thread.exdata` + `thread.exdata2` (F8, openresty `c844a613` e `341aded9`) | **feito** (etapa 20); sonda C `refprobe/thread_exdata.c` e dois scripts, saída idêntica à origem, caso `ext_thread_exdata.lua`, duas contraprovas (herança e traço); ADR-049 declara a entrega conjunta dos dois campos e o `lua_resetthread` sem cópia |
 
 A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
 
-10. `luajit-gdb.py` (F7) — utilitário, manutenção contínua.
-11. `thread.exdata` (F8) — só se formos alvo do ecossistema OpenResty.
-12. portes RISC-V → s390x → LoongArch (F9) — etapa própria, com CI e hardware.
+10. `luajit-gdb.py` (F7) — **pendência de decisão**: portar sem `gdb` no
+    ambiente significa fechar às cegas, com a prova só no CI.
+11. ~~`thread.exdata` + `thread.exdata2` (F8)~~ — **feito** na etapa 20.
+12. portes RISC-V → s390x → LoongArch (F9) — etapa própria, com CI e hardware;
+    **só começa com estimativa aprovada**.
 
 Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
 (`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do

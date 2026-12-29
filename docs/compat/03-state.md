@@ -1182,6 +1182,75 @@ Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado*
 coincidem nesta árvore, ao contrário da origem. O resto do contrato é o da
 origem, valor por valor.
 
+## Etapa 20 — fila do inventário de forks, item 11: `thread.exdata` e `thread.exdata2` (concluída)
+
+Item 11 da §8. É o maior dos itens da fila em superfície: dois campos novos no
+objeto thread, duas funções de biblioteca, quatro funções de API C e dois campos
+de IR. O contrato vem de `openresty/luajit2` — `c844a613` para `thread.exdata`,
+`lua_setexdata` e `lua_getexdata`, e `341aded9` para `thread.exdata2`,
+`lua_setexdata2` e `lua_getexdata2` —, e as duas metades exigem as mesmas três
+coisas: guarda de `#if LJ_HASFFI` na gravação em traço (`5c78ddfd`) e aviso
+próprio quando o `ffi` não está carregado.
+
+**O que a sonda mediu antes do código.** Duas frentes, as duas contra a origem
+compilada: `test/tools/refprobe/thread_exdata.c` (API C, ligado contra o
+`libluajit.a` de cada árvore) e dois scripts que exercitam a biblioteca pelo
+lado Lua. A saída do programa é **idêntica** nas duas árvores — nove linhas da
+API C mais quatro da biblioteca —, e a dos scripts também, inclusive o texto do
+erro de argumento (`bad argument #1 to '?' (cdata expected, got number)`) e o
+do `ffi` não carregado (`ffi module not loaded (yet)`). A origem usada foi a
+árvore em `6c78faaa`: o commit seguinte ao `341aded9`, que já traz as duas
+metades e o conserto de `lua_resetthread`.
+
+**O contrato, como ficou.** `require "thread.exdata"` (e `"thread.exdata2"`)
+devolve uma função; sem argumento ela lê o ponteiro da thread corrente como
+`cdata<void *>`, com argumento ela grava o ponteiro que estiver no **conteúdo**
+de um cdata — por isso `ffi.new("uintptr_t", 0x...)` serve e um `char[8]` não —
+e não devolve nada. Estado novo nasce com os dois nulos; a corrotina filha
+**copia** os dois ponteiros da thread que a criou (`lj_state_new`), de modo que
+gravar de um lado não muda o outro. Ler é compilável no traço
+(`IR_LREF IRT_THREAD` → `IR_FLOAD IRFL_THREAD_EXDATA` → `IR_CNEWI`); gravar cai
+em `recff_nyiu`. Sem o `ffi` carregado a biblioteca **carrega** (quem cria o
+`CTState` é o `require "ffi"`) e a leitura falha com `ffi module not loaded
+(yet)`; numa construção sem FFI (`-DLUAJIT_DISABLE_FFI`) a biblioteca não é
+registrada, e o `require` diz que o módulo não existe — igual à origem.
+
+**O que entrou.** `void *exdata` e `void *exdata2` no fim de `lua_State`
+(`src/lj_obj.h`), inicializados em `lua_newstate` e herdados em `lj_state_new`
+(`src/lj_state.c`); as quatro funções de API C em `src/lj_api.c` com as
+declarações em `src/lua.h` (elas existem mesmo sem FFI, como na origem);
+`IRFL_THREAD_EXDATA`/`IRFL_THREAD_EXDATA2` em `src/lj_ir.h`; os dois gravadores
+em `src/lj_ffrecord.c`, dentro de `#if LJ_HASFFI`; `LJ_ERR_FFI_NOTLOAD` em
+`src/lj_errmsg.h`; `lj_lib_checkcdata` em `src/lj_lib.c`/`.h`; `LUA_THRLIBNAME`
+em `src/lualib.h`; e, em `src/lib_base.c`, as duas funções
+`LJLIB_NOREG LJLIB_CF(...) LJLIB_REC(.)` com os dois `lj_lib_prereg` em
+`luaopen_base`. `src/lj_ffdef.h` e `src/lj_libdef.h` são gerados pelo
+`buildvm`, como as outras entradas.
+
+**Prova diferencial.** Programa e scripts: saída **idêntica** à da origem
+(`6c78faaa`), linha por linha, nos dois lados — biblioteca pelo Lua e API C,
+com herança, independência dos dois campos e as sete mensagens de erro.
+
+**Contraprovas (duas).** (a) **Estado**: tirando `L1->exdata = L->exdata` de
+`lj_state_new`, o caso falha em 2 execuções — "a corrotina herda o ponteiro da
+thread que a criou". (b) **Traço**: trocando o `IR_FLOAD IRFL_THREAD_EXDATA` por
+`lj_ir_kptr(J, NULL)`, o teste "sob JIT a leitura compilada vê o valor atual"
+falha em 2 execuções — o interpretador continua certo e só o código compilado
+mente, que é exatamente o que a sonda do traço tem de pegar. Com o código no
+lugar, os 10 testes (20 execuções) passam.
+
+**Números do fechamento.** 369 casos, 738 execuções, verdes nos dois modos.
+Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
+(54 itens, 4 abertos, nenhum P1). `make compat` verde, e a construção sem FFI
+(`-DLUAJIT_DISABLE_FFI`) compila e roda a suíte sem o caso (o arquivo exige
+`ffi`, como todos os `ext_*`).
+
+**Desvios declarados.** Dois, ambos na ADR-049: aqui `exdata2` entra junto de
+`exdata` (na origem são dois commits, `c844a613` e `341aded9`), e
+`lua_resetthread` é a forma da 5.4 (`lua_resetthread(L)`, que reinicia a própria
+thread e portanto não copia ponteiro nenhum), enquanto a origem tem a forma da
+5.3 de dois argumentos, que copia `L->exdata` para `th`.
+
 ## Como reproduzir
 
 ```sh

@@ -131,6 +131,15 @@ o exercita pela API C em todas as arquiteturas do CI
 60 para 120 (inventário de forks, F3): isso muda o que **compila**, não o que
 existe em tempo de execução.
 
+**Fora da matriz, porque é extensão de fork** (janela por thread, também em C):
+`lua_getexdata`/`lua_setexdata` e `lua_getexdata2`/`lua_setexdata2`, o par C do
+`thread.exdata`/`thread.exdata2` (openresty `c844a613` e `341aded9`, item 11 da
+fila do inventário de forks). São o mesmo ponteiro opaco do lado C, herdado pela
+corrotina filha e independente entre pai e filho; existem também em construção
+sem FFI, mas a biblioteca Lua só é registrada quando há FFI, como na origem
+(ADR-049). Prova em `test/tools/refprobe/thread_exdata.c` (saída idêntica à da
+origem, pela API C e pela biblioteca) e caso em `test/cases/ext_thread_exdata.lua`.
+
 **Fora da matriz, porque é extensão de fork:** `lua_hashstring(L, idx)` e
 `lua_hash(str, len)` (tarantool/luajit `b8587faf`, item 9 da fila do inventário
 de forks). A primeira devolve o hash que **esta** árvore usa para a string na
@@ -162,6 +171,8 @@ sonda diferencial em `test/tools/refprobe/`.
 | `table.isarray(t)` | OpenResty | "array puro": toda chave da parte node é número inteiro (buraco, zero e negativo passam) | etapa 16, sonda `refprobe/table_isarray.lua` |
 | `string.buffer` | OpenResty | buffer de string com API própria | presente desde a camada legada |
 | `jit.prngstate([t])` | OpenResty `8b510167` | lê o estado do PRNG do compilador como 8 inteiros e, com argumento (inteiro ou tabela de até 8), troca o estado devolvendo o anterior | etapa 18, sonda `refprobe/jit_prngstate.lua` |
+| `thread.exdata([ptr])` | OpenResty `c844a613` | lê o ponteiro de contexto da thread como `cdata<void *>`; com argumento, grava o ponteiro que está no conteúdo de um cdata e não devolve nada | etapa 20, sonda C `refprobe/thread_exdata.c` |
+| `thread.exdata2([ptr])` | OpenResty `341aded9` | idem, para um segundo ponteiro independente por thread | etapa 20, mesma sonda |
 
 `lua_hashstring`, que está na fila do inventário, entra na mesma categoria
 quando chegar.

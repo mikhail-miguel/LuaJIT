@@ -246,6 +246,14 @@ a licença deste repositório.
 * **Risco**: médio-alto — muda o layout de um objeto do GC e a API pública;
   erro de barreira aqui aparece como corrupção rara, não como falha de teste.
 * **Custo**: M.
+* **Estado**: **incorporado** na etapa 20
+  ([`../compat/03-state.md`](../compat/03-state.md) §Etapa 20), com a ADR-049.
+  A variante `2` veio junto (`341aded9`), porque é o mesmo campo e o mesmo
+  código; medido com a sonda `test/tools/refprobe/thread_exdata.c` (saída
+  idêntica à da origem) e o caso `test/cases/ext_thread_exdata.lua`. O risco de
+  layout apareceu como esperado, e não como corrupção: o campo entrou no fim de
+  `lua_State` e a única costura que precisou de cuidado foi a herança em
+  `lj_state_new`, coberta por contraprova.
 
 ### F9 — portes de arquitetura
 
@@ -332,12 +340,14 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapas 13 a 19):** os itens **1 a 9 estão incorporados** — ver
+**Estado (etapas 13 a 20):** os itens **1 a 9 e o 11 estão incorporados**; o 10
+está **adiado por decisão** (não há `gdb`/`lldb` no ambiente de trabalho, então a
+verificação ficaria só no CI) — ver
 [`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
 DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5), §Etapa 16 (item 6),
-§Etapa 17 (item 7, com a ADR-047), §Etapa 18 (item 8) e §Etapa 19 (item 9, com a
-ADR-048). A tabela abaixo continua sendo a ordem do que resta; os nove primeiros
-ficam com o registro de por que estavam ali.
+§Etapa 17 (item 7, com a ADR-047), §Etapa 18 (item 8), §Etapa 19 (item 9, com a
+ADR-048) e §Etapa 20 (item 11, com a ADR-049). A tabela abaixo continua sendo a
+ordem do que resta; os incorporados ficam com o registro de por que estavam ali.
 
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
@@ -350,8 +360,8 @@ ficam com o registro de por que estavam ali.
 | 7 | ~~`-bl` com constantes + opção `L`~~ **feito** (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
 | 8 | ~~`jit.prngstate`~~ **feito** (F4, openresty `8b510167`) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
 | 9 | ~~`lua_hashstring`~~ **feito** (F6, tarantool `b8587faf`) | baixo | médio | S | vira contrato público; decidir com calma |
-| 10 | `luajit-gdb.py` (F7) | médio | baixo | M | útil e independente, mas é manutenção contínua |
-| 11 | `thread.exdata` (F8) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
+| 10 | `luajit-gdb.py` (F7) — **adiado por decisão**: sem `gdb` no ambiente, a prova fica só no CI | médio | baixo | M | útil e independente, mas é manutenção contínua |
+| 11 | ~~`thread.exdata` + variante `2`~~ **feito** (F8, openresty `c844a613` e `341aded9`) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
 | 12 | portes RISC-V → s390x → LoongArch (F9) | médio → baixo | baixo no x86/arm64 | XL cada | etapa própria, com CI e matriz de arquiteturas; nunca junto de outra coisa |
 
 Critério de aceitação, igual para todos os passos de código: `make -s compat`

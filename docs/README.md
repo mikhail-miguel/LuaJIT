@@ -52,7 +52,7 @@ forks (o defeito do sinal do zero em `math.floor`/`math.ceil`, DEBT-054;
 `lua_resetthread`; o limite de upvalues 120), a **etapa 14** trouxe
 `table.clone()`, a **etapa 15** trouxe `table.nkeys()` e `table.isempty()` e a
 **etapa 16** trouxe `table.isarray()`.
-Suíte: **359 casos, 718 execuções** (JIT ligado + desligado).
+Suíte: **369 casos, 738 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
