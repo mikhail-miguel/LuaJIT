@@ -6,16 +6,16 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty` |
-| etapa em andamento | nenhuma: a **etapa 15** está fechada (item 5 da fila do inventário, `table.nkeys`/`table.isempty`, com sonda diferencial contra a origem) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray` |
+| etapa em andamento | nenhuma: a **etapa 16** está fechada (item 6 da fila do inventário, `table.isarray`, com sonda diferencial contra a origem) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **330 casos, 660 execuções** (JIT ligado + desligado) |
+| testes da suíte | **331 casos, 662 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
-| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.16` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
+| releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.17` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 6 em diante (`isarray`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | a fila do inventário de forks, do item 7 em diante (`-bl` com `L`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1011,6 +1011,49 @@ Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado*
 
 **Desvios declarados.** Nenhum em relação à origem: as 15 linhas da sonda batem,
 inclusive as mensagens de erro (com o `'?'` do DEBT-052, igual na origem).
+
+## Etapa 16 — fila do inventário de forks, item 6: `table.isarray` (concluída)
+
+Item 6 da §8, a última das quatro `table.*` do OpenResty e a maior delas
+(ADR-046: extensão de fork não vira linha de matriz).
+
+**O que a sonda teve de decidir antes do código.** O nome sugere contiguidade, e
+a origem **não** verifica contiguidade: como a parte array é indexada por
+inteiro por construção, só a parte node é examinada, e a chave ali precisa ser
+número inteiro. Consequências medidas no fork compilado e fixadas no caso:
+
+* buraco não importa — `{[3]=3, [5]=5}` e `{"a", nil, true}` são arrays;
+* chave zero e chave negativa inteira **também** não importam — `{[0]=0}` e
+  `{[-1]=1}` são arrays (é regra sobre o tipo da chave, não sobre a posição);
+* chave fracionária, string, booleana ou tabela derruba;
+* tabela vazia é array, inclusive criada com capacidade de hash
+  (`table.new(0, 20)`).
+
+**O que entrou.** `lj_tab_isarray()` em `src/lj_tab.c` (o único ponto que exige
+`<math.h>`, por `rint`), declaração no cabeçalho, `IRCALL_lj_tab_isarray`, o
+gravador `recff_table_isarray` com a **mesma guarda** do `isempty`
+(resposta calculada na gravação, chamada em tempo de execução como guarda) e o
+registro como submódulo pré-carregado.
+
+**Prova diferencial.** `test/tools/refprobe/table_isarray.lua` roda **igual** sob
+o fork do OpenResty compilado (`refs/remotes/fork/openresty_luajit2`,
+LuaJIT 2.1.1796874287) e sob esta árvore: **22 linhas idênticas**, cobrindo os
+três exemplos da documentação da origem, buracos, chaves float integrais e
+fracionárias, zero e negativas, as quatro famílias de chave não numérica, tabela
+vazia com capacidade e a mensagem de erro de argumento.
+
+**Contraprova da guarda.** Removendo o `emitir(IRTGI(IR_NE/IR_EQ), trres, 0)` do
+gravador, `test/cases/ext_table_isarray.lua` (10 testes, dois modos) falha em
+"a trace recorded on an array leaves it when a string key appears" (`not ok 10`);
+com a guarda, os 20 testes passam.
+
+**Números do fechamento.** 331 casos, 662 execuções, verdes nos dois modos.
+Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
+(54 itens, 4 abertos, nenhum P1). `make compat` verde.
+
+**Desvios declarados.** Nenhum em relação à origem: as 22 linhas batem. O
+comportamento de chave negativa/zero sendo "array" está **medido e fixado**, não
+corrigido — mudá-lo seria divergir da origem sem motivo.
 
 ## Como reproduzir
 

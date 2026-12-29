@@ -177,10 +177,10 @@ O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
 | 3 | limite de upvalues 60 → 120 (openresty `b6f2c457`) | **feito**; caso `14_upvalue_limit.lua`, custo medido (binário idêntico) |
 | 4 | `table.clone` (openresty `617f1183`) | **feito** (etapa 14); sonda diferencial contra a origem (13 linhas idênticas), caso `ext_table_clone.lua`, ADR-046 (extensão de fork não vira linha de matriz) |
 | 5 | `table.nkeys` + `table.isempty` (openresty) | **feito** (etapa 15); sonda `refprobe/table_count.lua` (15 linhas idênticas), caso `ext_table_count.lua`, com contraprova da guarda do `isempty` no traço |
+| 6 | `table.isarray` (openresty) | **feito** (etapa 16); sonda `refprobe/table_isarray.lua` (22 linhas idênticas), caso `ext_table_isarray.lua`, contraprova da guarda no traço |
 
 A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
 
-6. `table.isarray` (F1) — 402 linhas, o maior dos quatro.
 7. `-bl` com constantes + opção `L` (F5) — só ferramenta.
 8. `jit.prngstate` (F4) — determinismo de trace para as sondas diferenciais.
 9. `lua_hashstring` (F6) — vira contrato público; decidir com calma.

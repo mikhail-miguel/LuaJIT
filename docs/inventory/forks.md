@@ -322,11 +322,11 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapas 13 a 15):** os itens **1 a 5 estão incorporados** — ver
+**Estado (etapas 13 a 16):** os itens **1 a 6 estão incorporados** — ver
 [`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
-DEBT-054), §Etapa 14 (item 4) e §Etapa 15 (item 5). A tabela abaixo continua
-sendo a ordem do que resta; os cinco primeiros ficam com o registro de por que
-estavam ali.
+DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5) e §Etapa 16 (item 6). A tabela abaixo
+continua sendo a ordem do que resta; os seis primeiros ficam com o registro de
+por que estavam ali.
 
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
@@ -335,7 +335,7 @@ estavam ali.
 | 3 | ~~limite de upvalues 60 → 120~~ **feito** (F3) | médio | baixo-médio | S | o custo é uma linha; o risco é de contrato (alarga o que compila), coberto por caso + nota |
 | 4 | ~~`table.clone`~~ **feito** (F1, openresty `617f1183`) | médio | médio | S | 32 linhas e o menor dos quatro; serve de ensaio para a gravação em trace |
 | 5 | ~~`table.isempty` + `table.nkeys`~~ **feito** (F1) | médio | médio | M | mesmos arquivos do 4, agora com contrato de iteração do `lj_tab.c` |
-| 6 | `table.isarray` (F1) | baixo-médio | médio | M | 402 linhas, o maior dos quatro; por último, com 4 e 5 já provados |
+| 6 | ~~`table.isarray`~~ **feito** (F1) | baixo-médio | médio | M | 402 linhas, o maior dos quatro; por último, com 4 e 5 já provados |
 | 7 | `-bl` com constantes + opção `L` (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
 | 8 | `jit.prngstate` (F4) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
 | 9 | `lua_hashstring` (F6) | baixo | médio | S | vira contrato público; decidir com calma |
