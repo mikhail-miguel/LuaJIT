@@ -568,6 +568,17 @@ TValue *lj_tab_newkey(lua_State *L, GCtab *t, cTValue *key)
     Node *collide, *freenode = getfreetop(t, nodebase);
 #if defined(LUAJIT_PARSE_TRACE)
     unsigned traceguard = 0;
+    {
+      uint32_t i, occ = 0, keyed = 0;
+      for (i = 0; i <= (uint32_t)t->hmask; i++) {
+	if (!tvisnil(&nodebase[i].val)) occ++;
+	if (!tvisnil(&nodebase[i].key)) keyed++;
+      }
+      PTRACEV("NK:hmask", (uint32_t)t->hmask);
+      PTRACEV("NK:occ", occ);
+      PTRACEV("NK:keyed", keyed);
+      PTRACEV("NK:top", (uint32_t)(freenode - nodebase));
+    }
 #endif
     lj_assertL(freenode >= nodebase && freenode <= nodebase+t->hmask+1,
 	       "bad freenode");
