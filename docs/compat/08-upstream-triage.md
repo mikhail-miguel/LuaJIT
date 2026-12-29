@@ -177,6 +177,9 @@ JIT antes de mexer no IR. A causa ganhou sonda própria na etapa 32
 acusa uso `num` sobre `ALOAD` `int` sem `CONV`, o que a 1562 não faz — ela varre
 o código de máquina, e só o arm64 tem a palavra inválida. Por isso a 1562ir roda
 em todo alvo com JIT e o `verdict` dela é a leitura comparável entre os quatro.
+As duas primeiras leituras: x86-64 `PASS` (250 traços, 0 acusações) e arm64
+`FAIL` (10 usos em 292 traços, o primeiro `[123] MUL NUM` sobre `[105] ALOAD
+INT`) — a forma que a 1562 pune só quando vira instrução inválida.
 
 ### #1564 — aritmética inteira errada em laço no ARM64 (corrigido na etapa 28, DEBT-062)
 

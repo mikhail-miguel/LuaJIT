@@ -374,6 +374,12 @@ jobs:
           string longa|print(#string.rep("x", 20000))
           require ffi|print(pcall(require, "ffi"))
           io.open|local f=assert(io.open("VERSION","r")) print(f:read("*l"))
+          longstr 1|local s = [[abc]] print(#s)
+          longstr nl|local s = [[\nabc\n]] print(#s)
+          longstr sep|local s = [==[abc]==] print(#s)
+          longcomment|--[[ c ]] print(1)
+          longstr 100|local s = [[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]] print(#s)
+          loadfile longo|local f=assert(io.open("test/tools/harness.lua")) local t=f:read("*a") print(#t)
           CASES
           exit 0
 

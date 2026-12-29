@@ -2619,9 +2619,12 @@ depende de etapa ou de hardware.
   operando é `ALOAD` de tipo `int`; `CONV num.int` sobre `int ALOAD` é o **fix**
   e por isso não conta. `--self-test` alimenta o classificador com a forma
   montada à mão e exige exatamente 1 acusação: sonda que não saberia reprovar
-  não prova nada quando passa. No x86-64: **PASS, 250 traços, 0 acusações** —
-  aqui o slot é `num` e a forma não aparece, que é o que o item já dizia. Falta
-  a rodada nos quatro alvos com JIT; o arm64 é onde a forma deve aparecer.
+  não prova nada quando passa. Duas leituras, as duas reais: **x86-64 PASS, 250
+  traços, 0 acusações** (aqui o slot é `num` e a forma não aparece, como o item
+  já dizia) e **arm64 FAIL, 10 usos em 292 traços**, o primeiro no traço 3, uso
+  `[123] MUL NUM` lendo a carga `[105] ALOAD INT` — a mesma forma que o dump do
+  relato mostra. É a primeira medição do item que separa alvo com JIT por
+  *forma* e não por sintoma. Faltam arm e ppc para fechar os quatro.
 - **Encerramento (proposto):** com (a) implementado, a sonda fica vazia nos
   quatro alvos e o caminho novo do `asm_ahuvload()` da ADR-058 vira defesa sem
   uso — a ADR diz quando reabrir. Enquanto a resposta for (b), a sonda acusa no
