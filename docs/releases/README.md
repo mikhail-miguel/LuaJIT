@@ -35,6 +35,7 @@ Regra (ADR-015): a release só sai depois de
 | `compat55-0.0.15` | 0 a 14 | `v2.1-compat55-0.0.15` | `7d221dd` | [`compat55-0.0.15.md`](compat55-0.0.15.md) |
 | `compat55-0.0.16` | 0 a 15 | `v2.1-compat55-0.0.16` | `91a1797` | [`compat55-0.0.16.md`](compat55-0.0.16.md) |
 | `compat55-0.0.17` | 0 a 16 | `v2.1-compat55-0.0.17` | `7e15d09` | [`compat55-0.0.17.md`](compat55-0.0.17.md) |
+| `compat55-0.0.18` | 0 a 17 | `v2.1-compat55-0.0.18` | (o commit das notas) | [`compat55-0.0.18.md`](compat55-0.0.18.md) |
 
 
 ## Publicação automática (a partir da 0.0.11)

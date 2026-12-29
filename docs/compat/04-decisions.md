@@ -1388,6 +1388,39 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-047 — A lista de constantes do `-bl` numera os números a partir de 0, não da origem
+
+**Contexto.** O item 7 da fila do inventário de forks porta duas features da
+origem, ambas só de ferramenta: o dump das tabelas de constantes no `-bl`
+(`9f6ec7f4`) e a opção `L` (`608553a7`), que lista a linha de origem de cada
+instrução. A lista das constantes de número da origem é um laço
+`for n=1,1000000000`, mas a tabela de números de um proto é indexada **a partir
+de 0** — é o que `jit.util.funck(fn, 0)` devolve, e um `KNUM` pode referenciar o
+índice 0 (`funcbc` devolve `d = 0`, e o próprio `bcline` resolve o valor com
+`funck(func, 0)`). Resultado na origem: um proto cujo primeiro número cai no
+índice 0 tem essa constante **omitida** da lista, embora a instrução a resolva;
+a sonda `test/tools/refprobe/bclist.lua` mostra o caso (`return 2^40, 1e300`:
+`KNUM 0` para `2^40`, e a lista da origem só imprime a de índice 1).
+
+**Decisão.** O laço desta árvore começa em 0. É uma **divergência deliberada**
+da origem, e por isso ela está aqui, no cabeçalho do caso
+(`test/cases/ext_bclist.lua`) e na nota da release; a sonda diferencial passa a
+ter exatamente três linhas de diferença, todas `KN 0 …`, e o resto do arquivo
+continua idêntico. Portar o laço como está foi descartado: a lista nasceria
+incompleta no próprio caso que a sonda mede, e o `-bl` de um proto com `KNUM 0`
+imprimiria o valor na linha da instrução e não na lista de constantes. Corrigir
+depois, com o defeito já dentro de casa, exigiria o mesmo desvio e mais uma
+rodada.
+
+**Consequência.** Quem sincronizar esta árvore com a origem mexe nessa linha de
+`src/jit/bc.lua` — se a origem passar a começar em 0, o laço fica igual e esta
+ADR é fechada com a sonda voltando a ser idêntica. Nada de comportamento de
+linguagem muda: `-bl`/`-bL` são ferramenta, não entram na matriz (ADR-046) e a
+suíte roda o caso nos dois modos do JIT em todas as arquiteturas do CI. **Reabrir**
+se a lista de constantes passar a ser consumida por algo além de olho humano
+(um script que compare índices, por exemplo): aí o formato precisa de contrato
+próprio, não de um laço ajustado.
+
 ## ADR-046 — Extensão de fork entra na biblioteca, na suíte e numa sonda; a matriz fica só com versão de referência
 
 **Contexto.** A fila do inventário de forks traz itens que **não existem em

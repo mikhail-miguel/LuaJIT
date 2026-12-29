@@ -7,15 +7,15 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray` |
-| etapa em andamento | nenhuma: a **etapa 16** está fechada (item 6 da fila do inventário, `table.isarray`, com sonda diferencial contra a origem) |
+| etapa em andamento | nenhuma: a **etapa 17** está fechada (item 7 da fila do inventário, `-bl` com constantes e `-bL`, com sonda diferencial e uma divergência declarada na ADR-047) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **331 casos, 662 execuções** (JIT ligado + desligado) |
+| testes da suíte | **341 casos, 682 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.17` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 7 em diante (`-bl` com `L`, `-bl` com `L`, `jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | a fila do inventário de forks, do item 8 em diante (`jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1054,6 +1054,49 @@ Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado*
 **Desvios declarados.** Nenhum em relação à origem: as 22 linhas batem. O
 comportamento de chave negativa/zero sendo "array" está **medido e fixado**, não
 corrigido — mudá-lo seria divergir da origem sem motivo.
+
+## Etapa 17 — fila do inventário de forks, item 7: `-bl` com constantes e `-bL` (concluída)
+
+Item 7 da §8, o primeiro item da fila que é **só ferramenta**: nada em `src/*.c`
+do núcleo, nada de comportamento de linguagem, nada na matriz (ADR-046).
+
+**O que entrou.** Três superfícies, todas de depuração:
+
+* `src/lib_jit.c` — `jit.util.funcbc(fn, pc [, lineinfo])` devolve um terceiro
+  valor, a linha de origem de `lj_debug_line(pt, pc)`, quando o terceiro
+  argumento é verdadeiro; sem ele (ou com 0 explícito) continua devolvendo dois;
+* `src/jit/bc.lua` — `bckgc()` imprime as constantes de GC (`KGC`: string,
+  proto e tabela) e as de número (`KN`) antes das instruções, e `bcline`/
+  `bcdump` aceitam `lineinfo`, que prefixa cada instrução com `[linha]`;
+* `src/jit/bcsave.lua` — a opção `-L` implica `-l` e repassa `lineinfo` para a
+  lista; o uso anuncia a opção.
+
+**Prova diferencial.** `test/tools/refprobe/bclist.lua` roda nas duas árvores
+(fork compilado do OpenResty, `refs/remotes/fork/openresty_luajit2`, LuaJIT
+2.1.1796874287) e compara nome de opcode, partes do modo, linha e aridade — não
+a codificação numérica, que este fork renumerou na etapa 8. Resultado: **130
+linhas no fork contra 127 na origem, com diferença só nas três linhas `KN 0 …`
+da ADR-047**; `-bl` e `-bL` sobre `test/tools/refprobe/bclist_input.lua` saem
+**idênticos** (25 linhas cada).
+
+**Divergência declarada.** O laço das constantes de número da origem começa em
+1, mas a tabela de números de um proto é indexada a partir de 0 — `funck(fn, 0)`
+é válido e uma instrução `KNUM 0` o referencia. A origem omite essa constante da
+lista (medido: `return 2^40, 1e300` imprime só a de índice 1, embora `KNUM 0 0`
+resolva `2^40` na linha da instrução). Aqui o laço começa em 0: **ADR-047**, com
+o caso fixando o contrato e a sonda mostrando a linha correspondente.
+
+**Contraprova.** Tirando a chamada de `bckgc` e o `lineinfo and 1 or 0` do
+`bcline`, `test/cases/ext_bclist.lua` (10 testes, dois modos) falha em **8
+execuções** — as de KGC/KN e as de linha; restaurado, os 20 passam.
+
+**Números do fechamento.** 341 casos, 682 execuções, verdes nos dois modos.
+Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
+(54 itens, 4 abertos, nenhum P1). `make compat` verde.
+
+**Desvios declarados.** Um, o da ADR-047 (lista `KN` a partir do índice 0). O
+resto da saída bate com a origem, inclusive o truncamento das strings longas em
+40 caracteres com `~` e o escape de controle.
 
 ## Como reproduzir
 

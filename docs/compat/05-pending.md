@@ -163,7 +163,7 @@ x86/x64" (afirmações antigas **erradas**: o limite era **1 nível** até a eta
 sete back-ends têm o atalho). Detalhe e comandos em
 [`../audit/technical-debt.md`](../audit/technical-debt.md), última seção.
 
-## Etapa 13 — fila do inventário de forks, itens 1 a 3 (executada)
+## Etapa 13 — fila do inventário de forks, itens 1 a 7 (executada)
 
 O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
 **sem importar código**, e a etapa 13 executou os três primeiros itens da fila da
@@ -178,10 +178,10 @@ O inventário foi entregue em [`../inventory/forks.md`](../inventory/forks.md),
 | 4 | `table.clone` (openresty `617f1183`) | **feito** (etapa 14); sonda diferencial contra a origem (13 linhas idênticas), caso `ext_table_clone.lua`, ADR-046 (extensão de fork não vira linha de matriz) |
 | 5 | `table.nkeys` + `table.isempty` (openresty) | **feito** (etapa 15); sonda `refprobe/table_count.lua` (15 linhas idênticas), caso `ext_table_count.lua`, com contraprova da guarda do `isempty` no traço |
 | 6 | `table.isarray` (openresty) | **feito** (etapa 16); sonda `refprobe/table_isarray.lua` (22 linhas idênticas), caso `ext_table_isarray.lua`, contraprova da guarda no traço |
+| 7 | `-bl` com constantes + opção `L` (openresty `9f6ec7f4` e `608553a7`) | **feito** (etapa 17); só ferramenta — sonda `refprobe/bclist.lua`, caso `ext_bclist.lua`, contraprova do repasse da linha; ADR-047 declara a divergência da lista `KN` (aqui começa no índice 0) |
 
 A fila que resta, na ordem da §8 do inventário, sem mudança de critério:
 
-7. `-bl` com constantes + opção `L` (F5) — só ferramenta.
 8. `jit.prngstate` (F4) — determinismo de trace para as sondas diferenciais.
 9. `lua_hashstring` (F6) — vira contrato público; decidir com calma.
 10. `luajit-gdb.py` (F7) — utilitário, manutenção contínua.

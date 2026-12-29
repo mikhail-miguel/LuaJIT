@@ -155,6 +155,22 @@ sonda diferencial em `test/tools/refprobe/`.
 `jit.prngstate` e `lua_hashstring`, que estão na fila do inventário, entram na
 mesma categoria quando chegarem.
 
+### Ferramenta (fora da matriz)
+
+Opções e funções de depuração que também não medem conformidade com o Lua de
+referência, mas que **não** são biblioteca: ficam no binário e nos módulos de
+`src/jit/`. O registro é aqui e na etapa de [`03-state.md`](03-state.md); a
+prova é a sonda diferencial contra a origem compilada.
+
+| ferramenta | origem | contrato | estado |
+|------------|--------|----------|--------|
+| `luajit -bl` com KGC/KN | OpenResty `9f6ec7f4` | a lista de bytecode imprime as constantes de GC (`KGC`) e de número (`KN`) antes das instruções | etapa 17, sonda `refprobe/bclist.lua` |
+| `luajit -bL` | OpenResty `608553a7` | `-L` implica `-l` e põe a linha de origem de cada instrução entre colchetes | etapa 17, mesma sonda |
+| `jit.util.funcbc(fn, pc, lineinfo)` | OpenResty `608553a7` | com o terceiro argumento verdadeiro devolve também a linha; sem ele, dois valores | etapa 17, caso `ext_bclist.lua` |
+
+**Divergência declarada:** a lista `KN` desta árvore numera a partir de 0 (a
+origem começa em 1 e omite a constante de índice 0) — ADR-047.
+
 ## Desvios encontrados durante o inventário
 
 São comportamentos que **parecem** certos mas não são, e que ficaram
