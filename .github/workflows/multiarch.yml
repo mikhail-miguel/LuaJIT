@@ -358,7 +358,14 @@ jobs:
           # command substitution drops the trailing newline, which glued every
           # line into one and reported "0 linhas".
           note() { diag="$diag$1|"; }
-          ev=$(timeout 20 $emu --version 2>&1 | head -n 1)
+          # Orcamento: sob o qemu o parser nao so cai -- alguns prefixos
+          # entram em laco e so param no `timeout`. Com 20 s por execucao e
+          # ~100 execucoes o passo passou de 25 min e o run 52576242840 teve
+          # de ser cancelado; 5 s por execucao e um teto de 7 min para o
+          # passo inteiro mantem o diagnostico barato.
+          t0=$(date +%s)
+          restam() { echo $(( 420 - ( $(date +%s) - t0 ) )); }
+          ev=$(timeout 5 $emu --version 2>&1 | head -n 1)
           pk=$(dpkg-query -W -f='${Package} ${Version}' qemu-user-static 2>/dev/null | head -n 1)
           note "emulador: ${ev:-?} (pacote: ${pk:-?})"
           # "name|code", one per line: each runs in its own process, so one crash
@@ -366,7 +373,7 @@ jobs:
           # *parsing* a file, *running* it, or in the VM before either.
           while IFS='|' read -r name code; do
             case "$name" in ''|'#'*) continue ;; esac
-            out=$(timeout 20 $emu src/luajit -e "$code" 2>&1)
+            out=$(timeout 5 $emu src/luajit -e "$code" 2>&1)
             rc=$?
             case "$rc" in
               0)   verdict="ok: $(printf '%s' "$out" | tail -n 1)" ;;
@@ -382,6 +389,9 @@ jobs:
           parse run|local f,e=loadfile("test/run.lua") print(f and "ok" or e)
           parse abi|local f,e=loadfile("test/tools/ffi/abi.lua") print(f and "ok" or e)
           parse harness|local f,e=loadfile("test/harness.lua") print(f and "ok" or e)
+          parse smoke gc off|collectgarbage("stop") local f,e=loadfile("test/tools/smoke.lua") print(f and "ok" or e)
+          parse harness gc off|collectgarbage("stop") local f,e=loadfile("test/harness.lua") print(f and "ok" or e)
+          parse smoke co|local co=coroutine.create(function() return loadfile("test/tools/smoke.lua") end) print(coroutine.resume(co))
           string longa|print(#string.rep("x", 20000))
           require ffi|print(pcall(require, "ffi"))
           io.open puro|local f,e=io.open("test/tools/smoke.lua","r") print(f and "F" or "nil", e)
@@ -413,9 +423,9 @@ jobs:
             lastok=0
             firstbad=0
             n=10
-            while [ "$n" -le "$total" ]; do
+            while [ "$n" -le "$total" ] && [ "$(restam)" -gt 60 ]; do
               head -n "$n" "$bad" > /tmp/prefixo.lua
-              timeout 20 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+              timeout 5 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
               rc=$?
               if [ "$rc" -ge 124 ]; then
                 [ "$firstbad" -eq 0 ] && firstbad=$n
@@ -430,9 +440,9 @@ jobs:
               [ "$lo" -lt 1 ] && lo=1
               fine=0
               n=$lo
-              while [ "$n" -le "$firstbad" ]; do
+              while [ "$n" -le "$firstbad" ] && [ "$(restam)" -gt 30 ]; do
                 head -n "$n" "$bad" > /tmp/prefixo.lua
-                timeout 20 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+                timeout 5 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
                 rc=$?
                 if [ "$rc" -ge 124 ] && [ "$fine" -eq 0 ]; then fine=$n; fi
                 n=$((n + 1))
@@ -448,7 +458,7 @@ jobs:
                      'local s = ("abc")' \
                      'local t = {} for i = 1, 10 do t[i] = i * 2 end' \
                      'local s = "a" .. tostring(1)'; do
-            out=$(timeout 20 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1)
+            out=$(timeout 5 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1)
             note "peca: $src -> ${out:-CRASH/vazio}"
           done
           # Determinismo: a peca `local x = 1.5` derrubou sozinha no run
@@ -458,13 +468,13 @@ jobs:
           for caso in 'local x = 1.5' 'local x = 1' 'print(1.5)'; do
             c=0
             i=0
-            while [ "$i" -lt 20 ]; do
-              timeout 20 $emu src/luajit -e "$caso" >/dev/null 2>&1
+            while [ "$i" -lt 5 ]; do
+              timeout 5 $emu src/luajit -e "$caso" >/dev/null 2>&1
               rc=$?
               [ "$rc" -ge 124 ] && c=$((c+1))
               i=$((i+1))
             done
-            note "repeticao: $caso -> $c queda(s) em 20"
+            note "repeticao: $caso -> $c queda(s) em 5"
           done
           esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
           n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
