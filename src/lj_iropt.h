@@ -16,14 +16,54 @@
 LJ_FUNC void LJ_FASTCALL lj_ir_growtop(jit_State *J);
 LJ_FUNC TRef LJ_FASTCALL lj_ir_emit(jit_State *J);
 
+/* Type-consistency check of the operands (DEBT-067, diagnostic rounds only).
+**
+** An IR operand is a bare ref: its type is the type of the instruction it
+** points to. The recorder, on the other hand, hands `emitir` a TRef, and a
+** TRef whose type disagrees with the instruction it references makes the IR
+** ask for one thing and produce another -- which is exactly the shape of
+** #1562 (`MUL NUM` reading an `int ALOAD`), and why the back-end has to guess
+** (ADR-058 is that guess on arm64). Finds the emitting site, not the belief:
+** compiles to nothing unless LJ_IR_CHECK_TYPES is defined, and then prints one
+** line per site (at most LJ_IR_CHECK_MAX) as `diag:` so the probe runner
+** publishes it.
+*/
+#ifdef LJ_IR_CHECK_TYPES
+#include <stdio.h>
+#define LJ_IR_CHECK_MAX 24
+static LJ_AINLINE void lj_ir_typecheck(jit_State *J, TRef tr, int which)
+{
+  static int ncheck;
+  IRRef ref = tref_ref(tr);
+  if (ncheck >= LJ_IR_CHECK_MAX || ref < REF_BIAS || ref >= J->cur.nins)
+    return;
+  /* A bare ref (type NIL) carries no belief to check: plenty of call sites
+  ** pass a plain ref, a literal or an IRFL_ offset as the operand. */
+  if (tref_t(tr) == IRT_NIL)
+    return;
+  if (irt_t(J->cur.ir[ref].t) != tref_t(tr)) {
+    if (++ncheck == LJ_IR_CHECK_MAX) printf("diag: tipo: limite de %d\n", LJ_IR_CHECK_MAX);
+    else printf("diag: tipo: op=%d %s=[%04d] tref=%d ins=%d nins=%d\n",
+		(int)J->fold.ins.o, which ? "op2" : "op1", ref - REF_BIAS,
+		(int)tref_t(tr), (int)irt_t(J->cur.ir[ref].t), (int)(J->cur.nins - REF_BIAS));
+  }
+}
+#endif
+
 /* Save current IR in J->fold.ins, but do not emit it (yet). */
 static LJ_AINLINE void lj_ir_set_(jit_State *J, uint16_t ot, IRRef1 a, IRRef1 b)
 {
   J->fold.ins.ot = ot; J->fold.ins.op1 = a; J->fold.ins.op2 = b;
 }
 
+#ifdef LJ_IR_CHECK_TYPES
+#define lj_ir_set(J, ot, a, b) \
+  (lj_ir_set_(J, (uint16_t)(ot), (IRRef1)(a), (IRRef1)(b)), \
+   lj_ir_typecheck(J, (TRef)(a), 0), lj_ir_typecheck(J, (TRef)(b), 1))
+#else
 #define lj_ir_set(J, ot, a, b) \
   lj_ir_set_(J, (uint16_t)(ot), (IRRef1)(a), (IRRef1)(b))
+#endif
 
 /* Get ref of next IR instruction and optionally grow IR.
 ** Note: this may invalidate all IRIns*!
