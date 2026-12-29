@@ -18,6 +18,7 @@ depender de ferramentas externas.
 | [`04-decisions.md`](04-decisions.md) | decisões de arquitetura (ADRs) e o raciocínio por trás delas |
 | [`05-pending.md`](05-pending.md) | fila curta da próxima etapa e riscos abertos (a lista completa de débitos está em [`../audit/technical-debt.md`](../audit/technical-debt.md)) |
 | [`06-style.md`](06-style.md) | diretrizes de documentação e estilo de código, com a tabela de onde já foram aplicadas e onde ainda faltam |
+| [`08-upstream-triage.md`](08-upstream-triage.md) | triagem das issues abertas do `LuaJIT/LuaJIT`: o que reproduz nesta árvore, o que fica em aberto e o que falta para provar o resto (ADR-051/052) |
 | [`07-estimate-ports.md`](07-estimate-ports.md) | estimativas dos três portes do item 12 (RISC-V, s390x, LoongArch) — aprovados na ordem — e o resultado medido do item 10 (`luajit-gdb.py`, feito na etapa 22) |
 | [`matrix.md`](matrix.md) | matriz de conformidade **gerada** por `test/tools/inventory.lua` |
 | [`baseline.txt`](baseline.txt) | snapshot legível por máquina da matriz, usado para medir progresso entre etapas |

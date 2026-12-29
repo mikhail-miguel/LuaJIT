@@ -43,7 +43,7 @@ concreto: os casos verificados e descartados estão na última seção.
 
 ## Resumo
 
-54 itens: `DEBT-001` a `DEBT-054`, contados por leitura mecânica do próprio
+62 itens: `DEBT-001` a `DEBT-054` e `DEBT-056` a `DEBT-063`, contados por leitura mecânica do próprio
 catálogo (o script de contagem está no relatório da etapa,
 [`6c-report.md`](6c-report.md)).
 
@@ -137,18 +137,18 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 54 |
-| fechados (marcador no título) | 50 |
-| **abertos** | **4** |
+| itens no catálogo | 62 |
+| fechados (marcador no título) | 54 |
+| **abertos** | **8** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 3 |
-| abertos: dependem de decisão | 1 |
+| abertos: bloqueados | 6 |
+| abertos: dependem de decisão | 2 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 2 |
-| média | 1 |
+| alta | 5 |
+| média | 2 |
 | baixa | 1 |
 <!-- debitos:end -->
 
@@ -1997,6 +1997,217 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   `~(ptrdiff_t)kidx` (DEBT-016); com mais de 2^31 constantes o sinal muda. Não
   reproduzível na prática (limite de constantes por proto é menor), mas não há
   assert.
+
+## DEBT-056 — `x ^ 2` no traço diverge do interpretador `[resolvido na 23]`
+
+- **Origem:** upstream (#1551, relato de 2026-12-07; verificado nesta árvore) ·
+  **Categoria:** linguagem (modelo de número) · **Criticidade:** alta ·
+  **Prioridade:** P2
+- **Local:** `src/lj_opt_fold.c` (`simplify_numpow_k`, o caso `knumright == 2.0`).
+- **Problema:** a dobra trocava `x ^ 2` por `IR_MUL`. `pow(x, 2)` e `x * x` não
+  são a mesma função: diferem no último bit da mantissa para alguns `x`
+  (`123456789` é o do relato), e o interpretador sempre chamou `pow()`. Um laço
+  que cruzava o limiar de traço devolvia um valor e a mesma expressão num ponto
+  frio devolvia outro.
+- **Evidência (antes):** `luajit -Ohotloop=1` com quatro iterações de
+  `x ^ 2`: as três primeiras `0x1.b13114b9c51ddp+53`, a quarta (já no traço)
+  `0x1.b13114b9c51dcp+53`; o interpretador dá `...51ddp+53` nas quatro. Pela
+  sonda: `compiled=0x1.b13114b9c51dcp+53 interpreted=0x1.b13114b9c51ddp+53`.
+- **Correção:** a dobra sai. `x ^ 0` e `x ^ 1` ficam, porque são exatas em todo
+  `x`, inclusive `NaN` e `inf`.
+- **Custo:** `x ^ 2` dentro de traço passa a ser chamada de `pow()`: a mesma
+  escolha da etapa 13 para `floor`/`ceil` — o JIT não muda o resultado. `make
+  bench` sem regressão fora do ruído (nenhum benchmark do `test/tools/bench.lua`
+  usa `^` em laço quente).
+- **Encerramento (cumprido na etapa 23):**
+  `test/cases/regression/15_pow2_consistency.lua` (4 execuções) fixa o contrato
+  "o traço devolve o mesmo bit que o interpretador" para seis entradas, nos dois
+  modos de JIT. Contraprova: com a dobra de volta, o caso falha em 2 das 4
+  execuções e a sonda imprime o par divergente.
+- **Relacionados:** ADR-052, DEBT-054 (mesmo contrato, para `floor`/`ceil`),
+  `docs/compat/08-upstream-triage.md` §3.
+
+## DEBT-057 — `int32_t` obsoleto depois de escrita em byte do mesmo union `[resolvido na 23]`
+
+- **Origem:** upstream (#1563, relato de 2026-12-21; reproduzido aqui na
+  iteração 58, com o mesmo programa) · **Categoria:** FFI (aliasing) ·
+  **Criticidade:** crítica · **Prioridade:** P1
+- **Local:** `src/lj_opt_mem.c` (`aa_xref`, a regra de tipos depois da análise
+  de deslocamento).
+- **Problema:** a análise de aliasing só deixava aliasar **pares de sinalidade
+  oposta** (`i8/u8`, `i16/u16`, `int/u32`, `i64/u64`). `int` e `u8` eram
+  declarados disjuntos, então depois de `u.word = 0` uma escrita em
+  `u.bytes[o]` não invalidava a carga de `u.word`, que era encaminhada do zero
+  anterior. O próprio comentário do arquivo dizia que punning por union é
+  permitido e força recarga, mas a regra de tipo era aplicada antes de qualquer
+  análise de alocação.
+- **Evidência (antes):** `FAIL 58 2 65536 0` — iteração 58, deslocamento 2,
+  esperado `0x00010000`, obtido `0`; com `-joff`, `PASS`.
+- **Correção:** dois acessos **inteiros** de larguras diferentes só são
+  descartados quando `aa_cnew()` prova que as alocações diferem; o resto força
+  recarga. O par fp/inteiro continua disjunto como antes, e essa metade fica
+  declarada em aberto (ver "Fora do escopo", abaixo).
+- **Custo:** nenhum no caminho comum (dois acessos do mesmo tipo caem na mesma
+  análise de antes). O que muda é o caso de larguras diferentes sobre a mesma
+  base não provada: recarga em vez de reuso. `make bench` sem regressão.
+- **Encerramento (cumprido na etapa 23):**
+  `test/cases/regression/16_union_punning.lua` (4 execuções): o laço do relato
+  com 400 iterações e o par `uint64_t`/`uint16_t` na mesma union. Contraprova:
+  com a regra antiga, 2 das 4 execuções falham.
+- **Fora do escopo, declarado:** punning entre **fp e inteiro** na mesma união
+  (`union { double d; int64_t i; }`) continua declarado disjunto quando as bases
+  não são a mesma referência — é a mesma família de defeito e o próximo passo
+  natural desta análise, não uma correção esquecida.
+- **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §3.
+
+## DEBT-058 — fusão de `XLOAD` atravessa chamada C que escreve o mesmo buffer `[resolvido na 23]`
+
+- **Origem:** upstream (#1567, relato de 2026-12-27; reproduzido aqui com
+  `modf` da libm, mesmo `1797872` do relato) · **Categoria:** JIT (assembler) ·
+  **Criticidade:** crítica · **Prioridade:** P1
+- **Local:** `src/lj_asm_x86.h` (`noconflict`, e a fusão de `IR_XLOAD`).
+- **Problema:** o assembler funde a carga `IR_XLOAD` no operando da instrução
+  que a consome, o que **move a carga para o ponto de uso**. A varredura de
+  conflito tratava `IR_CALLS` e `IR_NEWREF` como barreira, mas não `IR_CALLXS`:
+  três `modf()` escrevendo no mesmo ponteiro e a soma lia o último valor três
+  vezes — `690000` virava `1797872`.
+- **Evidência (antes):** `soma 1797872, esperado 690000`; com `-O-fuse` e `-joff`,
+  `690000`.
+- **Correção:** `IR_CALLXS` entra na barreira de todas as fusões que já tratavam
+  chamada Lua, e a fusão de `XLOAD` passa a pedir essa verificação. É mais ampla
+  que a sugestão do relator, que mexia só no par `XSTORE`/`CALLXS`.
+- **Custo:** uma carga por chamada C deixa de ser fundida quando há chamada
+  entre a carga e o uso. `make bench` sem regressão fora do ruído; o caso de
+  `modf` é o único do bench tocado, e ele não está lá.
+- **Encerramento (cumprido na etapa 23):**
+  `test/cases/regression/17_xload_call_fusion.lua` (6 execuções): o programa do
+  relato, mais o buffer relido após cada uma de 3000 chamadas. Contraprova: sem
+  a correção, 1 das 6 execuções falha (`690000` contra `1797872`).
+- **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §3.
+
+## DEBT-059 — `<<`, `>>` e `~>>` não mascaram a contagem no arm e no ppc `[resolvido na 23]`
+
+- **Origem:** upstream (#1560, relato de 2026-12-20; reproduzido no CI do fork
+  no `qemu (arm)` e no `qemu (ppc)`) · **Categoria:** JIT (gravador) ·
+  **Criticidade:** alta · **Prioridade:** P1
+- **Local:** `src/lj_record.c`, o caso `BC_BSHL`/`BC_BSHR`/`BC_BSAR`.
+- **Problema:** o VM mascara a contagem com 31 onde o hardware não mascara
+  (`LJ_TARGET_MASKSHIFT` é 0 no arm 32 e no ppc, e `vm_arm.dasc` emite
+  `and CARG3, CARG3, #31`); `recff_bit_shift()` acrescenta o mesmo BAND para
+  `bit.lshift()`; o gravador do bytecode ia direto ao IR shift. O código
+  compilado deslocava o valor para fora em contagens de 32 a 63 e discordava do
+  interpretador.
+- **Evidência (antes, CI):** `qemu (arm)` e `qemu (ppc)`, sonda 1560:
+  `x << 32: got 00000000, expected 12345678; x >> 32: ...; x ~>> 32: ...` e as
+  três de novo em 33.
+- **Correção:** o caminho do bytecode passa pelo mesmo BAND nos alvos onde
+  `LJ_TARGET_MASKSHIFT` é 0; nos que mascaram em hardware o folder o remove.
+- **Custo:** nenhum nos alvos que mascaram (o BAND é dobrado); nos outros, uma
+  instrução `and` por deslocamento não constante — a mesma que o `bit.*` já
+  pagava.
+- **Encerramento (cumprido na etapa 23):**
+  `test/cases/regression/18_shift_mask.lua` (4 execuções): os três operadores
+  contra `bit.*` em 0, 1, 7, 31, 32, 33, 63, 64 e -1, mais a contagem constante.
+  Contraprova: no CI, a sonda sai `FAIL` no `qemu (arm)` e no `qemu (ppc)` antes
+  da correção e `PASS` nos dois depois; no x86-64 o caso é uma verificação vazia.
+- **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §3.
+
+## DEBT-060 — estreitamento em modo TOBIT perde constantes fora de int32
+
+- **Origem:** upstream (#1561, relato de 2026-12-20) · **Categoria:**
+  desempenho (JIT) · **Criticidade:** média · **Prioridade:** P3
+- **Local:** `src/lj_opt_narrow.c` (`narrow_conv_backprop`, o teste
+  `lj_num2int_check`), desde `f80b349` (#1411).
+- **Problema:** uma constante só é estreitada em modo TOBIT se couber em int32;
+  antes qualquer constante inteira que coubesse em int64 era truncada para 32
+  bits. Consequência: `bit.tobit(a + 0xd76aa478)` compila para `CONV` + `num
+  ADD` + `TOBIT` em vez de um `ADD` inteiro. **Não muda resultado nenhum** — é
+  custo.
+- **Evidência:** razão entre a versão com constante pequena e a com constante
+  grande, medido pela sonda em quatro alvos: x86-64 **1,1×**, arm64 **3,2×**,
+  arm 32 **3,9×**, ppc 32 **11,4×**. Nos alvos sem narrowing de número em
+  chamada (ppc soft-float do relato) o custo é maior, como o relato dizia.
+- **O que falta:** um oráculo de **forma de IR** — "o traço contém `num ADD` +
+  `TOBIT` onde antes havia um `ADD` inteiro". `jit.util` desta árvore não expõe
+  os nomes de opcode (`jit.util.irnames` é `nil`), então o oráculo teria de ser
+  escrito sobre `jit.util.traceir` + uma tabela de nomes embutida na sonda, ou
+  sobre o texto de `-jdump`.
+- **Encerramento (proposto):** sonda com o oráculo acima, verde nos quatro
+  alvos; contraprova = voltar o teste de `lj_num2int_check` para o de antes.
+- **Triagem (etapa 9):** decisao — a correção é de desempenho, mexe no
+  estreitamento de todo `bit.tobit`, e o dono ainda não decidiu se o fork paga
+  esse risco por um ganho que só aparece em código com constantes de hash.
+- **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §4.
+
+## DEBT-061 — instrução inválida em traço de laço no arm64 (SIGILL), do upstream #1562
+
+- **Origem:** upstream (#1562, relato de 2026-12-20; **reproduzido** no job
+  `arm64-native` do fork) · **Categoria:** JIT (alocador de registradores,
+  arm64) · **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_asm_arm64.h` — a cópia de `num MUL`/`num ULT` depois de
+  LOOP pega o `ALOAD` inteiro do mesmo slot sem `CONV`; o uso em FP põe esse
+  ALOAD num FPR (RID 43) e a instrução inteira é codificada com o número 43 num
+  campo de 5 bits: `cmp x19, x11, lsr #32` com o bit 21 ligado é codificação
+  não alocada, e `mov w11, w11` vira `mvn w11, w11`.
+- **Evidência (CI, antes de qualquer correção):** sonda 1562 no `arm64-native`:
+  `1 palavra(s) invalida(s), primeira na rodada 181` (o relato diz "6 de 6
+  execuções, dentro de 250 rodadas"; a nossa cai na mesma faixa).
+- **O que falta:** a correção em si. O caminho de investigação que o relato
+  deixa pronto é `-jdump=tbimrs` no laço, comparando o `ALOAD`/`CONV` antes e
+  depois de LOOP; a sonda (varredura de `tracemc` procurando o padrão de
+  instrução não alocada) já está versionada e roda no CI a cada push.
+- **Encerramento (proposto):** a sonda 1562 sai `PASS` no `arm64-native` em
+  três runs seguidos e o passo de sonda do job é promovido de não bloqueante a
+  gate, com um caso em `test/cases/regression/`.
+- **Triagem (etapa 9):** bloqueio — reproduz, mas a verificação depende do
+  runner arm64; não há arm64 neste ambiente de trabalho.
+- **Relacionados:** ADR-052, DEBT-062 (mesmo arquivo), `08-upstream-triage.md` §4.
+
+## DEBT-062 — aritmética inteira errada em laço no arm64, do upstream #1564
+
+- **Origem:** upstream (#1564, relato de 2026-12-22; **reproduzido** com os
+  mesmos números) · **Categoria:** JIT (alocador de registradores, arm64) ·
+  **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_asm_arm64.h`, alocação de registradores de um laço com 14
+  locais inteiros em pressão.
+- **Problema:** a função do relato devolve `1360457` compilada e `2042242`
+  interpretada; comentar `v14` (o local que cria a pressão) faz a diferença
+  desaparecer, o que aponta para a alocação, não para a aritmética.
+- **Evidência (CI):** sonda 1564 no `arm64-native`:
+  `compilado 1360457 ~= interpretado 2042242` — os números exatos do relato.
+- **O que falta:** a correção. A sonda roda no CI a cada push, não bloqueante.
+- **Encerramento (proposto):** sonda verde no arm64 e caso em
+  `test/cases/regression/` comparando as duas execuções no mesmo processo (é o
+  que a sonda já faz).
+- **Triagem (etapa 9):** bloqueio — precisa do runner arm64.
+- **Relacionados:** DEBT-061, `08-upstream-triage.md` §4.
+
+## DEBT-063 — cópia de struct por referência não fica ancorada durante a chamada, do upstream #1565
+
+- **Origem:** upstream (#1565, relato de 2026-12-23; **reproduzido** no arm64
+  Linux do CI) · **Categoria:** FFI (ABI, ancoragem) · **Criticidade:** alta ·
+  **Prioridade:** P2
+- **Local:** `src/lj_ccall.c` (`ccall_set_args`, a cópia que a ABI de arm64 e
+  Windows x64 passa por referência).
+- **Problema:** a cópia não tem referência de lugar nenhum; se a função C chamar
+  de volta o Lua e o GC rodar, a cópia é coletada enquanto o chamado ainda a
+  usa. No arm64 SysV e no Windows x64 structs grandes vão por referência, então
+  a ABI é o gatilho.
+- **Evidência (CI):** sonda 1565 no `arm64-native`:
+  `100 de 100 chamadas viram o argumento mudar` (a sonda compila
+  `1565_struct_ref.c` e passa o `.so` para o Lua).
+- **O que falta:** ancorar a cópia pelo tempo da chamada. O desenho não está
+  decidido: um campo novo em `lua_State` (caro e com barreira de GC) contra uma
+  âncora no frame do próprio C (por exemplo empurrar a cópia para a stack do
+  intérprete enquanto a chamada durar). É decisão de desenho, não de digitação.
+- **Encerramento (proposto):** sonda verde no arm64; no Windows x64 fica
+  declarado sem verificação (não há runner).
+- **Triagem (etapa 9):** bloqueio — reproduz no arm64 do CI, mas a correção
+  depende de decisão de desenho.
+- **Relacionados:** ADR-052, DEBT-058 (outro caso de memória que a chamada
+  toca), `08-upstream-triage.md` §4.
+
+---
 
 ---
 

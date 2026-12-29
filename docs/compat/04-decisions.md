@@ -1388,6 +1388,106 @@ três blocos, quatro anexos, `Version: 1:2.1+compat55-0.0.13-1`) estão no
 a exigir um passo que não esteja na lista — a resposta então é acrescentar o
 passo, não escrever a lição num ADR.
 
+## ADR-051 — Triagem de issue de terceiro: a sonda é nossa, a issue é deles
+
+**Contexto.** O upstream `LuaJIT/LuaJIT` tinha **64 issues abertas** (77 itens
+abertos contando PRs) quando esta frente foi aberta, com oito relatos de defeito
+concentrados em dezembro de 2026 — sintoma de que o `v2.1` está recebendo
+correções que esta árvore herdou sem saber. A pergunta prática não é "o que o
+upstream diz", é "o que **esta** árvore faz": metade dos relatos pode não se
+reproduzir aqui, e a outra metade pode se reproduzir por um caminho diferente do
+que o relator imaginou. Triagem feita de leitura vira opinião; triagem feita de
+execução vira registro.
+
+**Decisão.** Cinco regras, todas aplicadas na etapa 23:
+
+1. **Caso extraído, sonda versionada.** Cada relato vira um arquivo em
+   `test/tools/upstream/` que imprime uma linha `verdict: PASS|FAIL|SKIP` e só
+   falha quando reprova. `make upstream` roda todos e está dentro do
+   `make compat`, então o que passa vira contrato e o que reprova aparece no
+   gate da arquitetura de desenvolvimento.
+2. **Arquitetura se prova na arquitetura.** As sondas que dependem de alvo
+   (arm64, arm 32, ppc) pulam sozinhas nas outras, e os jobs `arm64-native` e
+   `qemu` do `multiarch.yml` rodam o mesmo alvo **fora do gate**, publicando o
+   veredito no resumo do run e numa anotação por issue. Defeito herdado não
+   pinta CI de vermelho — o mesmo tratamento que o `ppc` já recebe (DEBT-037) —,
+   mas também não fica invisível, e o dia em que a sonda fica verde é o dia de
+   promovê-la a gate.
+3. **Três caixas, e a caixa diz o que fica.** Reproduzível entra no catálogo com
+   prioridade, sonda e correção com contraprova; não reproduzível fica como
+   cobertura verificada (a sonda continua rodando); sem caso extraível é
+   declarado com o que falta para virar prova, e não com uma promessa.
+4. **Correção de terceiro não entra sem origem registrada.** Nenhum patch de
+   issue ou de PR foi aplicado como veio: o relato é a origem do **caso**, a
+   correção é escrita nesta árvore e, onde ela difere da sugestão do relator, a
+   diferença está declarada. O LuaJIT é MIT (`COPYRIGHT` na raiz), e cada
+   arquivo de sonda diz no cabeçalho de onde o programa veio.
+5. **Issue alheia não se fecha.** Nada de comentar ou encerrar issue do upstream
+   em nosso nome: o que esta árvore faz com um relato é medi-lo aqui e registrar
+   o resultado. A conversa lá é dos autores.
+
+**Consequências.** O catálogo ganha uma entrada por issue **reproduzida** (aberta
+ou fechada), o que faz `make debtcheck` contar a triagem junto com o resto da
+dívida; a triagem é datada e reversível (basta reprovar a sonda). Ela também
+**não reordena a fila**: o item 12 (RISC-V → s390x → toolchain do LoongArch)
+continua sendo o próximo passo decidido, e esta frente entra em paralelo, sem
+consumir a fila. **Reabrir** se o dono decidir que issue de arquitetura sem
+runner próprio deve virar gate mesmo sem correção (aí a decisão é sobre aceitar
+CI vermelho por defeito herdado, não sobre triagem).
+
+## ADR-052 — As quatro correções do primeiro lote: `^`, punning inteiro, fusão de XLOAD e máscara do deslocamento
+
+**Contexto.** Das oito issues de dezembro de 2026, cinco se reproduziram nesta
+árvore — três no x86-64 (#1551, #1563, #1567) e duas nas arquiteturas citadas
+(#1560 no arm 32 e no ppc, medido no CI; e o par arm64 #1562/#1564/#1565, que
+ficou em aberto). As quatro correções abaixo são nossas, escritas nesta árvore;
+o relato é citado como origem do caso de teste, e a diferença em relação ao que
+o relator sugeriu está dita em cada item.
+
+**Decisão 1 — `x ^ 2` deixa de ser `x * x` (#1551).** `simplify_numpow_k()`
+trocava `x ^ 2` por `IR_MUL`; `pow(x, 2)` e `x * x` diferem em um ulp para alguns
+`x`, e o interpretador sempre chamou `pow()`. A dobra sai inteira. `x ^ 0` e
+`x ^ 1` ficam: são exatas em todo `x`, inclusive `NaN` e `inf`. Custo: `x ^ 2`
+em traço vira chamada a `pow()`. É a mesma escolha da ADR-025/etapa 13 para
+`floor`/`ceil`: o contrato é "o JIT não muda o resultado".
+
+**Decisão 2 — dois acessos inteiros de larguras diferentes podem ser o mesmo
+byte (#1563).** `aa_xref()` só deixava aliasar pares de sinalidade oposta, então
+`int` e `u8` eram disjuntos e a carga de `u.word` era encaminhada de uma escrita
+anterior, ignorando uma escrita em `u.bytes[o]`. Agora, quando **ambos** os
+acessos são inteiros, o descarte só acontece se `aa_cnew()` provar que as
+alocações diferem; o resto força recarga. **Fora do escopo, declarado:** o par
+fp/inteiro na mesma união continua disjunto quando as bases não são a mesma
+referência — é a mesma família e o próximo passo natural, registrado em
+DEBT-057.
+
+**Decisão 3 — chamada C é barreira de fusão (#1567).** O assembler funde
+`IR_XLOAD` no operando que a consome, o que move a carga para o ponto de uso;
+`noconflict()` barrava `IR_CALLS` e `IR_NEWREF`, não `IR_CALLXS`. A correção é
+**mais ampla** que a sugestão do relator (que tratava só o par
+`XSTORE`/`CALLXS`): `IR_CALLXS` entra na barreira de todas as fusões que já
+tratavam chamada Lua, e a fusão de XLOAD passa a pedir essa verificação. Custo:
+uma carga por chamada C deixa de ser fundida quando há chamada entre a carga e o
+uso; `make bench` sem regressão fora do ruído.
+
+**Decisão 4 — o gravador mascara o deslocamento onde o hardware não mascara
+(#1560).** O VM já mascara com 31 (`LJ_TARGET_MASKSHIFT` é 0 no arm 32 e no ppc,
+e `vm_arm.dasc` emite `and CARG3, CARG3, #31`), e `recff_bit_shift()` acrescenta
+o mesmo BAND para `bit.*`; o caminho de `BC_BSHL`/`BC_BSHR`/`BC_BSAR` ia direto
+ao IR shift. Agora passa pelo mesmo BAND nesses alvos, e nos que mascaram em
+hardware o folder `simplify_shift_andk` o remove de volta. Custo: uma instrução
+`and` por deslocamento não constante nos alvos afetados — a mesma que o `bit.*`
+já pagava.
+
+**Consequências.** As quatro entram com caso em `test/cases/regression/` (15 a
+18) e sonda em `test/tools/upstream/`, e cada uma foi medida **com a correção
+revertida** antes de ser dada por pronta. Três mudam resultado visível para quem
+usa: `x ^ 2` em traço (agora igual ao interpretador), `<<`/`>>`/`~>>` no arm e no
+ppc (agora mascarados) e a leitura de union depois de escrita de outra largura.
+A quarta corrige um valor silenciosamente errado. **Reabrir** se algum dia o
+custo de `pow()` em `x ^ 2` doer num programa real: aí a saída é um `pow(x, 2)`
+próprio que reproduza a libm, não a volta da dobra.
+
 ## ADR-050 — O `luajit-gdb.py` é porte **adaptado**: quatro pontos declarados e uma prova com gdb de verdade
 
 **Contexto.** O item 10 da fila do inventário de forks é o `luajit-gdb.py`, a

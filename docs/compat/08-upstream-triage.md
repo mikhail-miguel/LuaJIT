@@ -1,0 +1,170 @@
+# 08 — Triagem das issues abertas do upstream (etapa 23)
+
+Frente de triagem aberta sem mexer na fila já decidida (item 12: RISC-V → s390x
+→ rodada de toolchain do LoongArch). O alvo são os **64 relatos abertos** do
+[`LuaJIT/LuaJIT`](https://github.com/LuaJIT/LuaJIT/issues) — 77 itens abertos
+contando os PRs —, com foco nos **oito relatos de dezembro de 2026** que o dono
+nomeou. Cada issue entra em uma das três caixas, e a caixa diz o que fica no
+repositório:
+
+| caixa | quando | o que fica |
+|-------|--------|------------|
+| **reproduzível** | a sonda reproduz o defeito nesta árvore | entrada no catálogo com prioridade, sonda versionada, correção com contraprova e caso de regressão |
+| **não reproduzível** | a sonda roda e passa | cobertura verificada: a sonda versionada fica como contrato, e o run que a executa é o registro |
+| **sem caso extraível** | o relato não traz programa, ou o que ele mede não é resultado e sim forma de IR/desempenho | declarado com o que falta para virar prova |
+
+## 1. Regra de origem e licença
+
+* O LuaJIT é **MIT** (`COPYRIGHT`, 2 935 B, na raiz desta árvore); os
+  reprodutores das issues são do mesmo projeto e do mesmo autor ou de terceiros
+  que os publicaram ali. Cada arquivo de `test/tools/upstream/` diz no cabeçalho
+  de onde veio e o que é nosso.
+* **Nenhuma correção de terceiro foi importada.** As três correções desta etapa
+  foram escritas nesta árvore, com o relato citado como origem do caso de teste;
+  onde a sugestão do relator difere da nossa, a diferença está declarada
+  (ADR-052).
+* **Nenhuma issue do upstream foi comentada ou fechada em nosso nome.** O que
+  esta árvore faz com um relato é medi-lo aqui; a conversa lá é dos autores.
+
+## 2. O lote de dezembro de 2026, medido
+
+`make upstream` roda as oito sondas, com o JIT no modo que o caso exige, e imprime
+um `verdict:` por issue. No x86-64, `LUAJIT_TEST_INTERPRETER` vazio, todas rodam;
+em arm64 e sob qemu os jobs do `multiarch.yml` chamam o mesmo alvo.
+
+| issue | relato | arquitetura citada | caso extraído | x86-64 | arquitetura citada | classificação |
+|-------|--------|--------------------|---------------|--------|--------------------|---------------|
+| #1551 | `x ^ 2` difere entre traço e interpretador | todas | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
+| #1560 | `<<`, `>>` e `~>>` não mascaram a contagem | arm 32, ppc | sim, do relato | passa (não é o alvo) | **reproduzia** nos dois → corrigido | reproduzível, **corrigido** na etapa 23 |
+| #1561 | estreitamento de TOBIT perde a rota inteira fora de int32 | arm64, ppc | **não há**: o relato mede tempo, não resultado | 1,1× | 3,2× (arm64), 3,9× (arm), 11,4× (ppc) | sem caso extraível, com a medição declarada |
+| #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida na rodada 181 | reproduzível, **em aberto** (DEBT-061) |
+| #1563 | `int32_t` obsoleto depois de escrita em byte do mesmo union | x86-64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
+| #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia**: 1360457 compilado contra 2042242 interpretado | reproduzível, **em aberto** (DEBT-062) |
+| #1565 | cópia de struct por referência sem âncora durante a chamada | Windows x64, arm64 | sim, do relato (C + Lua) | pula: a ABI não passa struct por referência | **reproduzia**: 100 de 100 chamadas viram o argumento mudar | reproduzível, **em aberto** (DEBT-063) |
+| #1567 | fusão de XLOAD atravessa chamada C que escreve o mesmo buffer | x64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
+
+As **56 issues restantes** não foram triadas nesta rodada: o dono nomeou os
+relatos de dezembro, e a fila decidida (item 12) tem precedência sobre alargar a
+triagem. Elas continuam no backlog, sem promessa de data.
+
+## 3. As três correções, com contraprova
+
+Cada uma tem sonda em `test/tools/upstream/` e caso em `test/cases/regression/`.
+A contraprova foi medida **com as três correções revertidas**, no mesmo binário
+de antes:
+
+| issue | antes | depois |
+|-------|-------|--------|
+| #1551 | `compiled=0x1.b13114b9c51dcp+53 interpreted=0x1.b13114b9c51ddp+53` | as quatro iterações saem `...51ddp+53`, igual ao interpretador |
+| #1563 | `iteracao 58, offset 2: esperado 65536, obtido 0` | `10000 idas e voltas entre int32 e bytes no mesmo union` |
+| #1567 | `soma 1797872, esperado 690000` | `soma 690000, o buffer foi relido depois de cada chamada` |
+
+Nos casos da suíte, o mesmo par: sem as correções, **5 de 12** asserções falham
+(`15_pow2_consistency`, `16_union_punning`, `17_xload_call_fusion`); com elas,
+**12 de 12**.
+
+### #1551 — `x ^ 2`
+
+`simplify_numpow_k()` (src/lj_opt_fold.c) trocava `x ^ 2` por `IR_MUL`. `pow(x, 2)`
+e `x * x` não são a mesma função: para `x = 123456789` o resultado difere no
+último bit da mantissa, e o interpretador sempre chamou `pow()`. A dobra saiu;
+`x ^ 0` e `x ^ 1` ficam porque são exatas em todo `x` (inclusive `NaN` e `inf`).
+Custo: `x ^ 2` dentro de traço passa a ser uma chamada a `pow()`. É o preço de o
+JIT não mudar o resultado — a mesma escolha da etapa 13 para `floor`/`ceil`.
+
+### #1563 — punning entre inteiros
+
+`aa_xref()` (src/lj_opt_mem.c) implementa aliasing estrito e só deixava aliasar
+**pares de sinalidade oposta**. `int32_t` e `uint8_t` no mesmo objeto eram
+declarados disjuntos, então a carga de `u.word` foi encaminhada da escrita
+anterior (`u.word = 0`) e ignorou a escrita em `u.bytes[o]` — o próprio
+comentário do arquivo dizia que punning por union é permitido e força recarga,
+mas a regra de tipo era aplicada antes de qualquer análise de alocação. Agora
+dois acessos **inteiros** de larguras diferentes só são descartados quando
+`aa_cnew()` prova que as alocações diferem; o resto força recarga. O par
+fp/inteiro continua disjunto como antes (é outro caso, declarado em aberto).
+
+### #1567 — fusão de XLOAD através de chamada C
+
+O assembler funde a carga (`IR_XLOAD`) no operando da instrução que a consome, o
+que **move a carga para o ponto de uso**. `noconflict()` (src/lj_asm_x86.h)
+tratava `IR_CALLS` e `IR_NEWREF` como barreira, mas não `IR_CALLXS`: com três
+`modf()` escrevendo no mesmo buffer, a soma leu o último valor três vezes. A
+correção é nossa e mais ampla que a sugestão do relator (que mexia só no caso
+`XSTORE`/`CALLXS`): `IR_CALLXS` entra na barreira de todas as fusões que já
+tratavam chamada Lua, e a fusão de XLOAD passa a pedir essa verificação.
+
+## 4. O que falta, issue por issue
+
+### #1562 — instrução inválida no ARM64 (em aberto, DEBT-061)
+
+A sonda varre o código de máquina de cada traço e acha a palavra inválida na
+rodada 181 de 400 no runner arm64 — o relato diz "em 6 de 6 execuções, dentro de
+250 rodadas", e o nosso número cai na mesma faixa. **O que falta:** é código do
+alocador de registros do `lj_asm_arm64.h` (uma cópia de `num MUL`/`num ULT` pega
+o ALOAD inteiro do mesmo slot, sem CONV, e o ALOAD acaba num FPR cujo número não
+cabe no campo de 5 bits da instrução inteira). Prioridade **P2**: é SIGILL em
+código compilado, mas só no arm64 e só depois de LOOP com pressão de registros.
+A sonda fica no job arm64, não bloqueante, até o dia em que ficar verde.
+
+### #1564 — aritmética inteira errada em laço no ARM64 (em aberto, DEBT-062)
+
+Reproduz **exatamente** os números do relato: `1360457` compilado contra
+`2042242` interpretado. **O que falta:** o mesmo tipo de investigação do #1562
+— o relato já isolou que o registro em excesso (`v14`) é o gatilho, o que
+aponta para a alocação de registradores do laço, não para a aritmética.
+Prioridade **P2** (resultado errado, sem crash, um caso de 14 locais).
+
+### #1565 — struct por referência sem âncora (em aberto, DEBT-063)
+
+Reproduz no arm64 Linux: **100 de 100** chamadas viram o argumento mudar, que é
+a assinatura da cópia coletada e reutilizada. **O que falta:** ancorar a cópia
+que `ccall_set_args()` faz (`src/lj_ccall.c`) — o caminho é conhecido, o desenho
+não: a âncora precisa viver enquanto a chamada C durar, sem inventar um campo no
+`lua_State` só para isso. Prioridade **P2**: corrupção de dados em ABI arm64 e
+Windows x64, mas exige um callback Lua **e** GC durante a chamada C.
+
+### #1561 — TOBIT fora de int32 (sem caso extraível, DEBT-060)
+
+O relato mede **tempo**, não resultado: depois de `f80b349` (#1411), uma
+constante fora da faixa de int32 deixa de ser estreitada em modo TOBIT, e
+`bit.tobit(a + 0xd76aa478)` perde o caminho inteiro. A sonda mede a razão entre
+a versão com o constante pequeno (`0x576aa478`, dentro de int32) e a com o
+grande (`0xd76aa478`, fora), e é só isso que ela pode afirmar:
+
+| alvo | razão big/small |
+|------|-----------------|
+| x86-64 | 1,1× |
+| arm64 (nativo) | 3,2× |
+| arm 32 (qemu) | 3,9× |
+| ppc 32 (qemu) | 11,4× |
+
+O que falta para virar prova é um oráculo de **forma de IR** — "a traço contém
+`num ADD` + `TOBIT` onde antes havia `int ADD`" —, e não um valor de retorno.
+Enquanto não houver, a sonda fica como medição declarada. Prioridade **P3**: não
+muda resultado nenhum.
+
+## 5. Cobertura verificada (o que a sonda garante onde passa)
+
+Sonda que passa também é registro: cada linha abaixo é um contrato que o CI
+executa a cada push, no alvo indicado.
+
+| contrato | x86-64 | arm64 | arm 32 | ppc 32 |
+|----------|--------|-------|--------|--------|
+| #1551 `x ^ 2` igual ao interpretador | ✓ | ✓ | ✓ | ✓ |
+| #1560 `<<`, `>>`, `~>>` mascarados | ✓ | ✓ | ✓ (corrigido) | ✓ (corrigido) |
+| #1563 punning int32/byte no union | ✓ (corrigido) | ✓ | ✓ | n/a (big-endian) |
+| #1567 buffer relido depois da chamada | ✓ (corrigido) | ✓ | ✓ | ✓ |
+
+## 6. Como rodar e onde olhar
+
+```sh
+make upstream                      # as oito sondas, no seu alvo
+make -s compat                     # inclui `upstream`, e é o gate de cada push
+```
+
+No CI: `make upstream` está dentro do `make compat` (x86-64, bloqueante); os jobs
+`arm64-native` e `qemu` rodam o mesmo alvo **fora do gate**, publicam o resumo no
+run e emitem uma anotação por issue — é assim que o estado de uma issue de
+arquitetura fica visível sem transformar defeito herdado em CI vermelho. O dia em
+que uma sonda de arquitetura ficar verde é o dia de promovê-la a caso da suíte.

@@ -21,11 +21,12 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 385 casos × 2 modos = 770 execuções
+make test             # 393 casos × 2 modos = 786 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory + docscheck + debtcheck + runnertest
 make gdbtest          # src/luajit-gdb.py: sonda + contraprova (exige gdb e build com -g)
+make upstream         # sondas das issues abertas do upstream (dentro do `make compat`)
 make install DESTDIR=/tmp/root PREFIX=/usr
 make deb TAG=compat-6b
 make clean
@@ -118,7 +119,8 @@ obrigatório um `HOST_CC` de 32 bits.
 
 Dois workflows, ambos a cada push: `ci.yml` (x86-64, o gate da arquitetura de
 desenvolvimento; as três variantes `LUAJIT_DISABLE_*`; AddressSanitizer; clone
-limpo; a extensão de gdb) e `multiarch.yml` (arm64 nativo, arm e ppc sob qemu).
+limpo; a extensão de gdb; as sondas do upstream) e `multiarch.yml` (arm64
+nativo, arm e ppc sob qemu, onde as mesmas sondas rodam fora do gate).
 
 ```sh
 # ci.yml, job flags — uma variante por execução

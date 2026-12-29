@@ -131,9 +131,10 @@ não geravam assembly).
 | `test/tools/inventory.lua` | sonda o binário em 87 pontos e **gera** `docs/compat/matrix.md` e `baseline.txt` |
 | `test/tools/runner-selftest.lua` | prova o runner: gera arquivos que morrem (segfault, laço, `os.exit`) e confere o relatório (`make runnertest`) |
 | `test/tools/bench.lua` | micro-benchmarks (`make bench`), números em `docs/compat/03-state.md` |
+| `test/tools/upstream/` | sonda de cada issue aberta do upstream triada (uma linha `verdict:` por issue, `make upstream`), com os reprodutores adaptados e a origem declarada |
 | `test/tools/gdb/` | prova da extensão de gdb `src/luajit-gdb.py`: programa determinístico, roteiro `--batch`, normalizador, régua de 71 linhas e contraprova (`make gdbtest`, job `gdb`) |
 | `test/README.md` | visão da suíte para quem só mexe em teste |
 
-Números de referência: 385 casos, 770 execuções, 40 arquivos de caso. A matriz
+Números de referência: 393 casos, 786 execuções, 44 arquivos de caso. A matriz
 tem 89 verificações com identificador único (DEBT-021 corrigiu quatro
 identificadores duplicados que a inflavam para 91).

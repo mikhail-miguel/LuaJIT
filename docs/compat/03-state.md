@@ -6,16 +6,16 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 
 | item | valor |
 |------|-------|
-| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050) |
-| etapa em andamento | nenhuma: a **etapa 22** está fechada (item 10 da fila do inventário, `luajit-gdb.py` **adaptado** — não copiado —, com sonda de gdb contra a árvore nativa, contraprova e guarda no CI, ADR-050) |
+| etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray`; 17 — `-bl` com constantes e `-bL`; 18 — `jit.prngstate`; 19 — `lua_hashstring`/`lua_hash` (ADR-048); 20 — `thread.exdata`/`thread.exdata2` (ADR-049); 21 — estimativa dos portes e do `luajit-gdb.py` (só documentação); 22 — `luajit-gdb.py` adaptado (ADR-050); 23 — triagem das issues do upstream, quatro correções e `make upstream` (ADR-051/052) |
+| etapa em andamento | nenhuma: a **etapa 23** está fechada (triagem das oito issues de dezembro do upstream, com quatro correções provadas e quatro defeitos herdados registrados com sonda no CI, ADR-051/052) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **385 casos, 770 execuções** (JIT ligado + desligado) |
+| testes da suíte | **393 casos, 786 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`), mais o job `gdb` (extensão de depuração, sonda e guarda); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.22` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
-| dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | o **item 12a** da fila do inventário de forks: o porte de **RISC-V 64** (22 commits, `1edc3e52..2c509ee6`), aprovado com suíte sob emulador no CI e caso de FFI cobrindo a ABI; 12b s390x vem depois e 12c LoongArch só na rodada de toolchain — [`../compat/07-estimate-ports.md`](07-estimate-ports.md) §5. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| dívida técnica | **8 débitos abertos** de 62 (54 fechados): **zero executáveis**; 6 bloqueados com prova de ambiente — três deles do lote do upstream (DEBT-061/062/063, todos no arm64) — e 2 dependendo de decisão do dono (DEBT-051 e DEBT-060) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
+| próximo passo | o **lote seguinte da triagem** (arm64 #1562/#1564/#1565 e o narrowing de #1561, prioridade P2/P3, [`08-upstream-triage.md`](08-upstream-triage.md) §4) e, na fila decidida, o **item 12a** do inventário de forks: o porte de **RISC-V 64** (22 commits, `1edc3e52..2c509ee6`), aprovado com suíte sob emulador no CI e caso de FFI cobrindo a ABI; 12b s390x vem depois e 12c LoongArch só na rodada de toolchain — [`../compat/07-estimate-ports.md`](07-estimate-ports.md) §5. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1389,6 +1389,62 @@ nas notas (369/738) estava **velha** e é corrigida aqui: a suíte medida hoje t
 `BCDUMP_VERSION` intocados; o binário de release não muda um byte (a extensão é
 um arquivo Python ao lado dele, carregado só sob demanda).
 
+## Etapa 23 — triagem das issues do upstream, quatro correções (concluída)
+
+Frente aberta pelo dono **em paralelo à fila decidida**, sem atrasá-la: o item 12
+(RISC-V → s390x → toolchain do LoongArch) continua sendo o próximo passo. O alvo
+foram os **64 relatos abertos** do `LuaJIT/LuaJIT` (77 itens abertos contando PRs),
+com foco nos **oito de dezembro de 2026**: #1551, #1560, #1561, #1562, #1563,
+#1564, #1565 e #1567. O documento da frente é
+[`08-upstream-triage.md`](08-upstream-triage.md); a política está na ADR-051 e as
+correções na ADR-052.
+
+### O que a execução disse, e não a leitura
+
+| issue | onde mediu | antes | depois |
+|-------|-----------|-------|--------|
+| #1551 `x ^ 2` | x86-64 e arm64 | `compiled=0x1.b13114b9c51dcp+53 interpreted=…51ddp+53` | os quatro valores iguais ao interpretador |
+| #1560 `<<`, `>>`, `~>>` | arm 32 e ppc (CI) | `x << 32: got 00000000, expected 12345678` (e as cinco seguintes) | `agree with bit.* for counts 31..33` |
+| #1563 union int32/byte | x86-64, arm 32 e arm64 | `FAIL 58 2 65536 0` | `10000 idas e voltas entre int32 e bytes` |
+| #1567 XLOAD × chamada C | x86-64 | `soma 1797872, esperado 690000` | `soma 690000` |
+| #1562 SIGILL no arm64 | arm64 (CI) | `1 palavra(s) invalida(s), primeira na rodada 181` | **em aberto** (DEBT-061) |
+| #1564 laço inteiro no arm64 | arm64 (CI) | `compilado 1360457 ~= interpretado 2042242` | **em aberto** (DEBT-062) |
+| #1565 struct por referência | arm64 (CI) | `100 de 100 chamadas viram o argumento mudar` | **em aberto** (DEBT-063) |
+| #1561 TOBIT fora de int32 | quatro alvos | razão big/small **1,1× / 3,2× / 3,9× / 11,4×** | sem oráculo: mede tempo, não resultado (DEBT-060) |
+
+### As quatro correções
+
+1. `src/lj_opt_fold.c` — sai a dobra `x ^ 2 ==> x * x`; `x ^ 0` e `x ^ 1` ficam.
+2. `src/lj_opt_mem.c` — dois acessos **inteiros** de larguras diferentes só se
+   descartam quando `aa_cnew()` prova alocações distintas.
+3. `src/lj_asm_x86.h` — `IR_CALLXS` entra na barreira de fusão, e a fusão de
+   `XLOAD` passa a pedir essa verificação.
+4. `src/lj_record.c` — o gravador mascara a contagem do deslocamento onde o
+   hardware não mascara (`LJ_TARGET_MASKSHIFT == 0`, arm 32 e ppc).
+
+### Como foi validado
+
+* **Contraprova com a árvore revertida:** `git stash` nas quatro correções, build,
+  sondas — 1551, 1563, 1567 e 1560 reprovam (no arm e no ppc pelo CI); com as
+  correções, passam. Nos casos da suíte: **5 de 12** asserções falham sem as
+  correções, **12 de 12** passam com elas.
+* **Sonda versionada:** `test/tools/upstream/` (oito arquivos + `run.sh`),
+  `make upstream`, dentro do `make compat`. Cada sonda imprime
+  `verdict: PASS|FAIL|SKIP` e só falha quando reprova.
+* **Arquitetura no CI:** os jobs `arm64-native` e `qemu` rodam o mesmo alvo
+  **fora do gate** e publicam o veredito no resumo do run e numa anotação por
+  issue — defeito herdado não pinta CI de vermelho, mas não fica invisível. Foi
+  assim que #1560 foi de `FAIL` (arm e ppc) a `PASS` no run
+  `52495735202`, e é assim que #1562/#1564/#1565 ficam visíveis até a correção.
+* **Sem regressão de desempenho:** `make bench` antes e depois, sem diferença
+  fora do ruído.
+
+### O que não mudou
+
+Matriz **89 verificações — 61 OK, 6 partial, 22 absent**, inalterada (nenhuma
+issue tocava conformidade com o Lua 5.1–5.5). Bytecode e `*VERSION` intocados.
+A fila do inventário de forks segue parada no item 12, como decidido.
+
 ## Como reproduzir
 
 ```sh
@@ -1396,4 +1452,5 @@ make -j$(nproc)     # build
 make test           # suíte completa
 make inventory      # regenera docs/compat/matrix.md
 make gdbtest        # extensão de gdb: exige `gdb` e build com `CCDEBUG=-g`
+make upstream       # sondas das issues do upstream (dentro do `make compat`)
 ```

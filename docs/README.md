@@ -54,8 +54,10 @@ forks (o defeito do sinal do zero em `math.floor`/`math.ceil`, DEBT-054;
 **etapa 16** trouxe `table.isarray()` e as etapas 17 a 22 fecharam o resto da
 fila do inventário de forks: `-bl` com constantes e `-bL`, `jit.prngstate`,
 `lua_hashstring`/`lua_hash`, `thread.exdata`/`thread.exdata2` e a extensão de
-gdb `src/luajit-gdb.py`. Resta o item 12, os três portes de arquitetura.
-Suíte: **385 casos, 770 execuções** (JIT ligado + desligado).
+gdb `src/luajit-gdb.py`. A **etapa 23** abriu a triagem das issues abertas do
+upstream em paralelo, com quatro correções provadas e quatro defeitos herdados
+registrados. Resta o item 12, os três portes de arquitetura.
+Suíte: **393 casos, 786 execuções** (JIT ligado + desligado).
 Matriz: **89 verificações — 61 OK, 6 PARTIAL, 22 ABSENT** e **nenhum item
 crítico aberto**.
 Arquiteturas: x86-64,
