@@ -50,16 +50,39 @@ if os.getenv("TBC_NOGC") then
   out(("coletor parado, memória em uso %s KB"):format(tostring(collectgarbage("count"))))
 end
 
--- 1. nil e false: aceitos sem __close e sem nenhum registro.
+-- 0. O coletor sozinho: se isto morre, o `<close>` não tem culpa nenhuma.
+passo("um ciclo do coletor com lixo alocado", function()
+  local t = {}
+  for i = 1, 2000 do t[i] = {i} end
+  collectgarbage("collect")
+  return "ok"
+end, "ok")
+
+-- 1. nil e false: aceitos sem __close e sem nenhum registro. O passo é
+--    subdividido em marcas porque a declaração (BC_TBC) e a saída do bloco
+--    (BC_UCLO) são handlers diferentes: a última marca impressa diz qual dos
+--    dois morreu.
 passo("nil <close> num bloco", function()
   local ok = false
-  do local x <close> = nil; ok = true end
+  out("  marca: antes do bloco")
+  do
+    out("  marca: antes da declaração")
+    local x <close> = nil
+    out("  marca: depois da declaração")
+    ok = true
+  end
+  out("  marca: depois do bloco")
   return ok
 end, true)
 
 passo("false <close> num bloco", function()
   local ok = false
-  do local x <close> = false; ok = true end
+  do
+    out("  marca: antes da declaração (false)")
+    local x <close> = false
+    out("  marca: depois da declaração (false)")
+    ok = true
+  end
   return ok
 end, true)
 
