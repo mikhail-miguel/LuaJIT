@@ -100,7 +100,12 @@ local function unmet_reason()
       local spec = FEATURE_FLAG[feature]
       if spec then
         if spec.why then return spec.why end
-        return spec[1] .. " removes " .. spec[2]
+        -- The flag is the usual cause, not the only one: an architecture whose
+        -- VM never implemented the surface reports the same absence (s390x did
+        -- for __len before item 12b). The reason says both, because a skip that
+        -- names the wrong cause is worse than no reason at all.
+        return spec[1] .. " removes " .. spec[2] ..
+          " (or this build does not implement it)"
       end
       return "missing feature " .. feature
     end
