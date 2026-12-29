@@ -109,11 +109,28 @@ jobs:
           #include <stdio.h>
           int main(void) { printf("%f %f\n", floor(1.5), fmod(7.0, 2.0)); return 0; }
           EOF
+          # No `-static`: the trixie cross toolchain ships the dynamic sysroot
+          # and not the static libc, and the failed link is exactly one of the
+          # costs this probe is here to name. Both attempts are recorded.
           start=$(date +%s)
-          loongarch64-linux-gnu-gcc -static -o hello hello.c -lm
+          status=0
+          loongarch64-linux-gnu-gcc -static -o hello hello.c -lm > static.log 2>&1 || status=$?
           end=$(date +%s)
-          printf '::notice::%s: cross build of a hello with floor/fmod took %s s, %s bytes\n' \
-            "${{ matrix.image }}" "$((end - start))" "$(stat -c %s hello)"
+          if [ "$status" -eq 0 ]; then
+            printf '::notice::%s: static cross build took %s s, %s bytes\n' \
+              "${{ matrix.image }}" "$((end - start))" "$(stat -c %s hello)"
+          else
+            printf '::notice::%s: static cross build FAILED in %s s: %s\n' \
+              "${{ matrix.image }}" "$((end - start))" \
+              "$(grep -m 1 -E 'error|cannot find|undefined' static.log || head -n 1 static.log)"
+            start=$(date +%s)
+            loongarch64-linux-gnu-gcc -o hello hello.c -lm > dynamic.log 2>&1 || status=$?
+            end=$(date +%s)
+            printf '::notice::%s: dynamic cross build in %s s: exit %s, %s bytes\n' \
+              "${{ matrix.image }}" "$((end - start))" "$status" \
+              "$(stat -c %s hello 2>/dev/null || echo 0)"
+            [ "$status" -eq 0 ] || { grep -m 1 -E 'error|cannot find' dynamic.log || true; exit 0; }
+          fi
           if out=$(qemu-loongarch64-static -L /usr/loongarch64-linux-gnu ./hello 2>&1); then
             printf '::notice::%s: the guest ran under qemu: %s\n' "${{ matrix.image }}" "$out"
           else
