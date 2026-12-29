@@ -87,7 +87,14 @@ static void strpack_writebits(char *dest, uint64_t bits, int islittle, int size,
 */
 static void strpack_checkintegral(lua_State *L, int arg, double value)
 {
-  if (value != value || value - (double)(int64_t)value != 0.0)
+  /* The int64 cast is undefined outside its range, and the architectures
+  ** differ there: x86-64 yields INT64_MIN (so the round trip below refuses the
+  ** value), while loongarch64 yields a leftover pattern that can compare equal
+  ** and let the value through -- the range check has to come first. NaN fails
+  ** both comparisons.
+  */
+  if (!(value >= -9223372036854775808.0 && value < 9223372036854775808.0) ||
+      value - (double)(int64_t)value != 0.0)
     luaL_argerror(L, arg, "number has no integer representation");
 }
 

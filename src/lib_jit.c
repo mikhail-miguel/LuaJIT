@@ -148,6 +148,31 @@ LJLIB_CF(jit_attach)
   return 0;
 }
 
+/* True if the state word in o is a 32-bit value the PRNG can take: an integer,
+** or a number that is exactly a uint32. The cast alone cannot answer this --
+** converting a double outside the uint32 range is undefined behaviour, and the
+** architectures disagree there: x86-64 produces a pattern that fails the round
+** trip, loongarch64 one that may pass it, which is how 2^32 was accepted as a
+** PRNG state on loongarch64. The range check has to come first; NaN fails it.
+*/
+static int prngword_ok(cTValue *o)
+{
+  double d;
+  if (tvisint(o)) return 1;
+  if (!tvisnum(o)) return 0;
+  d = numV(o);
+  if (!(d >= 0.0 && d <= 4294967295.0)) return 0;
+  return (double)(uint32_t)d == d;
+}
+
+/* The word itself: the low 32 bits of an integer, or the exact uint32 a number
+** stands for. */
+static int32_t prngword(cTValue *o)
+{
+  if (tvisint(o)) return intV(o);
+  return (int32_t)(uint32_t)numV(o);
+}
+
 /* jit.prngstate([state]) — read or set the PRNG state of the JIT compiler. */
 LJLIB_CF(jit_prngstate)
 {
@@ -169,10 +194,10 @@ LJLIB_CF(jit_prngstate)
     if (tvisnumber(L->base)) {
       TValue *o = L->base;
 
-      if (!tvisint(o) && ((double)(uint32_t)numV(o) != numV(o)))
+      if (!prngword_ok(o))
 	lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
 
-      prng.u[0] = numberVint(o);
+      prng.u[0] = prngword(o);
       for (i = 1; i < 4; i++)
 	prng.u[i] = 0;
     } else {
@@ -186,14 +211,14 @@ LJLIB_CF(jit_prngstate)
       for (i = 1; i <= len; i++) {
 	cTValue *v = lj_tab_getint(t, i);
 
-	if (!tvisint(v) && (!tvisnum(v) || (double)(uint32_t)numV(v) != numV(v)))
+	if (!prngword_ok(v))
 	  lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
 
 	if (i & 1)
-	  prng.u[(i-1)/2] = numberVint(v);
+	  prng.u[(i-1)/2] = prngword(v);
 	else
 	  prng.u[(i-1)/2] = prng.u[(i-1)/2] |
-			    ((uint64_t)numberVint(v) << 32);
+			    ((uint64_t)prngword(v) << 32);
       }
       for (i /= 2; i < 4; i++)
 	prng.u[i] = 0;
