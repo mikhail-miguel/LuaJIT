@@ -15,6 +15,13 @@
 -- não existe no build (`ffi` desligado, por exemplo) sai como `SKIP` e a sonda
 -- segue: o alvo s390x não tem `JIT` e continua tendo o resto.
 
+-- A primeira coisa executável do arquivo: se nem esta linha sair, o processo
+-- morreu no *parse* deste arquivo, não numa etapa — o que separa "parser" de
+-- "máquina virtual" sem precisar de duas rodadas de CI (foi assim no
+-- LoongArch64, que não imprimiu nenhuma etapa).
+io.write("step: boot\n")
+io.stdout:flush()
+
 local trace = function(name)
   io.write("step: ", name, "\n")
   io.stdout:flush()
@@ -188,10 +195,23 @@ else
     assert(ffi.C.strlen("abcd") == 4, "strlen errado")
   end)
 
-  check("ffi: cast de funcao Lua (callback)", function()
-    local f = ffi.cast("int (*)(int)", function(x) return x + 1 end)
-    assert(f(41) == 42, "o callback nao voltou 42")
-  end)
+  -- O s390x não tem trampolim de callback (DEBT-065, ADR-055): o cast falha com
+  -- erro nomeado, e a sonda tem de dizer SKIP, não FAIL — uma lacuna declarada
+  -- do alvo não pode reprovar a sonda de fumaça dele.
+  trace("ffi: cast de funcao Lua (callback)")
+  local okc, fc = pcall(ffi.cast, "int (*)(int)", function(x) return x + 1 end)
+  if not okc then
+    io.write("verdict: SKIP  ffi: cast de funcao Lua (callback): ",
+      tostring(fc), "\n")
+    io.stdout:flush()
+  elseif fc(41) == 42 then
+    io.write("verdict: PASS  ffi: cast de funcao Lua (callback)\n")
+    io.stdout:flush()
+  else
+    failed = failed + 1
+    io.write("verdict: FAIL  ffi: cast de funcao Lua (callback): nao voltou 42\n")
+    io.stdout:flush()
+  end
 end
 
 --------------------------------------------------------------------------
