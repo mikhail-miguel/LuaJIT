@@ -253,9 +253,13 @@ jobs:
           make ffiabi CC="${{ matrix.cc }}" > ffiabi.out 2>&1 || status=$?
           cat ffiabi.out
           if [ "$status" -ne 0 ]; then
-            first=$(grep -m 1 'verdict: FAIL' ffiabi.out || tail -n 3 ffiabi.out)
-            first=$(printf '%s' "$first" | sed 's/%/%25/g')
-            printf '::error::${{ matrix.arch }}: a convencao de chamada do FFI falhou. Primeira: %s\n' "$first"
+            # The whole tail travels in the annotation: this environment cannot
+            # read the job log, and one line is not enough to tell a wrong ABI
+            # from a probe that could not be built (the two are different
+            # problems with different fixes).
+            first=$(grep -m 1 -A6 'verdict: FAIL' ffiabi.out || tail -n 12 ffiabi.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.arch }}: a convencao de chamada do FFI falhou (exit %s). %s\n' "$status" "$first"
           fi
           {
             echo "### ${{ matrix.arch }} — convencao de chamada do FFI"
