@@ -450,7 +450,12 @@ jobs:
         run: |-
           set +e
           emu="${{ matrix.emulator }}"
-          timeout 180 "$emu" -L "${{ matrix.sysroot }}" -d in_asm -D inasm.log \
+          # `-one-insn-per-tb` translates one instruction at a time, right
+          # before it runs, so the last block in the log is the instruction that
+          # was executing when the guest died -- `-d in_asm` alone logs whole
+          # blocks at translation time and ends up naming some helper.
+          timeout 180 "$emu" -L "${{ matrix.sysroot }}" -one-insn-per-tb \
+            -d in_asm -D inasm.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
           saida=$(tail -n 3 tbc_fault.out | tr '\n' '|')
           printf '::notice::${{ matrix.arch }} sonda sob traco | %s\n' "${saida:-vazio}"
