@@ -2561,7 +2561,20 @@ void lj_record_ins(jit_State *J)
       rc = xrc;  /* Shift amount may have been converted. */
     }
 #endif
-    goto recbit;
+    rb = lj_opt_narrow_tobit(J, rb);
+    rc = lj_opt_narrow_tobit(J, rc);
+    /* The VM masks the shift count where the hardware does not -- see
+    ** LJ_TARGET_MASKSHIFT, 0 on 32 bit ARM and PPC, where the interpreter does
+    ** `and cnt, cnt, #31` before the shift. The recorder went straight to the
+    ** IR shift, so a trace shifted the value out for counts of 32 and more and
+    ** disagreed with the interpreter (upstream issue #1560). The BAND is the
+    ** same one bit.lshift()/bit.rshift() add in recff_bit_shift(), and the
+    ** folder removes it again on the targets that mask in hardware.
+    */
+    if (!LJ_TARGET_MASKSHIFT)
+      rc = emitir(IRTI(IR_BAND), rc, lj_ir_kint(J, 31));
+    rc = emitir(IRTI((int)op - (int)BC_BAND + (int)IR_BAND), rb, rc);
+    break;
 
   /* -- Miscellaneous ops ------------------------------------------------- */
 
