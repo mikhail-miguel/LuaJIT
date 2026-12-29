@@ -47,6 +47,12 @@ local function acc(r) if not r then all_ok = false end end
 
 out(("arch: %s  jit: %s"):format(jit and jit.arch or "sem jit", tostring(jit_on)))
 
+-- 0. Isolado, antes de tudo: o `1 // 2` de número com número é a operação que
+--    derruba o convidado quando chega no meio da lista. Se ele morre aqui
+--    também, é determinístico; se passa aqui e morre lá, depende do estado.
+acc(check("isolado: 1 // 2", function() return 1 // 2 end, 0))
+acc(check("isolado: 1 // 2 de novo", function() return 1 // 2 end, 0))
+
 -- 1. O divisor de dois int64 pequenos, cada combinação de sinal. É o caminho
 --    C (`lj_carith.c`), igual em todo alvo: se morre aqui, o problema é de
 --    compilação/ABI, não de traço.

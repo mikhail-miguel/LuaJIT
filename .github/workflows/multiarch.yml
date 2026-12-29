@@ -374,18 +374,27 @@ jobs:
         run: |
           status=0
           # The guest binary cannot run on the host: the emulator and the sysroot
-          # go in LUAJIT_TEST, which is what the target expands.
-          make idivprobe CC="${{ matrix.cc }}" \
-            LUAJIT_TEST="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit" \
-            > idivprobe.out 2>&1 || status=$?
-          tail -n 25 idivprobe.out
-          last=$(grep -E '^(check|arch|verdict)' idivprobe.out | tail -n 3 || true)
-          last=$(printf '%s' "$last" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
-          printf '::notice::${{ matrix.arch }} divisao de cdata: %s\n' "$last"
+          # go in LUAJIT_TEST, which is what the target expands. Both engines:
+          # dying in both says the VM path, dying only with the JIT on says the
+          # trace.
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > idivprobe_jit.out 2>&1 || status=$?
+          make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu --no-jit" \
+            > idivprobe_nojit.out 2>&1 || status=$?
+          tail -n 6 idivprobe_jit.out
+          tail -n 6 idivprobe_nojit.out
+          for modo in jit nojit; do
+            last=$(grep -E '^(check|arch|verdict)' "idivprobe_$modo.out" | tail -n 2 || true)
+            last=$(printf '%s' "$last" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::notice::${{ matrix.arch }} divisao de cdata (%s): %s\n' "$modo" "$last"
+          done
           {
             echo "### ${{ matrix.arch }} — sonda da divisao de cdata (DEBT-075)"
             echo '```'
-            tail -n 40 idivprobe.out
+            tail -n 40 idivprobe_jit.out
+            echo '--- sem jit'
+            tail -n 40 idivprobe_nojit.out
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
