@@ -26,7 +26,12 @@ end
 local ffi = require "ffi"
 local util = require "jit.util"
 
-local bad = 0
+-- O número do traço e o deslocamento da primeira palavra inválida ficam
+-- anotados para a listagem do fim: dentro do retorno de `trace` não se escreve
+-- nada (alocar durante o stop de um traço não é lugar para isso), e o traço
+-- ainda existe quando o laço de rodadas termina, porque o `jit.flush()` é no
+-- começo da rodada seguinte.
+local bad, first_tr, first_off, first_w = 0
 jit.attach(function(what, tr)
   if what ~= "stop" then return end
   local mcode, addr = util.tracemc(tr)
@@ -36,12 +41,17 @@ jit.attach(function(what, tr)
     local w = words[i]
     -- ADD/SUB (extended register) with the shift field set: unallocated.
     if bit.band(w, 0x1f200000) == 0x0b200000 and bit.band(w, 0x00c00000) ~= 0 then
+      if bad == 0 then first_tr, first_off, first_w = tr, 4 * i, w % 2^32 end
       bad = bad + 1
-      print(("  trace %d: palavra de instrucao invalida 0x%08x em +%d"):format(
-        tr, w % 2^32, 4 * i))
     end
   end
 end, "trace")
+
+local ir = dofile("test/tools/upstream/irshape.lua")
+
+local function diag(fmt, ...)
+  print("diag: " .. fmt:format(...))
+end
 
 local function allocate(needs, weights, food)
   local got, open = {}, {}
@@ -110,5 +120,27 @@ if bad == 0 then
   print("verdict: PASS  nenhuma instrucao invalida em 400 rodadas")
 else
   print(("verdict: FAIL  %d palavra(s) invalida(s), primeira na rodada %d"):format(bad, first))
+  local mcode, addr = util.tracemc(first_tr)
+  diag("primeira palavra 0x%08x no traço %d, +%d de %d bytes",
+       first_w, first_tr, first_off, mcode and #mcode or 0)
+  local ops = ir.ops(first_tr)
+  diag("%s", ops and ir.counts(ops) or "sem IR para ler")
+  if addr and addr < 0 then addr = addr + 2^32 end
+  local lines = ir.mcode_text(first_tr, 240)
+  if lines then
+    local want = ("%x"):format(addr + first_off)
+    for _, line in ipairs(lines) do
+      if line:sub(1, #want + 1) == want .. " " then
+        diag("desmontagem da palavra: %s", line:gsub("^%s+", ""))
+        break
+      end
+    end
+  end
+  -- O IR inteiro e a desmontagem do traço: é o caso antes, para a comparação
+  -- com a correção depois.
+  if ops then
+    for line in ir.format(ops):gmatch("[^\n]+") do print("pack: " .. line) end
+  end
+  for _, line in ipairs(lines or {}) do print("pack: " .. line) end
   os.exit(1)
 end

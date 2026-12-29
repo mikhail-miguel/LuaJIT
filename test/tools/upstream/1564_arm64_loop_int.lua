@@ -37,14 +37,48 @@ local function f()
   return v9
 end
 
+-- Leitura da forma do traço: `jit.util.irnames` não existe nesta árvore e
+-- `-jdump` não está no binário, então o traço é lido por `jit.util.traceir` mais
+-- os nomes de `jit.vmdef.irnames` (test/tools/upstream/irshape.lua). O IR é o
+-- mesmo em qualquer arquitetura: o que muda é o que o alocador de registradores
+-- faz com ele, e é por isso que a listagem viaja para a anotação do CI.
+local ir = dofile("test/tools/upstream/irshape.lua")
+local traces = {}
+if ir.available() then
+  jit.attach(function(what, tr, func)
+    if what == "stop" and func == f then traces[#traces + 1] = tr end
+  end, "trace")
+end
+
 jit.off(f)
 local interpreted = f()
 jit.on(f)
 local compiled = f()
 
+local function diag(fmt, ...)
+  print("diag: " .. fmt:format(...))
+end
+
 if compiled == interpreted then
   print("verdict: PASS  compilado " .. compiled .. " == interpretado " .. interpreted)
 else
   print("verdict: FAIL  compilado " .. compiled .. " ~= interpretado " .. interpreted)
+  diag("%d traço(s) de f; compilado %d, interpretado %d", #traces, compiled, interpreted)
+  local tr = traces[#traces]
+  local ops = ir.ops(tr)
+  if not ops then
+    diag("sem IR para ler (jit.util/vmdef ausentes)")
+    os.exit(1)
+  end
+  diag("traço %d: %s", tr, ir.counts(ops))
+  local ju = require "jit.util"
+  local mcode, _, loop = ju.tracemc(tr)
+  diag("mcode %d bytes, laço a partir de +%d", #mcode, loop)
+  -- O IR abaixo é o mesmo em qualquer arquitetura; a desmontagem é do alvo.
+  -- Juntos dizem o que o alocador de registradores fez com os 14 PHIs.
+  for line in ir.format(ops):gmatch("[^\n]+") do print("pack: " .. line) end
+  for _, line in ipairs(ir.mcode_text(tr, 240) or {}) do
+    print("pack: " .. line)
+  end
   os.exit(1)
 end

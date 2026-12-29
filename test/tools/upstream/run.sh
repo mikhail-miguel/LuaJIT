@@ -58,11 +58,23 @@ if [ "$(run_luajit -e 'io.write(jit.arch)')" = "arm64" ] && command -v cc >/dev/
 fi
 
 fail=0
+# As linhas `diag:` viajam com o número da sonda, porque o CI só copia para as
+# anotações as linhas que começam com ele (`.github/workflows/multiarch.yml`).
+# São limitadas a seis por sonda: uma anotação é um resumo, não um log.
 run() {
   name=$1; shift
   out=$("$@" 2>&1) || fail=1
   printf '%-6s %s\n' "$name" "$(printf '%s' "$out" | grep -m 1 '^verdict:' || printf 'verdict: FAIL  (sem verdict)')"
-  printf '%s\n' "$out" | grep -v '^verdict:' | sed 's/^/       /'
+  printf '%s\n' "$out" | grep '^diag:' | head -n 6 | while IFS= read -r line; do
+    printf '%-6s %s\n' "$name" "$line"
+  done
+  # O que não cabe numa linha (o IR de um traço e a desmontagem dele) sai nas
+  # linhas `pack:` e vai inteiro, sem indentação: o log do job e o artefato
+  # ficam num armazenamento que o ambiente de publicação não alcança, e a
+  # anotação é o único caminho de volta (ver `.github/workflows/multiarch.yml`).
+  printf '%s\n' "$out" | grep '^pack:' | head -n 200
+  printf '%s\n' "$out" | grep -v '^verdict:' | grep -v '^diag:' | grep -v '^pack:' \
+    | sed 's/^/       /'
 }
 
 echo "== sondas ($(run_luajit -v 2>&1 | head -n 1 | sed 's/,.*//'), $(run_luajit -e 'io.write(jit.arch)'))"

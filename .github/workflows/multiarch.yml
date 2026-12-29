@@ -104,6 +104,17 @@ jobs:
           grep '^[0-9][0-9][0-9][0-9] ' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
+          # O que não cabe numa linha -- o IR de um traço e a desmontagem dele --
+          # chega numa anotação só, a partir das linhas `pack:`: o log do job e
+          # os artefatos ficam num armazenamento que o ambiente de publicação não
+          # alcança, e a iteração numa arquitetura que não existe nesta máquina
+          # depende deste caminho de volta.
+          block=$(grep '^pack:' upstream.out | head -n 200 | cut -c6- \
+                  | sed 's/%/%25/g; s/\r//g' \
+                  | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          if [ -n "$block" ]; then
+            printf '::notice::pack: %s\n' "$block"
+          fi
           {
             echo "### arm64 — sondas das issues do upstream"
             echo '```'
@@ -123,13 +134,14 @@ jobs:
       # The log travels with the run (DEBT-045): the annotation is one line and
       # the job log is unreachable from the environment that publishes.
       - name: Keep the logs of this job
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: arm64-logs
           path: |
             suite.out
             ffiabi.out
+            upstream.out
           if-no-files-found: warn
           retention-days: 30
 
@@ -346,6 +358,17 @@ jobs:
           grep '^[0-9][0-9][0-9][0-9] ' upstream.out | while read -r line; do
             printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
           done
+          # O que não cabe numa linha -- o IR de um traço e a desmontagem dele --
+          # chega numa anotação só, a partir das linhas `pack:`: o log do job e
+          # os artefatos ficam num armazenamento que o ambiente de publicação não
+          # alcança, e a iteração numa arquitetura que não existe nesta máquina
+          # depende deste caminho de volta.
+          block=$(grep '^pack:' upstream.out | head -n 200 | cut -c6- \
+                  | sed 's/%/%25/g; s/\r//g' \
+                  | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          if [ -n "$block" ]; then
+            printf '::notice::pack: %s\n' "$block"
+          fi
           {
             echo "### ${{ matrix.arch }} — sondas das issues do upstream"
             echo '```'
@@ -390,5 +413,6 @@ jobs:
             ffiabi.out
             suite.out
             trace.txt
+            upstream.out
           if-no-files-found: ignore
           retention-days: 30

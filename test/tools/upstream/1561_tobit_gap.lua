@@ -51,36 +51,16 @@
 --   This is a workbench probe (`make upstream`, non-blocking in CI), so a FAIL
 --   here publishes the state without stopping the run.
 
-local ok_util, ju = pcall(require, "jit.util")
-local ok_vmd, vmd = pcall(require, "jit.vmdef")
-if not ok_vmd then
-  -- The runner (`test/tools/upstream/run.sh`) does not set LUA_PATH, and the
-  -- generated file lives in the tree: `src/jit/vmdef.lua` is the same table that
-  -- `require("jit.vmdef")` would load from an installed share directory.
-  local f = loadfile("src/jit/vmdef.lua")
-  if f then ok_vmd, vmd = pcall(f) end
-end
-if not (ok_util and ok_vmd and ju.traceir and vmd.irnames) then
-  local falta = {}
-  if not ok_util then falta[#falta + 1] = "jit.util"
-  elseif not ju.traceir then falta[#falta + 1] = "jit.util.traceir" end
-  if not ok_vmd then falta[#falta + 1] = "jit.vmdef" end
-  if ok_vmd and not vmd.irnames then falta[#falta + 1] = "jit.vmdef.irnames" end
-  print("verdict: SKIP  sem " .. table.concat(falta, " nem ") ..
-        " nesta construção (a sonda não pode ler o IR)")
-  return
-end
 if not jit.status() then
   print("verdict: SKIP  JIT desligado nesta construção (alvo sem JIT ou -joff)")
   return
 end
 
-local NAMES = {}
-do
-  local s = vmd.irnames
-  for i = 0, #s / 6 - 1 do
-    NAMES[i] = (s:sub(i * 6 + 1, i * 6 + 6):gsub("%s+$", ""))
-  end
+local ir = dofile("test/tools/upstream/irshape.lua")
+if not ir.available() then
+  print("verdict: SKIP  sem jit.util.traceir nem jit.vmdef.irnames nesta construção " ..
+        "(a sonda não pode ler o IR)")
+  return
 end
 
 local tobit, band = bit.tobit, bit.band
@@ -103,15 +83,8 @@ end
 local captured = {}
 jit.attach(function(what, tr, func)
   if what ~= "stop" or (func ~= small and func ~= big) then return end
-  local ops, n = {}, 0
-  while true do
-    local m, ot, op1, op2 = ju.traceir(tr, n)
-    if not ot then break end
-    ops[n] = { name = NAMES[math.floor(ot / 256)] or ("op" .. math.floor(ot / 256)),
-               op1 = op1, op2 = op2 }
-    n = n + 1
-  end
-  captured[func] = { tr = tr, ops = ops, n = n }
+  local ops = ir.ops(tr)
+  if ops then captured[func] = { tr = tr, ops = ops, n = #ops + 1 } end
 end, "trace")
 
 jit.opt.start("hotloop=1", "hotexit=1")
