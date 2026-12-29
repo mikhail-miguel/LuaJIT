@@ -23,6 +23,11 @@
 
 local H = require "harness"
 
+-- O primeiro caso passa pelo `table.unpack` da 5.2 (o que consulta `__index`);
+-- a 5.1 desligada tira a funcao, nao o comportamento. O caso que nao a usa
+-- continua rodando naquele build.
+H.needs("table_unpack")
+
 -- Uma tabela que erra na primeira leitura de qualquer chave ausente.
 local function erroring()
   return setmetatable({}, {__index = function() error("boom", 0) end})
@@ -33,6 +38,8 @@ H.test("erro em funcao Lua chamada por C volta pelo pcall", function()
   H.eq(false, ok, "o pcall tem de devolver false")
   H.eq("boom", err, "e a mensagem original")
 end)
+
+H.needs()
 
 H.test("erro em funcao Lua chamada por C, no laco do ipairs", function()
   -- O `ipairs_aux` e' C e le o indice seguinte, que passa pelo `__index`.
@@ -57,6 +64,8 @@ H.test("erro em __close chamado pelo C do <close> volta pelo pcall", function()
   H.eq("boom", err, "e a mensagem original")
 end)
 
+H.needs("table_unpack")
+
 H.test("o estado continua usavel depois do desenrolar", function()
   -- A pilha do C e do Lua tem de voltar ao lugar: se o desenrolar deixasse
   -- sobra, o proximo erro seria um PANIC ou um resultado torto.
@@ -74,3 +83,5 @@ H.test("o estado continua usavel depois do desenrolar", function()
   H.eq(55, sum(table.unpack(t, 1, 10)), "soma depois de tres desenrolares")
   H.eq(3, (function(x) return x + 1 end)(2), "funcao Lua ainda roda")
 end)
+
+H.needs()
