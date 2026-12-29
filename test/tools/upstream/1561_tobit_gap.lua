@@ -26,8 +26,11 @@
 --
 -- WHAT THE VERDICT MEANS
 --   PASS  the reported cost is visible in the shape: the big-constant case pays
---         **more** conversions in the chain that feeds TOBIT than the control
---         case (0x576aa478, which fits int32). DEBT-060 reproduces here.
+--         **more** conversions than the control case (0x576aa478, which fits
+--         int32). It is **accepted**: DEBT-060 closed on 2026-12-29 as a
+--         declared deviation (ADR-056), because the test that restores the fast
+--         path truncates out-of-int32 constants to 32 bits. A PASS therefore
+--         means "the cost is here, as accepted", not "something broke".
 --   SKIP  this target shows the same shape for both constants -- on x86-64 that
 --         is what the probe measures, and it matches the 1.1x timing ratio of
 --         the catalogue against the 3.2x-11x of arm64/ppc. The cost is a cost,
@@ -171,7 +174,7 @@ if not small_k or not big_k then
   os.exit(1)
 end
 if big_k.convs > small_k.convs or big_k.tobits > small_k.tobits then
-  print(("verdict: PASS  DEBT-060 reproduz na forma -- " .. both))
+  print(("verdict: PASS  custo do #1561 presente e aceito (DEBT-060, ADR-056) -- " .. both))
 else
   print(("verdict: SKIP  as duas formas coincidem neste alvo -- " .. both ..
          "; o custo do #1561 aqui é de tempo, não de forma"))

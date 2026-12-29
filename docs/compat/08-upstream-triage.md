@@ -177,7 +177,16 @@ Onde o estreitamento funciona, o caso pequeno **não tem `TOBIT` nenhum** (a
 constante é dobrada no `ADD` inteiro, 39 instruções); onde ele falha, o caso
 grande paga **duas `CONV` e dois `TOBIT`** (40 instruções) — que é exatamente
 "`num ADD` + `TOBIT` onde antes havia um `ADD` inteiro". O oráculo que faltava
-existe, mede no CI e diz `PASS` nos quatro alvos onde há JIT. Prioridade **P3**: não
+existe, mede no CI e diz `PASS` nos quatro alvos onde há JIT.
+
+**Decisão (ADR-056, etapa 26):** o custo fica. O teste que devolve o caminho
+rápido trunca constantes inteiras de int64 para 32 bits — invisível no formato da
+sonda (o `tobit` envolve), mas é a razão de o `f80b349` existir —, e pagar um
+risco de resultado errado em todo `bit.tobit` por um ganho medido em laço
+sintético não se justifica. O DEBT-060 fecha como desvio aceito, a sonda
+continua versionada (`PASS` = custo presente e aceito; `SKIP` no x86-64, onde as
+formas coincidem), e a reabertura é caso de resultado errado ou custo medido em
+carga real. Prioridade **P3**: não
 muda resultado nenhum.
 
 ## 5. Cobertura verificada (o que a sonda garante onde passa)

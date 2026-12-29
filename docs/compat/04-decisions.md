@@ -2136,3 +2136,55 @@ documentado como ausente. **Reabrir** se alguém escrever o trampolim (aí o
 porte publicar um, ou se aparecer um alvo novo sem compilador que precise da
 mesma declaração — neste caso a receita (mensagem própria + `SKIP` contado +
 `H.needs` por capacidade) é a que se repete.
+
+## ADR-056 — O estreitamento de TOBIT fora de int32 fica como está: desvio aceito do DEBT-060
+
+**Contexto.** O DEBT-060 (P3, upstream #1561) descreve um **custo**, não um
+resultado errado: desde `f80b349` (#1411) uma constante só é estreitada em modo
+TOBIT se couber em int32, então `bit.tobit(a + 0xd76aa478)` perde o `ADD` inteiro
+e o traço passa a carregar `CONV` + `num ADD` + `TOBIT`. A entrada pedia um
+**oráculo de forma de IR** — porque tempo não viaja para alvo emulado — e ele
+existe desde a etapa 26, dentro de `test/tools/upstream/1561_tobit_gap.lua`:
+`jit.util.traceir` (que nesta árvore devolve `m, ot, op1, op2, prev`; opcode em
+`ot >> 8`, tipo no byte baixo) com os nomes de `jit.vmdef.irnames`, contando
+`CONV` e `TOBIT` dos dois casos.
+
+**O que a medida mostra.** Nos quatro alvos com JIT (run `52516502896`,
+`make upstream` de cada job) o caso grande paga **2 `CONV` e 2 `TOBIT`** onde o
+pequeno não paga **nenhum** dos dois — 40 instruções contra 39 —, em arm64, arm,
+ppc e riscv64. No x86-64 as duas formas **coincidem** (1 `CONV` e 2 `TOBIT` em
+cada), o que explica a razão de 1,1× do catálogo contra 3,2–11× nos outros. A
+contraprova, num build de rascunho com o teste anterior ao `f80b349` forçado de
+volta no `lj_opt_narrow.c` (estreitar qualquer constante inteira que caiba em
+int64, truncando para 32 bits), deu **1,0×** de razão, **40 instruções** no caso
+grande e **o mesmo resultado** (`-57032416`).
+
+**Decisão.** **Não se paga o risco.** O ganho existe e é medido, e ainda assim
+não se mexe:
+
+* o teste que dá o caminho rápido **trunca para 32 bits** qualquer constante
+  inteira que caiba em int64. No formato da sonda isso é invisível porque o
+  `tobit` envolve módulo 2³² — foi o que a contraprova mostrou —, mas fora desse
+  formato a constante muda de valor, e é **exatamente por isso** que o `f80b349`
+  existe (upstream #1411). Reintroduzi-lo cru troca um custo por um risco de
+  resultado errado num caminho compartilhado por todos os `bit.tobit`;
+* o ganho aparece em código com constantes fora de int32 — o caso de hash do
+  relato —, e não há carga real deste fork que o exercite: o número que existe é
+  o do relato, medido em laço sintético;
+* um caminho rápido **seguro** (estreitar só quando a constante é usada
+  exclusivamente numa cadeia de `tobit`, e não quando escapa como número) é
+  desenho novo, não reversão; fica para quando houver motivo medido.
+
+**Consequências.** O DEBT-060 fecha na etapa 26 como **desvio aceito**, sem
+mudança de comportamento e portanto **sem release**. A sonda fica versionada e
+continua medindo: nos alvos onde a forma separa, ela devolve `PASS` — o custo
+está lá, como aceito nesta ADR; no x86-64 devolve `SKIP`, porque ali as formas
+coincidem e chamar isso de passe ou de falha seria mentir numa das duas direções.
+Quem mexer no estreitamento vê a sonda mudar de veredito no CI, sem precisar
+lembrar desta decisão.
+
+**Reabrir** se (a) aparecer um caso de **resultado errado** com constante fora de
+int32 numa cadeia de TOBIT — o que apontaria para um caminho rápido seguro por
+outro desenho —, ou (b) houver **custo medido relevante em carga real** (bench
+ou carga de usuário com constantes de hash), com número antes e depois e o alvo
+nomeado. Fora desses dois, o desvio é definitivo.

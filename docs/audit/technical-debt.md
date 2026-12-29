@@ -138,17 +138,17 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 65 |
-| fechados (marcador no título) | 54 |
-| **abertos** | **11** |
+| fechados (marcador no título) | 55 |
+| **abertos** | **10** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 6 |
-| abertos: dependem de decisão | 5 |
+| abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 5 |
-| média | 4 |
+| média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -2112,7 +2112,7 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   da correção e `PASS` nos dois depois; no x86-64 o caso é uma verificação vazia.
 - **Relacionados:** ADR-052, `docs/compat/08-upstream-triage.md` §3.
 
-## DEBT-060 — estreitamento em modo TOBIT perde constantes fora de int32
+## DEBT-060 — estreitamento em modo TOBIT perde constantes fora de int32 [desvio declarado na 26]
 
 - **Origem:** upstream (#1561, relato de 2026-12-20) · **Categoria:**
   desempenho (JIT) · **Criticidade:** média · **Prioridade:** P3
@@ -2148,11 +2148,17 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   **2 `CONV` / 2 `TOBIT` / 40 instruções** em arm64, arm, ppc e riscv64; `SKIP`
   no x86-64 (formas coincidem) e no s390x (alvo sem JIT, sem
   `jit.util.traceir`). Isto é o oráculo que esta entrada pedia, medindo em CI.
-- **Encerramento:** o oráculo já sai `PASS` nos quatro alvos com JIT e a
-  contraprova já está feita; falta a **decisão do dono** sobre pagar o risco do
-  estreitamento. Quando ela vier, o encerramento é a sonda virando `SKIP` com a
-  forma do caso pequeno (o custo sumiu) e este item fechando por decisão
-  registrada. Hoje o que resta é só essa decisão.
+- **Encerramento:** o oráculo sai `PASS` nos quatro alvos com JIT e a
+  contraprova está feita.
+- **Fechamento (etapa 26):** **desvio aceito por ADR-056**, sem implementação. O
+  teste que dá o caminho rápido trunca constantes inteiras de int64 para 32 bits:
+  invisível no formato da sonda (o `tobit` envolve), mas é a razão de o `f80b349`
+  existir. Trocar um custo medido em laço sintético por um risco de resultado
+  errado num caminho compartilhado por todo `bit.tobit` não se paga. A sonda fica
+  versionada e o `PASS` nos alvos com JIT passa a significar "custo presente,
+  aceito". **Reabertura:** caso de resultado errado com constante fora de int32
+  numa cadeia de TOBIT, ou custo medido relevante em carga real, com número antes
+  e depois e o alvo nomeado.
 - **Triagem (etapa 9):** decisao — a correção é de desempenho, mexe no
   estreitamento de todo `bit.tobit`, e o dono ainda não decidiu se o fork paga
   esse risco por um ganho que só aparece em código com constantes de hash. Em
