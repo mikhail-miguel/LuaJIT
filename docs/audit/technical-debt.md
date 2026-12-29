@@ -2223,25 +2223,46 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   inteiros, e o estreitamento dispara: **70 ins** com `ADDOV 18, SUBOV 10,
   PHI 14, RENAME 13` e 55 INT — o caminho inteiro, com verificação de estouro,
   que o x86-64 nem constrói. mcode de 564 bytes, laço a partir de +324.
-- **Achado da desmontagem (etapa 27, hipótese ainda não provada):** no alto do
-  laço o arm64 materializa a constante 681854 em `w28` (`mov w28, #26494` +
-  `movk w28, #10, lsl #16`) e deriva as outras treze dela, cada uma no seu
-  registrador (`sub w27, w28, #2058` = 679796, `add w26, w28, #9` = 681863,
-  ...). O corpo depois **escreve valores por cima desses registradores**, e uma
-  dessas escritas é `subs w27, w27, w23` (v12 = 679796 − v7). Oito bytes depois,
-  `add w23, w27, #1676` materializa 681472 **a partir de w27** — que já não vale
-  679796: 679796 + 1676 = 681472 é exato antes da escrita, e `679796 − v7 + 1676`
-  é o que a instrução calcula depois dela. É o mesmo tipo de reuso de registrador
-  que o #1562 mostra do outro lado (`mov w11, w11` virando `mvn w11, w11`), e a
-  diferença medida (681785) não é múltiplo de nenhuma das constantes, então a
-  hipótese **não está provada**: o que a prova tem de responder é qual das
-  catorze variáveis sai errada e de quanto.
-- **Medida seguinte (etapa 27):** a sonda ganhou um **localizador** — a mesma
-  função devolvendo os catorze valores, comparada entre interpretada e compilada
-  no mesmo processo. Se a variável errada for a `v9` com diferença `−v7`, a
-  hipótese acima se confirma; se for outra, a hipótese cai e o número diz onde
-  olhar. O localizador não substitui o oráculo (outra forma de saída pode mudar
-  o traço): ele só é lido quando o oráculo reprova.
+- **Achado da desmontagem (etapa 27) — a instrução, com a conta fechada:** no
+  alto do laço o arm64 materializa a constante 681854 em `w28` (`mov w28, #26494`
+  + `movk w28, #10, lsl #16`) e deriva as outras treze dela, cada uma no seu
+  registrador (`sub w27, w28, #2058` = 679796, `add w26, w28, #9` = 681863, ...).
+  O corpo depois escreve valores por cima desses registradores. Duas instruções,
+  com oito bytes entre elas:
+
+  ```
+  subs  w27, w27, w23      ; IR[34]: v12 = 679796 - v7, destino w27
+  add   w23, w27, #1676    ; IR[35] precisa da constante 681472: 679796 + 1676
+  ```
+
+  A segunda é `emit_kdelta()` (`src/lj_emit_arm64.h`) materializando 681472 a
+  partir de um registrador que ela acredita ainda valer 679796 — e que a
+  primeira acabou de trocar por v12. A conta fecha: com v12 = −1989 na última
+  iteração, o adendo vira `−1989 + 1676 = −313` em vez de `681472`, e
+  `v9 = v8 + adendo` sai `1360457` em vez de `2042242`, que é exatamente a
+  diferença medida (`−681785`).
+- **Localizador (etapa 27), a mesma medida por variável:** compilado contra
+  interpretado no mesmo processo, três variáveis divergem e as outras dez
+  concordam — `v5: 1541` contra `−680244` (`+681785`), `v6: −174` contra
+  `−680749` (`+680575`), `v9: 1360457` contra `2042242` (`−681785`). `v5` e `v6`
+  são jusante do `v9` errado (`v6 = 681828 − v9`, `v5 = v6 + 680170`); a raiz é
+  o `v9`.
+- **Onde está o furo (etapa 27, a corrigir):** `emit_kdelta()` cria um **uso
+  implícito** do registrador da constante — uma leitura que não existe no IR e
+  que o alocador não vê. A alocação caminha do fim para o começo (a emissão
+  prepõe instruções), então quando IR[35] é emitida a constante 679796 ainda
+  está viva, e quando IR[34] é emitida o destino dela é o próprio registrador da
+  constante (reuso de operando que morre — correto em si, `subs` lê e depois
+  escreve). O que fica errado é o que já foi emitido: a leitura implícita cai
+  *depois* da escrita, em ordem de execução. É a mesma família do #1562.
+- **Medida seguinte (etapa 27):** o registrador de constante já foi localizado;
+  falta o ponto em que o alocador o entrega como destino. A alça existe e é
+  conhecida: `-DLUAJIT_DEBUG_RA` (`ra_dprintf` em `src/lj_asm.c`) imprime
+  `alloc`/`rename`/`spill` por instrução, e um build do runner arm64 com essa
+  macro, rodando a sonda 1564, mostra a ordem exata. O localizador que a sonda
+  ganhou (a mesma função devolvendo os catorze valores) continua sendo lido
+  quando o oráculo reprova: ele não substitui o oráculo, porque outra forma de
+  saída pode mudar o traço.
 - **Encerramento (proposto):** sonda verde no arm64 e caso em
   `test/cases/regression/` comparando as duas execuções no mesmo processo (é o
   que a sonda já faz).

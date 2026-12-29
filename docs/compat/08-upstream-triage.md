@@ -142,18 +142,35 @@ O mcode do arm64 é de 564 bytes, laço a partir de +324. No alto do laço a
 constante 681854 é materializada em `w28` (`mov w28, #26494` + `movk w28, #10,
 lsl #16`) e as outras treze são derivadas dela, cada uma no seu registrador
 (`sub w27, w28, #2058` = 679796, `add w26, w28, #9` = 681863, ...). O corpo
-escreve valores por cima desses registradores — uma dessas escritas é `subs w27,
-w27, w23` (v12 = 679796 − v7) — e oito bytes depois `add w23, w27, #1676`
-materializa 681472 **a partir de w27**: 679796 + 1676 = 681472 é exato antes
-daquela escrita. É a hipótese em teste, não a conclusão: a diferença medida
-(681785) não é múltiplo de nenhuma das constantes.
+escreve valores por cima desses registradores, e duas instruções com oito bytes
+de distância fecham a conta:
 
-**Medida seguinte.** A sonda ganhou um **localizador**: a mesma função
-devolvendo os catorze valores, comparada entre interpretada e compilada no mesmo
-processo, com a diferença de cada variável numa linha `diag:`. Se a variável
-errada for a `v9` com diferença `−v7`, a hipótese do registrador de constante
-reciclado se confirma; se for outra, cai, e o número diz onde olhar.
-Prioridade **P2** (resultado errado, sem crash, um caso de 14 locais).
+```
+subs  w27, w27, w23      ; IR[34]: v12 = 679796 - v7, destino w27
+add   w23, w27, #1676    ; IR[35] precisa da constante 681472
+```
+
+A segunda é `emit_kdelta()` (`src/lj_emit_arm64.h`) materializando 681472 a partir
+de um registrador que acredita valer 679796 — que a primeira acabou de trocar por
+v12. Com v12 = −1989 na última iteração o adendo vira `−1989 + 1676 = −313` em
+vez de `681472`, e `v9 = v8 + adendo` sai `1360457` em vez de `2042242`: a
+diferença medida (`−681785`) cai exatamente.
+
+O localizador da sonda (a mesma função devolvendo os catorze valores, compilada
+contra interpretada no mesmo processo) mostra a mesma coisa por variável: `v5`
+`+681785`, `v6` `+680575`, `v9` `−681785`, as outras dez iguais. `v5` e `v6` são
+jusante (`v6 = 681828 − v9`, `v5 = v6 + 680170`); a raiz é o `v9`.
+
+O furo é o **uso implícito**: `emit_kdelta()` lê um registrador de constante que
+não está declarado no IR, e o alocador não sabe dessa leitura. Como a alocação
+caminha do fim para o começo (a emissão prepõe instruções), o destino de IR[34]
+pode ser o próprio registrador da constante — correto para IR[34], que lê antes
+de escrever, e fatal para a leitura implícita de IR[35], que em ordem de execução
+vem depois. É a mesma família do #1562.
+
+**Medida seguinte.** O registrador já está localizado; falta o ponto em que o
+alocador o entrega como destino, e a alça é `-DLUAJIT_DEBUG_RA` (`ra_dprintf` em
+`src/lj_asm.c`), num build do runner arm64 rodando a sonda 1564.
 
 ### #1565 — struct por referência sem âncora (em aberto, DEBT-063)
 
