@@ -20,8 +20,24 @@
 #ifdef LUAJIT_PARSE_TRACE
 #include <unistd.h>
 #define PTRACE(s)	((void)write(2, (s), sizeof(s)-1))
+/* Marca com valor: o tamanho escolhido para o rehash e o dado que decide se
+** o retry de lj_tab_newkey vai achar no livre ou girar para sempre.
+*/
+static void PTRACEV(const char *tag, uint32_t v)
+{
+  char b[48];
+  size_t k = 0;
+  int i;
+  while (*tag) b[k++] = *tag++;
+  b[k++] = '=';
+  for (i = 28; i >= 0; i -= 4) b[k++] = "0123456789abcdef"[(v >> i) & 15];
+  b[k++] = '\n';
+  (void)write(2, b, k);
+}
+#define PTRACEV(t, v)	PTRACEV((t), (v))
 #else
 #define PTRACE(s)	((void)0)
+#define PTRACEV(t, v)	((void)0)
 #endif
 
 /* -- Object hashing ------------------------------------------------------ */
@@ -360,7 +376,9 @@ void lj_tab_resize(lua_State *L, GCtab *t, uint32_t asize, uint32_t hbits)
       setnilV(&array[i]);
   }
   /* Create new (empty) hash part. */
+  PTRACEV("RS:hbits", hbits);
   if (hbits) {
+    PTRACEV("RS:hsize", 1u << hbits);
     newhpart(L, t, hbits);
     clearhpart(t);
   } else {
@@ -470,6 +488,9 @@ static void rehashtab(lua_State *L, GCtab *t, cTValue *ek)
   asize += countint(ek, bins);
   na = bestasize(bins, &asize);
   total -= na;
+  PTRACEV("RH:total", total);
+  PTRACEV("RH:hmask", (uint32_t)t->hmask);
+  PTRACEV("RH:hbits", hsize2hbits(total));
   lj_tab_resize(L, t, asize, hsize2hbits(total));
 }
 
