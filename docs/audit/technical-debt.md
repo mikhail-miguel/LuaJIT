@@ -138,16 +138,16 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 66 |
-| fechados (marcador no título) | 57 |
-| **abertos** | **9** |
+| fechados (marcador no título) | 58 |
+| **abertos** | **8** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 5 |
+| abertos: bloqueados | 4 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 3 |
+| alta | 2 |
 | média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -2354,7 +2354,7 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
 - **Triagem (etapa 9):** bloqueio — precisa do runner arm64.
 - **Relacionados:** ADR-057, DEBT-061, `08-upstream-triage.md` §4.
 
-## DEBT-063 — cópia de struct por referência não fica ancorada durante a chamada, do upstream #1565
+## DEBT-063 — cópia de struct por referência não fica ancorada durante a chamada, do upstream #1565 [resolvido na 30]
 
 - **Origem:** upstream (#1565, relato de 2026-12-23; **reproduzido** no arm64
   Linux do CI) · **Categoria:** FFI (ABI, ancoragem) · **Criticidade:** alta ·
@@ -2385,8 +2385,33 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   `CCallState` (o caminho que o x64 SysV já usa) elimina o objeto do GC mas
   impõe um teto de tamanho — regressão que só se aceita com medição. Falta
   medir: margem real de pilha, tempo e chamada aninhada.
-- **Encerramento (proposto):** sonda verde no arm64; no Windows x64 fica
-  declarado sem verificação (não há runner).
+- **Correção (etapa 30):** a cópia é ancorada na pilha de valores do Lua, com o
+  mesmo `setcdataV(L, L->top++, cd)` que a struct de resultado já usava —
+  `ccall_refcopy()` em `src/lj_ccall.c`, chamada pelas oito ocorrências de
+  `rp = cdataptr(lj_cdata_new(cts, did, sz))` nas cinco convenções.
+  `ccall_set_args()` reserva `nargs + 1` slots com `lj_state_checkstack()` antes
+  de capturar `top`; `lj_ccall_func()` guarda `otop` e restaura
+  `L->top = otop + (pushed ? 1 : 0)`; `ccall_get_results()` recebe o slot do
+  resultado em vez de usar `L->top-1` — ADR-059.
+- **Prova (etapa 30):** no arm64 local (musl estático sob qemu, com as funções da
+  sonda linkadas no binário, porque o build estático não carrega `.so`), a sonda
+  1565 foi de **100 de 100** chamadas com o argumento mudado para **0 de 100**; a
+  sonda nova `1565_nested_ref.lua` foi de **100 de 100 externas** (e 0 internas)
+  para **0 e 0** — é o caso com duas cópias vivas, que a opção de âncora única
+  não cobriria. As duas entraram no `GATE` do `run.sh`, junto com a 1562, que
+  faltava lá desde a etapa 29, e o gate passou a compilar a biblioteca da 1565
+  no modo `--gate` (antes pulava por não compilar). Suíte x86-64: **834
+  execuções, 826 verdes, 8 pulos**; arm64 local: 803 testes, 775 verdes, 25
+  pulos, 3 falhas de ambiente declaradas.
+- **Custo medido:** margem de pilha no ponto da chamada — mínimo **25 slots**
+  (x86-64, 10 frames Lua) contra a garantia de projeto de 8, e 53 no arm64 com
+  uma struct por referência; tempo — **782–784 ns** por chamada antes e
+  **792–799 ns** depois (arm64 sob qemu, melhor de 5 execuções de 200 000), ou
+  ~1,3%, dentro do ruído. A primeira versão media +68 ns e o custo era
+  `ctype_rawchild()` no caminho quente, não o mecanismo: virou parâmetro de saída
+  de `ccall_set_args()`.
+- **Encerramento (cumprido na 30):** sonda verde no arm64 e no gate do CI; no
+  Windows x64 fica declarado sem verificação (não há runner), como previsto.
 - **Triagem (etapa 9):** bloqueio — reproduz no arm64 do CI, mas a correção
   depende de decisão de desenho.
 - **Relacionados:** ADR-052, DEBT-058 (outro caso de memória que a chamada

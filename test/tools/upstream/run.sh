@@ -35,7 +35,10 @@ set -e
 #   1560  deslocamento sem máscara no arm/ppc (corrigida na etapa 23)
 #   1563  byte de union em int32 no arm64 (corrigida na etapa 25)
 #   1564  aritmética inteira em laço no arm64 (corrigida na etapa 28, DEBT-062)
-GATE="1551 1560 1563 1564"
+#   1562  instrução inválida no arm64 (corrigida na etapa 29, DEBT-061)
+#   1565  struct por referência sem âncora (corrigida na etapa 30, DEBT-063)
+#   1565n o caso com duas cópias vivas ao mesmo tempo (idem)
+GATE="1551 1560 1562 1563 1564 1565 1565n"
 
 gate_only=0
 if [ "$1" = "--gate" ]; then
@@ -79,7 +82,7 @@ mkdir -p "$tmp"
 # A sonda 1565 precisa de uma biblioteca compartilhada; só vale a pena compilar
 # onde a ABI afetada existe (arm64) e há compilador.
 so=""
-if [ "$gate_only" -eq 0 ] && [ "$(run_luajit -e 'io.write(jit.arch)')" = "arm64" ] &&
+if [ "$(run_luajit -e 'io.write(jit.arch)')" = "arm64" ] &&
    command -v cc >/dev/null 2>&1; then
   if cc -O2 -shared -fPIC -o "$tmp/lib1565.so" "$here/1565_struct_ref.c" 2>"$tmp/cc.err"; then
     so="$tmp/lib1565.so"
@@ -122,6 +125,11 @@ if [ -n "$so" ]; then
   run 1565 run_luajit "$here/1565_struct_ref.lua" "$so"
 else
   run 1565 run_luajit "$here/1565_struct_ref.lua"
+fi
+if [ -n "$so" ]; then
+  run 1565n run_luajit "$here/1565_nested_ref.lua" "$so"
+else
+  run 1565n run_luajit "$here/1565_nested_ref.lua"
 fi
 run 1567 run_luajit "$here/1567_xload_fusion.lua"
 

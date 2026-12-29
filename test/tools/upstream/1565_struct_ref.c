@@ -25,3 +25,28 @@ int luajit_probe_changed(Big1565 big, void (*callback)(void))
     if (arg->v[i] != i + 1) return 1;
   return 0;
 }
+
+/* A segunda chamada por referência, viva ao mesmo tempo que a primeira: o
+** callback chama esta de dentro, e é ela que separa uma âncora única de uma
+** pilha de âncoras. Devolve nao-zero se os oito doubles mudaram.
+*/
+int luajit_probe_inner(Big1565 big)
+{
+  int i;
+  for (i = 0; i < 8; i++)
+    if (big.v[i] != i + 1) return 1;
+  return 0;
+}
+
+/* A chamada de fora: chama o callback (que faz a de dentro) e depois confere os
+** proprios oito doubles.
+*/
+int luajit_probe_outer(Big1565 big, void (*callback)(void))
+{
+  volatile Big1565 *arg = &big;
+  int i;
+  callback();
+  for (i = 0; i < 8; i++)
+    if (arg->v[i] != i + 1) return 1;
+  return 0;
+}

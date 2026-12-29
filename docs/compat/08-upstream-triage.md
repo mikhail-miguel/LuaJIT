@@ -46,7 +46,7 @@ ainda reproduzem defeito do upstream.
 | #1562 | instrução inválida em traço de laço no ARM64 | arm64 | sim, do relato (varredura de mcode) | pula por arquitetura | **reproduzia**: 1 palavra inválida (`0xeb6b827f`, +1132 de 1580 bytes) nas rodadas 18 a 284; depois da correção, `PASS` em 400 rodadas, 4 execuções | corrigido no fork, **upstream em aberto** (DEBT-061 fechado, raiz no DEBT-067) |
 | #1563 | `int32_t` obsoleto depois de escrita em byte do mesmo union | x86-64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 | #1564 | aritmética inteira errada em laço no ARM64 | arm64 | sim, do relato | passa (não é o alvo) | **reproduzia** 1360457 contra 2042242 → **corrigido** na etapa 28 | reproduzível, **corrigido** na etapa 28 (ADR-057), sonda no `make upstream-gate` |
-| #1565 | cópia de struct por referência sem âncora durante a chamada | Windows x64, arm64, ppc, riscv64, s390x | sim, do relato (C + Lua) | pula: a ABI não passa struct por referência | **reproduz**: 100 de 100 chamadas viram o argumento mudar | reproduzível, **em aberto** (DEBT-063), com as duas opções de desenho estimadas |
+| #1565 | cópia de struct por referência sem âncora durante a chamada | Windows x64, arm64, ppc, riscv64, s390x | sim, do relato (C + Lua) | pula: a ABI não passa struct por referência | **reproduzia**: 100 de 100 chamadas viravam o argumento mudar; depois da correção, 0 de 100, e a sonda nova `1565n` (duas cópias vivas) também zera | corrigido no fork, **upstream em aberto** (DEBT-063 fechado) |
 | #1567 | fusão de XLOAD atravessa chamada C que escreve o mesmo buffer | x64 | sim, do relato | **reproduzia** → corrigido | — | reproduzível, **corrigido** na etapa 23 |
 
 As **56 issues restantes** não foram triadas nesta rodada: o dono nomeou os
@@ -252,13 +252,22 @@ back-ends de RISC-V e s390x) e o `ra_dest()` do fork é o do upstream: o `v2.1` 
 arm64 tem o mesmo defeito, e a correção é deste fork — candidata a relato no
 #1564.
 
-### #1565 — struct por referência sem âncora (em aberto, DEBT-063)
+### #1565 — struct por referência sem âncora (corrigido na etapa 30, DEBT-063)
 
 Reproduz no arm64 Linux: **100 de 100** chamadas viram o argumento mudar, que é
 a assinatura da cópia coletada e reutilizada. Prioridade **P2**: corrupção de
 dados nas cinco convenções que passam struct por referência (Windows x64, arm64,
 ppc, riscv64, s390x — o x64 SysV não passa, e é justamente ele que já copia para
 a stack do `CCallState`), mas exige um callback Lua **e** GC durante a chamada C.
+
+**Correção (etapa 30).** A cópia é ancorada na pilha de valores do Lua com o
+mesmo mecanismo da struct de resultado (`setcdataV(L, L->top++, cd)`), via
+`ccall_refcopy()`; `ccall_set_args()` reserva `nargs + 1` slots antes de capturar
+`top`, `lj_ccall_func()` restaura `L->top` no fim (as âncoras saem, o resultado
+fica) e `ccall_get_results()` recebe o slot do resultado em vez de usar
+`L->top-1` ([ADR-059](04-decisions.md)). Medido no arm64 local: 100 de 100 →
+**0 de 100**, e a sonda nova de duas cópias vivas também zera. As duas sondas
+(1565 e 1565n) entraram no `GATE` do `run.sh`, junto com a 1562.
 
 **Estimativa (etapa 29).** As duas opções de desenho foram medidas em
 [`../audit/debt063-estimate.md`](../audit/debt063-estimate.md): a âncora num

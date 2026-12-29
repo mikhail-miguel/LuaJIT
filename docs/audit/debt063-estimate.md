@@ -179,7 +179,52 @@ regressão declarada por conveniência de desenho é o que a etapa 26 recusou fa
 **A** não se sustenta: atende R1 e não atende R2 nem R3 sem virar pilha, e o
 custo fixo por thread é pago por todo programa, inclusive os que não usam FFI.
 
-## 7. O que falta medir antes de implementar
+## 7. As três medições, feitas (etapa 30)
+
+O dono aprovou a opção B1 e exigiu as três medições **antes** da ADR. Elas foram
+feitas com o build arm64 local (musl estático sob qemu) e com as funções da sonda
+linkadas no próprio binário — o build estático não carrega `.so`, e sem isso não
+haveria como exercitar a ABI afetada fora do CI.
+
+**1. Margem real de pilha** (`maxstack - top` no ponto de `ccall_set_args()`):
+
+| alvo | chamada | frames Lua | margem (slots) |
+|---|---|---|---|
+| x86-64 | `f3` — 3 structs de 64 B | 0 / 1 / 10 | 77 / 65 / **25** |
+| x86-64 | `f3` | 50 / 200 | 207 / 63 |
+| x86-64 | `small3` — 3 inteiros | 0 / 200 | 863 / 63 |
+| arm64 | `inner` — 1 struct por referência (`rp=1`) | 0 / 10 / 50 | 53 / 127 / 195 |
+
+Mínimo medido: **25 slots**; a garantia de projeto é `LJ_STACK_EXTRA` = 8. A
+reserva de `nargs + 1` feita antes do laço cobre os dois números, e é ela que
+entrou no código.
+
+**2. Tempo** (arm64 sob qemu, melhor de 5 execuções de 200 000 chamadas de uma
+função com struct por referência):
+
+| versão | ns/chamada |
+|---|---|
+| antes da correção | **782–784** |
+| depois | **792–799** |
+
+~1,3%, dentro do ruído de uma das execuções (uma deu 644 ns). A primeira versão
+media **+68 ns** e o custo não era do mecanismo: era `ctype_rawchild()` no
+caminho quente de `lj_ccall_func()`, que virou parâmetro de saída de
+`ccall_set_args()`. O número fica registrado porque é a diferença entre "a
+medição aprovou o desenho" e "a medição aprovou o meu primeiro rascunho".
+
+**3. Chamada aninhada** — o caso que separa A de B1: o callback faz outra
+chamada FFI com struct por referência, e duas cópias vivem ao mesmo tempo.
+
+| versão | externas que mudaram | internas que mudaram |
+|---|---|---|
+| antes da correção | **100 de 100** | 0 de 100 |
+| depois | **0 de 100** | 0 de 100 |
+
+A linha "100 de 100" é a prova de que a opção A (campo único) teria falhado
+exatamente aqui: a cópia de dentro, alocada depois, é a que sobrevive.
+
+## 7b. O que faltava medir antes de implementar (texto original)
 
 1. **Margem de pilha de verdade.** Quantos slots livres `L->maxstack - L->top`
    tem no ponto em que `ccall_set_args()` roda, para uma chamada com 1 e com 8

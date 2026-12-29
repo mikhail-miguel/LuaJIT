@@ -13,6 +13,7 @@
 #include "lj_ctype.h"
 #include "lj_cconv.h"
 #include "lj_cdata.h"
+#include "lj_state.h"
 #include "lj_ccall.h"
 #include "lj_trace.h"
 
@@ -113,14 +114,14 @@
 #define CCALL_HANDLE_STRUCTARG \
   /* Pass structs of size 1, 2, 4 or 8 in a GPR by value. */ \
   if (!(sz == 1 || sz == 2 || sz == 4 || sz == 8)) { \
-    rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+    rp = ccall_refcopy(L, cts, did, sz); \
     sz = CTSIZE_PTR;  /* Pass all other structs by reference. */ \
   }
 
 #define CCALL_HANDLE_COMPLEXARG \
   /* Pass complex float in a GPR and complex double by reference. */ \
   if (sz != 2*sizeof(float)) { \
-    rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+    rp = ccall_refcopy(L, cts, did, sz); \
     sz = CTSIZE_PTR; \
   }
 
@@ -328,7 +329,7 @@
 #define CCALL_HANDLE_STRUCTARG \
   unsigned int cl = ccall_classify_struct(cts, d); \
   if (cl == 0) {  /* Pass struct by reference. */ \
-    rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+    rp = ccall_refcopy(L, cts, did, sz); \
     sz = CTSIZE_PTR; \
   } else if (cl > 1) {  /* Pass struct in FPRs or on stack. */ \
     isfp = (cl & 4) ? 2 : 1; \
@@ -385,7 +386,7 @@
   memcpy(dp, sp, ctr->size);  /* Copy complex from GPRs. */
 
 #define CCALL_HANDLE_STRUCTARG \
-  rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+  rp = ccall_refcopy(L, cts, did, sz); \
   sz = CTSIZE_PTR;  /* Pass all structs by reference. */
 
 #define CCALL_HANDLE_COMPLEXARG \
@@ -640,7 +641,7 @@ static void ccall_unplace_mix_fields(CCallState *cc, CCallMixFieldList *list,
 #define CCALL_HANDLE_COMPLEXARG \
   /* Pass long double complex by reference. */ \
   if (sz == 2*sizeof(long double)) { \
-    rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+    rp = ccall_refcopy(L, cts, did, sz); \
     sz = CTSIZE_PTR; \
   } \
   /* Pass complex in two FPRs or two GPRs or on stack. */ \
@@ -679,7 +680,7 @@ static void ccall_unplace_mix_fields(CCallState *cc, CCallMixFieldList *list,
   if (ispod && (mix.val == MIX_FAILED || mix.val == MIX_UNINIT) && sz > 16) \
     ispod = 0;  /* Route to by-reference path below. */ \
   if (!ispod && sz > 16) { \
-    rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+    rp = ccall_refcopy(L, cts, did, sz); \
     sz = CTSIZE_PTR; \
   } else if (ispod) { \
     /* POD struct: convert to stack, then place fields in registers. */ \
@@ -785,14 +786,14 @@ static void ccall_unplace_mix_fields(CCallState *cc, CCallMixFieldList *list,
 #define CCALL_HANDLE_STRUCTARG \
   /* Pass structs of size 1, 2, 4 or 8 in a GPR by value. */ \
   if (!(sz == 1 || sz == 2 || sz == 4 || sz == 8)) { \
-    rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+    rp = ccall_refcopy(L, cts, did, sz); \
     sz = CTSIZE_PTR;  /* Pass all other structs by reference. */ \
   }
 
 #define CCALL_HANDLE_COMPLEXARG \
   /* Pass complex numbers by reference. */ \
   /* TODO: not sure why this is different to structs. */ \
-  rp = cdataptr(lj_cdata_new(cts, did, sz)); \
+  rp = ccall_refcopy(L, cts, did, sz); \
   sz = CTSIZE_PTR; \
 
 #define CCALL_HANDLE_REGARG \
@@ -1391,15 +1392,28 @@ CTypeID lj_ccall_ctid_vararg(CTState *cts, cTValue *o)
   }
 }
 
+/* Cópia de struct que a ABI passa por referência. A cópia tem de viver até o
+** retorno da chamada, então é ancorada na pilha de valores do Lua -- o mesmo
+** mecanismo que a struct de resultado já usa (ADR-059). Sem a âncora ela é
+** coletada se o chamado reentrar no Lua e o GC rodar (upstream #1565).
+*/
+static void *ccall_refcopy(lua_State *L, CTState *cts, CTypeID did, CTSize sz)
+{
+  GCcdata *cd = lj_cdata_new(cts, did, sz);
+  setcdataV(L, L->top++, cd);  /* Ancorada até o fim de lj_ccall_func(). */
+  return cdataptr(cd);
+}
+
 /* Setup arguments for C call.
 ** Note: may reallocate cts->tab and invalidate CType pointers.
 */
 static int ccall_set_args(lua_State *L, CTState *cts, CType *ct,
-			  CCallState *cc)
+			  CCallState *cc, int *pushed)
 {
   int gcsteps = 0;
-  TValue *o, *top = L->top;
+  TValue *o, *top;
   CTypeID fid;
+  *pushed = 0;
   CTInfo info = ct->info;  /* lj_ccall_ctid_vararg may invalidate ct pointer. */
   CType *ctr;
   MSize maxgpr, ngpr = 0, nsp = 0, narg;
@@ -1416,6 +1430,13 @@ static int ccall_set_args(lua_State *L, CTState *cts, CType *ct,
 #if CCALL_NUM_FPR
   memset(cc->fpr, 0, sizeof(cc->fpr));
 #endif
+
+  /* Reserva espaço para uma âncora por argumento (as cópias por referência) e
+  ** para o resultado, antes de capturar top/base: lj_state_checkstack() pode
+  ** mover a pilha (ADR-059).
+  */
+  lj_state_checkstack(L, (MSize)(L->top - (L->base + 1)) + 1);
+  top = L->top;
 
 #if LJ_TARGET_X86
   /* x86 has several different calling conventions. */
@@ -1440,6 +1461,7 @@ static int ccall_set_args(lua_State *L, CTState *cts, CType *ct,
     GCcdata *cd = lj_cdata_new(cts, ctype_cid(info), sz);
     void *dp = cdataptr(cd);
     setcdataV(L, L->top++, cd);
+    *pushed = 1;
     if (ctype_isstruct(ctr->info)) {
       CCALL_HANDLE_STRUCTRET
     } else {
@@ -1632,7 +1654,7 @@ static int ccall_set_args(lua_State *L, CTState *cts, CType *ct,
 
 /* Get results from C call. */
 static int ccall_get_results(lua_State *L, CTState *cts, CType *ct,
-			     CCallState *cc, int *ret)
+			     CCallState *cc, int *ret, TValue *retv)
 {
   CType *ctr = ctype_rawchild(cts, ct);
   uint8_t *sp = (uint8_t *)&cc->gpr[0];
@@ -1644,14 +1666,14 @@ static int ccall_get_results(lua_State *L, CTState *cts, CType *ct,
   if (ctype_isstruct(ctr->info)) {
     /* Return cdata object which is already on top of stack. */
     if (!cc->retref) {
-      void *dp = cdataptr(cdataV(L->top-1));  /* Use preallocated object. */
+      void *dp = cdataptr(cdataV(retv));  /* Use preallocated object. */
       CCALL_HANDLE_STRUCTRET2
     }
     return 1;  /* One GC step. */
   }
   if (ctype_iscomplex(ctr->info)) {
     /* Return cdata object which is already on top of stack. */
-    void *dp = cdataptr(cdataV(L->top-1));  /* Use preallocated object. */
+    void *dp = cdataptr(cdataV(retv));  /* Use preallocated object. */
     CCALL_HANDLE_COMPLEXRET2
     return 1;  /* One GC step. */
   }
@@ -1685,8 +1707,13 @@ int lj_ccall_func(lua_State *L, GCcdata *cd)
     CTypeID id = ctype_typeid(cts, ct);
     CCallState cc;
     int gcsteps, ret;
+    /* O resultado struct/complex é empurrado na pilha em ccall_set_args() e as
+    ** cópias por referência acima dele; otop é o slot do resultado (ADR-059).
+    */
+    int pushed;
+    TValue *otop = L->top;
     cc.func = (void (*)(void))cdata_getptr(cdataptr(cd), sz);
-    gcsteps = ccall_set_args(L, cts, ct, &cc);
+    gcsteps = ccall_set_args(L, cts, ct, &cc, &pushed);
     cts->cb.slot = ~0u;
     lj_vm_ffi_call(&cc);
     if (cts->cb.slot != ~0u) {  /* Blacklist function that called a callback. */
@@ -1695,7 +1722,9 @@ int lj_ccall_func(lua_State *L, GCcdata *cd)
       setboolV(lj_tab_set(L, cts->miscmap, &tv), 1);
     }
     ct = ctype_get(cts, id);  /* Table may have been reallocated. */
-    gcsteps += ccall_get_results(L, cts, ct, &cc, &ret);
+    /* As âncoras saem da pilha: só o resultado fica (em otop). */
+    L->top = otop + (pushed ? 1 : 0);
+    gcsteps += ccall_get_results(L, cts, ct, &cc, &ret, otop);
 #if LJ_TARGET_X86 && LJ_ABI_WIN
     /* Automatically detect __stdcall and fix up C function declaration. */
     if (cc.spadj && ctype_cconv(ct->info) == CTCC_CDECL) {

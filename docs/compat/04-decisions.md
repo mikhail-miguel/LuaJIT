@@ -2326,3 +2326,90 @@ rodada medida no arm64 mostrar que nenhuma trace chega torta; ou (b) aparecer
 outro IR inteiro alocado em FPR por um uso em FP — aí a defesa tem de subir para
 o ponto comum (`ra_alloc1()` com `allow` de FPR e tipo de GPR), não ficar só na
 carga com guarda de tipo.
+
+## ADR-059 — A cópia de struct que a ABI passa por referência é ancorada na pilha da chamada
+
+**Contexto.** O DEBT-063 (upstream #1565) é corrupção de dados: nas convenções
+que passam struct por referência — arm64 SysV, Windows x64, ppc, RISC-V 64 e
+s390x — `ccall_set_args()` (`src/lj_ccall.c`) fazia
+
+```c
+rp = cdataptr(lj_cdata_new(cts, did, sz));
+```
+
+e essa cópia **não tem referência de lugar nenhum**: não está na pilha de
+valores, não está em tabela, não é campo de outro objeto. Se o chamado reentrar
+no Lua e o GC rodar, ela é coletada enquanto o C ainda a lê. Medido no arm64
+local: **100 de 100** chamadas veem o argumento mudar.
+
+**A estimativa, antes do código.** `docs/audit/debt063-estimate.md` mediu as
+duas opções que o dono pediu — âncora no `lua_State` contra âncora na pilha da
+chamada — e a decisão foi tomada com número, não com preferência:
+
+| | campo no `lua_State` | pilha da chamada |
+|---|---|---|
+| custo fixo | +8 B por thread (128 → 136 B) | 0 |
+| escritas por argumento por referência | 3 | 2 |
+| chamada aninhada | **não** atende com campo único | atende |
+| erro no meio | âncora vaza até a próxima chamada | o `longjmp` leva a âncora |
+
+As três medições que o dono exigiu antes da ADR estão no §7 da estimativa e
+resumidas aqui:
+
+1. **margem real de pilha** — no ponto de `ccall_set_args()`, medida com
+   `maxstack - top`: x86-64 com 3 structs de 64 B dá 77 slots com 0 frames Lua,
+   65 com 1, **25 com 10**, 207 com 50 e 63 com 200; `small3` dá 863 e 63. No
+   arm64 com uma struct por referência: 63 (a struct de 64 B vira ponteiro,
+   `rp=1`), 53 dentro de 0 frames, 127 com 10 e 195 com 50. O **mínimo medido é
+   25 slots** e a garantia de projeto é `LJ_STACK_EXTRA` = 8, então reservar
+   `nargs + 1` slots antes do laço cobre o caso real e o pior caso declarado.
+2. **tempo** — arm64 sob qemu, melhor de 5 execuções de 200 000 chamadas, antes
+   e depois: **782–784 ns** contra **792–799 ns** por chamada, ou seja ~1,3%,
+   dentro do ruído de uma das execuções (uma deu 644 ns). A primeira versão da
+   correção media +68 ns e o custo não era do mecanismo: era `ctype_rawchild()`
+   no caminho quente de `lj_ccall_func()`; trocado por um parâmetro de saída de
+   `ccall_set_args()`, o acréscimo sumiu.
+3. **chamada aninhada** — o caso que separa as duas opções: o callback faz
+   **outra** chamada FFI com struct por referência, então duas cópias vivem ao
+   mesmo tempo. Antes: **100 de 100 externas** mudaram e 0 de 100 internas (a de
+   dentro, alocada depois, é quem sobrevive). Depois: 0 e 0.
+
+**Decisão.** A cópia é ancorada na pilha de valores do Lua, com o mecanismo que
+a struct de **resultado** já usava duas telas acima (`setcdataV(L, L->top++, cd)`
+em "Preallocate cdata object and anchor it after arguments"):
+
+* `ccall_refcopy()` (`src/lj_ccall.c`) aloca a cópia e a empurra, e as oito
+  ocorrências de `rp = cdataptr(lj_cdata_new(cts, did, sz))` — cinco convenções —
+  passam a chamá-la;
+* `ccall_set_args()` reserva `nargs + 1` slots com `lj_state_checkstack()`
+  **antes** de capturar `top`, porque a reserva pode mover a pilha;
+* `lj_ccall_func()` guarda `otop` (o slot do resultado), e no fim restaura
+  `L->top = otop + (pushed ? 1 : 0)`, de modo que as âncoras saem da pilha e só
+  o resultado fica;
+* `ccall_get_results()` recebe o slot do resultado (`retv`) em vez de usar
+  `L->top-1`, que passaria a ser a última cópia.
+
+**Consequências.**
+* A sonda 1565 passa no arm64 local (0 de 100) e a nova `1565n` — duas cópias
+  vivas — também (0 externas, 0 internas). As duas entram no `GATE` do
+  `run.sh`, junto com a 1562, que faltava lá desde a etapa 29 (`GATE="1551 1560
+  1562 1563 1564 1565 1565n"`), e o gate passou a compilar a biblioteca da 1565
+  também no modo `--gate`: antes ele pulava a sonda por não compilar, o que
+  fazia o gate não provar nada.
+* O x86-64 SysV não muda de comportamento: ele não passa struct por referência
+  (copia para `cc->stack`), então nenhuma cópia nova aparece. Suíte local:
+  **834 execuções, 826 verdes, 8 pulos**.
+* O custo por chamada com struct por referência fica no ruído (medição 2), e o
+  custo fixo por thread é zero.
+* A opção do campo no `lua_State` fica **recusada** com prova: ela não
+  atenderia a medição 3 e vazaria no erro.
+* O defeito **é do upstream**: o `ccall_set_args()` do `v2.1` (`b82d612`) tem a
+  mesma alocação sem âncora. A correção é deste fork e é candidata a relato no
+  #1565; o Windows x64 fica declarado sem verificação (não há runner).
+
+**Reabrir** se (a) aparecer um caminho que empurre mais de `nargs` slots em
+`ccall_set_args()` (a reserva é calculada com o número de argumentos); ou (b) a
+medição em hardware real de uma chamada com struct por referência mostrar custo
+acima do ruído — aí a variante do buffer no `CCallState` (o caminho do x64
+SysV, §4 do documento de estimativa) entra como otimização, com o teto de
+tamanho declarado.
