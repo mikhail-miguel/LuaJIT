@@ -1501,6 +1501,15 @@ tinha deixado escrita.
 | 7 | **DEBT-063 estimado antes de implementar** (`docs/audit/debt063-estimate.md`): âncora no `lua_State` contra âncora na pilha da chamada, com `sizeof` medido do próprio header | âncora no `lua_State`: +8 B por thread (128 → 136 B), 3 escritas por argumento, 4 arquivos, **não** atende chamada aninhada nem erro no meio sem virar pilha; âncora na pilha da chamada: 0 B fixos, 2 escritas, atende os dois e reaproveita o `setcdataV` que a struct de retorno já usa — recomendação B1, com o buffer no `CCallState` como passo 2 condicionado a medição |
 | 8 | contagens de pulo remedidas por flag, com build limpo, depois do caso novo | `LUAJIT_DISABLE_LUA52LIB` **60**, `LUAJIT_DISABLE_LUA52META` **62**, `LUAJIT_DISABLE_LUA54LIB` **42**, `LUAJIT_ENABLE_LUA55COMPAT` **10** — atualizadas no `ci.yml` e em `docs/build.md` (o job `flags` reprovou o push anterior por isso) |
 
+**Prova de CI.** O primeiro push desta etapa (commit `0dc6b91`) reprovou os
+quatro jobs `flags`: as contagens fixas de pulo tinham envelhecido em quatro cada
+(dois testes do caso novo × ligado/desligado), e é a armadilha já registrada no
+`docs/build.md`. Remedidas com build limpo e atualizadas no `ci.yml` e no
+`docs/build.md`, o push de `c01976e` fechou verde: run `52539243522` (`ci`) com
+os oito jobs — `x86-64`, `clean-clone`, `gdb`, `asan` e as quatro flags com
+**60/62/42/10** pulos — e run `52539243593` (`multiarch`) com os cinco alvos,
+`arm64-native` incluído, que é onde a sonda 1562 roda no gate.
+
 **O defeito, em uma frase.** Depois do LOOP, a cópia de um `num MUL`/`num ULT`
 cita o `ALOAD` inteiro do mesmo slot sem `CONV`; o uso em ponto flutuante aloca
 esse ALOAD em `d11` (RID 43) e a guarda de tipo, que é de GPR, sai com o número 43
