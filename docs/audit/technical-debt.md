@@ -138,16 +138,16 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 71 |
-| fechados (marcador no título) | 62 |
-| **abertos** | **9** |
-| abertos: executáveis | 1 |
+| fechados (marcador no título) | 63 |
+| **abertos** | **8** |
+| abertos: executáveis | 0 |
 | abertos: bloqueados | 4 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 3 |
+| alta | 2 |
 | média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -2849,7 +2849,7 @@ depende de etapa ou de hardware.
   `->vm_ffi_call` dos outros `.dasc` (é comparação direta: x64, arm64 e riscv64
   usam `nsp` em bytes).
 
-## DEBT-072 — o `.dasc` do LoongArch64 guarda a superfície de 5.2 com `LJ_52`, e a suíte a pula
+## DEBT-072 — o `.dasc` do LoongArch64 guarda a superfície de 5.2 com `LJ_52`, e a suíte a pula [resolvido na 34]
 
 - **Origem:** a anotação de pulos do job do loongarch64 no run `52607250182`
   (`162788081461`): *"54 skipped because `LUAJIT_DISABLE_LUA52META` removes
@@ -2886,9 +2886,14 @@ depende de etapa ou de hardware.
   quando a saída traz um ` # SKIP ` citando um `LUAJIT_DISABLE_*`. O motivo do
   pulo foi escrito para distinguir "build com a flag" de "build sem a
   superfície"; faltava conferir a primeira metade.
-- **Encerra quando:** o job do loongarch64 fechar com **8 pulos** (os do
-  back-end arm64, que valem em qualquer alvo que não seja arm64) e os 54 testes
-  da superfície 5.2 passarem no convidado.
+- **Contraprova no alvo:** o run `52610244518` (job `162798301808`) fecha o
+  job do loongarch64 em **842 testes, 834 passam, 0 falham, 8 pulos** — os oito
+  do back-end arm64, e só eles. Os 54 pulos viraram 54 testes que rodam e passam
+  no convidado, e o número agora é o mesmo do build nativo (834/0/8). O run
+  anterior do mesmo job, `52607250182`, era `842/780/0/62`.
+- **Encerramento (cumprido):** o job do alvo fecha com **8 pulos** e a suíte que
+  não passa flag não tem mais nenhum ` # SKIP ` citando `LUAJIT_DISABLE_*` — o
+  gate novo teria reprovado o estado anterior na primeira corrida.
 - **Triagem (etapa 9):** execucao — a correção é de sete linhas e a prova
   estrutural já está medida (`lj_BC_LEN` de 100 para 124 bytes); o que falta é
   só a corrida do convidado, e ela roda no job já existente do `multiarch`.

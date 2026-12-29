@@ -429,3 +429,8 @@ Os sete sítios viraram `LJ_52META` e o `lj_BC_LEN` do alvo passa de 100 para
 `x86-64` do `ci`) agora **falham** quando aparece um ` # SKIP ` citando um
 `LUAJIT_DISABLE_*`, porque o motivo do pulo já sabia distinguir as duas coisas e
 ninguém conferia.
+
+O run `52610244518` fecha o alvo em **842 testes, 834 passam, 0 falham, 8
+pulos** — o mesmo placar do build nativo, e os oito pulos são os do back-end
+arm64. O run anterior do mesmo job, `52607250182`, era `842/780/0/62`: os 54
+pulos eram esta superfície.
