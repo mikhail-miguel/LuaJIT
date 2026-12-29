@@ -471,6 +471,22 @@ jobs:
             done
             note "repeticao: $caso -> $c queda(s) em 5"
           done
+          # Onde o convidado morre: o qemu registra o bloco de entrada de cada
+          # traducao em `-d in_asm`, e o ultimo `IN:` e o PC do convidado. Sem
+          # isso o relatorio e "signal 11" e nada mais; com isso a proxima
+          # rodada olha a funcao certa. O simbolo vem de `nm -n` por perl, que
+          # esta no perl-base de qualquer Debian (o awk do runner nao converte
+          # hexadecimal com seguranca).
+          rm -f /tmp/qemu-asm.log
+          timeout 5 $emu -d in_asm -D /tmp/qemu-asm.log src/luajit -e 'local x = 1.5' >/dev/null 2>&1
+          pc=$(grep -o 'IN: 0x[0-9a-f]*' /tmp/qemu-asm.log 2>/dev/null | tail -n 1 | cut -d' ' -f2)
+          if [ -n "$pc" ]; then
+            sym=$(perl -e 'my $pc=hex(shift); my $best="?"; my $ba=0; open(my $fh,"-|","nm","-n","src/luajit"); while(<$fh>){ my @p=split; next unless @p==3; my $a=hex($p[0]); next if $a>$pc; if($a>=$ba){$ba=$a;$best=$p[2];} } printf "%s +0x%x", $best, $pc-$ba;' "$pc" 2>/dev/null)
+            note "queda em $pc -> ${sym:-?}"
+          else
+            note "queda: sem bloco em -d in_asm (o binario nao chegou a traduzir)"
+          fi
+          rm -f /tmp/qemu-asm.log
           esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
           n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
           printf '::error::%s diagnostico (%s linhas):%%0A%s\n' \
