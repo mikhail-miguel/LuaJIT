@@ -2612,12 +2612,23 @@ depende de etapa ou de hardware.
   lugar certo, e (b) deixar o back-end converter, que é o que a ADR-058 faz.
   (a) muda o IR e portanto o que os back-ends recebem: exige rodada medida nos
   quatro alvos com JIT, não só no arm64.
-- **Encerramento (proposto):** uma sonda que compare, para o mesmo programa, o
-  número de `CONV` `num.int` antes e depois do LOOP e acuse a cópia sem `CONV`;
-  com (a) implementado, a sonda fica vazia nos quatro alvos e o caminho novo do
-  `asm_ahuvload()` da ADR-058 vira defesa sem uso — a ADR diz quando reabrir.
+- **Sonda (etapa 32):** `test/tools/upstream/1562_ir_conv.lua`, no `run.sh` como
+  `1562ir` — a causa lida no **IR**, não o sintoma no código de máquina. Compila
+  o mesmo programa do relato por 200 rodadas, lê o IR de cada traço com
+  `irshape.lua` e conta uso `num` (`ADD`/`MUL`/`ULT`/`DIV`/`FPMMATH`…) cujo
+  operando é `ALOAD` de tipo `int`; `CONV num.int` sobre `int ALOAD` é o **fix**
+  e por isso não conta. `--self-test` alimenta o classificador com a forma
+  montada à mão e exige exatamente 1 acusação: sonda que não saberia reprovar
+  não prova nada quando passa. No x86-64: **PASS, 250 traços, 0 acusações** —
+  aqui o slot é `num` e a forma não aparece, que é o que o item já dizia. Falta
+  a rodada nos quatro alvos com JIT; o arm64 é onde a forma deve aparecer.
+- **Encerramento (proposto):** com (a) implementado, a sonda fica vazia nos
+  quatro alvos e o caminho novo do `asm_ahuvload()` da ADR-058 vira defesa sem
+  uso — a ADR diz quando reabrir. Enquanto a resposta for (b), a sonda acusa no
+  alvo onde a forma existe e o `SKIP`/`PASS` dos outros fica registrado.
 - **Triagem (etapa 9):** bloqueio — depende de rodada medida nos quatro alvos
-  com JIT; a sonda 1562 cobre o sintoma, não a causa.
+  com JIT; a sonda 1562 cobre o sintoma, não a causa. Desde a etapa 32 a causa
+  tem sonda própria (`1562ir`), ainda sem rodada nos quatro alvos.
 - **Relacionados:** ADR-058, DEBT-061, `08-upstream-triage.md` §4.
 
 ## DEBT-068 — a marcação de `for` read-only do 5.5 escrevia no vstack já realocado [resolvido na 31]

@@ -14,7 +14,8 @@
 # defeito que elas reproduzem está aberto no upstream.
 #
 # As sondas de arquitetura (1560 no arm/ppc, 1562/1564/1565 no arm64) pulam
-# sozinhas nas outras. Rodar em CI: os jobs `arm64-native` e `qemu` do
+# sozinhas nas outras; a 1562ir (a causa do 1562, lida no IR) roda em qualquer
+# alvo com JIT e é a única que acusa em mais de uma arquitetura. Rodar em CI: os jobs `arm64-native` e `qemu` do
 # multiarch.yml chamam `make upstream` (que só publica) e `make upstream-gate`
 # (que reprova o job se uma das já corrigidas voltar); no x86-64 as de arm64
 # pulam por construção. Sonda que precisa de compilador declara o pulo em vez de
@@ -119,6 +120,9 @@ run 1551 run_luajit "$here/1551_pow2.lua"
 run 1560 run_luajit "$here/1560_shift_mask.lua"
 run 1561 run_luajit "$here/1561_tobit_gap.lua"
 run 1562 run_luajit "$here/1562_arm64_sigill.lua"
+# A causa do 1562 (DEBT-067), não o sintoma: o IR, que é portátil, então a
+# sonda roda em todo alvo com JIT e diz no verdict o que encontrou.
+run 1562ir run_luajit "$here/1562_ir_conv.lua"
 run 1563 run_luajit "$here/1563_union_byte_store.lua"
 run 1564 run_luajit "$here/1564_arm64_loop_int.lua"
 if [ -n "$so" ]; then
