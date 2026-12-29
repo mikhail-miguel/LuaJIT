@@ -1,0 +1,106 @@
+# Measurement round for the LoongArch64 toolchain (item 12c, step 0).
+#
+# The estimate (`docs/compat/07-estimate-ports.md` §4) says the cross compiler is
+# **not** in `debian:bookworm` and that this is the first thing to confirm before
+# any port work: the target cannot even be built in the image the rest of the CI
+# uses. This workflow answers that with numbers instead of "expected to be
+# missing", and answers the second question the estimate raises — what the
+# toolchain actually costs (install time, disk, and whether the pair
+# compiler+emulator produces a working guest).
+#
+# It is a workbench, not a gate: nothing here asserts, and no port code is
+# written. `workflow_dispatch` needs the file on the default branch, so a push
+# that touches it (or the probe) is what dispatches it.
+name: toolchain
+
+on:
+  push:
+    paths:
+      - 'tools/toolchain/**'
+      - '.github/workflows/toolchain.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: toolchain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: probe (${{ matrix.image }})
+    runs-on: ubuntu-22.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:bookworm
+            expect: absent
+          - image: debian:trixie
+            expect: present
+    steps:
+      - name: Install the build essentials and the emulator
+        run: |
+          apt-get update > /dev/null
+          start=$(date +%s)
+          apt-get install --yes --no-install-recommends \
+            build-essential ca-certificates qemu-user-static > /dev/null 2>&1 || true
+          end=$(date +%s)
+          printf '::notice::%s: base packages (build-essential, qemu-user-static) in %s s\n' \
+            "${{ matrix.image }}" "$((end - start))"
+          if qemu-loongarch64-static --version > /dev/null 2>&1; then
+            printf '::notice::%s: qemu-loongarch64-static present: %s\n' \
+              "${{ matrix.image }}" "$(qemu-loongarch64-static --version | head -n 1)"
+          else
+            printf '::notice::%s: qemu-loongarch64-static ABSENT (qemu-user-static has no loongarch64)\n' \
+              "${{ matrix.image }}"
+          fi
+
+      - name: Try to install the cross compiler
+        run: |
+          start=$(date +%s)
+          status=0
+          out=$(apt-get install --yes --no-install-recommends \
+                  gcc-loongarch64-linux-gnu libc6-dev-loongarch64-cross 2>&1) || status=$?
+          end=$(date +%s)
+          # The message is the measurement: "Unable to locate package" is the
+          # answer for bookworm, and the version string is the answer for trixie.
+          first=$(printf '%s' "$out" | grep -m 1 -E '^E:|Unable to locate' || true)
+          if [ "$status" -eq 0 ]; then
+            printf '::notice::%s: cross compiler INSTALLED in %s s: %s\n' \
+              "${{ matrix.image }}" "$((end - start))" \
+              "$(loongarch64-linux-gnu-gcc --version | head -n 1)"
+            printf '::notice::%s: toolchain size on disk: %s\n' "${{ matrix.image }}" \
+              "$(du -sh /usr/lib/gcc-cross/loongarch64-linux-gnu 2>/dev/null | cut -f 1) (gcc-cross) + $(du -sh /usr/loongarch64-linux-gnu 2>/dev/null | cut -f 1) (sysroot)"
+          else
+            printf '::notice::%s: cross compiler NOT available (exit %s) after %s s: %s\n' \
+              "${{ matrix.image }}" "$status" "$((end - start))" "${first:-no message}"
+          fi
+          printf 'STATUS=%s\n' "$status" >> "$GITHUB_ENV"
+
+      - name: Cross-compile and run a guest program, when the toolchain exists
+        if: env.STATUS == '0'
+        run: |
+          cat > hello.c <<'EOF'
+          #include <math.h>
+          #include <stdio.h>
+          int main(void) { printf("%f %f\n", floor(1.5), fmod(7.0, 2.0)); return 0; }
+          EOF
+          start=$(date +%s)
+          loongarch64-linux-gnu-gcc -static -o hello hello.c -lm
+          end=$(date +%s)
+          printf '::notice::%s: cross build of a hello with floor/fmod took %s s, %s bytes\n' \
+            "${{ matrix.image }}" "$((end - start))" "$(stat -c %s hello)"
+          if out=$(qemu-loongarch64-static -L /usr/loongarch64-linux-gnu ./hello 2>&1); then
+            printf '::notice::%s: the guest ran under qemu: %s\n' "${{ matrix.image }}" "$out"
+          else
+            printf '::notice::%s: the guest did NOT run: %s\n' "${{ matrix.image }}" "$out"
+          fi
+
+      - name: Record what this means for the port
+        run: |
+          if [ "${STATUS:-1}" = "0" ]; then
+            printf '::notice::%s: the LoongArch64 port can use this image as-is\n' "${{ matrix.image }}"
+          else
+            printf '::notice::%s: the LoongArch64 port needs a different image (or a toolchain built from source), which is the cost the estimate flagged\n' "${{ matrix.image }}"
+          fi
