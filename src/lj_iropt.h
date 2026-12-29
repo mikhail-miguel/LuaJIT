@@ -29,23 +29,34 @@ LJ_FUNC TRef LJ_FASTCALL lj_ir_emit(jit_State *J);
 ** publishes it.
 */
 #ifdef LJ_IR_CHECK_TYPES
-#include <stdio.h>
+/* Nothing here may allocate or print: this runs inside the trace recorder, and
+** `printf` there is not allowed (measured: the arm64 guest died on signal 11 in
+** the first traces). The records are five ints each in a static array and the
+** dump happens in `main`, after the program ran.
+*/
 #define LJ_IR_CHECK_MAX 24
+typedef struct IRCheckRec { int32_t op, ref, tref, ins, nins; } IRCheckRec;
+extern IRCheckRec lj_ir_check_rec[LJ_IR_CHECK_MAX];
+extern int32_t lj_ir_check_n;
+LJ_FUNC void lj_ir_check_dump(void);
+
 static LJ_AINLINE void lj_ir_typecheck(jit_State *J, TRef tr, int which)
 {
-  static int ncheck;
   IRRef ref = tref_ref(tr);
-  if (ncheck >= LJ_IR_CHECK_MAX || ref < REF_BIAS || ref >= J->cur.nins)
+  UNUSED(which);
+  if (lj_ir_check_n >= LJ_IR_CHECK_MAX || ref < REF_BIAS || ref >= J->cur.nins)
     return;
   /* A bare ref (type NIL) carries no belief to check: plenty of call sites
   ** pass a plain ref, a literal or an IRFL_ offset as the operand. */
   if (tref_t(tr) == IRT_NIL)
     return;
   if (irt_t(J->cur.ir[ref].t) != tref_t(tr)) {
-    if (++ncheck == LJ_IR_CHECK_MAX) printf("diag: tipo: limite de %d\n", LJ_IR_CHECK_MAX);
-    else printf("diag: tipo: op=%d %s=[%04d] tref=%d ins=%d nins=%d\n",
-		(int)J->fold.ins.o, which ? "op2" : "op1", ref - REF_BIAS,
-		(int)tref_t(tr), (int)irt_t(J->cur.ir[ref].t), (int)(J->cur.nins - REF_BIAS));
+    IRCheckRec *r = &lj_ir_check_rec[lj_ir_check_n++];
+    r->op = (int32_t)J->fold.ins.o;
+    r->ref = (int32_t)(ref - REF_BIAS);
+    r->tref = (int32_t)tref_t(tr);
+    r->ins = (int32_t)irt_t(J->cur.ir[ref].t);
+    r->nins = (int32_t)(J->cur.nins - REF_BIAS);
   }
 }
 #endif

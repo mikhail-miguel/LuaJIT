@@ -128,6 +128,26 @@ TRef LJ_FASTCALL lj_ir_emit(jit_State *J)
   return TREF(ref, irt_t((ir->t = fins->t)));
 }
 
+#ifdef LJ_IR_CHECK_TYPES
+IRCheckRec lj_ir_check_rec[LJ_IR_CHECK_MAX];
+int32_t lj_ir_check_n;
+
+/* Dump of the type-consistency check (DEBT-067). Called from `main`, where
+** printing is safe.
+*/
+void lj_ir_check_dump(void)
+{
+  int32_t i;
+  for (i = 0; i < lj_ir_check_n; i++) {
+    IRCheckRec *r = &lj_ir_check_rec[i];
+    printf("diag: tipo: op=%d ref=[%04d] tref=%d ins=%d nins=%d\n",
+	   (int)r->op, (int)r->ref, (int)r->tref, (int)r->ins, (int)r->nins);
+  }
+  if (lj_ir_check_n > 0)
+    printf("diag: tipo: %d sitio(s)\n", (int)lj_ir_check_n);
+}
+#endif
+
 /* Emit call to a C function. */
 TRef lj_ir_call(jit_State *J, IRCallID id, ...)
 {
