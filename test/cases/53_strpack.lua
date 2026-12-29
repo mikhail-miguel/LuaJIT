@@ -65,8 +65,10 @@ H.test("53: 64-bit integer formats are 8 bytes on every platform", function()
 end)
 
 H.test("53: the size_t format follows the pointer width", function()
-  -- arm, ppc and mips are the 32-bit builds; the others carry 64-bit pointers.
-  local size_of_size_t = ({arm = 4, ppc = 4, mips = 4})[jit.arch] or 8
+  -- arm, ppc, mips and x86 are the 32-bit builds; the others carry 64-bit
+  -- pointers. The x86 row entered the matrix in stage 34 (DEBT-037) and is what
+  -- found this list incomplete: the library was right and the case was wrong.
+  local size_of_size_t = ({arm = 4, ppc = 4, mips = 4, x86 = 4})[jit.arch] or 8
   H.eq(size_of_size_t, string.packsize("T"))
 end)
 
