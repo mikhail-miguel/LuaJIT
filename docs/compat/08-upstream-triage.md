@@ -172,7 +172,11 @@ a correção.
 2026-12-20), então a divergência é declarada aqui e na ADR-058 e é candidata a
 relato; e a raiz — a cópia de slot que atravessa o LOOP sem o `CONV` do tipo do
 uso — fica no **DEBT-067** (P2), que exige rodada medida nos quatro alvos com
-JIT antes de mexer no IR.
+JIT antes de mexer no IR. A causa ganhou sonda própria na etapa 32
+(`test/tools/upstream/1562_ir_conv.lua`, `1562ir` no `run.sh`): lê o **IR** e
+acusa uso `num` sobre `ALOAD` `int` sem `CONV`, o que a 1562 não faz — ela varre
+o código de máquina, e só o arm64 tem a palavra inválida. Por isso a 1562ir roda
+em todo alvo com JIT e o `verdict` dela é a leitura comparável entre os quatro.
 
 ### #1564 — aritmética inteira errada em laço no ARM64 (corrigido na etapa 28, DEBT-062)
 
