@@ -416,6 +416,19 @@ static int luaopen_table_clear(lua_State *L)
   return lj_lib_postreg(L, lj_cf_table_clear, FF_table_clear, "clear");
 }
 
+/* table.isarray(t) -- OpenResty extension: true when the table is "pure
+** array-like", which by the rule of the origin means every key in the node part
+** is an integral number. Holes, zero and negative integral keys are fine; a
+** fractional, string, boolean or table key is not. Empty tables are arrays.
+*/
+LJLIB_NOREG LJLIB_CF(table_isarray)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  setboolV(L->base, lj_tab_isarray(src));
+  L->top = L->base+1;
+  return 1;
+}
+
 /* table.nkeys(t) -- OpenResty extension: the number of keys, counting the
 ** array part and the node part. It is not `#`: `#` is a border, nkeys counts
 ** keys, so {1, 2, nil, 4} has three keys and a border of four.
@@ -454,6 +467,11 @@ static int luaopen_table_isempty(lua_State *L)
   return lj_lib_postreg(L, lj_cf_table_isempty, FF_table_isempty, "isempty");
 }
 
+static int luaopen_table_isarray(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_isarray, FF_table_isarray, "isarray");
+}
+
 /* ------------------------------------------------------------------------ */
 
 /* table.setn(t, n) -- the Lua 5.1 stub that only reports the name as obsolete.
@@ -484,6 +502,7 @@ LUALIB_API int luaopen_table(lua_State *L)
   lj_lib_prereg(L, LUA_TABLIBNAME ".clone", luaopen_table_clone, tabV(L->top-1));
   lj_lib_prereg(L, LUA_TABLIBNAME ".nkeys", luaopen_table_nkeys, tabV(L->top-1));
   lj_lib_prereg(L, LUA_TABLIBNAME ".isempty", luaopen_table_isempty, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".isarray", luaopen_table_isarray, tabV(L->top-1));
   return 1;
 }
 

@@ -14,6 +14,8 @@
 #include "lj_err.h"
 #include "lj_tab.h"
 
+#include <math.h>  /* rint, for lj_tab_isarray */
+
 /* -- Object hashing ------------------------------------------------------ */
 
 /* Hash an arbitrary key and return its anchor position in the hash table. */
@@ -211,6 +213,35 @@ static GCtab *tab_dup(lua_State *L, const GCtab *kt, int clone)
 GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
 {
   return tab_dup(L, kt, 0);
+}
+
+/* Whether a table is "pure array-like" (table.isarray()): every key in the
+** node part is an integral number. The array part is integer-keyed by
+** construction, so it is not examined -- which means holes are fine and so are
+** zero and negative integral keys; a fractional key, a string, a boolean or a
+** table key is what makes it false. Empty tables are arrays.
+*/
+int LJ_FASTCALL lj_tab_isarray(const GCtab *src)
+{
+  Node *node;
+  cTValue *o;
+  ptrdiff_t i;
+  node = noderef(src->node);
+  for (i = (ptrdiff_t)src->hmask; i >= 0; i--)
+    if (!tvisnil(&node[i].val)) {
+      o = &node[i].key;
+      if (LJ_UNLIKELY(tvisint(o))) {
+        continue;
+      }
+      if (LJ_UNLIKELY(tvisnum(o))) {
+        lua_Number n = numberVnum(o);
+        if (LJ_LIKELY(rint((double)n) == n)) {
+          continue;
+        }
+      }
+      return 0;
+    }
+  return 1;
 }
 
 /* Number of keys of a table, counting the array part and the node part
