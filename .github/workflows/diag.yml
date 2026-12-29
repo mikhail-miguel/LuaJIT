@@ -99,7 +99,7 @@ jobs:
           {
             echo "\$ test/run.lua --child $DIAG_CASE"
             $emulator src/luajit -e 'io.stdout:setvbuf("no")' \
-              test/run.lua --child "$DIAG_CASE" 2>&1 \
+              test/run.lua --child "$DIAG_CASE" --verbose 2>&1 \
               || echo "[exit $?]"
           } > case.out
           tail -n 40 case.out
