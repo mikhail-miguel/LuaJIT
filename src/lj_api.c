@@ -1384,15 +1384,28 @@ LUA_API void lua_setallocf(lua_State *L, lua_Alloc f, void *ud)
 ** keyed (LUAJIT_SECURITY_STRHASH/PRNG), and lua_hashstring() is the way to get
 ** it. See ADR-048.
 */
+/* Load a 32-bit word in little-endian order whatever the host is. lj_getu32()
+** loads in native order, which gives a big-endian build a different answer for
+** the same bytes; the values of lua_hash() are compared against the origin's on
+** every architecture (test/cases/ext_lua_hashstring.lua, ADR-048), so the order
+** has to be part of the algorithm and not of the machine.
+*/
+static LJ_AINLINE uint32_t lua_hash_getu32(const char *p)
+{
+  const uint8_t *b = (const uint8_t *)p;
+  return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) |
+         ((uint32_t)b[3] << 24);
+}
+
 LUA_API uint32_t lua_hash(const char *str, uint32_t len)
 {
   uint32_t h = len, a, b;
   if (len >= 4) {
-    a = lj_getu32(str);
-    h ^= lj_getu32(str+len-4);
-    b = lj_getu32(str+(len>>1)-2);
+    a = lua_hash_getu32(str);
+    h ^= lua_hash_getu32(str+len-4);
+    b = lua_hash_getu32(str+(len>>1)-2);
     h ^= b; h -= lj_rol(b, 14);
-    b += lj_getu32(str+(len>>2)-1);
+    b += lua_hash_getu32(str+(len>>2)-1);
   } else if (len > 0) {
     a = *(const uint8_t *)str;
     h ^= *(const uint8_t *)(str+len-1);

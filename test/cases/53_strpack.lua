@@ -17,6 +17,18 @@ local function hex(s)
 end
 H.hex = hex
 
+-- A format with no prefix, and '=', mean *native* endianness. The expectations
+-- in this file were measured on a little-endian host, so every native byte order
+-- is written out and the target picks one; the portable half ('<' and '>') is
+-- asserted byte for byte on every architecture. Without this the file would only
+-- pass on one end and a big-endian port would be red for being correct -- which
+-- is what the s390x port found (item 12b). The native order is derived from the
+-- two explicit ones, so a build where '=' matches neither fails the "honour size
+-- and endianness" test below instead of silently choosing an expectation.
+local native_le = string.pack("i4", 1) == string.pack("<i4", 1)
+local native_be = string.pack("i4", 1) == string.pack(">i4", 1)
+local function either(le, be) return native_le and le or be end
+
 H.test("53: string.pack is present with the reference surface", function()
   H.ok(H.has_fn(string, "pack"), "string.pack")
   H.ok(H.has_fn(string, "packsize"), "string.packsize")
@@ -24,7 +36,8 @@ H.test("53: string.pack is present with the reference surface", function()
 end)
 
 H.test("53: fixed-size integers honour size and endianness", function()
-  H.eq("01000000", hex(string.pack("i4", 1)))
+  H.ok(native_le or native_be, "the native order is one of the two explicit ones")
+  H.eq(either("01000000", "00000001"), hex(string.pack("i4", 1)))
   H.eq("00000001", hex(string.pack(">i4", 1)))
   H.eq("02010000", hex(string.pack("<i4", 258)))
   H.eq("FFFFFFFF", hex(string.pack("i4", -1)))
@@ -32,7 +45,7 @@ H.test("53: fixed-size integers honour size and endianness", function()
   H.eq("7F", hex(string.pack("i1", 127)))
   H.eq("FF", hex(string.pack("I1", 255)))
   H.eq("FFFF", hex(string.pack("H", 65535)))
-  H.eq("010200", hex(string.pack("bh", 1, 2)))
+  H.eq(either("010200", "010002"), hex(string.pack("bh", 1, 2)))
 end)
 
 H.test("53: signed and unsigned overflow are rejected", function()
@@ -46,7 +59,7 @@ end)
 H.test("53: 64-bit integer formats are 8 bytes on every platform", function()
   H.eq(8, string.packsize("j"))
   H.eq(8, string.packsize("J"))
-  H.eq("0100000000000000", hex(string.pack("j", 1)))
+  H.eq(either("0100000000000000", "0000000000000001"), hex(string.pack("j", 1)))
   -- -1 as an unsigned 64-bit value is all ones, as in the reference.
   H.eq("FFFFFFFFFFFFFFFF", hex(string.pack("J", -1)))
 end)
@@ -66,8 +79,8 @@ H.test("53: integers wider than 8 bytes are sign extended", function()
 end)
 
 H.test("53: floats and doubles follow the native representation", function()
-  H.eq("0000C03F", hex(string.pack("f", 1.5)))
-  H.eq("000000000000F83F", hex(string.pack("d", 1.5)))
+  H.eq(either("0000C03F", "3FC00000"), hex(string.pack("f", 1.5)))
+  H.eq(either("000000000000F83F", "3FF8000000000000"), hex(string.pack("d", 1.5)))
   H.eq(8, string.packsize("n"), "lua_Number is a double")
   H.near(1.5, (string.unpack("f", string.pack("f", 1.5))))
   H.near(1.5, (string.unpack("d", string.pack("d", 1.5))))
@@ -102,7 +115,8 @@ end)
 
 H.test("53: padding and alignment follow the reference layout", function()
   H.eq("010002", hex(string.pack("bxb", 1, 2)), "'x' emits one zero byte")
-  H.eq("0100000002000000", hex(string.pack("!4bi4", 1, 2)), "'!' aligns the next option")
+  H.eq(either("0100000002000000", "0100000000000002"),
+    hex(string.pack("!4bi4", 1, 2)), "'!' aligns the next option")
   H.eq("01", hex(string.pack("!8Xib", 1)), "'X' aligns without emitting")
   H.err(function() return string.pack("X", 1) end, "invalid next option for option 'X'")
   H.err(function() return string.pack("!3i4", 1) end,
@@ -158,7 +172,8 @@ H.test("53: non-integral numbers are refused instead of truncated", function()
         "number has no integer representation")
   H.err(function() return string.pack("j", 2^70) end,
         "number has no integer representation")
-  H.eq("01000000", hex(string.pack("i4", 1.0)), "integral floats are fine")
+  H.eq(either("01000000", "00000001"), hex(string.pack("i4", 1.0)),
+    "integral floats are fine")
 end)
 
 H.test("53: values round-trip exactly up to 2^53", function()

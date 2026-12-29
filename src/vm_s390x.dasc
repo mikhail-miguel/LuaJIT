@@ -1284,6 +1284,12 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_2 ipairs_aux
   |  lg TAB:RB, 0(BASE)
   |  checktab TAB:RB, ->fff_fallback
+  |// The fast path only answers from the array part, so a table with a metatable
+  |// goes to the C body, which resolves each index through __index and ends the
+  |// loop at the first nil (lib_base.c, DEBT-005). The metatable is checked, not
+  |// __index, because the fast path can only afford one load.
+  |  lg TMPR0, TAB:RB->metatable
+  |  ltgr TMPR0, TMPR0; jne ->fff_fallback
   |  lg RA, 8(BASE)
   |  checkint RA, ->fff_fallback
   |  lg PC, -8(BASE)
@@ -1319,7 +1325,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  lg TAB:RB, 0(BASE)
   |  lgr TMPR1, TAB:RB
   |  checktab TAB:RB, ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |  lghi TMPR0, 0
   |  cg TMPR0, TAB:RB->metatable; jne ->fff_fallback
 #endif
