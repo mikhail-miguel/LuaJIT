@@ -1,0 +1,121 @@
+# 11 — O porte de LoongArch64 (item 12c da fila)
+
+Documento de **obra concluída**: o que foi importado, de onde, sob que regra; o
+que a árvore de hoje obrigou a escrever aqui; o que prova que monta e que liga;
+e o que **só o CI pode dizer**, dito com essa palavra. A regra de importar
+somente a série do porte é a **ADR-054**, que vale igual para este alvo; as
+divergências deliberadas deste porte estão na **ADR-060**.
+
+## 1. O que entrou, de onde e com que licença
+
+| item | valor |
+|------|-------|
+| origem | `LuaJIT/LuaJIT`, **pull request #875** ("Add support for LoongArch64"), branch `sophie-zhao:v2.1-loongarch64` |
+| série | **20 commits**, `016f8b583c..7a526c7894` (todos de 2022-07-27/28) |
+| autoria | **Xiaolin Zhao** `<zhaoxiaolin@loongson.cn>` nos 20 |
+| situação no upstream | **fechado sem merge** em 2022-09-03 |
+| base da série | `e1339aed` (v2.1 de 2022-07-27, "x86/x64: Limit VLOAD fusion to simple cases") |
+| tamanho | **24 arquivos, +9 602 / −17** |
+| licença | **MIT**, o mesmo `COPYRIGHT` da base; nada novo a importar |
+| o que **não** entrou | o histórico do fork (2 611 commits de 2.0.0-beta1 até 2022), qualquer commit fora dos 20, e a árvore de exemplos de DynASM onde houver |
+
+Arquivos novos (7): `src/vm_loongarch64.dasc` (4 608 linhas), `src/lj_asm_loongarch64.h`
+(1 990), `src/lj_emit_loongarch64.h` (306), `src/lj_target_loongarch64.h` (313),
+`dynasm/dasm_loongarch64.lua` (979), `dynasm/dasm_loongarch64.h` (448),
+`src/jit/dis_loongarch64.lua` (637).
+
+Encaixes em arquivo existente (17): `Makefile`, `src/Makefile`, `lj_arch.h`,
+`lj_asm.c`, `lj_ccall.c`, `lj_ccall.h`, `lj_ccallback.c`, `lj_frame.h`,
+`lj_gdbjit.c`, `lj_jit.h`, `lj_target.h`, `lj_trace.c`, `lj_vmmath.c`,
+`host/buildvm.c`, `host/buildvm_asm.c`, `jit/bcsave.lua`, `lib_jit.c`.
+
+O alvo é **64 bits, little-endian, GC64, dual-number, com JIT e FFI**, ABI
+`lp64d`, entrada de retorno de exceção no registrador 4 e alcance de salto de
+±2^27 (um `B` de 26 bits mais o bit de sinal).
+
+## 2. O que a árvore de hoje obrigou a escrever, e por quê
+
+O PR foi escrito contra a `v2.1` de julho de 2022. Esta árvore tem quatro anos de
+divergência em cima da mesma base, mais o que este fork acrescentou. Medido
+**antes** de portar, com `git apply --3way` do delta `e1339aed..7a526c7894`
+contra `b82d612`: dos 24 arquivos, **7 novos aplicam direto** e **12 dos 17
+modificados aplicam sem conflito**; **5 conflitavam** — `Makefile` (lista de
+módulos do `jit/`), `src/lj_ccall.c` (a convenção RISC-V foi reescrita depois),
+`src/lj_jit.h` (o enum `LJ_K64`/`LJ_K32` foi reorganizado), `src/lj_target.h`
+(`RegSet` de 64 bits por arquitetura) e `src/lj_trace.c` (as constantes por
+alvo). Cada conflito foi resolvido **preservando o que existe e acrescentando o
+caso LoongArch**, nunca o contrário: neste porte, as 26 linhas removidas do
+`HEAD` são todas guardas `#if` reescritas.
+
+O que o porte de 2022 **não tinha**, porque o código-alvo não existia:
+
+| o que faltava | sintoma medido | o que foi escrito |
+|---|---|---|
+| `BC_BNOT`, `BC_BAND`, `BC_BOR`, `BC_BXOR`, `BC_BSHL`, `BC_BSHR`, `BC_BSAR`, `BC_TBC` | `buildvm`: `Error: undefined opcode BC_BNOT` depois de `BC_IDIVVN` | oito handlers com o padrão do RISC-V (`checkint` + `->vmeta_bitop` com `lj_meta_bitop`), e o `BC_TBC` com `lj_state_tbcopen` |
+| `BC_IDIVVN/NV/VV` | `Error: undefined opcode BC_IDIVVN` | `ins_arithpre` + `add.d RA, BASE, RA` + `->vmeta_arith`: divisão de piso não tem caminho rápido inteiro em arquitetura nenhuma deste fork |
+| `lj_vm_num2int_check`, `lj_vm_num2i64`, `lj_vm_num2u64`, `lj_vm_tobit` | `ld.lld: undefined hidden symbol: lj_vm_num2i64` (e mais três) | as quatro funções na seção nova "number conversion functions" |
+| `asm_tail_prep(ASMState *)` | `too many arguments to function call, expected single argument 'as', have 2` | assinatura de hoje, `(as, lnk)`, com `UNUSED(lnk)`: a saída cabe sempre num `B` |
+| `asm_head_side_base(as, irp, allow)` devolvendo `RegSet` | `too few arguments to function call, expected 3, have 2` | assinatura de hoje, `(as, irp)` devolvendo `Reg` |
+| `ccall_classify_struct()` definida **depois** de `ccall_set_args()` | `call to undeclared function 'ccall_classify_struct'` | a função foi movida para antes de `ccall_set_args()`, que é onde as macros a expandem |
+| `__clear_cache()` no caminho genérico de `lj_mcode_sync` | `call to undeclared function '__clear_cache'` no clang | `__builtin___clear_cache`, que é o que a libgcc chama e o clang declara |
+| ABI `lp64d` exigindo `_ABILP64` **e** `_LOONGARCH_SIM` | `#error "Only LOONGARCH lp64d ABI is supported"` com o toolchain do clang | aceita `_LOONGARCH_SIM == _ABILP64` (GCC) **ou** `__loongarch_lp64 && __loongarch_double_float` (clang), rejeitando só o que o toolchain declara diferente |
+| `LUAJIT_ARCH_LOONGARCH64` numerado 8 | colidiria com `LUAJIT_ARCH_RISCV64` | **10**, depois de `S390X` 9 |
+
+O `lj_vm_num2u64` merece uma linha própria: o LoongArch **não tem** conversão
+`double → uint64` (`ftintrz.lu.d` não existe; o RISC-V tem `fcvt.lu.d`). De 2^63
+para cima o código subtrai 2^63, converte com sinal e liga o bit 63 — a mesma
+semântica do caminho do RISC-V, escrita à mão.
+
+O que ficou **como estava**, sem tocar: `luajit.h`/`jit.version`, as referências
+de release, o `BCDUMP_VERSION`, e todo o código das arquiteturas que já existiam
+— as guardas `#if` que mudaram foram ampliadas, nunca estreitadas.
+
+## 3. O que a árvore de testes obriga (e por que trixie)
+
+O porte não traz caso de FFI para a ABI; ele é provado pela sonda que já existe:
+`make ffiabi` (`test/tools/ffi/{run.sh,abi.c,abi.lua}`) compila a metade C com o
+**mesmo cross compiler do build** e roda a metade Lua sob o **mesmo emulador**,
+com 16 verificações: dez inteiros `long`, dez negativos, inteiros e dobros
+alternados, estreitos com e sem sinal, struct de 8 bytes por valor, struct de 32
+bytes (**por referência**), struct mista (64/32/8 bits), três retornos por valor
+(8 bytes, dois dobros, 32 bytes por referência), três grupos de varargs e dois
+callbacks. É exatamente a metade da ABI que o porte implementa em
+`lj_ccall.c`/`lj_ccallback.c`.
+
+A entrada da matriz é **a única que roda em `debian:trixie`**: o
+`gcc-loongarch64-linux-gnu` entrou no archive depois do `bookworm`, e o
+`qemu-user-static` do trixie traz o `qemu-loongarch64-static`. As outras quatro
+entradas continuam em `bookworm`, agora dito na matriz (o `container` passou a
+ser `${{ matrix.container }}`) em vez de no cabeçalho do job.
+
+## 4. A prova nesta máquina, e o limite dela
+
+Sem emulador loongarch64 e sem o toolchain oficial disponíveis aqui, a prova
+local é de **construção**, e está dita com esse escopo:
+
+| prova | resultado |
+|---|---|
+| construção cruzada (`zig cc -target loongarch64-linux-musl`, estática) | `OK Successfully built LuaJIT`; `readelf -h` → `ELF64`, `2's complement, little endian`, `Machine: LoongArch`, `EXEC` |
+| `make la64vm` (novo alvo do `compat`) | DynASM + `buildvm` de **host** geram a VM do alvo no x86-64: **3 338 linhas** de `lj_vm.S`, 174 de `vmdef.lua` |
+| `make rv64vm s390xvm` (controle) | continuam montando: 3 959 e 3 301 linhas |
+| x86-64 | **834 testes, 826 passando, 0 falhando, 8 pulados**; `make ffiabi` 16/16; `make compat` inteiro verde |
+| `make inventory` / `readme` | 89 checks (61 OK, 6 partial, 22 absent); nada de arquitetura entra nessa matriz, e ela não mudou |
+
+O que **não** foi provado aqui, e por que: a suíte sob `qemu-loongarch64` e a
+sonda de ABI rodando de verdade — as duas coisas que só dizem se o **código
+gerado** está certo. Este ambiente não tem `qemu-loongarch64` (o `apt` não tem
+rede nem permissão, e os binários de release do `multiarch/qemu-user-static`
+moram em `release-assets.githubusercontent.com`, fora dos hosts alcançáveis) nem
+o `gcc-loongarch64-linux-gnu`. Quem diz isso é o CI, na entrada nova da matriz; a
+condição de fechamento do item é o job verde com o número de testes na anotação.
+
+## 5. O que fica em aberto
+
+1. **Windows x64** continua sem runner, como já estava declarado no DEBT-063.
+2. **Lasx/LSX**: o porte não usa as extensões SIMD do alvo (`__loongarch_sx`);
+   `jit_cpudetect()` entra no caso "sem features opcionais", e o comentário diz
+   isso — não é omissão silenciosa.
+3. **`BC_IDIVVN/NV/VV` sem caminho rápido**: igual ao RISC-V e ao s390x. Se
+   algum dia houver caminho inteiro na arquitetura, é aqui que ele entra.
+4. **O `Zba`/`Zbb` do RISC-V tem par no LoongArch?** Não medido, e não é
+   requisito: a lista de features opcionais do alvo ficou vazia e declarada.

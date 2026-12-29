@@ -307,37 +307,6 @@ jobs:
           ${{ matrix.cc }} -o hello hello.c
           ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./hello
 
-      # The calling convention is the part of a port that compiles without
-      # complaining and still gets every argument wrong: a struct passed by
-      # value, an integer past the register file, an integer and a double
-      # interleaved. The suite case (test/cases/regression/19_ffi_call_abi.lua)
-      # covers the scalar half in every architecture; this step adds the half
-      # that needs a C compiler and a struct by value, built for the target with
-      # the same cross compiler as the tree and run through the same emulator.
-      - name: Check the FFI calling convention of this architecture
-        run: |
-          status=0
-          make ffiabi CC="${{ matrix.cc }}" > ffiabi.out 2>&1 || status=$?
-          cat ffiabi.out
-          if [ "$status" -ne 0 ]; then
-            # The whole tail travels in the annotation: this environment cannot
-            # read the job log, and one line is not enough to tell a wrong ABI
-            # from a probe that could not be built (the two are different
-            # problems with different fixes).
-            first=$(grep -m 1 -A6 'verdict: FAIL' ffiabi.out || tail -n 12 ffiabi.out)
-            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
-            printf '::error::${{ matrix.arch }}: a convencao de chamada do FFI falhou (exit %s). %s\n' "$status" "$first"
-          fi
-          {
-            echo "### ${{ matrix.arch }} — convencao de chamada do FFI"
-            echo '```'
-            cat ffiabi.out
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
-        env:
-          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
-
       - name: Run the suite (JIT on and off)
         id: suite
         # The runner executes every case file in its own process (DEBT-026), and
@@ -448,6 +417,42 @@ jobs:
       # já ocupam oito). Este passo publica o bloco em pedaços: é o único caminho
       # de volta deste runner para o ambiente que itera as sondas -- o log do job
       # e o artefato ficam num armazenamento fora de alcance.
+      # The calling convention is the part of a port that compiles without
+      # complaining and still gets every argument wrong: a struct passed by
+      # value, an integer past the register file, an integer and a double
+      # interleaved. The suite case (test/cases/regression/19_ffi_call_abi.lua)
+      # covers the scalar half in every architecture; this step adds the half
+      # that needs a C compiler and a struct by value, built for the target with
+      # the same cross compiler as the tree and run through the same emulator.
+      #
+      # Order matters when a port is new: the suite runs first because it is
+      # the bigger gate (it says whether the VM and the JIT run at all), and a
+      # crash inside a call shows up here as the last `check:` line printed
+      # before the emulator died.
+      - name: Check the FFI calling convention of this architecture
+        run: |
+          status=0
+          make ffiabi CC="${{ matrix.cc }}" > ffiabi.out 2>&1 || status=$?
+          cat ffiabi.out
+          if [ "$status" -ne 0 ]; then
+            # The whole tail travels in the annotation: this environment cannot
+            # read the job log, and one line is not enough to tell a wrong ABI
+            # from a probe that could not be built (the two are different
+            # problems with different fixes).
+            first=$(grep -m 1 -A6 'verdict: FAIL' ffiabi.out || tail -n 12 ffiabi.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.arch }}: a convencao de chamada do FFI falhou (exit %s). %s\n' "$status" "$first"
+          fi
+          {
+            echo "### ${{ matrix.arch }} — convencao de chamada do FFI"
+            echo '```'
+            cat ffiabi.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+
       - name: Publish the IR and the disassembly of the failing probes
         if: always()
         run: |

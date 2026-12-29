@@ -65,8 +65,12 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # One line, no manual escaping of the whole log (DEBT-045): the
             # annotation says what failed, the artifact says why.
-            first=$(grep -m 1 '^not ok' compat.out || head -n 1 compat.out)
-            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            # Two lines, not one: `not ok` names the file, and the `#` line
+            # under it says *why* it did not finish (timeout, signal, bail).
+            # Without the second line a crashed case and a slow case look the
+            # same in the annotation, and the artifact is not always readable.
+            first=$(grep -m 1 -A1 '^not ok' compat.out || head -n 1 compat.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First failure: %s\n' "$first"
           fi
           exit "$status"
@@ -148,8 +152,8 @@ jobs:
           skipped=$(sed -n 's/.*, \([0-9]*\) skipped .*/\1/p' suite.out | tail -n 1)
           if [ "$status" -ne 0 ] || [ "$failed" != "0" ]; then
             # One line here too (DEBT-045): the log travels as an artifact.
-            first=$(grep -m 1 '^not ok' suite.out || head -n 1 suite.out)
-            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            first=$(grep -m 1 -A1 '^not ok' suite.out || head -n 1 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::${{ matrix.flag }}: the suite failed; the whole log is the artifact flags-${{ matrix.flag }}-logs. First failure: %s\n' "$first"
             exit 1
           fi

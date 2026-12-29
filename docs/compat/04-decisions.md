@@ -2413,3 +2413,66 @@ medição em hardware real de uma chamada com struct por referência mostrar cus
 acima do ruído — aí a variante do buffer no `CCallState` (o caminho do x64
 SysV, §4 do documento de estimativa) entra como otimização, com o teto de
 tamanho declarado.
+
+## ADR-060 — O porte LoongArch64 entra adaptado, com nove divergências declaradas
+
+**Contexto.** O item 12c da fila é o porte de LoongArch64 a partir do pull
+request upstream **#875** (Xiaolin Zhao, 20 commits, 24 arquivos, +9 602/−17,
+base `e1339aed` de 2022-07-27, fechado sem merge em 2022-09-03). A regra de
+importação é a da **ADR-054**: só a série do porte, nada do histórico nem de
+commits vizinhos. Medido antes de portar: contra esta árvore, 7 arquivos novos
+aplicam direto, 12 dos 17 modificados aplicam limpos e **5 conflitavam**
+(`Makefile`, `lj_ccall.c`, `lj_jit.h`, `lj_target.h`, `lj_trace.c`) — o upstream
+mudou entre 2022 e hoje na convenção de chamada do RISC-V, no enum de constantes
+por alvo e na lista de módulos do `jit/`. Além disso, o código-alvo cresceu: o
+`buildvm` de hoje exige opcodes, e o C de hoje referencia símbolos do VM, que o
+dasc de 2022 não define.
+
+**Decisão.** O porte entra **adaptado**, e o que foi escrito aqui é declarado,
+arquivo por arquivo, em [`11-loongarch64-port.md`](11-loongarch64-port.md) §2:
+
+1. **Oito opcodes novos** (`BC_BNOT`, `BC_BAND`, `BC_BOR`, `BC_BXOR`, `BC_BSHL`,
+   `BC_BSHR`, `BC_BSAR`, `BC_TBC`) e os três `BC_IDIV*`, escritos com os padrões
+   que o RISC-V já usa — inclusive o caminho de metamétodo da divisão de piso,
+   que não tem caminho rápido inteiro em arquitetura nenhuma deste fork.
+2. **Quatro funções do VM** (`lj_vm_num2int_check`, `lj_vm_num2i64`,
+   `lj_vm_num2u64`, `lj_vm_tobit`). O `num2u64` é o único com semântica
+   reescrita: o alvo **não tem** conversão `double → uint64`; de 2^63 para cima
+   o código subtrai 2^63, converte com sinal e liga o bit 63.
+3. **Duas assinaturas de hoje** (`asm_tail_prep(as, lnk)`,
+   `asm_head_side_base(as, irp) → Reg`), com o `lnk` declarado sem efeito porque
+   a saída cabe sempre num `B` de 26 bits.
+4. **`ccall_classify_struct()` movida** para antes de `ccall_set_args()`, que é
+   onde as macros a expandem.
+5. **`__builtin___clear_cache`** em `lj_mcode_sync` para o alvo, porque a
+   `__clear_cache()` da libgcc não é declarada por todo toolchain.
+6. **A checagem do ABI `lp64d`** passa a aceitar as duas formas que os
+   toolchains usam (`_LOONGARCH_SIM == _ABILP64` no GCC,
+   `__loongarch_lp64 && __loongarch_double_float` no clang) e a rejeitar só o
+   que for declarado diferente.
+7. **`LUAJIT_ARCH_LOONGARCH64` = 10**, porque 8 e 9 já são RISC-V e s390x neste
+   fork; a numeração do PR colidiria.
+8. **A entrada da matriz** é a única em `debian:trixie`: o cross compiler
+   entrou no archive depois do bookworm. O `container` do job passou a vir da
+   matriz.
+9. **Nada do código das arquiteturas existentes foi estreitado**: as guardas
+   `#if` que mudaram foram ampliadas, e as 26 linhas removidas do `HEAD` neste
+   porte são todas guardas reescritas.
+
+**Consequências.**
+* A prova local é de **construção** e está declarada nesse escopo: ELF64
+  `Machine: LoongArch` gerado por cross build com `zig`, e a VM do alvo montada
+  no x86-64 pelo alvo novo `make la64vm` (3 338 linhas de `lj_vm.S`), agora parte
+  do `compat`. x86-64 segue em **834/826/0/8**, `make ffiabi` 16/16, e
+  `rv64vm`/`s390xvm` continuam montando.
+* A prova de **execução** — a suíte sob `qemu-loongarch64` e a sonda de ABI com
+  struct por valor — é do CI, e o item não fecha sem ela.
+* O alvo entra com JIT e FFI, `jit_cpudetect()` no caso "sem features
+  opcionais" (comentado, não omitido), e `BC_IDIV*` sem caminho rápido.
+* O que fica aberto: Windows x64 (sem runner), Lasx/LSX (não usados), e a
+  promoção de `refs/tags/v2.1-compat55` — que só acontece na release.
+
+**Reabrir** se (a) o upstream mesclar um porte de LoongArch64 diferente, com
+numeração e convenções próprias — aí a comparação é commit a commit contra os 20
+daqui; ou (b) o CI mostrar que o caminho da divisão de piso, o `num2u64` escrito
+à mão ou os oito opcodes novos divergem do interpretador.
