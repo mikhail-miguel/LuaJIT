@@ -85,6 +85,125 @@ make inventory   # roda as sondas e reescreve docs/compat/matrix.md
 make docscheck   # os números deste README batem com a matriz e com a release?
 ```
 
+## Compatibilidade comparada
+
+| recurso | LuaJIT original 2.1 | Lua 5.1 | Lua 5.2 | Lua 5.3 | Lua 5.4 | Lua 5.5 | este fork |
+|---|---|---|---|---|---|---|---|
+| base da linguagem | 5.1 | sim | sim | sim | sim | sim | 5.1 preservada |
+| compilação just-in-time | sim | não | não | não | não | não | sim |
+| FFI | sim | não | não | não | não | não | sim |
+| `bit` e `bit32` | `bit` | não | `bit32` | não | não | não | os dois |
+| divisão inteira `//` | não | não | não | sim | sim | sim | sim |
+| operadores bit a bit | não | não | não | sim | sim | sim | parcial, sem semântica inteira de 64 bits |
+| inteiros de 64 bits | só via FFI | não | não | sim | sim | sim | só via FFI |
+| `utf8` | não | não | não | sim | sim | sim | sim |
+| `string.pack` e `string.unpack` | não | não | não | sim | sim | sim | sim |
+| `<const>` e `<close>` | não | não | não | não | sim | sim | sim |
+| `global` e modo estrito | não | não | não | não | não | sim | sim, sem checagem de nil em execução |
+| `table.create` | não | não | não | não | não | sim | sim |
+| `table.clone`, `isempty`, `nkeys`, `isarray` | não | não | não | não | não | não | sim, extensão de fork |
+| `thread.exdata` | não | não | não | não | não | não | sim, extensão de fork |
+| coletor geracional | não | não | não | não | sim | sim | aceito, responde incremental |
+| `_ENV` | não | não | sim | sim | sim | sim | não, ambiente do 5.1 |
+| `__gc` em tabelas | não | não | sim | sim | sim | sim | não |
+| limite de upvalues | 60 | 60 | 60 | 60 | 60 | 60 | 120 |
+
+## Lista completa
+
+Contemplado: metatabela `__len`, `__pairs` e `__ipairs` atrás de flag,
+`bit32`, `table.pack`, `table.unpack` e `ipairs` honrando `__index`,
+`coroutine.isyieldable` e `coroutine.close`, `string.rep` com separador,
+uservalor aceitando qualquer valor, `utf8`, `string.pack`, `string.unpack` e
+`string.packsize`, divisão inteira como bytecode próprio gravável no JIT e
+entre cdata, `math.type`, `math.tointeger`, `math.ult`, `math.random` inteiro,
+`table.move`, `<const>` e `<close>` com `__close`, `warn`, `__name` no
+`tostring`, `global` contextual com modo estrito por chunk, `global *`,
+`table.create`, cadeia de `__call` até 15 níveis e variável de controle do
+`for` somente leitura atrás de flag desligada. Superfície legada restaurada:
+`math.mod` com `math.fmod` como alias, `string.gfind` e `table.setn`.
+Extensões de fork fora da matriz: `table.clone`, `table.isempty`,
+`table.nkeys`, `table.isarray`, `thread.exdata`, `thread.exdata2`,
+`jit.prngstate`, `lua_hashstring` e listagem de bytecode com constantes e
+linhas.
+
+Parcial ou com desvio declarado: `__gc` em tabelas não roda, `charpattern` do
+`utf8` sem o byte NUL, inteiros acima de 2 elevado a 53 arredondam na leitura,
+`math.random(0)` com 53 bits, coletor geracional respondendo sempre
+incremental, `global` sem checagem de nil em execução, `istailcall` não
+suportado, fim padrão do `table.unpack` com `#t` cru, cadeia de `__call`
+passando só o objeto chamado, `ipairs` com `__index` no interpretador,
+`__close` sem `yield` no fim do escopo e função com `<close>` no
+interpretador.
+
+Ausente: modelo numérico com inteiros de 64 bits e subtipo próprio,
+operadores bit a bit da 5.3 com semântica inteira de 64 bits, `_ENV` como
+mecanismo de ambiente da 5.2, valores de usuário com múltiplos valores
+associados da API C da 5.4, parâmetros do coletor da 5.5 e demais itens
+absent da matriz.
+
+## Utilidade
+
+Para quem usa Lua e quer desempenho: código escrito para Lua 5.2 a 5.5, com
+divisão inteira, `<const>`, `<close>`, `utf8`, `string.pack`, `global` e
+`table.create`, roda no LuaJIT com compilação just-in-time nos laços quentes,
+em vez de ficar restrito ao interpretador do Lua original ou de ser reescrito
+para 5.1. A matriz declara o que funciona, o que é parcial e o que falta, então
+a decisão de migrar é informada.
+
+Para quem já usa LuaJIT em produção: as extensões incorporadas dos forks
+mantidos, `table.clone`, `table.isempty`, `table.nkeys`, `table.isarray`,
+`thread.exdata`, `jit.prngstate` e `lua_hashstring`, são as que o ecossistema
+OpenResty e Tarantool já usa, reunidas numa árvore só, com sonda contra a
+origem e sem remover nada do 5.1. Somam-se as correções de defeito que afetam
+qualquer usuário atual e o limite de upvalues dobrado, que importa para código
+gerado e camadas de compatibilidade.
+
+Para quem mantém ou porta LuaJIT: catálogo de débitos com prova, documentação
+de continuidade, listagem de bytecode completa, depuração com luajit-gdb.py
+adaptado e portes provados sob emulador no CI. Isso reduz o custo de manter o
+projeto vivo.
+
+## Incompatibilidades declaradas
+
+Não é Lua 5.5 completo. Os desvios conhecidos, registrados na matriz ou no
+catálogo com condição de encerramento, incluem:
+
+- inteiros de 64 bits como subtipo próprio não existem, operadores bit a bit
+  da 5.3 sem a semântica inteira completa e valores acima de 2 elevado a 53
+  arredondando;
+- `_ENV` como mecanismo de ambiente da 5.2 fora de escopo, ambiente continua
+  sendo o do 5.1 com `setfenv`;
+- `__gc` em tabelas não roda;
+- coletor geracional aceito na chamada, respondendo sempre incremental;
+- `global` sem a checagem de nil em execução da referência;
+- `istailcall` não suportado;
+- `charpattern` do `utf8` sem o byte NUL;
+- `math.random(0)` com 53 bits em vez de 64;
+- `__close` sem `yield` no fim do escopo e função com `<close>` no
+  interpretador;
+- valores de usuário com múltiplos valores associados da API C da 5.4 e
+  parâmetros do coletor da 5.5 ausentes.
+
+Para código que não toca nesses pontos, a compatibilidade é efetiva. Para
+código que toca, o desvio é conhecido antes da migração, e o Lua original
+continua sendo a referência.
+
+## Compartilhamento com o LuaJIT original
+
+A primeira camada são as correções de defeito do upstream. Cada uma tem caso
+de reprodução, causa isolada e contraprova, formato que um mantenedor consegue
+avaliar e aceitar. O caminho é issue com caso mínimo ou pull request pequeno,
+um defeito por vez, sem arrastar a camada de compatibilidade junto.
+
+A segunda camada são os itens de ferramenta e extensão com contrato medido
+contra a origem compilada. São compartilháveis como proposta, porque mudam
+superfície.
+
+A terceira camada, a compatibilidade com Lua 5.2 a 5.5, é decisão de rumo do
+upstream, que mantém a base 5.1 por escolha. O valor dela está neste fork,
+documentada como parcial e medida em matriz, como referência para quem quiser
+o mesmo caminho, sem expectativa de incorporação.
+
 ## Compilar e testar
 
 ```sh
