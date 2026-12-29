@@ -187,7 +187,10 @@ jobs:
     # arm targets need without asking for gcc-multilib: that package conflicts
     # with every hard-float arm cross compiler in the archive.
     runs-on: ubuntu-22.04
-    container: debian:bookworm
+    # A imagem vem da matriz porque o toolchain de cada arquitetura mora numa
+    # distribuição diferente: bookworm para as que já estavam aqui, trixie para
+    # o loongarch64, cujo cross compiler só existe no archive depois do bookworm.
+    container: ${{ matrix.container }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -196,6 +199,7 @@ jobs:
           - arch: arm
             packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
             cc: arm-linux-gnueabihf-gcc
+            container: debian:bookworm
             sysroot: /usr/arm-linux-gnueabihf
             emulator: qemu-arm-static
             # 32-bit target: the generator needs a 32-bit host buildvm.
@@ -203,6 +207,7 @@ jobs:
           - arch: ppc
             packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
+            container: debian:bookworm
             sysroot: /usr/powerpc-linux-gnu
             emulator: qemu-ppc-static
             host32: true
@@ -212,6 +217,7 @@ jobs:
           - arch: riscv64
             packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
             cc: riscv64-linux-gnu-gcc
+            container: debian:bookworm
             sysroot: /usr/riscv64-linux-gnu
             emulator: qemu-riscv64-static
             host32: false
@@ -223,8 +229,21 @@ jobs:
           - arch: s390x
             packages: gcc-s390x-linux-gnu libc6-dev-s390x-cross
             cc: s390x-linux-gnu-gcc
+            container: debian:bookworm
             sysroot: /usr/s390x-linux-gnu
             emulator: qemu-s390x-static
+            host32: false
+          # The LoongArch64 port imported in release 0.0.28
+          # (docs/compat/11-loongarch64-port.md), from the 20 commits of the
+          # upstream pull request #875 rebased onto this tree. The cross
+          # compiler entered the Debian archive after bookworm, so this entry
+          # is the only one that runs on trixie.
+          - arch: loongarch64
+            packages: gcc-loongarch64-linux-gnu libc6-dev-loong64-cross
+            cc: loongarch64-linux-gnu-gcc
+            container: debian:trixie
+            sysroot: /usr/loongarch64-linux-gnu
+            emulator: qemu-loongarch64-static
             host32: false
     steps:
       - name: Check out the repository

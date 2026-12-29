@@ -102,6 +102,7 @@ FILES_JITLIB= bc.lua bcsave.lua dump.lua p.lua v.lua zone.lua \
 	      dis_mips64.lua dis_mips64el.lua \
 	      dis_mips64r6.lua dis_mips64r6el.lua \
 	      dis_riscv.lua dis_riscv64.lua \
+	      dis_loongarch64.lua \
 	      vmdef.lua
 
 ifeq (,$(findstring Windows,$(OS)))
@@ -257,6 +258,13 @@ rv64vm: $(INSTALL_DEP)
 s390xvm: $(INSTALL_DEP)
 	sh test/tools/s390x/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
 
+# E o mesmo para a VM do LoongArch64. Aqui o alvo tem JIT, então além de provar
+# que os handlers montam, é o único lugar em que o dasc é exercitado sem o
+# cross compiler do container trixie: o erro de encoding aparece na máquina de
+# trabalho, não no CI.
+la64vm: $(INSTALL_DEP)
+	sh test/tools/loongarch64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
+
 # C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
 # suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
 # Not part of `compat`: the numbers move with the compiler, so it is a report,
@@ -287,11 +295,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm s390xvm
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi rv64vm s390xvm la64vm
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi rv64vm s390xvm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################

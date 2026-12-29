@@ -53,6 +53,7 @@ CCOPT_arm64=
 CCOPT_ppc=
 CCOPT_mips=
 CCOPT_riscv64=
+CCOPT_loongarch64= -fwrapv
 #
 CCDEBUG=
 # Uncomment the next line to generate debug information:
@@ -244,6 +245,10 @@ else
 ifneq (,$(findstring LJ_TARGET_ARM ,$(TARGET_TESTARCH)))
   TARGET_LJARCH= arm
 else
+ifneq (,$(findstring LJ_TARGET_LOONGARCH64 ,$(TARGET_TESTARCH)))
+  TARGET_ARCH= -DLJ_ARCH_ENDIAN=LUAJIT_LE
+  TARGET_LJARCH= loongarch64
+else
 ifneq (,$(findstring LJ_TARGET_S390X ,$(TARGET_TESTARCH)))
   TARGET_LJARCH= s390x
 else
@@ -275,6 +280,7 @@ ifneq (,$(findstring LJ_TARGET_RISCV64 ,$(TARGET_TESTARCH)))
     TARGET_LJARCH= riscv64
 else
   $(error Unsupported target architecture)
+endif
 endif
 endif
 endif

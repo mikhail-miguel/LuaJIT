@@ -69,6 +69,13 @@ void lj_mcode_sync(void *start, void *end)
 #else
   syscall(__NR_riscv_flush_icache, start, end, 0UL);
 #endif
+#elif LJ_TARGET_LOONGARCH64
+  /* O LoongArch precisa de dbar/ibar depois de escrever código. O builtin
+  ** emite os dois e existe no GCC e no clang; a função __clear_cache() da
+  ** libgcc não é declarada em <stdlib.h> por todo toolchain (o clang não
+  ** declara), então aqui ela não é usada.
+  */
+  __builtin___clear_cache((char *)start, (char *)end);
 #elif defined(__GNUC__) || defined(__clang__)
   __clear_cache(start, end);
 #else
