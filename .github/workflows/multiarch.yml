@@ -343,26 +343,17 @@ jobs:
 
       - name: Diagnose the guest (only after a failure)
         if: failure()
+        # POSIX sh, no bash arrays: this step exists to explain a crash, and it
+        # was itself dying with `exit 2` (a bash-only construct under `sh`)
+        # before printing a single line.
         run: |
           set +e
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
-          # "nome|codigo", one per line: each runs in its own process, so one
-          # crash does not hide the rest. The answer is whether the guest dies
+          # "name|code", one per line: each runs in its own process, so one crash
+          # does not hide the rest. The answer is whether the guest dies
           # *parsing* a file, *running* it, or in the VM before either.
-          cases=(
-            'hello|print("hello")'
-            'versao|print(jit.version, jit.arch)'
-            'parse smoke|local f,e=loadfile("test/tools/smoke.lua") print(f and "ok" or e)'
-            'parse run|local f,e=loadfile("test/run.lua") print(f and "ok" or e)'
-            'parse abi|local f,e=loadfile("test/tools/ffi/abi.lua") print(f and "ok" or e)'
-            'parse harness|local f,e=loadfile("test/harness.lua") print(f and "ok" or e)'
-            'string longa|print(#string.rep("x", 20000))'
-            'require ffi|print(pcall(require, "ffi"))'
-            'io.open|local f=assert(io.open("VERSION","r")) print(f:read("*l"))'
-          )
-          for c in "${cases[@]}"; do
-            name="${c%%|*}"
-            code="${c#*|}"
+          while IFS='|' read -r name code; do
+            case "$name" in ''|'#'*) continue ;; esac
             out=$($emu src/luajit -e "$code" 2>&1)
             rc=$?
             case "$rc" in
@@ -370,9 +361,20 @@ jobs:
               139) level=error;  verdict="CRASH (signal 11)" ;;
               *)   level=error;  verdict="exit $rc: $(printf '%s' "$out" | tail -n 1)" ;;
             esac
-            verdict=$(printf '%s' "$verdict" | sed 's/%/%25/g; s/\r//g')
-            printf '::%s::%s diagnostico: %s -> %s\n' "$level" "${{ matrix.arch }}" "$name" "$verdict"
-          done
+            verdict=$(printf '%s' "$verdict" | sed 's/%/%25/g')
+            printf '::%s::%s diagnostico: %s -> %s\n' \
+              "$level" "${{ matrix.arch }}" "$name" "$verdict"
+          done <<'CASES'
+          hello|print("hello")
+          versao|print(jit.version, jit.arch)
+          parse smoke|local f,e=loadfile("test/tools/smoke.lua") print(f and "ok" or e)
+          parse run|local f,e=loadfile("test/run.lua") print(f and "ok" or e)
+          parse abi|local f,e=loadfile("test/tools/ffi/abi.lua") print(f and "ok" or e)
+          parse harness|local f,e=loadfile("test/harness.lua") print(f and "ok" or e)
+          string longa|print(#string.rep("x", 20000))
+          require ffi|print(pcall(require, "ffi"))
+          io.open|local f=assert(io.open("VERSION","r")) print(f:read("*l"))
+          CASES
           exit 0
 
       - name: Run the suite (JIT on and off)
