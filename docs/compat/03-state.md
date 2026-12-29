@@ -7,15 +7,15 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | item | valor |
 |------|-------|
 | etapas concluídas | 0 a 3b; 4 — `//`, `__idiv`, `math.type`/`tointeger`/`ult`; 5 — `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`; 6 — `<const>`, `<close>`; 6b — build e validação em `arm`, `arm64` e `ppc`; 6c — auditoria de débitos e documentação de continuidade; 6d — `BCDUMP_VERSION` e gate de CI (x86-64, matriz, ppc visível, clone limpo); 7 — linguagem 5.5 (`global`, `table.create`, flag `LUAJIT_ENABLE_LUA55COMPAT` com o `for` somente leitura); 8 — **DEBT-053 corrigido** e nomenclatura de release em três blocos; 13 — fila do inventário de forks (`DEBT-054`, `lua_resetthread`, limite de upvalues 120); 14 — `table.clone`; 15 — `table.nkeys` e `table.isempty`; 16 — `table.isarray` |
-| etapa em andamento | nenhuma: a **etapa 17** está fechada (item 7 da fila do inventário, `-bl` com constantes e `-bL`, com sonda diferencial e uma divergência declarada na ADR-047) |
+| etapa em andamento | nenhuma: a **etapa 18** está fechada (item 8 da fila do inventário, `jit.prngstate`, com sonda diferencial contra a origem e duas contraprovas) |
 | conformidade total (matriz) | **61/89 OK, 6 partial, 22 absent** (fim da etapa 13; a linha nova é `LUA54API-RESETTHREAD`) |
-| testes da suíte | **341 casos, 682 execuções** (JIT ligado + desligado) |
+| testes da suíte | **351 casos, 702 execuções** (JIT ligado + desligado) |
 | suíte verde? | sim, em três alvos (x86-64 nativo no job `x86-64`, arm64 nativo e arm 32 bits sob qemu no job `multiarch`), a cada push, mais as três variantes `LUAJIT_DISABLE_*` (job `flags`, 44/32/34 pulos declarados), `LUAJIT_ENABLE_LUA55COMPAT` (2 pulos), GC64 e AddressSanitizer (job `asan`); ppc constrói e a execução segue pendente, publicada no resumo do run |
 | releases publicadas | `compat-3b`, `compat-4`, `compat-5`, `compat-6`, `compat-6b`, `compat-6d`, `compat-7`, `v2.1-compat55-0.0.8`…`v2.1-compat55-0.0.17` (tarballs + `.deb` + `SHA256SUMS.txt`, verificados pela ação `release.yml`); os títulos das sete primeiras foram renomeados para o formato de três blocos, sem mexer em tag nem em anexo |
 | defeito conhecido crítico | **nenhum aberto.** Os dois itens de criticidade crítica do catálogo estão fechados: DEBT-001 (na 6d) e DEBT-053 (na 8, `<close>` em laço quente com o JIT ligado) |
 | apresentação e organização | front page [`../../README.md`](../../README.md) com o que o projeto é e não é, a matriz reconciliada por parse e o grau da última release (`make docscheck`, no `make compat` e no CI); época `1:` no pacote Debian a partir da `0.0.9` (ADR-030); branches em três blocos, com `v2.1-compat55` como referência pública (ADR-031) |
 | dívida técnica | **4 débitos abertos** de 54 (50 fechados): **zero executáveis**; 3 bloqueados com prova de ambiente e 1 dependendo de decisão do dono (DEBT-051, adiado para a próxima mudança de bytecode) — triagem completa em [`../audit/technical-debt.md`](../audit/technical-debt.md), contada por `make debtcheck` |
-| próximo passo | a fila do inventário de forks, do item 8 em diante (`jit.prngstate`, `lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
+| próximo passo | a fila do inventário de forks, do item 9 em diante (`lua_hashstring`, `luajit-gdb.py`, `thread.exdata`, portes): [`../inventory/forks.md`](../inventory/forks.md) §8. Os 4 débitos abertos do catálogo não são executáveis hoje |
 
 ## Etapa 12 — dívida executável restante (concluída)
 
@@ -1097,6 +1097,46 @@ Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado*
 **Desvios declarados.** Um, o da ADR-047 (lista `KN` a partir do índice 0). O
 resto da saída bate com a origem, inclusive o truncamento das strings longas em
 40 caracteres com `~` e o escape de controle.
+
+## Etapa 18 — fila do inventário de forks, item 8: `jit.prngstate` (concluída)
+
+Item 8 da §8. Extensão de fork no namespace do `jit` (ADR-046: nada de matriz),
+mas com uma diferença em relação aos itens 4 a 6: o contrato da origem **não** é
+o commit de 11 linhas do inventário. O `8b510167` apenas devolvia um inteiro;
+hoje a origem devolve a **tabela** com as quatro palavras de 32 bits do
+`PRNGState`, partidas em metade baixa e metade alta, e aceita um inteiro ou uma
+tabela de até oito elementos para trocar o estado. Foi esse contrato que a
+sonda mediu e que a implementação copia.
+
+**O que entrou.** O campo `PRNGState prng` no `jit_State` (`src/lj_jit.h`),
+semeado de `g->prng` em `lj_trace_initstate` (`src/lj_trace.c`), a penalização
+de bytecode passando a consumir `J->prng` (é o PRNG do compilador, não o
+global), a mensagem `LJ_ERR_PRNGSTATE` em `src/lj_errmsg.h` e
+`jit_prngstate` em `src/lib_jit.c`, com o ramo `#else` que devolve oito zeros
+quando o build não tem JIT.
+
+**Prova diferencial.** `test/tools/refprobe/jit_prngstate.lua` roda igual nas
+duas árvores (fork do OpenResty compilado, LuaJIT 2.1.1796874287): **21 linhas
+idênticas**, cobrindo a forma do retorno, a troca por inteiro, por par e por
+oito elementos, tabela vazia, `nil`, o limite de 32 bits, as sete mensagens de
+erro e o estado depois dos erros. Como o estado inicial é semeado do sistema, a
+sonda só imprime valores depois de fixar um estado conhecido.
+
+**Contraprovas (duas).** (a) Tirando `J->prng = g->prng` de
+`lj_trace_initstate`, o estado nasce zerado e o caso falha em "o estado nasce
+semeado do global_State" (`not ok 2`). (b) Trocando `J->prng = prng` por
+`(void)prng` no `lib_jit.c`, a escrita deixa de acontecer e o caso falha em 8
+execuções (as quatro de troca de estado, nos dois modos). Com as duas no lugar,
+os 10 testes (20 execuções) passam.
+
+**Números do fechamento.** 351 casos, 702 execuções, verdes nos dois modos.
+Matriz **inalterada** (89: 61 OK, 6 partial, 22 absent). Catálogo **inalterado**
+(54 itens, 4 abertos, nenhum P1). `make compat` verde.
+
+**Desvios declarados.** Nenhum em relação à origem: as 21 linhas batem. A troca
+do PRNG da penalização para `J->prng` muda **qual** fluxo aleatório o compilador
+consome, não o resultado de programa nenhum — é consequência necessária da
+função, e é o que a origem faz.
 
 ## Como reproduzir
 

@@ -151,9 +151,10 @@ sonda diferencial em `test/tools/refprobe/`.
 | `table.isempty(t)` | OpenResty | `nkeys(t) == 0`, com guarda no traço | etapa 15, mesma sonda |
 | `table.isarray(t)` | OpenResty | "array puro": toda chave da parte node é número inteiro (buraco, zero e negativo passam) | etapa 16, sonda `refprobe/table_isarray.lua` |
 | `string.buffer` | OpenResty | buffer de string com API própria | presente desde a camada legada |
+| `jit.prngstate([t])` | OpenResty `8b510167` | lê o estado do PRNG do compilador como 8 inteiros e, com argumento (inteiro ou tabela de até 8), troca o estado devolvendo o anterior | etapa 18, sonda `refprobe/jit_prngstate.lua` |
 
-`jit.prngstate` e `lua_hashstring`, que estão na fila do inventário, entram na
-mesma categoria quando chegarem.
+`lua_hashstring`, que está na fila do inventário, entra na mesma categoria
+quando chegar.
 
 ### Ferramenta (fora da matriz)
 

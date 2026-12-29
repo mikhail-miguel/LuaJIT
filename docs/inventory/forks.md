@@ -194,6 +194,11 @@ a licença deste repositório.
   execuções; conversa com a sonda diferencial que já usamos).
 * **Risco**: baixo (leitura/escrita de estado do PRNG do JIT, sem tocar IR).
 * **Custo**: S.
+* **Incorporado na etapa 18.** O contrato da origem hoje é mais largo que o
+  commit do inventário: `jit.prngstate` devolve a tabela com as quatro palavras
+  do `PRNGState` e aceita inteiro ou tabela de até oito elementos para trocar o
+  estado. A implementação traz o campo `prng` para o `jit_State` e faz a
+  penalização de bytecode consumir esse PRNG.
 
 ### F5 — `luajit -bl` com tabelas de constantes e opção `L` no `bcsave`
 
@@ -324,11 +329,12 @@ execução não fica na sonda da matriz: está no caso
 Ordem por valor ÷ (risco × custo), cada passo fechável sozinho, com prova e
 release no padrão vigente. Nenhum passo depende do seguinte.
 
-**Estado (etapas 13 a 17):** os itens **1 a 7 estão incorporados** — ver
+**Estado (etapas 13 a 18):** os itens **1 a 8 estão incorporados** — ver
 [`../compat/03-state.md`](../compat/03-state.md) §Etapa 13 (itens 1 a 3, com
-DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5), §Etapa 16 (item 6) e
-§Etapa 17 (item 7, com a ADR-047). A tabela abaixo continua sendo a ordem do que
-resta; os sete primeiros ficam com o registro de por que estavam ali.
+DEBT-054), §Etapa 14 (item 4), §Etapa 15 (item 5), §Etapa 16 (item 6),
+§Etapa 17 (item 7, com a ADR-047) e §Etapa 18 (item 8). A tabela abaixo continua
+sendo a ordem do que resta; os oito primeiros ficam com o registro de por que
+estavam ali.
 
 | # | item | valor | risco | custo | por que nesta posição |
 |---|------|-------|-------|-------|----------------------|
@@ -339,7 +345,7 @@ resta; os sete primeiros ficam com o registro de por que estavam ali.
 | 5 | ~~`table.isempty` + `table.nkeys`~~ **feito** (F1) | médio | médio | M | mesmos arquivos do 4, agora com contrato de iteração do `lj_tab.c` |
 | 6 | ~~`table.isarray`~~ **feito** (F1) | baixo-médio | médio | M | 402 linhas, o maior dos quatro; por último, com 4 e 5 já provados |
 | 7 | ~~`-bl` com constantes + opção `L`~~ **feito** (F5) | baixo-médio | baixo | S | só ferramenta; melhora a depuração das etapas seguintes |
-| 8 | `jit.prngstate` (F4) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
+| 8 | ~~`jit.prngstate`~~ **feito** (F4, openresty `8b510167`) | baixo-médio | baixo | S | determinismo de trace para as sondas diferenciais |
 | 9 | `lua_hashstring` (F6) | baixo | médio | S | vira contrato público; decidir com calma |
 | 10 | `luajit-gdb.py` (F7) | médio | baixo | M | útil e independente, mas é manutenção contínua |
 | 11 | `thread.exdata` (F8) | baixo | médio-alto | M | só se formos alvo do ecossistema OpenResty |
