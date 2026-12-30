@@ -1,4 +1,4 @@
-param([int]$TimeoutMs = 120000)
+param([int]$TimeoutMs = 120000, [int]$ExpectedTests = 0)
 
 # Windows driver for the compatibility suite. The POSIX runner discovers cases
 # with `ls` and starts children through a POSIX shell; on Windows those commands
@@ -79,6 +79,13 @@ foreach ($file in $files) {
   }
   $p.Dispose()
   Write-Host ("CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
+}
+
+if ($ExpectedTests -gt 0 -and $total -ne $ExpectedTests) {
+  $observed = $total
+  $total++; $failed++
+  $failureDetails += "not ok - suite coverage: expected $ExpectedTests tests, observed $observed"
+  Write-Host "not ok - suite coverage: expected $ExpectedTests tests, observed $observed"
 }
 
 if ($failed -ne 0 -and $failureDetails.Count -gt 0) {
