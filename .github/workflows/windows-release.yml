@@ -1,8 +1,9 @@
 # Build and attach the Windows x86-64 packages for a compatibility tag.
 # The Linux release workflow creates the release and uploads SHA256SUMS.txt;
 # prepare waits for the Linux release run so the two tag-triggered workflows
-# cannot race to create the release or publish before Linux verification. Windows packages use a separate checksum file and are
-# uploaded only after both toolchains have built, tested and attested their zip.
+# cannot race to create the release or publish before Linux verification.
+# Windows packages use a separate checksum file and are uploaded only after
+# both toolchains have built, tested and attested their zip.
 name: windows-release
 
 on:
@@ -21,6 +22,9 @@ permissions:
 jobs:
   prepare:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
