@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 77 |
-| fechados (marcador no título) | 72 |
+| itens no catálogo | 82 |
+| fechados (marcador no título) | 77 |
 | **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -3506,3 +3506,71 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   metatabela dinâmica correto. Gate no job `flags` de `ci.yml` com
   `LUAJIT_DISABLE_TABGC` (844/834/0/10, os 2 skips nomeando a flag removida).
 - **Relacionados:** DEBT-033 (fechado na 37: default ligado), DEBT-076.
+
+## DEBT-079 — `msvcbuild.bat`: UTF-8 e string.pack ausentes das tabelas [resolvido na 38]
+
+- **Origem:** herdado do script MSVC · **Categoria:** build Windows ·
+  **Criticidade:** alta · **Prioridade:** P1
+- **Local:** `src/msvcbuild.bat`, variável `ALL_LIB`.
+- **Problema e sonda:** a lista omitia `lib_utf8.c` e `lib_strpack.c`; o
+  `buildvm` gerava `lj_libdef.h` sem os registros correspondentes. O run
+  `52688473748` reproduziu `C2065` para `lj_lib_init_utf8` e `lj_lib_cf_utf8`.
+- **Correção e prova:** as duas unidades entraram em `ALL_LIB`; o build MSVC
+  passou no run `52688699468` e a suíte completa passou no run `52689849831`.
+- **Relacionados:** ADR-063, DEBT-080.
+
+## DEBT-080 — `lib_strpack.c`: API importada no build DLL [resolvido na 38]
+
+- **Origem:** herdado do módulo novo · **Categoria:** build Windows/DLL ·
+  **Criticidade:** alta · **Prioridade:** P1
+- **Local:** `src/lib_strpack.c` e a declaração `LUA_API` de `luaconf.h`.
+- **Problema e sonda:** sem `LUA_LIB`, o build com `LUA_BUILD_AS_DLL` tratava
+  chamadas à API como importações. O run `52689382972` falhou no MinGW com
+  `undefined reference to __imp_lua_pushnumber`; o MSVC emitiu `LNK4217`.
+- **Correção e prova:** `#define LUA_LIB` antes dos includes, como nos demais
+  módulos de biblioteca. O MinGW linkou no run `52689561068`; o run final
+  `52689849831` passou nos dois toolchains e `make -s compat` continua verde.
+- **Relacionados:** ADR-063, DEBT-079.
+
+## DEBT-081 — runner da suíte usa comandos POSIX no Windows [resolvido na 38]
+
+- **Origem:** fork · **Categoria:** CI/testes Windows · **Criticidade:** alta ·
+  **Prioridade:** P1
+- **Local:** `test/run.lua`, `test/cases/54_lib.lua`,
+  `test/cases/ext_bclist.lua` e `test/tools/windows/run.ps1`.
+- **Problema e sonda:** `ls`, `test`, `command -v timeout` e redirecionamento
+  POSIX impedem a descoberta e os filhos no `cmd.exe`; o run `52688699468`
+  terminou com **0 testes**, embora retornasse sucesso.
+- **Correção e prova:** driver PowerShell que enumera os 50 arquivos, executa
+  cada `--child` nos modos on/off e recus a zero testes, abortos e contagem
+  esperada. Nos dois casos que spawnam interpretadores, o Windows usa arquivo
+  temporário/caminhos entre aspas; o caminho POSIX permanece intacto. O run
+  `52689849831` mediu 844 execuções no MSVC e o gate local continua 844/834/0/10.
+- **Relacionados:** ADR-063.
+
+## DEBT-082 — `math.log` com igualdade exata no CRT Windows [desvio declarado na 38]
+
+- **Origem:** fork · **Categoria:** teste/portabilidade numérica ·
+  **Criticidade:** média · **Prioridade:** P3
+- **Local:** `test/cases/regression/05_stdlib.lua:85` e `lj_arch.h`
+  (`LUAJIT_NO_LOG2` no Windows).
+- **Problema e sonda:** com `XCFLAGS=-DLUAJIT_NO_LOG2` no Linux, a sonda
+  imprimiu `2.9999999999999996` e `false` para `math.log(8,2) == 3`; a suíte
+  Windows falhou em on e off na linha 85. O build padrão retornou `3`.
+- **Desvio e prova:** `H.near(..., 1e-12)` somente para `jit.os == "Windows"`;
+  os outros alvos mantêm `H.eq`. O run `52689849831` passou nos dois modos.
+- **Relacionados:** ADR-063.
+
+## DEBT-083 — MinGW UCRT64: quatro execuções condicionais de FFI ausentes [desvio declarado na 38]
+
+- **Origem:** sonda de toolchain · **Categoria:** cobertura Windows/MinGW ·
+  **Criticidade:** média · **Prioridade:** P3
+- **Local:** `test/cases/regression/19_ffi_call_abi.lua` e o job de diagnóstico
+  MinGW de `.github/workflows/windows.yml`.
+- **Problema e sonda:** no run `52689849831`, o MinGW executou **840** testes
+  contra **844** no MSVC; dentro de `19_ffi_call_abi.lua`, foram 14 contra 18
+  execuções nos blocos condicionais de `ffi.C` (`div`, `snprintf`, `ldexp`).
+- **Desvio e prova:** o MinGW fica explícito como diagnóstico, com contagem
+  esperada de 840, e não é apresentado como build completo de release. O MSVC
+  é o alvo validado; promover MinGW exige fechar essa lacuna e revisar o ADR.
+- **Relacionados:** ADR-063, DEBT-081.

@@ -2582,3 +2582,55 @@ estava atrasado em relação às releases `0.0.23`…`0.0.30`.
 **Consequências.** Quem abrir a página do repositório ou clonar sem `--branch`
 recebe o código corrente do fork, no mesmo commit da release `0.0.31`. Toda referência é medida por `git ls-remote` no fechamento e declarada nas notas
 e em `03-state.md`, em particular `refs/heads/v2.1` intocada em `b82d612`.
+
+## ADR-063 — Windows x86-64 entra com MSVC, driver próprio e lacunas declaradas
+
+**Contexto.** A release só produzia Linux x86-64 e não havia runner Windows. A
+primeira sonda no `windows-2022` encontrou três causas distintas, e não uma
+falha única de VM: `msvcbuild.bat` não incluía `lib_utf8.c` e `lib_strpack.c`
+em `ALL_LIB`, portanto o `buildvm` gerava tabelas sem esses registros; o runner
+POSIX de `test/run.lua` terminava com **0 testes** no Windows; e
+`lib_strpack.c` não declarava `LUA_LIB`, fazendo o build DLL importar a própria
+API (`LNK4217` no MSVC e `__imp_lua_pushnumber` no MinGW). A suíte também
+revelou uma diferença numérica do CRT Windows, não um defeito do JIT.
+
+**Decisão.**
+1. **Alvo da release:** `windows-2022`, arquitetura x86-64, toolchain MSVC x64
+   (`ilammy/msvc-dev-cmd`, `arch: x64`) e o script do projeto
+   `src/msvcbuild.bat`, no modo dynamic por padrão. A inclusão de `lib_utf8.c` e
+   `lib_strpack.c` em `ALL_LIB` e o `#define LUA_LIB` em `lib_strpack.c` são as
+   únicas mudanças de build; não há mudança de VM nos alvos atuais.
+2. **Suíte completa:** `test/tools/windows/run.ps1` enumera os mesmos 50
+   arquivos e chama `test/run.lua --child` para cada um, com os modos `on` e
+   `off`. O driver recusa abortos, zero testes e ausência de `on+off`, e a fixação da
+   contagem esperada impede uma cobertura que diminua sem aviso. Os casos
+   `54_lib.lua` e `ext_bclist.lua` usam apenas no Windows um script temporário
+   e caminhos entre aspas; o comando POSIX desses casos e o runner POSIX não mudam.
+3. **Divergência numérica declarada:** no Windows, `LUAJIT_NO_LOG2` faz
+   `math.log(8,2)` retornar `2.9999999999999996`; a asserção exata de
+   `regression/05_stdlib.lua:85` é substituída por `H.near(..., 1e-12)` somente
+   quando `jit.os == "Windows"`. Nos demais alvos a asserção exata permanece.
+   A sonda controlada no Linux com `XCFLAGS=-DLUAJIT_NO_LOG2` reproduziu o valor
+   e a falha nas duas execuções; o build padrão retorna `3`.
+4. **MinGW não é o alvo da release.** O build UCRT64 linka depois de
+   `LUA_LIB`, mas os blocos condicionais de `ffi.C` em
+   `regression/19_ffi_call_abi.lua` produzem 14 execuções contra 18 no MSVC:
+   quatro execuções não entram nesse toolchain. O job MinGW é diagnóstico, com
+   contagem esperada de 840, e não deve ser usado como prova de uma release
+   Windows completa. Não se afirma suporte a Windows ARM64, UWP, builds
+   static/mixed ou às opções não testadas de `msvcbuild.bat`.
+
+**Prova.** O run `52689849831` executou os 50 arquivos nos dois modos: MSVC
+**844 testes, 834 passou, 0 falhou, 10 pulou**; MinGW **840, 830, 0, 10**.
+Antes das correções, o run `52688473748` mostrou `C2065` em `lj_lib_init_utf8`
+e `lj_lib_cf_utf8`; o run `52688699468` mostrou a suíte POSIX com zero testes;
+o run `52689382972` mostrou o `__imp_lua_pushnumber` do MinGW. O gate local
+`make -s compat` continua rc=0 e **844/834/0/10**. Os itens DEBT-079 a
+DEBT-083 guardam as sondas, prioridades e os desvios; DEBT-037 continua
+bloqueado no ppc e DEBT-051/064/065/066 não foram alterados.
+
+**Reabrir** se o MSVC perder qualquer uma das 844 execuções, se o MinGW for
+promovido a alvo de release sem fechar as quatro execuções ausentes, ou se uma
+nova toolchain Windows exigir uma mudança de VM/ABI. A release só publica o
+anexo Windows depois que a job correspondente passar e o hash entrar no
+`SHA256SUMS.txt` da mesma versão.
