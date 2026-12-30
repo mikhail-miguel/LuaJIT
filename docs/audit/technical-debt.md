@@ -137,17 +137,17 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 82 |
+| itens no catálogo | 83 |
 | fechados (marcador no título) | 75 |
-| **abertos** | **7** |
+| **abertos** | **8** |
 | abertos: executáveis | 1 |
-| abertos: bloqueados | 2 |
+| abertos: bloqueados | 3 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 2 |
+| alta | 3 |
 | média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -1465,13 +1465,15 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   e recusa de `string.dump` para protótipos `E` (inclusive closures filhas e
   dumps stripped). Dumps legados sem `E` continuam aceitos, inclusive closures
   com um `_ENV` local explícito. O build com asserções compila e passa nas sondas
-  de ambiente, mas a suíte assert continua bloqueada pelo abort de GC do fork
-  (`gc_mark: mark of non-white object`, `rc=134`), reproduzido com e sem `E`.
-  A A/B anterior com a base limpa `b82d612` não foi equivalente em flags e
-  probe, logo não permite atribuir causa ou regressão a `E`, nem provar que a
-  base está livre do abort; a lacuna permanece declarada. ASan passou
-  nas sondas de ambiente com detecção de leaks. A cobertura multiarch fica
-  declarada alvo a alvo em `03-state.md`.
+  de ambiente, mas a suíte assert continua bloqueada pelo abort de GC preexistente
+  ao `_ENV` (`DEBT-084`, `gc_mark: mark of non-white object`, `rc=134`), com e sem
+  `E`. O A/B controlado usou os mesmos flags, sonda e runner: a upstream exata
+  `b82d612` passou nos dois modos; o lado pré-integração e o HEAD atual abortaram
+  nos dois. Assim não há regressão atribuível a `E`, mas o defeito da fork continua
+  aberto e não é apresentado como defeito da upstream. O marcador foi auditado
+  contra os bits de cor e as transições de marcação. ASan passou nas sondas de
+  ambiente com detecção de leaks. A cobertura multiarch fica declarada alvo a
+  alvo em `03-state.md`.
 
 ## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 37]
 
@@ -3624,3 +3626,38 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   O run `52691393177` executou 18 testes no caso e **844/834/0/10** nos dois
   toolchains, com os 50 arquivos e JIT `on+off`.
 - **Relacionados:** ADR-063, DEBT-081.
+
+## DEBT-084 — assert/GC aborta na cadeia de userdata antes do `_ENV` léxico
+
+- **Origem:** fork · **Categoria:** GC/asserções · **Criticidade:** alta ·
+  **Prioridade:** P2
+- **Local:** `src/lj_gc.c:67-92` (`gc_mark`, laço de `ud->uv`) e
+  `GCudata.uv` em `src/lj_obj.h`.
+- **Problema e sonda:** com `XCFLAGS='-DLUA_USE_ASSERT -DLUA_USE_APICHECK'`,
+  `test/tools/assert_gc_probe.lua plain` e `... E` chegam a
+  `collectgarbage("collect")` e abortam com
+  `LuaJIT ASSERT lj_gc.c:71: gc_mark: mark of non-white object`, `rc=134`.
+- **A/B controlado (2026-12-27):** as três árvores foram compiladas com os
+  mesmos flags e executadas pelo mesmo runner shell e pela mesma sonda externa.
+  Na upstream exata `b82d612`, `plain` e `E` terminaram com `rc=0`; em `E`, a
+  carga legada respondeu `E_LOAD_OK true 1` (isso não é a upvalue lexical nova).
+  No lado **pré-integração**, o HEAD teve somente os oito trechos C de `_ENV`
+  revertidos
+  para o snapshot remoto `252db15`; `plain` e `E` abortaram `rc=134` na mesma
+  linha. No HEAD atual `097c5a1`, os dois modos abortaram igualmente `rc=134`.
+  Portanto o abort é **preexistente à integração do `_ENV` na fork**, mas não
+  está presente na upstream `b82d612`; não se deve atribuí-lo ao marcador nem
+  chamá-lo de defeito da upstream.
+- **Auditoria do marcador:** `LJ_GC_PROTO_ENV` compartilha
+  `LJ_GC_FINALIZED` (`0x08`), fora de `LJ_GC_COLORS` (`0x07`: `WHITE0=0x01`,
+  `WHITE1=0x02`, `BLACK=0x04`). `makewhite` preserva os bits não-coloridos;
+  `white2gray`/`flipwhite` tocam somente os whites e
+  `gray2black`/`black2gray` somente `BLACK`. `newwhite` inicializa o objeto antes
+  de `proto_setenv`; a finalização é lida somente em userdata/cdata. O abort também
+  ocorre no lado pré-`_ENV` e no modo `plain`, logo não é causado por
+  `LJ_GC_PROTO_ENV`.
+- **Triagem (etapa 9):** bloqueio — defeito preexistente ao `_ENV`, fora da
+  fila aprovada para correção nesta etapa. A sonda ficou versionada; uma correção
+  exigirá frente própria e novas execuções da suíte normal, do conjunto focado,
+  dos diferenciais e do ASan.
+- **Relacionados:** DEBT-076 (mesmo laço `ud->uv`), DEBT-032, ADR-034.
