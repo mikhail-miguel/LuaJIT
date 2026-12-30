@@ -5,6 +5,16 @@ o compilador just-in-time e a FFI, e acrescenta recursos das versões novas de
 Lua até 5.5, medidos um a um contra o interpretador de referência de cada
 versão.
 
+**Este fork é mais compatível com as versões novas de Lua do que o LuaJIT
+original.** O original para na base 5.1 com extensões selecionadas da 5.2.
+Aqui funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>`
+com `__close`, `__gc` em tabelas ligado por padrão, `utf8`, `string.pack` e
+`string.unpack`, `bit32`, `global` com modo estrito, `table.create`,
+`table.move`, `coroutine.close`, `warn` e metatabela `__len`, `__pairs` e
+`__ipairs`, tudo com JIT nos laços quentes e sem quebrar código 5.1
+existente. São 62 de 89 verificações aprovadas contra as referências de Lua
+5.2 a 5.5, com as limitações declaradas abaixo sem esconder.
+
 ## Por que usar
 
 Código escrito para Lua 5.2 a 5.5, com divisão inteira, `<const>`, `<close>`,
