@@ -196,6 +196,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Download both attested packages
         uses: actions/download-artifact@v4
@@ -210,16 +211,21 @@ jobs:
             > SHA256SUMS-windows.txt
           cat SHA256SUMS-windows.txt
       - name: Attach the Windows packages without overwriting assets
+        shell: bash
         run: |
-          set -eu
+          set -u
+          echo "release tag: ${TAG}"
           for f in dist/*windows-msvc-x86_64.zip \
               dist/*windows-mingw-x86_64.zip dist/SHA256SUMS-windows.txt; do
-            if output=$(gh release upload "$TAG" "$f" 2>&1); then
-              echo "uploaded: $f"
-            else
-              printf '%s\n' "$output"
-              exit 1
+            rc=0
+            output=$(gh release upload "$TAG" "$f" 2>&1) || rc=$?
+            printf '%s\n' "$output"
+            if [ "$rc" -ne 0 ]; then
+              detail=$(printf '%s' "$output" | tail -n 8 | tr '\n' ' ' | sed 's/%/%25/g')
+              echo "::error::Windows upload failed for ${f} (rc=${rc}) :: ${detail}"
+              exit "$rc"
             fi
+            echo "uploaded: $f"
           done
       - name: Verify the published Windows assets
         run: |
