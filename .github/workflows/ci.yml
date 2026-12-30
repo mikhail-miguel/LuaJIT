@@ -165,6 +165,10 @@ jobs:
             skipped: 42
           - flag: LUAJIT_ENABLE_LUA55COMPAT
             skipped: 10
+          - flag: LUAJIT_ENABLE_TABGC
+            skipped: 10
+            probe: |
+              make tabgcprobe
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -203,6 +207,9 @@ jobs:
           if ! grep -q "# SKIP .*${{ matrix.flag }}" suite.out; then
             printf '::error::${{ matrix.flag }}: skipped tests do not name the flag that removed them\n'
             exit 1
+          fi
+          if [ -n "${{ matrix.probe }}" ]; then
+            ${{ matrix.probe }}
           fi
 
       # A sonda do DEBT-068 roda em todos os jobs de flag: sem a flag ela mede

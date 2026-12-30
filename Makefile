@@ -309,6 +309,8 @@ tabgcprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/run.lua test/tabgc/tabgc.lua
 	$(CC) -I src -O2 -o tabgc-close test/tabgc/tabgc-close.c src/libluajit.a -lm -ldl
 	./tabgc-close
+	$(CC) -I src -O2 -o tabgc-close-ud test/tabgc/tabgc-close-ud.c src/libluajit.a -lm -ldl
+	./tabgc-close-ud
 
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
