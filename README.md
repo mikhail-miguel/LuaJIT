@@ -1,54 +1,51 @@
 # LuaJIT 2.1 + compatibilidade aditiva com Lua 5.2 a 5.5
 
-Fork do [LuaJIT](https://github.com/LuaJIT/LuaJIT) que mantém a base Lua 5.1,
-o compilador just-in-time e a FFI, e acrescenta recursos das versões novas de
-Lua até 5.5, medidos um a um contra o interpretador de referência de cada
-versão.
+**Lua moderno com velocidade de LuaJIT, sem quebrar código antigo.**
 
-**Este fork é mais compatível com as versões novas de Lua do que o LuaJIT
-original.** O original para na base 5.1 com extensões selecionadas da 5.2.
-Aqui funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>`
-com `__close`, `__gc` em tabelas ligado por padrão, `utf8`, `string.pack` e
+Este fork é mais compatível com as versões novas de Lua do que o LuaJIT
+original, e ao mesmo tempo preserva o que as versões novas removeram. Código
+de Lua 5.2 a 5.5 roda com compilação just-in-time nos laços quentes, e código
+5.1 existente continua rodando, porque recurso obsoleto não é removido sem
+incompatibilidade concreta provada. O Lua novo quebra o antigo, o LuaJIT
+original não aceita o novo: este fork é a ponte entre os dois.
+
+Funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>` com
+`__close`, `__gc` em tabelas ligado por padrão, `utf8`, `string.pack` e
 `string.unpack`, `bit32`, `global` com modo estrito, `table.create`,
-`table.move`, `coroutine.close`, `warn` e metatabela `__len`, `__pairs` e
-`__ipairs`, tudo com JIT nos laços quentes e sem quebrar código 5.1
-existente. São 62 de 89 verificações aprovadas contra as referências de Lua
-5.2 a 5.5, com as limitações declaradas abaixo sem esconder.
+`table.move`, `coroutine.close`, `warn`, metatabela `__len`, `__pairs` e
+`__ipairs`, e as extensões que o ecossistema já usa, `table.clone`,
+`table.isempty`, `table.nkeys`, `table.isarray`, `thread.exdata`,
+`jit.prngstate` e `lua_hashstring`, com limite de upvalues dobrado, de 60
+para 120. Continuam funcionando `setfenv`, `loadstring`, `math.mod`,
+`table.getn` e `math.fmod` como alias.
 
-## Por que usar
-
-Código escrito para Lua 5.2 a 5.5, com divisão inteira, `<const>`, `<close>`,
-`utf8`, `string.pack`, `global` e `table.create`, roda aqui com compilação
-just-in-time nos laços quentes, em vez de ficar restrito ao interpretador do
-Lua original ou de ser reescrito para 5.1.
-
-Quem já usa LuaJIT ganha, numa árvore só, extensões que o ecossistema já usa,
-como `table.clone`, `table.isempty`, `table.nkeys`, `table.isarray`,
-`thread.exdata`, `jit.prngstate` e `lua_hashstring`, correções de defeito do
-original e limite de upvalues dobrado, de 60 para 120, útil para código
-gerado e camadas de compatibilidade.
-
-Duas regras valem para tudo o que entra: código 5.1 existente não quebra, e
-recurso obsoleto não é removido sem incompatibilidade concreta provada.
-`setfenv`, `loadstring`, `math.mod`, `table.getn` e companhia continuam
-funcionando.
-
-## Baixar
+## Teste agora
 
 Última release: [`v2.1-compat55-0.0.31`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.31),
-compatibilidade parcial com Lua 5.5. Cada release traz binário Linux x86-64,
-fonte, pacote Debian e somas de verificação. A branch padrão,
+com binário Linux x86-64, fonte, pacote Debian e somas de verificação.
+Baixe, rode seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a
+chance é rodar mais rápido sem reescrita. A branch padrão,
 `v2.1-compat55`, carrega o estado vigente do projeto.
 
-## Grau de compatibilidade
+## Para quem serve
+
+Quem hoje roda Lua 5.4 ou 5.5 interpretado, em jogos, ferramentas, scripts
+embarcados e automação, ganha compilação just-in-time sem reescrever para
+5.1. Quem já usa LuaJIT em produção ganha superfície nova sem trocar de
+máquina virtual, extensões reunidas numa árvore só e correções de defeito do
+original. Quem mantém código antigo e novo ao mesmo tempo ganha um
+interpretador só para os dois.
+
+## Compatibilidade medida, não prometida
 
 <!-- grau:start -->
 Última release: **[`v2.1-compat55-0.0.31`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.31)** — título publicado: “LuaJIT 2.1 compat55-0.0.31: compatibilidade parcial com Lua 5.5”.
 Grau declarado ali: **compatibilidade parcial com Lua 5.5**.
 <!-- grau:end -->
 
-A compatibilidade é medida, não prometida: 89 verificações contra as versões
-de referência, agrupadas pela versão que cada uma mira.
+São 89 verificações contra os interpretadores de referência de cada versão,
+agrupadas pela versão que cada uma mira. A lista item por item está em
+[`docs/compat/matrix.md`](docs/compat/matrix.md).
 
 <!-- matriz:start -->
 | versão-alvo | OK | partial | absent | verificações |
@@ -60,9 +57,6 @@ de referência, agrupadas pela versão que cada uma mira.
 | Lua 5.5 | 3 | 1 | 1 | 5 |
 | **total** | **62** | **6** | **21** | **89** |
 <!-- matriz:end -->
-
-A lista item por item está em
-[`docs/compat/matrix.md`](docs/compat/matrix.md).
 
 ## Comparação
 
@@ -104,11 +98,19 @@ restaurada: `math.mod` com `math.fmod` como alias, `string.gfind` e
 `jit.prngstate`, `lua_hashstring` e listagem de bytecode com constantes e
 linhas.
 
+## Testado de verdade
+
+Suíte completa com JIT ligado e desligado a cada mudança, 9 alvos de
+arquitetura no CI, x86-64, x86, arm64, arm, riscv64, s390x, loongarch64, mips
+e mips64, AddressSanitizer, catálogo de débitos com sonda e contraprova e
+releases com hashes conferidos e pacote Debian instalado e testado. Cada
+número publicado sai de medição contra o binário compilado.
+
 ## Limitações conhecidas
 
-Não é Lua 5.5 completo. Para código que não toca nestes pontos, a
-compatibilidade é efetiva; para código que toca, o desvio é conhecido antes
-da migração.
+Não é Lua 5.5 completo, e isso é declarado sem esconder. Para código que não
+toca nestes pontos, a compatibilidade é efetiva; para código que toca, o
+desvio é conhecido antes da migração.
 
 - inteiros de 64 bits como subtipo próprio não existem, operadores bit a bit
   da 5.3 sem a semântica inteira completa e valores acima de 2 elevado a 53
