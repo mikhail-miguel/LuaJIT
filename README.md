@@ -1,10 +1,10 @@
-# LuaJIT 2.1 + compatibilidade aditiva com Lua 5.2 a 5.5
+# LuaJIT 2.1 + compatibilidade aditiva com Lua 5.1 a 5.5
 
 **Lua moderno com velocidade de LuaJIT, sem quebrar código antigo.**
 
 Este fork é mais compatível com as versões novas de Lua do que o LuaJIT
 original, e ao mesmo tempo preserva o que as versões novas removeram. Código
-de Lua 5.2 a 5.5 roda com compilação just-in-time nos laços quentes, e código
+de Lua 5.1 a 5.5 roda com compilação just-in-time nos laços quentes, e código
 5.1 existente continua rodando, porque recurso obsoleto não é removido sem
 incompatibilidade concreta provada. O Lua novo quebra o antigo, o LuaJIT
 original não aceita o novo: este fork é a ponte entre os dois.
