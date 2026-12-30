@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2026-12-30T19:50:06Z",
+  "generated_at": "2026-12-30T20:01:16Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -13,6 +13,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d",
         "ea7927000e10b85771ff370a43dc19303a64999c",
         "af86b0a557c03c5932c9a35a1257fce77635b4e6",
         "3c72c7e5875210d5386fe25ef62ed3dfdbf0c82f",
@@ -56,7 +57,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/ci.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: fix(parser): release global declaration storage on protected load exit. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/diag.yml",
@@ -349,6 +350,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d",
         "ea7927000e10b85771ff370a43dc19303a64999c",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "af977403466882ce8edd40c8920519820ee01e61",
@@ -384,7 +386,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- Makefile",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: fix(parser): release global declaration storage on protected load exit. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "README.md",
@@ -584,12 +586,12 @@
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/coverage.md",
@@ -624,36 +626,36 @@
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "PYTHONDONTWRITEBYTECODE=1 python3 -B test/tools/audit/run_isolated.py; python3 tools/docs/divergence.py",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-table.md",
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/env-per-chunk.md",
@@ -690,24 +692,24 @@
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/pending.md",
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/technical-debt.md",
@@ -4480,60 +4482,60 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/freshness_probe.lua",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "PYTHONDONTWRITEBYTECODE=1 python3 -B test/tools/audit/run_isolated.py; python3 tools/docs/divergence.py",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/render_reports.py",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/run_isolated.py",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "PYTHONDONTWRITEBYTECODE=1 python3 -B test/tools/audit/run_isolated.py; python3 tools/docs/divergence.py",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/validate_reports.py",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/bench.lua",
@@ -5453,24 +5455,24 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "tools/docs/divergence_manifest.py",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
       ],
       "origin": "não rastreada",
       "probe": "PYTHONDONTWRITEBYTECODE=1 python3 -B tools/docs/divergence_manifest.py; python3 tools/docs/divergence.py",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: publica auditoria e integra manifesto ao docscheck. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "tools/docs/readme.lua",
