@@ -38,8 +38,9 @@ para 120. Continuam funcionando `setfenv`, `loadstring`, `math.mod`,
 ## Teste agora
 
 Última release: [`v2.1-compat55-0.0.33`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.33).
-A publicação prevista traz binários para Linux e Windows, fonte, pacote Debian
-e somas de verificação.
+A publicação traz binários para Linux x86-64 e Windows x86-64 (MSVC e
+MinGW/UCRT64), fonte, pacote Debian amd64 e somas de verificação. Use
+`SHA256SUMS.txt` e `SHA256SUMS-windows.txt` para conferir os downloads.
 Baixe, rode seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a
 chance é rodar mais rápido sem reescrita. A branch padrão,
 `v2.1-compat55`, carrega o estado vigente do projeto.
