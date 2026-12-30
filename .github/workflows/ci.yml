@@ -63,8 +63,8 @@ jobs:
       - name: Run the suite and regenerate the matrix
         run: |
           status=0
-          make compat > compat.out 2>&1 || status=$?
-          cat compat.out
+          make compat > "$RUNNER_TEMP/compat.out" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/compat.out"
           if [ "$status" -ne 0 ]; then
             # One line, no manual escaping of the whole log (DEBT-045): the
             # annotation says what failed, the artifact says why.
@@ -72,15 +72,15 @@ jobs:
             # under it says *why* it did not finish (timeout, signal, bail).
             # Without the second line a crashed case and a slow case look the
             # same in the annotation, and the artifact is not always readable.
-            first=$(grep -m 1 -A1 '^not ok' compat.out || head -n 1 compat.out)
+            first=$(grep -m 1 -A1 '^not ok' "$RUNNER_TEMP/compat.out" || head -n 1 "$RUNNER_TEMP/compat.out")
             first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
             printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First failure: %s\n' "$first"
           fi
           # Same gate as the multiarch jobs: this build passes no flag, so a
           # skip that names one is a surface the tree lost (DEBT-072).
-          if [ "$status" -eq 0 ] && grep -q ' # SKIP .*LUAJIT_DISABLE_' compat.out; then
+          if [ "$status" -eq 0 ] && grep -q ' # SKIP .*LUAJIT_DISABLE_' "$RUNNER_TEMP/compat.out"; then
             printf '::error::the suite skipped a surface naming a LUAJIT_DISABLE_* flag, but this build passes no flag (DEBT-072):\n'
-            grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' compat.out
+            grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' "$RUNNER_TEMP/compat.out"
             exit 1
           fi
           exit "$status"
@@ -137,7 +137,7 @@ jobs:
           {
             echo "### x86-64 — ${{ job.status }}"
             echo
-            grep -E 'tests?, [0-9]+ passed|checks:' compat.out 2>/dev/null | sed 's/^/- /'
+            grep -E 'tests?, [0-9]+ passed|checks:' "$RUNNER_TEMP/compat.out" 2>/dev/null | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The job log is not reachable from the environment that publishes these
@@ -149,7 +149,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: x86-64-logs
-          path: compat.out
+          path: ${{ runner.temp }}/compat.out
           if-no-files-found: warn
           retention-days: 30
 
