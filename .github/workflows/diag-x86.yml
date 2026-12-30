@@ -3,26 +3,52 @@ on: push
 jobs:
   diag:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build 32-bit x86 with debug info
+      - name: Build 32-bit x86
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-multilib gdb >/dev/null
+          sudo apt-get install -y -qq gcc-multilib >/dev/null
           make clean
-          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: XCFLAGS=-g > build.out 2>&1 || { tail -n 40 build.out | tr '\n' '|'; exit 1; }
-          echo "::notice::BUILD 32-bit -g OK"
-      - name: Fallback entry state
+          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > build.out 2>&1 || { tail -n 40 build.out | tr '\n' '|'; exit 1; }
+          echo "::notice::BUILD 32-bit OK"
+      - name: Probes
         run: |
           set +e
-          for kind in plain len; do
-            if [ "$kind" = plain ]; then code='local t=setmetatable({},{}) print(#t)'; else code='local t=setmetatable({},{__len=function() return 7 end}); print(#t)'; fi
-            timeout 90 gdb -q -batch -ex "set pagination off" \
-              -ex "break lj_ffh_setmetatable" -ex run \
-              -ex "p L->base" -ex "p L->top" -ex "p L->top-L->base" \
-              -ex "p L->base[0]" -ex "p L->base[1]" -ex "bt 4" \
-              --args ./src/luajit -e "$code" > "gdb-$kind.out" 2>&1
-            echo "::notice::GDB $kind rc=$? :: $(grep -E 'Breakpoint 1,|SIGSEGV|^#|\$1 =|\$2 =|\$3 =|\$4 =|\$5 =|\$6 =' "gdb-$kind.out" | tr '\n' '|' | cut -c1-1800 | sed 's/%/%%25/g')"
-          done
+          run_probe() {
+            name="$1"; shift
+            timeout 40 "$@" > "out-$name.txt" 2>&1
+            rc=$?
+            body=$(tr '\n' '|' < "out-$name.txt" | cut -c1-900)
+            body=${body//%/%%25}
+            echo "::notice::PROBE $name rc=$rc :: $body"
+          }
+          run_probe setmeta ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)'
+          run_probe gcmeta ./src/luajit -e 'local t=setmetatable({},{__gc=function() end}); t=nil; collectgarbage(); print("gc ok")'
+          run_probe close4 env TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
+          exit 0
+      - name: Full suite and tbcprobe
+        run: |
+          set +e
+          timeout 900 make test CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > suite.out 2>&1
+          rc=$?
+          body=$(tail -n 12 suite.out | tr '\n' '|' | cut -c1-1400)
+          body=${body//%/%%25}
+          echo "::notice::SUITE rc=$rc :: $body"
+          timeout 300 make tbcprobe CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > tbc_jit.out 2>&1
+          rc=$?
+          body=$(tail -n 6 tbc_jit.out | tr '\n' '|' | cut -c1-900)
+          body=${body//%/%%25}
+          echo "::notice::TBC jit rc=$rc :: $body"
+          timeout 300 env IDIV_NOJIT=1 make tbcprobe CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > tbc_nojit.out 2>&1
+          rc=$?
+          body=$(tail -n 6 tbc_nojit.out | tr '\n' '|' | cut -c1-900)
+          body=${body//%/%%25}
+          echo "::notice::TBC nojit rc=$rc :: $body"
+          timeout 300 env TBC_NOGC=1 make tbcprobe CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > tbc_nogc.out 2>&1
+          rc=$?
+          body=$(tail -n 6 tbc_nogc.out | tr '\n' '|' | cut -c1-900)
+          body=${body//%/%%25}
+          echo "::notice::TBC nogc rc=$rc :: $body"
           exit 0

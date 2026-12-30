@@ -1614,11 +1614,13 @@ static void build_subroutines(BuildCtx *ctx)
   |  mov TAB:RB, [BASE]
   |  cmp dword TAB:RB->metatable, 0;  jne ->fff_fallback
   |  cmp dword [BASE+12], LJ_TTAB;  jne ->fff_fallback
-  |  mov TAB:RC, [BASE+8]
+  |  // RA, not RC: on x86 RC == RD == NARGS, and ->fff_fallback needs NARGS.
+  |  // Clobbering RC here made L->top garbage in every C fallback (32-bit only).
+  |  mov TAB:RA, [BASE+8]
 #if LJ_TABGC
-  |  test byte TAB:RC->nomm, 1<<MM_gc; jz ->fff_fallback
+  |  test byte TAB:RA->nomm, 1<<MM_gc; jz ->fff_fallback
 #endif
-  |  mov TAB:RB->metatable, TAB:RC
+  |  mov TAB:RB->metatable, TAB:RA
   |  mov PC, [BASE-4]
   |  mov dword [BASE-4], LJ_TTAB		// Return original table.
   |  mov [BASE-8], TAB:RB
