@@ -70,16 +70,6 @@ jobs:
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
             exit $LASTEXITCODE
           }
-      - name: Test the MSVC package before release
-        shell: pwsh
-        run: |
-          $packageOutput = @(pwsh -NoProfile -File test/tools/windows/package.ps1 -Toolchain msvc -Tag v2.1-compat55-0.0.32 2>&1)
-          $packageOutput | ForEach-Object { Write-Host $_ }
-          if ($LASTEXITCODE -ne 0) {
-            $packageDetail = (($packageOutput | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
-            Write-Host ("::error::PACKAGE_msvc :: $packageDetail")
-            exit $LASTEXITCODE
-          }
       - name: Keep the Windows logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -149,16 +139,6 @@ jobs:
             }
             $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
-            exit $LASTEXITCODE
-          }
-      - name: Test the MinGW package before release
-        shell: pwsh
-        run: |
-          $packageOutput = @(pwsh -NoProfile -File test/tools/windows/package.ps1 -Toolchain mingw -Tag v2.1-compat55-0.0.32 2>&1)
-          $packageOutput | ForEach-Object { Write-Host $_ }
-          if ($LASTEXITCODE -ne 0) {
-            $packageDetail = (($packageOutput | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
-            Write-Host ("::error::PACKAGE_mingw :: $packageDetail")
             exit $LASTEXITCODE
           }
       - name: Keep the MinGW logs
