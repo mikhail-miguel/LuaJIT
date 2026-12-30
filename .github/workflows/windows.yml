@@ -1,0 +1,62 @@
+name: windows
+on:
+  push:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'src/**'
+      - 'test/**'
+      - 'Makefile'
+      - 'dynasm/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x86-64 (MSVC diagnostic)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure the MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build with the project MSVC script
+        shell: cmd
+        run: |
+          cd src
+          msvcbuild.bat > ..\windows-build.log 2>&1
+          set rc=%errorlevel%
+          type ..\windows-build.log
+          if not exist luajit.exe (
+            echo ::error::msvcbuild.bat ended without src/luajit.exe (rc=%rc%)
+            exit /b 1
+          )
+          exit /b %rc%
+      - name: Identify the Windows binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\src\luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run the suite as shipped
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          & .\src\luajit.exe test/run.lua --verbose > windows-suite.log 2>&1
+          $rc = $LASTEXITCODE
+          Get-Content windows-suite.log -Tail 80
+          Write-Host "::notice::Windows suite rc=$rc :: $( (Get-Content windows-suite.log -Tail 8) -join ' | ')"
+          if ($rc -ne 0) { exit $rc }
+      - name: Keep the Windows logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-logs
+          path: |
+            windows-build.log
+            windows-suite.log
+          if-no-files-found: warn
+          retention-days: 30
