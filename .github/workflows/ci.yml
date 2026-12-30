@@ -150,6 +150,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  diag-x86:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build 32-bit x86 and capture backtrace
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-multilib gdb >/dev/null
+          make clean
+          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > build.out 2>&1 || { tail -n 30 build.out; exit 1; }
+          file src/luajit
+          gdb -q -batch -ex "set pagination off" -ex "run" \
+            -ex "bt 15" -ex "info registers" -ex "x/12i \$eip" \
+            --args ./src/luajit -e 'local ok, len = pcall(function() return #setmetatable({}, {__len = function() return 7 end}) end); print(ok, len)' > gdb.out 2>&1
+          cat gdb.out >> "$GITHUB_STEP_SUMMARY"
+
   flags:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
