@@ -8,8 +8,8 @@ alteradas; esta versão carrega as correções e os novos anexos Windows.
 * **Base herdada do LuaJIT:** `b82d612` (`refs/heads/v2.1` permanece intocada).
 * **Suíte Windows:** os mesmos **50 arquivos** de `test/cases`, em JIT `on+off`,
   executam **844 testes, 834 passou, 0 falhou e 10 pulou** no MSVC e no MinGW.
-* **Anexos previstos:** os quatro artefatos Linux da release atual, mais
-  `luajit-2.1-compat55-0.0.32-windows-msvc-x86_64.zip`,
+* **Anexos publicados (sete no total):** os quatro artefatos Linux da release
+  atual, mais `luajit-2.1-compat55-0.0.32-windows-msvc-x86_64.zip`,
   `luajit-2.1-compat55-0.0.32-windows-mingw-x86_64.zip` e
   `SHA256SUMS-windows.txt`. Os zips são atestados pelo GitHub; os checksums são
   verificados depois do download público.
@@ -41,6 +41,10 @@ jobs MSVC e MinGW compilam a mesma tag, rodam a suíte completa, empacotam os
 zips e emitem atestação de proveniência. O job final publica os dois zips e
 `SHA256SUMS-windows.txt` sem `--clobber`, baixa os anexos publicados, confere os
 hashes e testa a integridade dos zips. Não há sobrescrita de assets publicados.
+
+A publicação foi confirmada pelos runs Linux `52692468686` e Windows
+`52693903928`, ambos `success`. O job `publish` informa `GH_REPO` explicitamente,
+porque executa sem checkout; a tag `v2.1-compat55-0.0.32` permanece em `2ad5930`.
 
 ## O que continua declarado em aberto
 
