@@ -192,6 +192,7 @@ inventory: $(INSTALL_DEP)
 docscheck: $(INSTALL_DEP)
 	$(LUAJIT_TEST) tools/docs/readme.lua
 	$(LUAJIT_TEST) tools/docs/releases.lua
+	python3 -B tools/docs/divergence.py
 
 # The debt catalogue counts itself: every open item must carry its stage-9
 # triage line, and the number quoted in docs/compat/03-state.md must match the

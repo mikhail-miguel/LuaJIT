@@ -53,6 +53,9 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          # docscheck verifies the manifest against the complete fork diff.
+          fetch-depth: 0
 
       - name: Build
         run: make -j"$(nproc)"
@@ -311,6 +314,9 @@ jobs:
     steps:
       - name: Check out the commit under test
         uses: actions/checkout@v4
+        with:
+          # The clean clone must retain the base used by divergence.py.
+          fetch-depth: 0
 
       - name: Clone the commit into an empty directory
         run: |
