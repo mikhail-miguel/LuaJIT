@@ -79,6 +79,7 @@ foreach ($file in $files) {
   }
   $p.Dispose()
   Write-Host ("CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
+  Write-Host ("::notice::WINDOWS_CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
 }
 
 if ($ExpectedTests -gt 0 -and $total -ne $ExpectedTests) {
