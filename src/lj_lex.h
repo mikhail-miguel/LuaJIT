@@ -77,6 +77,7 @@ typedef struct LexState {
   GCstr *chunkname;	/* Current chunk name (interned string). */
   ptrdiff_t chunkslot;	/* Stack slot anchoring the chunk name. */
   const char *chunkarg;	/* Chunk name argument. */
+  GCstr *envname;	/* Synthetic lexical binding for source mode E. */
   const char *mode;	/* Allow loading bytecode (b) and/or source text (t). */
   VarInfo *vstack;	/* Stack for names and extents of local variables. */
   MSize sizevstack;	/* Size of variable stack. */

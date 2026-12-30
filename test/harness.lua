@@ -56,6 +56,7 @@ local FEATURE_FLAG = {
   cstacklimit = {"LUAJIT_DISABLE_LUA54LIB", "debug.setcstacklimit"},
   gc_modes = {"LUAJIT_DISABLE_LUA54LIB", "the 5.4 names of collectgarbage"},
   name_meta = {"LUAJIT_DISABLE_LUA54LIB", "__name honoured by tostring"},
+  lua52_env = {why = "this build does not implement per-chunk lexical _ENV"},
   -- Not a LUAJIT_DISABLE_* flag: an architecture without a compiler backend
   -- (LJ_ARCH_NOJIT, e.g. s390x) has the whole JIT switched off in lj_arch.h, and
   -- a test that compares the compiler against the interpreter has nothing to
