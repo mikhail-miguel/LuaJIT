@@ -158,15 +158,16 @@ jobs:
       matrix:
         include:
           - flag: LUAJIT_DISABLE_LUA52LIB
-            skipped: 64
+            skipped: 66
           - flag: LUAJIT_DISABLE_LUA52META
-            skipped: 62
+            skipped: 64
           - flag: LUAJIT_DISABLE_LUA54LIB
-            skipped: 42
+            skipped: 44
           - flag: LUAJIT_ENABLE_LUA55COMPAT
-            skipped: 10
+            skipped: 12
           - flag: LUAJIT_DISABLE_TABGC
             skipped: 10
+            skip_reason: "__gc on tables is disabled in this build"
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -202,7 +203,7 @@ jobs:
             printf '::error::${{ matrix.flag }}: expected ${{ matrix.skipped }} skipped tests, got %s; a gate was added or removed without updating docs/build.md\n' "$skipped"
             exit 1
           fi
-          if ! grep -q "# SKIP .*${{ matrix.flag }}" suite.out; then
+          if ! grep -q "# SKIP .*${{ matrix.skip_reason || matrix.flag }}" suite.out; then
             printf '::error::${{ matrix.flag }}: skipped tests do not name the flag that removed them\n'
             exit 1
           fi

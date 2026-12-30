@@ -3489,7 +3489,7 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   `GCSfinalize` e `lua_close`, `IRCALLDEF_TABGC` condicional em `lj_ircall.h`
   e `lj_ir_call(J, IRCALL_lj_gc_checkfin, tr, mt)` no recorder de
   `setmetatable`. Os `.dasc` de x64/x86 ganharam o teste de `nomm`/`MM_gc`
-  e os outros cinco backends caem no fallback C; todos os sete foram montados
+  e os outros oito backends caem no fallback C; todos os dez foram montados
   no CI. `test/run.lua`/`test/harness.lua` ganharam os features `tabgc` e
   `not_tabgc` para pular o pin de 5.1 somente no build com a flag.
 - **Placar e lacunas fechadas:** na entrega da etapa 36 o build padrão era

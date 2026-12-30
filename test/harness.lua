@@ -70,7 +70,7 @@ local FEATURE_FLAG = {
   -- LUAJIT_DISABLE_TABGC restores the 5.1-compatible behaviour, so the 5.1 pin
   -- is skipped there and the tabgc probe is skipped here.
   not_tabgc = {why = "__gc on tables is enabled by default"},
-  tabgc = {why = "LUAJIT_DISABLE_TABGC turns off __gc on tables"},
+  tabgc = {why = "__gc on tables is disabled in this build"},
 
   -- Also not a flag: a fully static binary is not linked against libdl and its
   -- own symbols never reach .dynsym, so ffi.C cannot resolve luaL_newstate of

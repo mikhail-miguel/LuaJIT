@@ -1169,23 +1169,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  j <2
   |
   |.ffunc_2 setmetatable
-  |  lg TAB:RB, 0(BASE)
-  |  lgr TAB:TMPR1, TAB:RB
-  |  checktab TAB:RB, ->fff_fallback
-  |  // Fast path: no mt for table yet and not clearing the mt.
-  |  lghi TMPR0, 0
-  |  cg TMPR0, TAB:RB->metatable; jne ->fff_fallback
-  |  lg TAB:RA, 8(BASE)
-  |  checktab TAB:RA, ->fff_fallback
-  |  stg TAB:RA, TAB:RB->metatable
-  |  lg PC, -8(BASE)
-  |  stg TAB:TMPR1, -16(BASE)			// Return original table.
-  |  tm TAB:RB->marked, LJ_GC_BLACK		// isblack(table)
-  |  je >1
-  |  // Possible write barrier. Table is black, but skip iswhite(mt) check.
-  |  barrierback TAB:RB, RC
-  |1:
-  |  j ->fff_res1
+  |  j ->fff_fallback		// Register table finalizers in C.
   |
   |.ffunc_2 rawget
   |  lg TAB:CARG2, 0(BASE)

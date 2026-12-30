@@ -1334,19 +1334,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  j <2
   |
   |.ffunc_2 setmetatable
-  |  // Fast path: no mt for table yet and not clearing the mt.
-  |  checktp TMP1, CARG1, -LJ_TTAB, ->fff_fallback
-  |  gettp TMP3, CARG2
-  |   ld TAB:TMP0, TAB:TMP1->metatable
-  |   lbu TMP2, TAB:TMP1->marked
-  |  addi TMP3, TMP3, -LJ_TTAB
-  |   cleartp TAB:CARG2
-  |  or TMP3, TMP3, TAB:TMP0
-  |  bxnez TMP3, ->fff_fallback
-  |  andi TMP3, TMP2, LJ_GC_BLACK		// isblack(table)
-  |  sd TAB:CARG2, TAB:TMP1->metatable
-  |  beqz TMP3, ->fff_restv
-  |  barrierback TAB:TMP1, TMP2, TMP0, ->fff_restv
+  |  j ->fff_fallback		// Register table finalizers in C.
   |
   |.ffunc rawget
   |  ld CARG2, 0(BASE)

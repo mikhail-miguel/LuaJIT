@@ -2515,8 +2515,8 @@ a flag de desligamento para quem precisar do pin de 5.1 (DEBT-033).
 2. **Nenhuma aplicação mecânica:** cada ponto de integração foi reescrito para
    as macros e o harness deste fork. Onde o patch original substituía o fast
    path inteiro de `setmetatable` nos `.dasc`, aqui x64 e x86 receberam só o
-   teste de `nomm`/`MM_gc` e os outros cinco backends foram desviados ao
-   fallback C; os sete continuam montados no CI. `IRCALLDEF_TABGC` mantém a
+   teste de `nomm`/`MM_gc` e os outros oito backends foram desviados ao
+   fallback C; os dez continuam montados no CI. `IRCALLDEF_TABGC` mantém a
    tabela `IRCALLDEF` inalterada somente no build `LUAJIT_DISABLE_TABGC`.
 3. **Registro no recorder antes de fechar a etapa:** `recff_setmetatable()`
    emite `IRCALL_lj_gc_checkfin` antes do `FSTORE` de `tab.meta`. Uma
