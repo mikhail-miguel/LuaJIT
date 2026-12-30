@@ -102,16 +102,16 @@ o único alvo executado, nunca os executa:
   a ir em `RA` (`ecx`), como no x64, e `RC` só é tocado depois do último desvío.
   Provas no build 32-bit nativo: `setmetatable({}, {__len = ...})` devolve `7`,
   `__gc` + `collectgarbage` imprime `gc ok`, `tbcprobe` passo 4 devolve `1/nil`,
- `a suíte completa `make test` termina com rc=0 e `make tbcprobe` nos modos
+  a suíte completa `make test` termina com rc=0 e `make tbcprobe` nos modos
   jit/nojit/nogc termina com `verdict: PASS  13 passos`. Com
   `LUAJIT_DISABLE_TABGC` o mesmo build já passava: o defeito era do caminho
   novo, não do backend.
 * **ARM — `DASM error` por imediatos fora de alcance.** Com `GG_State` maior,
-  `-DISPATCH_GL(strempty)`, `-DISPATCH_GL(tmpbuf)` e `-DISPATCH_GL(tmptv)` deixa-
-  ram de ser imediatos ARM modificados de 8 bits rotacionáveis. Os pontos
+  `-DISPATCH_GL(strempty)`, `-DISPATCH_GL(tmpbuf)` e `-DISPATCH_GL(tmptv)`
+  deixaram de ser imediatos ARM modificados de 8 bits rotacionáveis. Os pontos
   `fff_emptystr`, `ffstring_op` e os dois de `tmptv` (`vmeta_tgets` e
-  `vmeta_tsets`) passam a somar o imediato em dois `sub` (`& ~0xff` + `& 0xff`),
-  o mesmo valor, sem immediate único grande. O buildvm de 32 bits do CI deixa de
+  `vmeta_tsets`) passam a somar o mesmo valor em dois `sub` (`& ~0xff` +
+  `& 0xff`), em vez de um immediate único grande. O buildvm de 32 bits do CI deixa de
   emitir `DASM error 11000890` e `DASM error 110001ce`, e o cross build do ARM
   termina sem nenhuma falha de imediato.
 
