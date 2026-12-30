@@ -208,9 +208,10 @@ jobs:
             printf '::error::${{ matrix.flag }}: skipped tests do not name the flag that removed them\n'
             exit 1
           fi
-          if [ -n "${{ matrix.probe }}" ]; then
-            ${{ matrix.probe }}
-          fi
+      # Prova extra de uma configuracao de flag (DEBT-078: __gc em tabelas).
+      - name: Run the extra probe of this flag
+        if: ${{ matrix.probe != '' }}
+        run: ${{ matrix.probe }}
 
       # A sonda do DEBT-068 roda em todos os jobs de flag: sem a flag ela mede
       # que o caminho nao existe (2000 cargas passam), e com
