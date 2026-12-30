@@ -82,6 +82,13 @@ jobs:
           fi
           exit "$status"
 
+      - name: Run the lexical _ENV probe
+        run: |
+          status=0
+          ./src/luajit test/run.lua test/cases/52_env.lua --verbose > env.out 2>&1 || status=$?
+          cat env.out
+          exit "$status"
+
       # arm64 is one of the two ABIs where a struct bigger than 16 bytes goes
       # by reference and where the integer and the floating-point register files
       # are counted separately, so the calling convention is checked here too,
@@ -195,6 +202,7 @@ jobs:
           name: arm64-logs
           path: |
             suite.out
+            env.out
             ffiabi.out
             upstream.out
           if-no-files-found: warn
@@ -749,6 +757,17 @@ jobs:
           fi
           exit "$status"
 
+      - name: Run the lexical _ENV probe
+        continue-on-error: ${{ matrix.arch == 'ppc' }}
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+        run: |
+          emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          status=0
+          $emulator src/luajit test/run.lua test/cases/52_env.lua --verbose > env.out 2>&1 || status=$?
+          cat env.out
+          exit "$status"
+
       # When the guest dies mid-suite the log is an artifact on the blob store
       # and this environment cannot read it, so the run would be blind: the
       # annotation would say "signal 11" and nothing else, one case file per run
@@ -1066,6 +1085,7 @@ jobs:
             build.out
             ffiabi.out
             suite.out
+            env.out
             trace.txt
             upstream.out
           if-no-files-found: ignore
