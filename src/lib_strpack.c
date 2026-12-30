@@ -27,6 +27,8 @@
 ** runtime -- round-trips exactly.
 */
 
+#define LUA_LIB
+
 #include <limits.h>
 #include <string.h>
 
