@@ -84,17 +84,27 @@ end
 
 ------------------------------------------------------------------ Lua 5.2
 add("5.2", "lang", "high", "LUA52-ENV", "_ENV variable / lexical environments", function()
-  -- Assigning a free name must go through _ENV, not through the globals table.
-  local f = (loadstring or load)([[
+  -- The opt-in tE mode routes free names through the lexical _ENV.
+  local loader = loadstring or load
+  if not loader then return false end
+  local f = loader([[
+    local rawget = rawget
     local function probe()
       local _ENV = {}
       x = 42
       return rawget(_ENV, "x")
     end
     return probe()
-  ]])
-  if not f then return false end
-  return f() == 42
+  ]], "=env-probe", "tE")
+  if not f or f() ~= 42 then return false end
+  -- The current bytecode format does not preserve the lexical environment
+  -- binding across dump/reload, so the feature is deliberately partial.
+  local dumped = string.dump(f)
+  local restored = loader(dumped, "=env-dump", "b")
+  if not restored then return "partial" end
+  local ok, value = pcall(restored)
+  if not ok or value ~= 42 then return "partial" end
+  return true
 end)
 add("5.2", "lang", "low", "LUA52-GOTO", "goto / labels", function()
   return run("(function() goto l ::l:: return true end)()")
