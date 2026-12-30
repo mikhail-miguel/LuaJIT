@@ -1,0 +1,2662 @@
+{
+  "schema_version": 1,
+  "head": "201ee5c6e43cebc939cdb2335451c65a42c183d3",
+  "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
+  "matrix": {
+    "path": "docs/compat/matrix.md",
+    "git_blob": "b5cf812c5e682bb03f63ddf53e9a582e627390c5",
+    "sha256": "bdf588fa859f864360b495c2e4eccaa94f4d60499acf9f59bada65d40e69aaef",
+    "edited": false
+  },
+  "evidence_file": "docs/audit/divergence-results.json",
+  "official_sources": {
+    "note": "Fontes oficiais usadas somente como oráculos semânticos; caminho e hash identificam os arquivos inspecionados.",
+    "sources": [
+      {
+        "name": "lua-5.2.4/ldblib.c",
+        "path": "/tmp/lua-official/lua-5.2.4/ldblib.c",
+        "lines": "64-72",
+        "fact": "db_setuservalue exige full userdata e, quando o segundo valor não é nil, exige tabela; números/strings são rejeitados.",
+        "sha256": "1224e99e251a81801df7a4df9f52afa97d9bf24c2e0b16f831305c6a291742c0"
+      },
+      {
+        "name": "lua-5.2.4/ltablib.c",
+        "path": "/tmp/lua-official/lua-5.2.4/ltablib.c",
+        "lines": "137-150",
+        "fact": "table.unpack usa luaL_len para o limite padrão e lua_rawgeti para os elementos; não segue __index.",
+        "sha256": "ec757268c2778cbe283cc6d2837cfdca906519590670ccac2dfaffa14d40bd18"
+      },
+      {
+        "name": "lua-5.2.4/lstrlib.c",
+        "path": "/tmp/lua-official/lua-5.2.4/lstrlib.c",
+        "lines": "833-855 e 946-948",
+        "fact": "string.format(\"%q\") usa luaL_checklstring e addquoted; os valores não finitos são convertidos em strings citadas.",
+        "sha256": "d714e043fe6cc0fcc77220e885cbbdd882a7b5e849093c1b3b22438a2d349c13"
+      }
+    ]
+  },
+  "reference_by_version": {
+    "LUA52": "lua52",
+    "LUA53": "lua53",
+    "LUA54": "lua54-9",
+    "LUA55": "lua55"
+  },
+  "criteria": {
+    "COMPORTAMENTO_CONFIRMADO": "comportamento diretamente testado no x86-64 atual para o escopo declarado; não é OK integral da versão nem validação PPC",
+    "DESVIO": "diferença comportamental relevante ou desvio declarado no escopo; testes básicos podem passar, mas não se promove OK integral",
+    "COBERTURA_INSUFICIENTE": "presença, amostra, oráculo indisponível ou configuração insuficiente; não promove OK"
+  },
+  "axis_semantics": {
+    "behavior": "teste direto, amostra, presença ou evidência parcial; independente do veredito",
+    "difference": "comparação textual da sonda principal e sondas dirigidas; IGUAL não é OK integral",
+    "coverage": "suficiência para o escopo revisado; pode ser insuficiente mesmo com DESVIO",
+    "declared_deviation": "desvio explicitamente fixado/documentado, com escopo quando fora do contrato"
+  },
+  "counts": {
+    "total": 65,
+    "COMPORTAMENTO_CONFIRMADO": 35,
+    "DESVIO": 18,
+    "COBERTURA_INSUFICIENTE": 12
+  },
+  "coverage_counts": {
+    "suficiente_para_o_escopo": 48,
+    "insuficiente": 17
+  },
+  "by_version": {
+    "LUA52": {
+      "COMPORTAMENTO_CONFIRMADO": 24,
+      "DESVIO": 7,
+      "COBERTURA_INSUFICIENTE": 4
+    },
+    "LUA53": {
+      "COMPORTAMENTO_CONFIRMADO": 3,
+      "COBERTURA_INSUFICIENTE": 6,
+      "DESVIO": 5
+    },
+    "LUA54": {
+      "DESVIO": 4,
+      "COMPORTAMENTO_CONFIRMADO": 6,
+      "COBERTURA_INSUFICIENTE": 2
+    },
+    "LUA55": {
+      "DESVIO": 2,
+      "COMPORTAMENTO_CONFIRMADO": 2
+    }
+  },
+  "excluded": {
+    "ABSENT": 20,
+    "legacy_5_1": 4
+  },
+  "rows": [
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA52-ENV",
+      "area": "lang",
+      "scope": "modo óptico tE, closures e política de dump; não inclui _ENV padrão sem E",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-ENV"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "fora_do_escopo_optico",
+        "evidence": [
+          "isolated:LUA52-ENV",
+          "targeted:env_default"
+        ],
+        "detail": "saída idêntica na sonda principal; sem modo, local _ENV dá nil no fork e 42 na 5.2.4; fica fora do contrato óptico tE",
+        "fork_stdout": "LUA52-ENV=n(42)\n",
+        "reference_stdout": "LUA52-ENV=n(42)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fora_do_escopo_optico",
+        "evidence": [
+          "test/cases/regression/12_deviations.lua"
+        ],
+        "note": "local _ENV sem E é desvio declarado separado; não é falha do modo tE"
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-GOTO",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/07_language.lua",
+          "isolated:LUA52-GOTO"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-GOTO"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-GOTO=boolean(true)\n",
+        "reference_stdout": "LUA52-GOTO=boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-ESC-Z",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/07_language.lua",
+          "isolated:LUA52-ESC-Z"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-ESC-Z"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-ESC-Z=n(2)\n",
+        "reference_stdout": "LUA52-ESC-Z=n(2)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-ESC-HEX",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/07_language.lua",
+          "isolated:LUA52-ESC-HEX"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-ESC-HEX"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "reference_stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-HEXFLOAT",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/07_language.lua",
+          "isolated:LUA52-HEXFLOAT"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-HEXFLOAT"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "reference_stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-LEN-TABLE",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_meta.lua",
+          "test/cases/regression/20_meta52_vm.lua",
+          "isolated:LUA52-LEN-TABLE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-LEN-TABLE"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "reference_stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-GC-TABLE",
+      "area": "lang",
+      "scope": "build padrão com tabgc ligado; não generaliza para builds desabilitadas",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/23_tabgc_default.lua",
+          "test/cases/52_base.lua",
+          "isolated:LUA52-GC-TABLE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-GC-TABLE"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "reference_stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-PAIRS",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_meta.lua",
+          "test/cases/regression/20_meta52_vm.lua",
+          "isolated:LUA52-PAIRS"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-PAIRS"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-PAIRS=n(0)\n",
+        "reference_stdout": "LUA52-PAIRS=n(0)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-RAWLEN",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-RAWLEN"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-RAWLEN"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-RAWLEN=n(3)\n",
+        "reference_stdout": "LUA52-RAWLEN=n(3)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-LOAD-STR",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-LOAD-STR"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-LOAD-STR"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-LOAD-STR=n(1)\n",
+        "reference_stdout": "LUA52-LOAD-STR=n(1)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-LOAD-ENV-OK",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-LOAD-ENV-OK"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-LOAD-ENV-OK"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "reference_stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-LOAD-ENV",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-LOAD-ENV"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-LOAD-ENV"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "reference_stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-XPCALL-ARGS",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "test/cases/regression/04_errors.lua",
+          "isolated:LUA52-XPCALL-ARGS"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-XPCALL-ARGS"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "reference_stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-ASSERT-EXTRA",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-ASSERT-EXTRA"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-ASSERT-EXTRA"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "reference_stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-TABLE-PACK",
+      "area": "table",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_table.lua",
+          "isolated:LUA52-TABLE-PACK"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-TABLE-PACK"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "reference_stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-TABLE-UNPACK",
+      "area": "table",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_table.lua",
+          "isolated:LUA52-TABLE-UNPACK"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_em_sonda_auxiliar",
+        "evidence": [
+          "isolated:LUA52-TABLE-UNPACK",
+          "isolated:unpack_default_len"
+        ],
+        "detail": "saída idêntica na sonda principal; fork=0 valores; Lua 5.2.4=2 valores nil,nil; o teste fixa o uso do comprimento raw",
+        "fork_stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "reference_stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/52_table.lua"
+        ],
+        "note": "BEHAVIOUR-PIN: comprimento padrão raw e rejeição de argumento não-tabela"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-REP-SEP",
+      "area": "string",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_string.lua",
+          "test/cases/regression/05_stdlib.lua",
+          "isolated:LUA52-REP-SEP"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-REP-SEP"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "reference_stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-FMT-Q-INF",
+      "area": "string",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_string.lua",
+          "isolated:LUA52-FMT-Q-INF"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente",
+        "evidence": [
+          "isolated:LUA52-FMT-Q-INF"
+        ],
+        "detail": "fork=LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\"); Lua 5.2.4=LUA52-FMT-Q-INF=s(\"\\\"inf\\\"\"),s(\"\\\"-inf\\\"\"),s(\"\\\"-nan\\\"\")",
+        "fork_stdout": "LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "reference_stdout": "LUA52-FMT-Q-INF=s(\"\\\"inf\\\"\"),s(\"\\\"-inf\\\"\"),s(\"\\\"-nan\\\"\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-FMT-S-MT",
+      "area": "string",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_string.lua",
+          "isolated:LUA52-FMT-S-MT"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-FMT-S-MT"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "reference_stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-UNPACK-INDEX",
+      "area": "table",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_table.lua",
+          "isolated:LUA52-UNPACK-INDEX"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente",
+        "evidence": [
+          "isolated:LUA52-UNPACK-INDEX"
+        ],
+        "detail": "fork=LUA52-UNPACK-INDEX=n(10),n(20); Lua 5.2.4=LUA52-UNPACK-INDEX=nil,nil",
+        "fork_stdout": "LUA52-UNPACK-INDEX=n(10),n(20)\n",
+        "reference_stdout": "LUA52-UNPACK-INDEX=nil,nil\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-LOAD-MODE",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-LOAD-MODE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-LOAD-MODE"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-USERVALUE-ANY",
+      "area": "debug",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-USERVALUE-ANY"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente",
+        "evidence": [
+          "isolated:LUA52-USERVALUE-ANY"
+        ],
+        "detail": "fork=LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil; Lua 5.2.4=LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil",
+        "fork_stdout": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
+        "reference_stdout": "LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-SEARCHERS",
+      "area": "package",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "test/cases/legacy_surface.lua",
+          "isolated:LUA52-SEARCHERS"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-SEARCHERS"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "reference_stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-SEARCHPATH",
+      "area": "package",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "presença",
+        "evidence": [
+          "isolated:LUA52-SEARCHPATH"
+        ],
+        "note": "somente presença/tipo; não comprova comportamento"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-SEARCHPATH"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "reference_stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "somente a presença de package.searchpath; faltam busca, nomes retornados e erros"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-RUNNING",
+      "area": "coroutine",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "test/cases/regression/03_coroutines.lua",
+          "isolated:LUA52-RUNNING"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-RUNNING"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-ISYIELDABLE",
+      "area": "coroutine",
+      "scope": "comportamento da extensão no fork; Lua 5.2.4 não fornece o mesmo oráculo",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/03_coroutines.lua",
+          "isolated:LUA52-ISYIELDABLE",
+          "isolated:isyieldable"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferenca_de_superficie_ou_oraculo",
+        "evidence": [
+          "isolated:LUA52-ISYIELDABLE"
+        ],
+        "detail": "fork=LUA52-ISYIELDABLE=boolean(false); Lua 5.2.4=LUA52-ISYIELDABLE=s(\"NO_LIBRARY\")",
+        "fork_stdout": "LUA52-ISYIELDABLE=boolean(false)\n",
+        "reference_stdout": "LUA52-ISYIELDABLE=s(\"NO_LIBRARY\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-GETUSERVALUE",
+      "area": "debug",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-GETUSERVALUE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-GETUSERVALUE"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-UPVALUEID",
+      "area": "debug",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "presença",
+        "evidence": [
+          "isolated:LUA52-UPVALUEID"
+        ],
+        "note": "somente presença/tipo; não comprova comportamento"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-UPVALUEID"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "a sonda verifica id não-nulo e presença de upvaluejoin; faltam join e identidade compartilhada"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-GETINFO-FIELDS",
+      "area": "debug",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/04_errors.lua",
+          "isolated:LUA52-GETINFO-FIELDS"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-GETINFO-FIELDS"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "reference_stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-GETLOCAL-VARARG",
+      "area": "debug",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-GETLOCAL-VARARG"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_em_sonda_dirigida",
+        "evidence": [
+          "isolated:LUA52-GETLOCAL-VARARG",
+          "targeted:getlocal_tail_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência; o teste fixa esse caso",
+        "fork_stdout": "LUA52-GETLOCAL-VARARG=s(\"(*vararg)\"),s(\"x\"),s(\"(*vararg)\"),s(\"y\"),nil\n",
+        "reference_stdout": "LUA52-GETLOCAL-VARARG=s(\"(*vararg)\"),s(\"x\"),s(\"(*vararg)\"),s(\"y\"),nil\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/52_base.lua"
+        ],
+        "note": "BEHAVIOUR-PIN: tail call com parâmetros fixos devolve nil"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-IO-READ-L",
+      "area": "io",
+      "scope": "forma L sem asterisco; *L é evidência separada",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA52-IO-READ-L",
+          "targeted:io_star_l_repro"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "diferente+escopo_confirmado",
+        "evidence": [
+          "isolated:LUA52-IO-READ-L",
+          "targeted:io_star_l_repro"
+        ],
+        "detail": "fork=LUA52-IO-READ-L=s(\"610a\"); Lua 5.2.4=LUA52-IO-READ-L=s(\"ERR\"); *L preserva a quebra nos seis; a forma L sem asterisco é a diferença",
+        "fork_stdout": "LUA52-IO-READ-L=s(\"610a\")\n",
+        "reference_stdout": "LUA52-IO-READ-L=s(\"ERR\")\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "a sonda principal é uma amostra; *L coincide, mas a forma L sem asterisco difere e não há cobertura integral de I/O"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-IO-LINES-FMT",
+      "area": "io",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA52-IO-LINES-FMT",
+          "test/cases/regression/05_stdlib.lua"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-IO-LINES-FMT"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "reference_stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "há uma amostra *n e testes básicos de io.lines; faltam formatos, EOF e erros"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-OS-EXIT-BOOL",
+      "area": "os",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/tools/audit/freshness_probe.lua",
+          "isolated:LUA52-OS-EXIT-BOOL"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA52-OS-EXIT-BOOL"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52-COLLECTGC-OPTS",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "test/cases/52_base.lua",
+          "isolated:LUA52-COLLECTGC-OPTS"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "diferente",
+        "evidence": [
+          "isolated:LUA52-COLLECTGC-OPTS"
+        ],
+        "detail": "fork=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"incremental\"); Lua 5.2.4=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"number\"),n(0)",
+        "fork_stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"incremental\")\n",
+        "reference_stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"number\"),n(0)\n",
+        "reference": "lua52"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "isrunning é testado; a semântica de generational não tem teste dedicado suficiente"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA52API-COPY",
+      "area": "api",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "amostra_C",
+        "evidence": [
+          "c_api:copy"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "idêntica_em_tres_casos",
+        "evidence": [
+          "c_api:copy"
+        ],
+        "detail": "saída C idêntica em top/middle/nil; amostra, não contrato integral"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "três casos C são uma amostra; faltam índices inválidos, alias e bordas de stack"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-IDIV",
+      "area": "lang",
+      "scope": "x86-64 atual; PPC atual permanece pendente",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_idiv.lua",
+          "isolated:LUA53-IDIV",
+          "isolated:idivzero"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA53-IDIV"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "reference_stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-IDIV-CDATA",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_cdata_idiv.lua",
+          "isolated:LUA53-IDIV-CDATA"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferenca_de_superficie_ou_oraculo",
+        "evidence": [
+          "isolated:LUA53-IDIV-CDATA"
+        ],
+        "detail": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\")",
+        "fork_stdout": "LUA53-IDIV-CDATA=cdata(3LL)\n",
+        "reference_stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "há testes FFI no x86-64, mas Lua oficial não oferece FFI e o PPC atual falha nesses casos"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-IDIV-MM",
+      "area": "lang",
+      "scope": "x86-64 atual; PPC atual permanece pendente",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_idiv.lua",
+          "test/cases/53_cdata_idiv.lua",
+          "isolated:LUA53-IDIV-MM"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA53-IDIV-MM"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "reference_stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-BITOPS",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA53-BITOPS",
+          "test/cases/regression/18_shift_mask.lua"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA53-BITOPS"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "reference_stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "há uma expressão e regressões de shift; faltam &, |, ~, erros e casos-limite"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-ESC-U",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA53-ESC-U"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA53-ESC-U"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "reference_stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "há uma amostra \\u{41}; faltam faixas, código inválido e erros"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA53-STRING-PACK",
+      "area": "string",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_strpack.lua",
+          "isolated:LUA53-STRING-PACK"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente+diferente_em_sonda_dirigida",
+        "evidence": [
+          "isolated:LUA53-STRING-PACK",
+          "targeted:pack_small_repro"
+        ],
+        "detail": "fork=LUA53-STRING-PACK=s(\"0000000000002000\"),n(8),n(9007199254740992),n(9); Lua 5.3.6=LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9); literal 2^53+1 segue caminhos diferentes; a sonda não isola lexer de pack nem implica endian",
+        "fork_stdout": "LUA53-STRING-PACK=s(\"0000000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "reference_stdout": "LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "documentado",
+        "evidence": [
+          "test/cases/53_strpack.lua"
+        ],
+        "note": "limite acima de 2^53 é documentado; a sonda não isola lexer de pack"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-TABLE-MOVE",
+      "area": "table",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA53-TABLE-MOVE"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA53-TABLE-MOVE"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "reference_stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "há uma amostra simples; faltam sobreposição, limites, erros e __index"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-MATH-RANDOM",
+      "area": "math",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_math.lua",
+          "isolated:LUA53-MATH-RANDOM"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_de_interface",
+        "evidence": [
+          "isolated:LUA53-MATH-RANDOM",
+          "targeted:random0_interface_repro",
+          "targeted:random0_bits_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; fork e 5.4 aceitam random(0); 5.2/5.3 rejeitam. A distribuição odd/big é não conclusiva para precisão",
+        "fork_stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "reference_stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "intervalos normais são testados; a interface random(0) difere e a distribuição de PRNG não é oráculo de bits"
+      },
+      "declared_deviation": {
+        "status": "documentado",
+        "evidence": [
+          "test/cases/53_math.lua"
+        ],
+        "note": "limite de precisão é declarado; contagens de PRNG não provam bits"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA53-MATH-TYPE",
+      "area": "math",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_math_type.lua",
+          "isolated:LUA53-MATH-TYPE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente",
+        "evidence": [
+          "isolated:LUA53-MATH-TYPE"
+        ],
+        "detail": "fork=LUA53-MATH-TYPE=s(\"integer\"),s(\"integer\"),s(\"float\"); Lua 5.3.6=LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")",
+        "fork_stdout": "LUA53-MATH-TYPE=s(\"integer\"),s(\"integer\"),s(\"float\")\n",
+        "reference_stdout": "LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/53_math_type.lua"
+        ],
+        "note": "declared deviation para números inteiros acima de 2^53"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-MATH-FLOOR-INT",
+      "area": "math",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA53-MATH-FLOOR-INT",
+          "test/cases/regression/13_math_round_sign.lua"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA53-MATH-FLOOR-INT"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "reference_stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "math.type em uma amostra não prova subtype inteiro real nem todos os limites"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-UTF8",
+      "area": "utf8",
+      "scope": "funções utf8 da 5.3 testadas no fork; aridade 5.5 fica separada",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_utf8.lua",
+          "isolated:LUA53-UTF8"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "fora_do_escopo_5_5",
+        "evidence": [
+          "isolated:LUA53-UTF8",
+          "targeted:utf8_offset_arity_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; a aridade de 5.5 difere, mas não reescreve a linha 5.3",
+        "fork_stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(1),n(2),nil\n",
+        "reference_stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(1),n(2),nil\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA53-UTF8-CHARPTN",
+      "area": "utf8",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_utf8.lua",
+          "isolated:LUA53-UTF8-CHARPTN"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente+diferente_em_sondas_auxiliares",
+        "evidence": [
+          "isolated:LUA53-UTF8-CHARPTN",
+          "isolated:utf8_nul",
+          "isolated:utf8pattern"
+        ],
+        "detail": "fork=LUA53-UTF8-CHARPTN=n(2),n(3); Lua 5.3.6=LUA53-UTF8-CHARPTN=n(3),n(3); o fork não casa NUL no charpattern e os bytes do padrão diferem",
+        "fork_stdout": "LUA53-UTF8-CHARPTN=n(2),n(3)\n",
+        "reference_stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "documentado",
+        "evidence": [
+          "test/cases/53_utf8.lua"
+        ],
+        "note": "variante sem NUL é documentada pelo motor de padrões 5.1"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-IPARIS-INDEX",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_ipairs.lua",
+          "isolated:LUA53-IPARIS-INDEX"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_em_sonda_dirigida",
+        "evidence": [
+          "isolated:LUA53-IPARIS-INDEX",
+          "targeted:ipairs_stop_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; no término, fork devolve zero resultados; Lua 5.3/5.4 devolve um nil",
+        "fork_stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "reference_stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/53_ipairs.lua"
+        ],
+        "note": "BEHAVIOUR-PIN: término devolve zero resultados em vez de um nil"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA53-REMOVED-ALIASES",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA53-REMOVED-ALIASES",
+          "test/cases/legacy_surface.lua"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "diferente+diferenca_intencional_de_presenca",
+        "evidence": [
+          "isolated:LUA53-REMOVED-ALIASES",
+          "test/cases/legacy_surface.lua"
+        ],
+        "detail": "fork=LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\"); a diferença contra 5.3 é a compatibilidade legada intencional; a cobertura comportamental dos aliases é parcial",
+        "fork_stdout": "LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\")\n",
+        "reference_stdout": "LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\")\n",
+        "reference": "lua53"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "a sonda principal só verifica tipos; legacy_surface testa alguns aliases, não todos"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-CLOSE",
+      "area": "lang",
+      "scope": "fechamento básico e yield; cobertura JIT específica não é generalizada",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_tbc.lua",
+          "test/cases/regression/12_deviations.lua",
+          "isolated:LUA54-CLOSE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_em_sonda_dirigida",
+        "evidence": [
+          "isolated:LUA54-CLOSE",
+          "targeted:close_yield_repro",
+          "targeted:close_jit_loop_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; yield em __close difere; o probe JIT atual não reproduziu o defeito histórico",
+        "fork_stdout": "LUA54-CLOSE=s(\"a\")\n",
+        "reference_stdout": "LUA54-CLOSE=s(\"a\")\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/regression/12_deviations.lua",
+          "test/cases/54_tbc.lua"
+        ],
+        "note": "yield em __close é recusado; DEBT-053 não é reaberto por uma sonda não reproduzida"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-CONST",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_tbc.lua",
+          "isolated:LUA54-CONST"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-CONST"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-CONST=OK | LOAD_ERR\n",
+        "reference_stdout": "LUA54-CONST=OK | LOAD_ERR\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA54-FOR-READONLY",
+      "area": "lang",
+      "scope": "build padrão e configuração com flag; a flag não foi validada comportamentalmente",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "isolated:LUA54-FOR-READONLY",
+          "test/cases/regression/10_for_assign.lua",
+          "ci:flags_lua55compat"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-FOR-READONLY"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-FOR-READONLY=OK\n",
+        "reference_stdout": "LUA54-FOR-READONLY=OK\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "a build com LUAJIT_ENABLE_LUA55COMPAT não tem resultado comportamental legível; o passo extra do CI está skipped"
+      },
+      "declared_deviation": {
+        "status": "fixado_fora_da_build_padrao",
+        "evidence": [
+          "test/cases/regression/10_for_assign.lua"
+        ],
+        "note": "escrita no for é fixada na build padrão; a regra com flag precisa de evidência"
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-NIL-ERROR",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_lib.lua",
+          "isolated:LUA54-NIL-ERROR",
+          "isolated:nilerror"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-NIL-ERROR"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "reference_stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-WARN",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_lib.lua",
+          "isolated:LUA54-WARN"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-WARN"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-WARN=n(1),boolean(true),n(1),boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA54-WARN=n(1),boolean(true),n(1),boolean(true),boolean(true)\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-CORO-CLOSE",
+      "area": "coroutine",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_lib.lua",
+          "test/cases/regression/12_deviations.lua",
+          "isolated:LUA54-CORO-CLOSE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_em_sonda_dirigida",
+        "evidence": [
+          "isolated:LUA54-CORO-CLOSE",
+          "targeted:coroclose_running_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; __close vê a thread que fecha no fork; a referência vê a corrotina fechada",
+        "fork_stdout": "LUA54-CORO-CLOSE=boolean(true),nil,s(\"dead\")\n",
+        "reference_stdout": "LUA54-CORO-CLOSE=boolean(true),nil,s(\"dead\")\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/regression/12_deviations.lua"
+        ],
+        "note": "__close roda na thread que fecha, não na corrotina fechada"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-RANDOM-INT",
+      "area": "math",
+      "scope": "random(m,n): valores inteiros em amostras de intervalo; não prova subtype inteiro real",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/53_math.lua",
+          "isolated:LUA54-RANDOM-INT"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "fora_do_escopo_random_m_n",
+        "evidence": [
+          "isolated:LUA54-RANDOM-INT",
+          "targeted:random0_interface_repro",
+          "targeted:random0_bits_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; random(0) não é random(m,n); a sonda de bits não é oráculo semântico",
+        "fork_stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "reference_stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "há amostras de intervalo e valor inteiro, mas não há prova de subtype inteiro real/64 bits; random(0) é sonda separada"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COBERTURA_INSUFICIENTE"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-CSTACKLIMIT",
+      "area": "debug",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_lib.lua",
+          "isolated:LUA54-CSTACKLIMIT"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-CSTACKLIMIT"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-CSTACKLIMIT=n(200),n(200)\n",
+        "reference_stdout": "LUA54-CSTACKLIMIT=n(200),n(200)\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-NAME-TOSTRING",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/54_lib.lua",
+          "isolated:LUA54-NAME-TOSTRING"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-NAME-TOSTRING"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "reference_stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54-IO-READ-N",
+      "area": "io",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/regression/05_stdlib.lua",
+          "isolated:LUA54-IO-READ-N",
+          "targeted:io_read_zero_eof_repro"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA54-IO-READ-N"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "reference_stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA54-GC-GENERATIONAL",
+      "area": "base",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "test/cases/54_lib.lua",
+          "isolated:LUA54-GC-GENERATIONAL"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "diferente",
+        "evidence": [
+          "isolated:LUA54-GC-GENERATIONAL"
+        ],
+        "detail": "fork=LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"); Lua 5.4.9=LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")",
+        "fork_stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\")\n",
+        "reference_stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "reference": "lua54-9"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "o teste declara o desvio do collector; a transição generational/incremental não é implementada"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/54_lib.lua"
+        ],
+        "note": "declared deviation ADR-019: collector sempre incremental"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA54API-RESETTHREAD",
+      "area": "api",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "parcial",
+        "evidence": [
+          "c_api:resetthread",
+          "test/cases/54_resetthread.lua"
+        ],
+        "note": "há evidência, mas não cobertura integral do contrato"
+      },
+      "difference": {
+        "status": "diferente_no_raw",
+        "evidence": [
+          "c_api:resetthread"
+        ],
+        "detail": "raw difere no caso 3 e no caso 6 exclusivo; após normalização limitada, casos comuns são idênticos"
+      },
+      "coverage": {
+        "status": "insuficiente",
+        "note": "a sonda C é uma amostra e o raw difere no caso 3 e no caso 6 exclusivo do fork"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/54_resetthread.lua"
+        ],
+        "note": "diferenças de thread/resume são deliberadas e documentadas"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "PARTIAL",
+      "id": "LUA55-GLOBAL-KW",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/55_global.lua",
+          "isolated:LUA55-GLOBAL-KW"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente_em_sondas_dirigidas",
+        "evidence": [
+          "isolated:LUA55-GLOBAL-KW",
+          "isolated:LUA55-GLOBAL-KW-EXISTING",
+          "targeted:global_duplicate_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; existing global é aceito no fork; duplicado falha na compilação contra erro em execução na 5.5",
+        "fork_stdout": "LUA55-GLOBAL-KW=n(1)\n",
+        "reference_stdout": "LUA55-GLOBAL-KW=n(1)\n",
+        "reference": "lua55"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/55_global.lua"
+        ],
+        "note": "declared deviation para declaração duplicada; existing global também difere"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA55-GLOBAL-CONST",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/55_global.lua",
+          "isolated:LUA55-GLOBAL-CONST"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "nenhuma_na_sonda_principal",
+        "evidence": [
+          "isolated:LUA55-GLOBAL-CONST"
+        ],
+        "detail": "saída idêntica na sonda principal",
+        "fork_stdout": "LUA55-GLOBAL-CONST=OK | LOAD_ERR | OK | OK\n",
+        "reference_stdout": "LUA55-GLOBAL-CONST=OK | LOAD_ERR | OK | OK\n",
+        "reference": "lua55"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "nenhum",
+        "evidence": [],
+        "note": ""
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA55-CALL-CHAIN",
+      "area": "lang",
+      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/55_callchain.lua",
+          "isolated:LUA55-CALL-CHAIN"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "diferente+diferente_em_sonda_auxiliar",
+        "evidence": [
+          "isolated:LUA55-CALL-CHAIN",
+          "isolated:LUA55-CALL-CHAIN-ARGS"
+        ],
+        "detail": "fork=LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CALL; Lua 5.5.1=LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CHAIN_LIMIT; a cadeia passa argumentos diferentes dos intermediários; o teste fixa esse desvio",
+        "fork_stdout": "LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CALL\n",
+        "reference_stdout": "LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CHAIN_LIMIT\n",
+        "reference": "lua55"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fixado",
+        "evidence": [
+          "test/cases/55_callchain.lua"
+        ],
+        "note": "BEHAVIOUR-PIN: argumentos dos chamáveis intermediários"
+      },
+      "verdict": "DESVIO"
+    },
+    {
+      "matrix_status": "OK",
+      "id": "LUA55-TABLE-CREATE",
+      "area": "table",
+      "scope": "comportamento funcional de table.create; texto de erro DEBT-052 fica separado",
+      "behavior": {
+        "status": "testado",
+        "evidence": [
+          "test/cases/55_table_create.lua",
+          "isolated:LUA55-TABLE-CREATE"
+        ],
+        "note": "teste dedicado/atual para o escopo declarado"
+      },
+      "difference": {
+        "status": "fora_do_escopo_funcional",
+        "evidence": [
+          "isolated:LUA55-TABLE-CREATE",
+          "targeted:table_create_name_repro"
+        ],
+        "detail": "saída idêntica na sonda principal; somente o nome da função no erro difere ('?' contra 'create'); DEBT-052 fica separado",
+        "fork_stdout": "LUA55-TABLE-CREATE=n(0),n(1)\n",
+        "reference_stdout": "LUA55-TABLE-CREATE=n(0),n(1)\n",
+        "reference": "lua55"
+      },
+      "coverage": {
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
+      },
+      "declared_deviation": {
+        "status": "fora_do_escopo_funcional",
+        "evidence": [
+          "test/cases/55_table_create.lua",
+          "test/cases/regression/12_deviations.lua"
+        ],
+        "note": "DEBT-052: texto '?' é desvio de erro, não do comportamento funcional de table.create"
+      },
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
+    }
+  ],
+  "differential": {
+    "lua_ids": 66,
+    "identical": 50,
+    "different": 16,
+    "different_ids": [
+      "LUA52-COLLECTGC-OPTS",
+      "LUA52-FMT-Q-INF",
+      "LUA52-IO-READ-L",
+      "LUA52-ISYIELDABLE",
+      "LUA52-UNPACK-INDEX",
+      "LUA52-USERVALUE-ANY",
+      "LUA53-IDIV-CDATA",
+      "LUA53-MATH-TYPE",
+      "LUA53-REMOVED-ALIASES",
+      "LUA53-STRING-PACK",
+      "LUA53-UTF8-CHARPTN",
+      "LUA54-GC-GENERATIONAL",
+      "LUA55-CALL-CHAIN",
+      "LUA55-CALL-CHAIN-ARGS",
+      "LUA55-GLOBAL-KW-EXISTING",
+      "LUA55-UTF8-OFFSET"
+    ],
+    "review": [
+      {
+        "id": "LUA52-COLLECTGC-OPTS",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"incremental\"); Lua 5.2.4=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"number\"),n(0)",
+        "evidence": [
+          "isolated:LUA52-COLLECTGC-OPTS"
+        ]
+      },
+      {
+        "id": "LUA52-FMT-Q-INF",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\"); Lua 5.2.4=LUA52-FMT-Q-INF=s(\"\\\"inf\\\"\"),s(\"\\\"-inf\\\"\"),s(\"\\\"-nan\\\"\")",
+        "evidence": [
+          "isolated:LUA52-FMT-Q-INF"
+        ]
+      },
+      {
+        "id": "LUA52-IO-READ-L",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA52-IO-READ-L=s(\"610a\"); Lua 5.2.4=LUA52-IO-READ-L=s(\"ERR\"); *L preserva a quebra nos seis; a forma L sem asterisco é a diferença",
+        "evidence": [
+          "isolated:LUA52-IO-READ-L",
+          "targeted:io_star_l_repro"
+        ]
+      },
+      {
+        "id": "LUA52-ISYIELDABLE",
+        "verdict": "COMPORTAMENTO_CONFIRMADO",
+        "rationale": "fork=LUA52-ISYIELDABLE=boolean(false); Lua 5.2.4=LUA52-ISYIELDABLE=s(\"NO_LIBRARY\")",
+        "evidence": [
+          "isolated:LUA52-ISYIELDABLE"
+        ]
+      },
+      {
+        "id": "LUA52-UNPACK-INDEX",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA52-UNPACK-INDEX=n(10),n(20); Lua 5.2.4=LUA52-UNPACK-INDEX=nil,nil",
+        "evidence": [
+          "isolated:LUA52-UNPACK-INDEX"
+        ]
+      },
+      {
+        "id": "LUA52-USERVALUE-ANY",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil; Lua 5.2.4=LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil",
+        "evidence": [
+          "isolated:LUA52-USERVALUE-ANY"
+        ]
+      },
+      {
+        "id": "LUA53-IDIV-CDATA",
+        "verdict": "COBERTURA_INSUFICIENTE",
+        "rationale": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\")",
+        "evidence": [
+          "isolated:LUA53-IDIV-CDATA"
+        ]
+      },
+      {
+        "id": "LUA53-MATH-TYPE",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA53-MATH-TYPE=s(\"integer\"),s(\"integer\"),s(\"float\"); Lua 5.3.6=LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")",
+        "evidence": [
+          "isolated:LUA53-MATH-TYPE"
+        ]
+      },
+      {
+        "id": "LUA53-REMOVED-ALIASES",
+        "verdict": "COBERTURA_INSUFICIENTE",
+        "rationale": "fork=LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\"); a diferença contra 5.3 é a compatibilidade legada intencional; a cobertura comportamental dos aliases é parcial",
+        "evidence": [
+          "isolated:LUA53-REMOVED-ALIASES",
+          "test/cases/legacy_surface.lua"
+        ]
+      },
+      {
+        "id": "LUA53-STRING-PACK",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA53-STRING-PACK=s(\"0000000000002000\"),n(8),n(9007199254740992),n(9); Lua 5.3.6=LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9); literal 2^53+1 segue caminhos diferentes; a sonda não isola lexer de pack nem implica endian",
+        "evidence": [
+          "isolated:LUA53-STRING-PACK",
+          "targeted:pack_small_repro"
+        ]
+      },
+      {
+        "id": "LUA53-UTF8-CHARPTN",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA53-UTF8-CHARPTN=n(2),n(3); Lua 5.3.6=LUA53-UTF8-CHARPTN=n(3),n(3); o fork não casa NUL no charpattern e os bytes do padrão diferem",
+        "evidence": [
+          "isolated:LUA53-UTF8-CHARPTN",
+          "isolated:utf8_nul",
+          "isolated:utf8pattern"
+        ]
+      },
+      {
+        "id": "LUA54-GC-GENERATIONAL",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"); Lua 5.4.9=LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")",
+        "evidence": [
+          "isolated:LUA54-GC-GENERATIONAL"
+        ]
+      },
+      {
+        "id": "LUA55-CALL-CHAIN",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CALL; Lua 5.5.1=LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CHAIN_LIMIT; a cadeia passa argumentos diferentes dos intermediários; o teste fixa esse desvio",
+        "evidence": [
+          "isolated:LUA55-CALL-CHAIN",
+          "isolated:LUA55-CALL-CHAIN-ARGS"
+        ]
+      },
+      {
+        "id": "LUA55-CALL-CHAIN-ARGS",
+        "verdict": "DESVIO",
+        "rationale": "fork passa dois valores no segundo nível; Lua 5.5.1 passa três, incluindo o callable intermediário",
+        "evidence": [
+          "isolated:LUA55-CALL-CHAIN-ARGS"
+        ]
+      },
+      {
+        "id": "LUA55-GLOBAL-KW-EXISTING",
+        "verdict": "DESVIO",
+        "rationale": "fork aceita declarar um global já existente; Lua 5.5.1 levanta erro",
+        "evidence": [
+          "isolated:LUA55-GLOBAL-KW-EXISTING"
+        ]
+      },
+      {
+        "id": "LUA55-UTF8-OFFSET",
+        "verdict": "DESVIO",
+        "rationale": "fork segue a aridade um índice de 5.3/5.4; Lua 5.5.1 devolve start e end",
+        "evidence": [
+          "isolated:LUA55-UTF8-OFFSET"
+        ]
+      }
+    ]
+  },
+  "auxiliary": [
+    {
+      "id": "env_default",
+      "verdict": "DESVIO_FORA_DO_ESCOPO",
+      "oracle": "lua52",
+      "evidence": [
+        "targeted:env_default"
+      ],
+      "note": "sem modo/E; é o desvio declarado de _ENV fora do contrato óptico tE, não uma falha desse contrato",
+      "source": "local f=assert(load('local _ENV = {x = 42}; return x', '=audit-env')); print(f())"
+    },
+    {
+      "id": "random0_bits_repro",
+      "verdict": "COBERTURA_INSUFICIENTE",
+      "oracle": "lua54-9",
+      "evidence": [
+        "targeted:random0_bits_repro"
+      ],
+      "note": "odd/big e sequências de PRNG não são oráculo semântico de precisão; apenas registram a execução",
+      "source": "math.randomseed(12345)\nlocal odd,big=0,0\nlocal last\nfor i=1,200 do\n local v=math.random(0)\n if v%2~=0 then odd=odd+1 end\n if math.abs(v)>=9007199254740992 then big=big+1 end\n last=v\nend\nprint(odd,big,last,math.type and math.type(last) or 'no-type')"
+    },
+    {
+      "id": "close_jit_loop_repro",
+      "verdict": "COBERTURA_INSUFICIENTE",
+      "oracle": "lua54-9",
+      "evidence": [
+        "targeted:close_jit_loop_repro"
+      ],
+      "note": "não reproduziu o defeito histórico neste caso x86-64; não fecha DEBT-053 nem prova toda a cobertura JIT",
+      "source": "local function body(n)\n local closes=0\n local t=setmetatable({}, {__close=function() closes=closes+1 end})\n local s=0\n for i=1,n do local x <close> = t; s=s+1 end\n return s,closes\nend\nlocal function nilbody(n)\n local s=0\n for i=1,n do local x <close> = nil; s=s+1 end\n return s\nend\nif jit then jit.off(); jit.flush() end\nlocal s,c=body(200)\nprint('off',s,c,nilbody(200))\nif jit then jit.flush(); jit.on() end\nlocal ok,s2,c2=pcall(body,200)\nprint('on',ok,s2,c2)"
+    },
+    {
+      "id": "coroclose_running_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua54-9",
+      "evidence": [
+        "targeted:coroclose_running_repro"
+      ],
+      "note": "__close vê coroutine.running()==co=true na 5.4.9 e false no fork",
+      "source": "local same\nlocal co2\nco2=coroutine.create(function()\n local m={__close=function() same=(coroutine.running()==co2) end}\n local x <close> = setmetatable({},m)\n coroutine.yield()\nend)\ncoroutine.resume(co2)\nlocal ok2,e=pcall(coroutine.close,co2)\nprint('close2',ok2,e,same)"
+    },
+    {
+      "id": "close_yield_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua54-9",
+      "evidence": [
+        "targeted:close_yield_repro"
+      ],
+      "note": "fork: yield across C boundary/dead; Lua 5.4.9: yield permitido/suspended",
+      "source": "local co=coroutine.create(function()\n local x <close> = setmetatable({}, {__close=function() coroutine.yield('from close') end})\n return 'body done'\nend)\nlocal ok,err=coroutine.resume(co)\nprint(ok,err,coroutine.status(co))"
+    },
+    {
+      "id": "pack_small_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua53",
+      "evidence": [
+        "targeted:pack_small_repro"
+      ],
+      "note": "o caminho literal→pack difere em 2^53+1; não isola lexer de pack e não implica endian",
+      "source": "local function hex(s) local t={} for i=1,#s do t[i]=string.format('%02x',string.byte(s,i)) end return table.concat(t) end\nprint(hex(string.pack('i8',1)),hex(string.pack('i8',9007199254740992)),hex(string.pack('i8',9007199254740993)))"
+    },
+    {
+      "id": "utf8_offset_arity_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua55",
+      "evidence": [
+        "targeted:utf8_offset_arity_repro"
+      ],
+      "note": "somente a referência 5.5.1 devolve dois índices; fork/5.3/5.4 devolvem um",
+      "source": "local function count(...) return select('#',...) end\nlocal a,b,c=utf8.offset('a\\0b',2)\nprint(count(utf8.offset('a\\0b',2)),a,b,c)"
+    },
+    {
+      "id": "io_read_zero_eof_repro",
+      "verdict": "COMPORTAMENTO_CONFIRMADO",
+      "oracle": "lua54-9",
+      "evidence": [
+        "targeted:io_read_zero_eof_repro"
+      ],
+      "note": "zero-length, leituras parciais e EOF coincidem nos seis",
+      "source": "local p=os.tmpname(); local f=assert(io.open(p,'w')); f:write('ab'); f:close(); local g=assert(io.open(p,'r')); local a=g:read(0); local b=g:read(1); local c=g:read(0); local d=g:read(1); local e=g:read(0); g:close(); os.remove(p); print(type(a),#a,type(b),b,type(c),#c,type(d),tostring(d),type(e),tostring(e))"
+    },
+    {
+      "id": "io_star_l_repro",
+      "verdict": "COMPORTAMENTO_CONFIRMADO",
+      "oracle": "lua52",
+      "evidence": [
+        "targeted:io_star_l_repro"
+      ],
+      "note": "somente *L; a forma L sem asterisco continua divergente na 5.2",
+      "source": "local p=os.tmpname(); local f=assert(io.open(p,'w')); f:write('a',string.char(10),'b',string.char(10)); f:close(); local g=assert(io.open(p,'r')); local ok,v=pcall(g.read,g,'*L'); g:close(); os.remove(p); print(ok,#v,v==('a'..string.char(10)))"
+    },
+    {
+      "id": "table_create_name_repro",
+      "verdict": "DESVIO_FORA_DO_ESCOPO_FUNCIONAL",
+      "oracle": "lua55",
+      "evidence": [
+        "targeted:table_create_name_repro"
+      ],
+      "note": "texto do erro é ? no fork contra create na 5.5.1; DEBT-052, fora do comportamento funcional",
+      "source": "local ok,e=pcall(function() return table.create('x') end); print(ok,tostring(e))"
+    },
+    {
+      "id": "global_duplicate_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua55",
+      "evidence": [
+        "targeted:global_duplicate_repro"
+      ],
+      "note": "duplicado é erro de compilação no fork contra erro em execução na 5.5.1",
+      "source": "local f,e=load('global audit_dup = 1; global audit_dup = 2', '=audit-dup'); if not f then print('LOAD',e) else local ok,err=pcall(f); print('RUN',ok,err) end"
+    },
+    {
+      "id": "getlocal_tail_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua52",
+      "evidence": [
+        "targeted:getlocal_tail_repro"
+      ],
+      "note": "tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência",
+      "source": "local function tail2(a,...) return debug.getlocal(1,-1) end\nlocal function caller2(...) return tail2(0,...) end\nprint(caller2(7))\nlocal function tail(...) return debug.getlocal(1,-1),tostring((select(1,...))) end\nlocal function caller(...) return tail(...) end\nprint(caller(7))"
+    },
+    {
+      "id": "ipairs_stop_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua53",
+      "evidence": [
+        "targeted:ipairs_stop_repro"
+      ],
+      "note": "no término, fork devolve zero resultados; Lua 5.3/5.4 devolve um nil",
+      "source": "local f,s,i=ipairs(setmetatable({1},{__index=function() return nil end}))\nlocal a,b=f(s,0)\nlocal c,d=f(s,1)\nprint(a,b,c,d,select('#',f(s,1)))"
+    },
+    {
+      "id": "random0_interface_repro",
+      "verdict": "DESVIO",
+      "oracle": "lua53",
+      "evidence": [
+        "targeted:random0_interface_repro"
+      ],
+      "note": "fork e 5.4 aceitam random(0); 5.2/5.3 rejeitam com interval is empty",
+      "source": "local ok, value = pcall(math.random, 0)\nif ok then\n  print('accepted', type(value), math.type and math.type(value) or 'no-type')\nelse\n  local message = tostring(value)\n  print('rejected', message:find('interval is empty', 1, true) and 'interval is empty' or 'other')\nend"
+    }
+  ]
+}

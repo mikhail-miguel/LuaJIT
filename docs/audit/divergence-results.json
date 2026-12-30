@@ -1,0 +1,5757 @@
+{
+  "schema_version": 1,
+  "method": "one fresh OS process per scenario and runtime; no aggregate state",
+  "generated_at": "2026-12-30T19:48:13Z",
+  "probe": "test/tools/audit/freshness_probe.lua",
+  "scenarios": [
+    "LUA52-ASSERT-EXTRA",
+    "LUA52-COLLECTGC-OPTS",
+    "LUA52-ENV",
+    "LUA52-ESC-HEX",
+    "LUA52-ESC-Z",
+    "LUA52-FMT-Q-INF",
+    "LUA52-FMT-S-MT",
+    "LUA52-GC-TABLE",
+    "LUA52-GETINFO-FIELDS",
+    "LUA52-GETLOCAL-VARARG",
+    "LUA52-GETUSERVALUE",
+    "LUA52-GOTO",
+    "LUA52-HEXFLOAT",
+    "LUA52-IO-LINES-FMT",
+    "LUA52-IO-READ-L",
+    "LUA52-ISYIELDABLE",
+    "LUA52-LEN-TABLE",
+    "LUA52-LOAD-ENV",
+    "LUA52-LOAD-ENV-OK",
+    "LUA52-LOAD-MODE",
+    "LUA52-LOAD-STR",
+    "LUA52-OS-EXIT-BOOL",
+    "LUA52-PAIRS",
+    "LUA52-RAWLEN",
+    "LUA52-REP-SEP",
+    "LUA52-RUNNING",
+    "LUA52-SEARCHERS",
+    "LUA52-SEARCHPATH",
+    "LUA52-TABLE-PACK",
+    "LUA52-TABLE-UNPACK",
+    "LUA52-UNPACK-INDEX",
+    "LUA52-UPVALUEID",
+    "LUA52-USERVALUE-ANY",
+    "LUA52-XPCALL-ARGS",
+    "LUA53-BITOPS",
+    "LUA53-ESC-U",
+    "LUA53-IDIV",
+    "LUA53-IDIV-CDATA",
+    "LUA53-IDIV-MM",
+    "LUA53-IPARIS-INDEX",
+    "LUA53-MATH-FLOOR-INT",
+    "LUA53-MATH-RANDOM",
+    "LUA53-MATH-TYPE",
+    "LUA53-REMOVED-ALIASES",
+    "LUA53-STRING-PACK",
+    "LUA53-TABLE-MOVE",
+    "LUA53-UTF8",
+    "LUA53-UTF8-CHARPTN",
+    "LUA54-CLOSE",
+    "LUA54-CONST",
+    "LUA54-CORO-CLOSE",
+    "LUA54-CSTACKLIMIT",
+    "LUA54-FOR-READONLY",
+    "LUA54-GC-GENERATIONAL",
+    "LUA54-IO-READ-N",
+    "LUA54-NAME-TOSTRING",
+    "LUA54-NIL-ERROR",
+    "LUA54-RANDOM-INT",
+    "LUA54-WARN",
+    "LUA55-CALL-CHAIN",
+    "LUA55-CALL-CHAIN-ARGS",
+    "LUA55-GLOBAL-CONST",
+    "LUA55-GLOBAL-KW",
+    "LUA55-GLOBAL-KW-EXISTING",
+    "LUA55-TABLE-CREATE",
+    "LUA55-UTF8-OFFSET",
+    "assert_extra",
+    "callchain",
+    "callchain_args",
+    "coroclose",
+    "coroutine_running",
+    "cstacklimit",
+    "env",
+    "env_mode",
+    "fmt_s_mt",
+    "fmtq",
+    "forreadonly",
+    "gcgen",
+    "gctable",
+    "globalkw",
+    "globalkw_existing",
+    "idiv",
+    "idivzero",
+    "io_read_n",
+    "ipairs_index",
+    "isyieldable",
+    "len",
+    "load_env",
+    "mathtype",
+    "nilerror",
+    "pack_i8",
+    "pairs",
+    "random",
+    "rawlen",
+    "string_rep",
+    "table_create",
+    "table_pack",
+    "unpack_default_index",
+    "unpack_default_len",
+    "unpack_index",
+    "utf8_nul",
+    "utf8pattern",
+    "xpcall_args"
+  ],
+  "runtimes": {
+    "fork": {
+      "executable": "/home/user/LuaJIT/src/luajit",
+      "version": {
+        "returncode": "0",
+        "stdout": "LuaJIT 2.1.1798656180 -- Copyright (C) 2005-2026 Mike Pall. https://luajit.org/\n",
+        "stderr": ""
+      }
+    },
+    "lua52": {
+      "executable": "/tmp/lua-official/lua-5.2.4/lua-manual",
+      "version": {
+        "returncode": "0",
+        "stdout": "Lua 5.2.4  Copyright (C) 1994-2015 Lua.org, PUC-Rio\n",
+        "stderr": ""
+      }
+    },
+    "lua53": {
+      "executable": "/tmp/lua-official/lua-5.3.6/lua-manual",
+      "version": {
+        "returncode": "0",
+        "stdout": "Lua 5.3.6  Copyright (C) 1994-2020 Lua.org, PUC-Rio\n",
+        "stderr": ""
+      }
+    },
+    "lua54-8": {
+      "executable": "/tmp/lua-official/lua-5.4.8/lua-manual",
+      "version": {
+        "returncode": "0",
+        "stdout": "Lua 5.4.8  Copyright (C) 1994-2025 Lua.org, PUC-Rio\n",
+        "stderr": ""
+      }
+    },
+    "lua54-9": {
+      "executable": "/tmp/lua-official/lua-5.4.9/lua-manual",
+      "version": {
+        "returncode": "0",
+        "stdout": "Lua 5.4.9  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n",
+        "stderr": ""
+      }
+    },
+    "lua55": {
+      "executable": "/tmp/lua-official/lua-5.5.1/lua-manual",
+      "version": {
+        "returncode": "0",
+        "stdout": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio\n",
+        "stderr": ""
+      }
+    }
+  },
+  "results": {
+    "LUA52-ASSERT-EXTRA": {
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-ASSERT-EXTRA=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-COLLECTGC-OPTS": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"number\"),n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(false),s(\"string\"),s(\"ERROR\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"incremental\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-ENV": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-ENV=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-ENV=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-ENV=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-ENV=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-ENV=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-ENV=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-ESC-HEX": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-HEX=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-ESC-Z": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-Z=n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-Z=n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-Z=n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-Z=n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-Z=n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-ESC-Z=n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-FMT-Q-INF": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-Q-INF=s(\"inf\"),s(\"-inf\"),s(\"-nan\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-Q-INF=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-Q-INF=s(\"\\\"inf\\\"\"),s(\"\\\"-inf\\\"\"),s(\"\\\"-nan\\\"\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-FMT-S-MT": {
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-FMT-S-MT=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-GC-TABLE": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-GC-TABLE=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-GETINFO-FIELDS": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-GETINFO-FIELDS=n(1),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-GETLOCAL-VARARG": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-GETLOCAL-VARARG=s(\"(*vararg)\"),s(\"x\"),s(\"(*vararg)\"),s(\"y\"),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-GETLOCAL-VARARG=s(\"(*vararg)\"),s(\"x\"),s(\"(*vararg)\"),s(\"y\"),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-GETLOCAL-VARARG=s(\"(vararg)\"),s(\"x\"),s(\"(vararg)\"),s(\"y\"),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-GETLOCAL-VARARG=s(\"(vararg)\"),s(\"x\"),s(\"(vararg)\"),s(\"y\"),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-GETLOCAL-VARARG=s(\"(*vararg)\"),s(\"x\"),s(\"(*vararg)\"),s(\"y\"),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-GETLOCAL-VARARG=s(\"(vararg)\"),s(\"x\"),s(\"(vararg)\"),s(\"y\"),nil\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-GETUSERVALUE": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-GETUSERVALUE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-GOTO": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-GOTO=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-GOTO=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-GOTO=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-GOTO=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-GOTO=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-GOTO=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-HEXFLOAT": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-HEXFLOAT=n(16)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-IO-LINES-FMT": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-LINES-FMT=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-IO-READ-L": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-READ-L=s(\"610a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-READ-L=s(\"610a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-READ-L=s(\"610a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-READ-L=s(\"ERR\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-READ-L=s(\"610a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-IO-READ-L=s(\"610a\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-ISYIELDABLE": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-ISYIELDABLE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-ISYIELDABLE=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-ISYIELDABLE=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-ISYIELDABLE=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-ISYIELDABLE=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-ISYIELDABLE=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-LEN-TABLE": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-LEN-TABLE=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-LOAD-ENV": {
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-LOAD-ENV-OK": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-ENV-OK=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-LOAD-MODE": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-MODE=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-LOAD-STR": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-STR=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-STR=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-STR=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-STR=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-STR=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-LOAD-STR=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-OS-EXIT-BOOL": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-OS-EXIT-BOOL=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-PAIRS": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-PAIRS=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-PAIRS=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-PAIRS=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-PAIRS=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-PAIRS=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-PAIRS=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-RAWLEN": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-RAWLEN=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-RAWLEN=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-RAWLEN=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-RAWLEN=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-RAWLEN=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-RAWLEN=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-REP-SEP": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-REP-SEP=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-RUNNING": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-RUNNING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-SEARCHERS": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHERS=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-SEARCHPATH": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-SEARCHPATH=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-TABLE-PACK": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-PACK=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-TABLE-UNPACK": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-TABLE-UNPACK=n(3),n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-UNPACK-INDEX": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-UNPACK-INDEX=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-UNPACK-INDEX=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-UNPACK-INDEX=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-UNPACK-INDEX=nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-UNPACK-INDEX=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-UNPACK-INDEX=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-UPVALUEID": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-USERVALUE-ANY": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA52-XPCALL-ARGS": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA52-XPCALL-ARGS=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-BITOPS": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-BITOPS=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-ESC-U": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-ESC-U=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-ESC-U=s(\"A\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-IDIV": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-IDIV-CDATA": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-CDATA=cdata(3LL)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-IDIV-MM": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-MM=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-IDIV-MM=s(\"D\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-IPARIS-INDEX": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-IPARIS-INDEX=nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-IPARIS-INDEX=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-MATH-FLOOR-INT": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-FLOOR-INT=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-MATH-RANDOM": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-RANDOM=s(\"NO_MATH_TYPE\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-RANDOM=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-MATH-TYPE": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-TYPE=s(\"integer\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-TYPE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-MATH-TYPE=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-REMOVED-ALIASES": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"nil\"),s(\"nil\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-STRING-PACK": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-STRING-PACK=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-STRING-PACK=s(\"0000000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-STRING-PACK=s(\"0100000000002000\"),n(8),n(9007199254740992),n(9)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-TABLE-MOVE": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-TABLE-MOVE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-UTF8": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8=s(\"41c280\"),n(3),n(65),n(2),n(2),n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA53-UTF8-CHARPTN": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-CLOSE": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-CLOSE=s(\"a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-CLOSE=s(\"a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-CLOSE=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-CLOSE=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-CLOSE=s(\"a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-CLOSE=s(\"a\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-CONST": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-CONST=LOAD_ERR | LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-CONST=LOAD_ERR | LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-CONST=OK | LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-CONST=OK | LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-CONST=OK | LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-CONST=OK | LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-CORO-CLOSE": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-CORO-CLOSE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-CORO-CLOSE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-CORO-CLOSE=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-CORO-CLOSE=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-CORO-CLOSE=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-CORO-CLOSE=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-CSTACKLIMIT": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-CSTACKLIMIT=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-CSTACKLIMIT=n(200),n(200)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-CSTACKLIMIT=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-CSTACKLIMIT=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-CSTACKLIMIT=n(200),n(200)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-CSTACKLIMIT=n(200),n(200)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-FOR-READONLY": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-FOR-READONLY=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-FOR-READONLY=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-FOR-READONLY=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-FOR-READONLY=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-FOR-READONLY=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-FOR-READONLY=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-GC-GENERATIONAL": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(false),s(\"ERROR\"),n(2),boolean(false),s(\"ERROR\"),n(2),boolean(false),s(\"ERROR\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),n(0),n(2),boolean(true),n(0),n(2),boolean(true),n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-GC-GENERATIONAL=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-IO-READ-N": {
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-IO-READ-N=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-NAME-TOSTRING": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-NAME-TOSTRING=boolean(false),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-NAME-TOSTRING=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-NIL-ERROR": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-NIL-ERROR=boolean(false),s(\"<no error object>\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-NIL-ERROR=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-RANDOM-INT": {
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-RANDOM-INT=s(\"NO_MATH_TYPE\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA54-WARN": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA54-WARN=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA54-WARN=n(1),boolean(true),n(1),boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA54-WARN=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA54-WARN=n(1),boolean(true),n(1),boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA54-WARN=n(1),boolean(true),n(1),boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA54-WARN=n(1),boolean(true),n(1),boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-CALL-CHAIN": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN=OK:s(\"end\") | OK:s(\"end\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN=ERR:CALL | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN=ERR:CALL | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN=OK:s(\"end\") | ERR:CHAIN_LIMIT\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN=OK:s(\"end\") | OK:s(\"end\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-CALL-CHAIN-ARGS": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN-ARGS=n(2),table,s(\"x\") | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN-ARGS=n(2),table,s(\"x\") | n(3),table,table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN-ARGS=n(2),table,s(\"x\") | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN-ARGS=n(2),table,s(\"x\") | n(3),table,table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN-ARGS=n(2),table,s(\"x\") | n(2),table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-CALL-CHAIN-ARGS=n(2),table,s(\"x\") | n(3),table,table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-GLOBAL-CONST": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-CONST=LOAD_ERR | LOAD_ERR | LOAD_ERR | OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-CONST=OK | LOAD_ERR | OK | OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-CONST=LOAD_ERR | LOAD_ERR | LOAD_ERR | OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-CONST=LOAD_ERR | LOAD_ERR | LOAD_ERR | OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-CONST=OK | LOAD_ERR | OK | OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-CONST=LOAD_ERR | LOAD_ERR | LOAD_ERR | OK\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-GLOBAL-KW": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-GLOBAL-KW-EXISTING": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW-EXISTING=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW-EXISTING=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW-EXISTING=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW-EXISTING=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW-EXISTING=ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-GLOBAL-KW-EXISTING=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-TABLE-CREATE": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-TABLE-CREATE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-TABLE-CREATE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-TABLE-CREATE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-TABLE-CREATE=n(0),n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-TABLE-CREATE=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-TABLE-CREATE=n(0),n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "LUA55-UTF8-OFFSET": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "LUA55-UTF8-OFFSET=n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "LUA55-UTF8-OFFSET=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "LUA55-UTF8-OFFSET=n(2),n(2),n(2)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "LUA55-UTF8-OFFSET=n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "LUA55-UTF8-OFFSET=n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "LUA55-UTF8-OFFSET=n(1),n(2),nil\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "assert_extra": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "assert_extra=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "assert_extra=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "assert_extra=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "assert_extra=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "assert_extra=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "assert_extra=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "callchain": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "callchain=OK:s(\"end\") | OK:s(\"end\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "callchain=OK:s(\"end\") | OK:s(\"end\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "callchain=ERR:CALL | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "callchain=OK:s(\"end\") | ERR:CHAIN_LIMIT\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "callchain=ERR:CALL | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "callchain=OK:s(\"end\") | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "callchain_args": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "callchain_args=n(2),table,s(\"x\") | n(2),table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "callchain_args=n(2),table,s(\"x\") | n(3),table,table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "callchain_args=n(2),table,s(\"x\") | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "callchain_args=n(2),table,s(\"x\") | ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "callchain_args=n(2),table,s(\"x\") | n(3),table,table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "callchain_args=n(2),table,s(\"x\") | n(3),table,table,s(\"x\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "coroclose": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "coroclose=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "coroclose=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "coroclose=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "coroclose=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "coroclose=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "coroclose=boolean(true),nil,s(\"dead\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "coroutine_running": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "coroutine_running=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "coroutine_running=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "coroutine_running=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "coroutine_running=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "coroutine_running=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "coroutine_running=boolean(true),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "cstacklimit": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "cstacklimit=n(200),n(200)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "cstacklimit=n(200),n(200)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "cstacklimit=n(200),n(200)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "cstacklimit=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "cstacklimit=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "cstacklimit=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "env": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "env=nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "env=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "env=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "env=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "env=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "env=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "env_mode": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "env_mode=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "env_mode=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "env_mode=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "env_mode=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "env_mode=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "env_mode=n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "fmt_s_mt": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "fmt_s_mt=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "fmt_s_mt=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "fmt_s_mt=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "fmt_s_mt=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "fmt_s_mt=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "fmt_s_mt=s(\"X\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "fmtq": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "fmtq=s(\"inf\"),s(\"-inf\"),s(\"-nan\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "fmtq=s(\"\\\"inf\\\"\"),s(\"\\\"-inf\\\"\"),s(\"\\\"-nan\\\"\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "fmtq=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "fmtq=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "fmtq=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "fmtq=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "forreadonly": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "forreadonly=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "forreadonly=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "forreadonly=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "forreadonly=OK\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "forreadonly=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "forreadonly=OK\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "gcgen": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "gcgen=n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"incremental\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "gcgen=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "gcgen=n(2),boolean(false),s(\"ERROR\"),n(2),boolean(false),s(\"ERROR\"),n(2),boolean(false),s(\"ERROR\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "gcgen=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "gcgen=n(2),boolean(true),n(0),n(2),boolean(true),n(0),n(2),boolean(true),n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "gcgen=n(2),boolean(true),s(\"generational\"),n(2),boolean(true),s(\"incremental\"),n(2),boolean(true),s(\"generational\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "gctable": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "gctable=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "gctable=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "gctable=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "gctable=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "gctable=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "gctable=boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "globalkw": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "globalkw=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "globalkw=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "globalkw=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "globalkw=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "globalkw=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "globalkw=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "globalkw_existing": {
+      "lua55": {
+        "returncode": 0,
+        "stdout": "globalkw_existing=ERR:CALL\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "globalkw_existing=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "globalkw_existing=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "globalkw_existing=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "globalkw_existing=n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "globalkw_existing=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "idiv": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "idiv=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "idiv=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "idiv=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "idiv=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "idiv=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "idiv=n(3),n(-4)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "idivzero": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "idivzero=n(inf)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "idivzero=LOAD_ERR\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "idivzero=n(inf)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "idivzero=n(inf)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "idivzero=n(inf)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "idivzero=n(inf)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "io_read_n": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "io_read_n=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "io_read_n=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "io_read_n=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "io_read_n=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "io_read_n=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "io_read_n=boolean(true),boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "ipairs_index": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "ipairs_index=nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "ipairs_index=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "ipairs_index=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "ipairs_index=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "ipairs_index=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "ipairs_index=n(1),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "isyieldable": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "isyieldable=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "isyieldable=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "isyieldable=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "isyieldable=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "isyieldable=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "isyieldable=boolean(false)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "len": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "len=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "len=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "len=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "len=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "len=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "len=n(7)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "load_env": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "load_env=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "load_env=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "load_env=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "load_env=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "load_env=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "load_env=n(5)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "mathtype": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "mathtype=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "mathtype=s(\"integer\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "mathtype=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "mathtype=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "mathtype=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "mathtype=s(\"float\"),s(\"integer\"),s(\"float\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "nilerror": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "nilerror=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "nilerror=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "nilerror=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "nilerror=boolean(false),s(\"<no error object>\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "nilerror=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "nilerror=boolean(false),nil\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "pack_i8": {
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "pack_i8=s(\"0100000000002000\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "pack_i8=s(\"0100000000002000\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "pack_i8=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "pack_i8=s(\"0100000000002000\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "pack_i8=s(\"0100000000002000\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "pack_i8=s(\"0000000000002000\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "pairs": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "pairs=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "pairs=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "pairs=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "pairs=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "pairs=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "pairs=n(0)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "random": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "random=s(\"NO_MATH_TYPE\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "random=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "random=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "random=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "random=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "random=s(\"integer\"),boolean(true)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "rawlen": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "rawlen=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "rawlen=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "rawlen=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "rawlen=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "rawlen=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "rawlen=n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "string_rep": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "string_rep=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "string_rep=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "string_rep=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "string_rep=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "string_rep=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "string_rep=s(\"a-a-a\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "table_create": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "table_create=n(0),n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "table_create=n(0),n(1)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "table_create=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "table_create=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "table_create=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "table_create=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "table_pack": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "table_pack=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "table_pack=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "table_pack=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "table_pack=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "table_pack=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "table_pack=n(3),s(\"a\"),nil,s(\"c\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "unpack_default_index": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "unpack_default_index=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "unpack_default_index=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "unpack_default_index=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "unpack_default_index=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "unpack_default_index=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "unpack_default_index=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "unpack_default_len": {
+      "lua53": {
+        "returncode": 0,
+        "stdout": "unpack_default_len=n(2),n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "unpack_default_len=n(2),n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "unpack_default_len=n(0),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "unpack_default_len=n(2),n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "unpack_default_len=n(2),nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "unpack_default_len=n(2),n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "unpack_index": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "unpack_index=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "unpack_index=nil,nil\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "unpack_index=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "unpack_index=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "unpack_index=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "unpack_index=n(10),n(20)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "utf8_nul": {
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "utf8_nul=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "utf8_nul=n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "utf8_nul=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "utf8_nul=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "utf8_nul=n(3),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "utf8_nul=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "utf8pattern": {
+      "lua52": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"NO_LIBRARY\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"5b002d7fc22dfd5d5b802dbf5d2a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "fork": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"5b012d7fc22dfd5d5b802dbf5d2a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"5b002d7fc22dfd5d5b802dbf5d2a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"5b002d7fc22df45d5b802dbf5d2a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"5b002d7fc22dfd5d5b802dbf5d2a\")\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    },
+    "xpcall_args": {
+      "fork": {
+        "returncode": 0,
+        "stdout": "xpcall_args=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-8": {
+        "returncode": 0,
+        "stdout": "xpcall_args=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua55": {
+        "returncode": 0,
+        "stdout": "xpcall_args=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua52": {
+        "returncode": 0,
+        "stdout": "xpcall_args=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua53": {
+        "returncode": 0,
+        "stdout": "xpcall_args=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "lua54-9": {
+        "returncode": 0,
+        "stdout": "xpcall_args=boolean(true),n(42)\n",
+        "stderr": "",
+        "timed_out": false
+      }
+    }
+  },
+  "c_api": {
+    "method": "freshly compiled against current src/libluajit.a and the pinned official reference libraries; raw output retained",
+    "commands": {
+      "copy-fork": [
+        "gcc",
+        "-O1",
+        "-DLUAJIT_VERSION",
+        "-Isrc",
+        "-o",
+        "/tmp/luajit-audit-c-current/copy-fork",
+        "test/tools/audit/api_copy.c",
+        "-Wl,--start-group",
+        "src/libluajit.a",
+        "-Wl,--end-group",
+        "-lm",
+        "-ldl"
+      ],
+      "copy-lua52": [
+        "gcc",
+        "-O1",
+        "-I/tmp/lua-official/lua-5.2.4",
+        "-o",
+        "/tmp/luajit-audit-c-current/copy-lua52",
+        "test/tools/audit/api_copy.c",
+        "/tmp/luajit-audit-c-build/lua52/liblua.a",
+        "-lm",
+        "-ldl"
+      ],
+      "reset-fork": [
+        "gcc",
+        "-O1",
+        "-DLUAJIT_VERSION",
+        "-Isrc",
+        "-o",
+        "/tmp/luajit-audit-c-current/reset-fork",
+        "test/tools/refprobe/resetthread.c",
+        "-Wl,--start-group",
+        "src/libluajit.a",
+        "-Wl,--end-group",
+        "-lm",
+        "-ldl"
+      ],
+      "reset-lua54": [
+        "gcc",
+        "-O1",
+        "-I/tmp/lua-official/lua-5.4.9",
+        "-o",
+        "/tmp/luajit-audit-c-current/reset-lua54",
+        "test/tools/refprobe/resetthread.c",
+        "/tmp/luajit-audit-c-build/lua54/liblua.a",
+        "-lm",
+        "-ldl"
+      ]
+    },
+    "copy": {
+      "matrix_id": "LUA52API-COPY",
+      "runtimes": {
+        "fork": {
+          "returncode": 0,
+          "stdout": "copy-top top=2 type=number value=42\ncopy-middle first=7 second=7\ncopy-nil top=2 type=nil value=0\n",
+          "stderr": "",
+          "timed_out": false
+        },
+        "lua52": {
+          "returncode": 0,
+          "stdout": "copy-top top=2 type=number value=42\ncopy-middle first=7 second=7\ncopy-nil top=2 type=nil value=0\n",
+          "stderr": "",
+          "timed_out": false
+        }
+      },
+      "raw_identical": true
+    },
+    "resetthread": {
+      "matrix_id": "LUA54API-RESETTHREAD",
+      "runtimes": {
+        "fork": {
+          "returncode": 0,
+          "stdout": "case1 fresh status=0 reset=0\ncase2 resume status=1\ncase2 closed-before=yielded\ncase2 reset=0 status=0\ncase2 stack: top=0\ncase2 main: top=1 [1]=thread:thread\ncase2 closed=1/nil\ncase3 resume status=2\ncase3 reset=2 status=0\ncase3 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\ncase3 closed=1\ncase4 resume status=1\ncase4 reset=2 status=0\ncase4 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:1: close-failed\ncase4 closed=1\ncase5 resume=1\ncase5 reset=0\ncase5 resume-after=2\ncase5 main: top=3 [1]=nil:nil [2]=nil:nil [3]=thread:thread\ncase6 running: status 2, top 0: cannot reset a running thread\n",
+          "stderr": "",
+          "timed_out": false
+        },
+        "lua54-9": {
+          "returncode": 0,
+          "stdout": "case1 fresh status=0 reset=0\ncase2 resume status=1\ncase2 closed-before=yielded\ncase2 reset=0 status=0\ncase2 stack: top=0\ncase2 main: top=1 [1]=thread:thread\ncase2 closed=1/nil\ncase3 resume status=2 err=[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\ncase3 reset=2 status=0\ncase3 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\ncase3 closed=1\ncase4 resume status=1\ncase4 reset=2 status=0\ncase4 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:1: close-failed\ncase4 closed=1\ncase5 resume=1\ncase5 reset=0\ncase5 resume-after=2\ncase5 main: top=3 [1]=nil:nil [2]=nil:nil [3]=thread:thread\n",
+          "stderr": "",
+          "timed_out": false
+        }
+      },
+      "raw_diff": "--- lua54\n+++ fork\n@@ -5,7 +5,7 @@\n case2 stack: top=0\n case2 main: top=1 [1]=thread:thread\n case2 closed=1/nil\n-case3 resume status=2 err=[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\n+case3 resume status=2\n case3 reset=2 status=0\n case3 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\n case3 closed=1\n@@ -17,3 +17,4 @@\n case5 reset=0\n case5 resume-after=2\n case5 main: top=3 [1]=nil:nil [2]=nil:nil [3]=thread:thread\n+case6 running: status 2, top 0: cannot reset a running thread\n",
+      "normalization": "omit fork-only case6 and collapse the API-specific case3 resume diagnostic; stack/reset/error-object cases remain compared",
+      "normalized_diff": "\n",
+      "normalized_identical": true
+    }
+  },
+  "focused_suite": {
+    "method": "current src/luajit test/run.lua, one fresh process per case file; JIT on+off as reported by harness",
+    "records": {
+      "52_base.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_base.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n68 tests, 68 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "68 tests, 68 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "52_meta.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_meta.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n30 tests, 30 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "30 tests, 30 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "52_string.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_string.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n12 tests, 12 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "12 tests, 12 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "52_table.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_table.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_cdata_idiv.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_cdata_idiv.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_idiv.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_idiv.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_ipairs.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_ipairs.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_math.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_math.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_math_type.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_math_type.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n12 tests, 12 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "12 tests, 12 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_strpack.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_strpack.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n36 tests, 36 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "36 tests, 36 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "53_utf8.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_utf8.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n40 tests, 40 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "40 tests, 40 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "54_lib.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/54_lib.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n38 tests, 38 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "38 tests, 38 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "54_resetthread.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/54_resetthread.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n8 tests, 8 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "8 tests, 8 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "54_tbc.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/54_tbc.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n24 tests, 24 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "24 tests, 24 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "55_callchain.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/55_callchain.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "55_global.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/55_global.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "55_table_create.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/55_table_create.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "legacy_surface.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/legacy_surface.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "regression/09_ident_global.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/09_ident_global.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n6 tests, 6 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "6 tests, 6 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "regression/10_for_assign.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/10_for_assign.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n8 tests, 8 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "8 tests, 8 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "regression/12_deviations.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/12_deviations.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n14 tests, 14 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "14 tests, 14 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "regression/20_meta52_vm.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/20_meta52_vm.lua"
+        ],
+        "returncode": 0,
+        "timeout": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      }
+    }
+  },
+  "suite_files": {
+    "method": "one fresh current src/luajit test/run.lua process per test/cases file; default JIT on+off",
+    "records": {
+      "test/cases/00_flags.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/00_flags.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n6 tests, 6 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "6 tests, 6 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/52_base.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_base.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n68 tests, 68 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "68 tests, 68 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/52_meta.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_meta.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n30 tests, 30 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "30 tests, 30 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/52_string.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_string.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n12 tests, 12 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "12 tests, 12 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/52_table.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/52_table.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_cdata_idiv.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_cdata_idiv.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_idiv.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_idiv.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_ipairs.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_ipairs.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_math.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_math.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_math_type.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_math_type.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n12 tests, 12 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "12 tests, 12 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_strpack.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_strpack.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n36 tests, 36 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "36 tests, 36 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/53_utf8.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/53_utf8.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n40 tests, 40 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "40 tests, 40 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/54_lib.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/54_lib.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n38 tests, 38 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "38 tests, 38 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/54_resetthread.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/54_resetthread.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n8 tests, 8 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "8 tests, 8 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/54_tbc.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/54_tbc.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n24 tests, 24 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "24 tests, 24 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/55_callchain.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/55_callchain.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/55_global.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/55_global.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/55_table_create.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/55_table_create.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_bclist.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_bclist.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_jit_prngstate.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_jit_prngstate.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_lua_hashstring.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_lua_hashstring.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n16 tests, 16 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "16 tests, 16 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_table_clone.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_table_clone.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n16 tests, 16 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "16 tests, 16 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_table_count.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_table_count.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n16 tests, 16 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "16 tests, 16 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_table_isarray.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_table_isarray.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/ext_thread_exdata.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/ext_thread_exdata.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n20 tests, 20 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "20 tests, 20 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/legacy_surface.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/legacy_surface.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/01_core.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/01_core.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n32 tests, 32 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "32 tests, 32 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/02_metamethods.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/02_metamethods.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "ok 8 - [on] cases/regression/02_metamethods.lua:__gc on userdata-like values is 5.1 compatible # SKIP __gc on tables is enabled by default\nok 19 - [off] cases/regression/02_metamethods.lua:__gc on userdata-like values is 5.1 compatible # SKIP __gc on tables is enabled by default\n\n22 tests, 20 passed, 0 failed, 2 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 20 passed, 0 failed, 2 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/03_coroutines.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/03_coroutines.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n16 tests, 16 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "16 tests, 16 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/04_errors.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/04_errors.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/05_stdlib.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/05_stdlib.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/06_jit.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/06_jit.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/07_language.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/07_language.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/08_bcdump.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/08_bcdump.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n14 tests, 14 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "14 tests, 14 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/09_ident_global.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/09_ident_global.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n6 tests, 6 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "6 tests, 6 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/10_for_assign.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/10_for_assign.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n8 tests, 8 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "8 tests, 8 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/11_close_jit.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/11_close_jit.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n16 tests, 16 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "16 tests, 16 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/12_deviations.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/12_deviations.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n14 tests, 14 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "14 tests, 14 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/13_math_round_sign.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/13_math_round_sign.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n4 tests, 4 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 4 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/14_upvalue_limit.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/14_upvalue_limit.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n8 tests, 8 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "8 tests, 8 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/15_pow2_consistency.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/15_pow2_consistency.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n4 tests, 4 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 4 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/16_union_punning.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/16_union_punning.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n4 tests, 4 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 4 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/17_xload_call_fusion.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/17_xload_call_fusion.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n4 tests, 4 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 4 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/18_shift_mask.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/18_shift_mask.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n4 tests, 4 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 4 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/19_ffi_call_abi.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/19_ffi_call_abi.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n18 tests, 18 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "18 tests, 18 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/20_meta52_vm.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/20_meta52_vm.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n22 tests, 22 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "22 tests, 22 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/21_arm64_kdelta_dest.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/21_arm64_kdelta_dest.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "ok 1 - [on] cases/regression/21_arm64_kdelta_dest.lua:arm64: laço com 14 inteiros compila o mesmo que interpreta # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 2 - [on] cases/regression/21_arm64_kdelta_dest.lua:arm64: os 14 valores do laço batem um a um # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 3 - [off] cases/regression/21_arm64_kdelta_dest.lua:arm64: laço com 14 inteiros compila o mesmo que interpreta # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 4 - [off] cases/regression/21_arm64_kdelta_dest.lua:arm64: os 14 valores do laço batem um a um # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\n\n4 tests, 0 passed, 0 failed, 4 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 0 passed, 0 failed, 4 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/22_arm64_int_aload_fp.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/22_arm64_int_aload_fp.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "ok 1 - [on] cases/regression/22_arm64_int_aload_fp.lua:arm64: nenhuma trace com a palavra inválida do #1562 # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 2 - [on] cases/regression/22_arm64_int_aload_fp.lua:arm64: o programa do relato dá o mesmo compilado e interpretado # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 3 - [off] cases/regression/22_arm64_int_aload_fp.lua:arm64: nenhuma trace com a palavra inválida do #1562 # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 4 - [off] cases/regression/22_arm64_int_aload_fp.lua:arm64: o programa do relato dá o mesmo compilado e interpretado # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\n\n4 tests, 0 passed, 0 failed, 4 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "4 tests, 0 passed, 0 failed, 4 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/23_c_pcall_unwind.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/23_c_pcall_unwind.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n8 tests, 8 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "8 tests, 8 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      },
+      "test/cases/regression/23_tabgc_default.lua": {
+        "command": [
+          "src/luajit",
+          "test/run.lua",
+          "test/cases/regression/23_tabgc_default.lua"
+        ],
+        "returncode": 0,
+        "timed_out": false,
+        "stdout": "\n2 tests, 2 passed, 0 failed, 0 skipped (on+off)\n",
+        "stderr": "",
+        "summary": [
+          "2 tests, 2 passed, 0 failed, 0 skipped (on+off)"
+        ]
+      }
+    }
+  },
+  "full_suite": {
+    "command": [
+      "src/luajit",
+      "test/run.lua"
+    ],
+    "returncode": 0,
+    "stdout": "ok 616 - [on] cases/regression/02_metamethods.lua:__gc on userdata-like values is 5.1 compatible # SKIP __gc on tables is enabled by default\nok 627 - [off] cases/regression/02_metamethods.lua:__gc on userdata-like values is 5.1 compatible # SKIP __gc on tables is enabled by default\nok 849 - [on] cases/regression/21_arm64_kdelta_dest.lua:arm64: laço com 14 inteiros compila o mesmo que interpreta # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 850 - [on] cases/regression/21_arm64_kdelta_dest.lua:arm64: os 14 valores do laço batem um a um # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 851 - [off] cases/regression/21_arm64_kdelta_dest.lua:arm64: laço com 14 inteiros compila o mesmo que interpreta # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 852 - [off] cases/regression/21_arm64_kdelta_dest.lua:arm64: os 14 valores do laço batem um a um # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 853 - [on] cases/regression/22_arm64_int_aload_fp.lua:arm64: nenhuma trace com a palavra inválida do #1562 # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 854 - [on] cases/regression/22_arm64_int_aload_fp.lua:arm64: o programa do relato dá o mesmo compilado e interpretado # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 855 - [off] cases/regression/22_arm64_int_aload_fp.lua:arm64: nenhuma trace com a palavra inválida do #1562 # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\nok 856 - [off] cases/regression/22_arm64_int_aload_fp.lua:arm64: o programa do relato dá o mesmo compilado e interpretado # SKIP o defeito é do back-end arm64; aqui jit.arch = x64\n\n866 tests, 856 passed, 0 failed, 10 skipped (on+off)\n",
+    "stderr": "",
+    "summary": [
+      "866 tests, 856 passed, 0 failed, 10 skipped (on+off)"
+    ]
+  },
+  "targeted": {
+    "method": "fresh isolated -e processes; source retained verbatim; non-applicable runtimes are omitted",
+    "cases": {
+      "env_default": {
+        "source": "local f=assert(load('local _ENV = {x = 42}; return x', '=audit-env')); print(f())",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "nil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua52": {
+            "returncode": 0,
+            "stdout": "42\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "42\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "42\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "42\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "42\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "random0_bits_repro": {
+        "source": "math.randomseed(12345)\nlocal odd,big=0,0\nlocal last\nfor i=1,200 do\n local v=math.random(0)\n if v%2~=0 then odd=odd+1 end\n if math.abs(v)>=9007199254740992 then big=big+1 end\n last=v\nend\nprint(odd,big,last,math.type and math.type(last) or 'no-type')",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "0\t200\t3.1561908026746e+18\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua52": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "/tmp/lua-official/lua-5.2.4/lua-manual: (command line):5: bad argument #1 to 'random' (interval is empty)\nstack traceback:\n\t[C]: in function 'random'\n\t(command line):5: in main chunk\n\t[C]: in ?\n",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "/tmp/lua-official/lua-5.3.6/lua-manual: (command line):5: bad argument #1 to 'random' (interval is empty)\nstack traceback:\n\t[C]: in function 'math.random'\n\t(command line):5: in main chunk\n\t[C]: in ?\n",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "99\t200\t7362416019025786299\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "99\t200\t7362416019025786299\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "99\t200\t7362416019025786299\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "close_jit_loop_repro": {
+        "source": "local function body(n)\n local closes=0\n local t=setmetatable({}, {__close=function() closes=closes+1 end})\n local s=0\n for i=1,n do local x <close> = t; s=s+1 end\n return s,closes\nend\nlocal function nilbody(n)\n local s=0\n for i=1,n do local x <close> = nil; s=s+1 end\n return s\nend\nif jit then jit.off(); jit.flush() end\nlocal s,c=body(200)\nprint('off',s,c,nilbody(200))\nif jit then jit.flush(); jit.on() end\nlocal ok,s2,c2=pcall(body,200)\nprint('on',ok,s2,c2)",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "off\t200\t200\t200\non\ttrue\t200\t200\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "off\t200\t200\t200\non\ttrue\t200\t200\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "off\t200\t200\t200\non\ttrue\t200\t200\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "off\t200\t200\t200\non\ttrue\t200\t200\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "coroclose_running_repro": {
+        "source": "local same\nlocal co2\nco2=coroutine.create(function()\n local m={__close=function() same=(coroutine.running()==co2) end}\n local x <close> = setmetatable({},m)\n coroutine.yield()\nend)\ncoroutine.resume(co2)\nlocal ok2,e=pcall(coroutine.close,co2)\nprint('close2',ok2,e,same)",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "close2\ttrue\ttrue\tfalse\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "close2\ttrue\ttrue\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "close2\ttrue\ttrue\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "close2\ttrue\ttrue\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "close_yield_repro": {
+        "source": "local co=coroutine.create(function()\n local x <close> = setmetatable({}, {__close=function() coroutine.yield('from close') end})\n return 'body done'\nend)\nlocal ok,err=coroutine.resume(co)\nprint(ok,err,coroutine.status(co))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "false\t(command line):2: attempt to yield across C-call boundary\tdead\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "true\tfrom close\tsuspended\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "true\tfrom close\tsuspended\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "true\tfrom close\tsuspended\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "pack_small_repro": {
+        "source": "local function hex(s) local t={} for i=1,#s do t[i]=string.format('%02x',string.byte(s,i)) end return table.concat(t) end\nprint(hex(string.pack('i8',1)),hex(string.pack('i8',9007199254740992)),hex(string.pack('i8',9007199254740993)))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "0100000000000000\t0000000000002000\t0000000000002000\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "0100000000000000\t0000000000002000\t0100000000002000\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "0100000000000000\t0000000000002000\t0100000000002000\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "0100000000000000\t0000000000002000\t0100000000002000\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "0100000000000000\t0000000000002000\t0100000000002000\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "utf8_offset_arity_repro": {
+        "source": "local function count(...) return select('#',...) end\nlocal a,b,c=utf8.offset('a\\0b',2)\nprint(count(utf8.offset('a\\0b',2)),a,b,c)",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "1\t2\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "1\t2\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "1\t2\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "1\t2\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "2\t2\t2\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "io_read_zero_eof_repro": {
+        "source": "local p=os.tmpname(); local f=assert(io.open(p,'w')); f:write('ab'); f:close(); local g=assert(io.open(p,'r')); local a=g:read(0); local b=g:read(1); local c=g:read(0); local d=g:read(1); local e=g:read(0); g:close(); os.remove(p); print(type(a),#a,type(b),b,type(c),#c,type(d),tostring(d),type(e),tostring(e))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "string\t0\tstring\ta\tstring\t0\tstring\tb\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua52": {
+            "returncode": 0,
+            "stdout": "string\t0\tstring\ta\tstring\t0\tstring\tb\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "string\t0\tstring\ta\tstring\t0\tstring\tb\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "string\t0\tstring\ta\tstring\t0\tstring\tb\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "string\t0\tstring\ta\tstring\t0\tstring\tb\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "string\t0\tstring\ta\tstring\t0\tstring\tb\tnil\tnil\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "io_star_l_repro": {
+        "source": "local p=os.tmpname(); local f=assert(io.open(p,'w')); f:write('a',string.char(10),'b',string.char(10)); f:close(); local g=assert(io.open(p,'r')); local ok,v=pcall(g.read,g,'*L'); g:close(); os.remove(p); print(ok,#v,v==('a'..string.char(10)))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "true\t2\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua52": {
+            "returncode": 0,
+            "stdout": "true\t2\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "true\t2\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "true\t2\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "true\t2\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "true\t2\ttrue\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "table_create_name_repro": {
+        "source": "local ok,e=pcall(function() return table.create('x') end); print(ok,tostring(e))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "false\tbad argument #1 to '?' (number expected, got string)\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "false\t(command line):1: bad argument #1 to 'create' (number expected, got string)\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "global_duplicate_repro": {
+        "source": "local f,e=load('global audit_dup = 1; global audit_dup = 2', '=audit-dup'); if not f then print('LOAD',e) else local ok,err=pcall(f); print('RUN',ok,err) end",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "LOAD\taudit-dup:1: global 'audit_dup' already defined\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "RUN\tfalse\taudit-dup:1: global 'audit_dup' already defined\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "getlocal_tail_repro": {
+        "source": "local function tail2(a,...) return debug.getlocal(1,-1) end\nlocal function caller2(...) return tail2(0,...) end\nprint(caller2(7))\nlocal function tail(...) return debug.getlocal(1,-1),tostring((select(1,...))) end\nlocal function caller(...) return tail(...) end\nprint(caller(7))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "nil\n(*vararg)\t7\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua52": {
+            "returncode": 0,
+            "stdout": "(*vararg)\t7\n(*vararg)\t7\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "(*vararg)\t7\n(*vararg)\t7\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "(vararg)\t7\n(vararg)\t7\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "ipairs_stop_repro": {
+        "source": "local f,s,i=ipairs(setmetatable({1},{__index=function() return nil end}))\nlocal a,b=f(s,0)\nlocal c,d=f(s,1)\nprint(a,b,c,d,select('#',f(s,1)))",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "1\t1\tnil\tnil\t0\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "1\t1\tnil\tnil\t1\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "1\t1\tnil\tnil\t1\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      },
+      "random0_interface_repro": {
+        "source": "local ok, value = pcall(math.random, 0)\nif ok then\n  print('accepted', type(value), math.type and math.type(value) or 'no-type')\nelse\n  local message = tostring(value)\n  print('rejected', message:find('interval is empty', 1, true) and 'interval is empty' or 'other')\nend",
+        "runtimes": {
+          "fork": {
+            "returncode": 0,
+            "stdout": "accepted\tnumber\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua52": {
+            "returncode": 0,
+            "stdout": "rejected\tinterval is empty\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua53": {
+            "returncode": 0,
+            "stdout": "rejected\tinterval is empty\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-8": {
+            "returncode": 0,
+            "stdout": "accepted\tnumber\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua54-9": {
+            "returncode": 0,
+            "stdout": "accepted\tnumber\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          },
+          "lua55": {
+            "returncode": 0,
+            "stdout": "accepted\tnumber\tinteger\n",
+            "stderr": "",
+            "timed_out": false
+          }
+        }
+      }
+    },
+    "schema_version": 1,
+    "invocation": "For each case and runtime key: [runtimes[runtime].executable, \"-e\", case.source], cwd=repository root, LC_ALL=C, timeout=15s.",
+    "note": "Canonical directed probes. The earlier unsourced targeted cases were replaced; results.* remain the 103 base scenarios."
+  },
+  "ci": {
+    "head": "201ee5c6e43cebc939cdb2335451c65a42c183d3",
+    "runs": {
+      "ci": {
+        "id": 52819446469,
+        "url": "https://github.com/mikhail-miguel/LuaJIT/actions/runs/52819446469",
+        "api_conclusion": "success",
+        "web_status": "Success"
+      },
+      "multiarch": {
+        "id": 52819446787,
+        "url": "https://github.com/mikhail-miguel/LuaJIT/actions/runs/52819446787",
+        "api_conclusion": "success",
+        "web_status": "Success"
+      }
+    },
+    "ppc": {
+      "run_id": 52819446787,
+      "job_id": 163501144519,
+      "url": "https://github.com/mikhail-miguel/LuaJIT/actions/runs/52819446787/job/163501144519",
+      "api_job_conclusion": "success",
+      "api_suite_step_conclusion": "success",
+      "verdict": "FALHOU / pending and unresolved; o success agregado não valida a suíte ppc",
+      "web_annotations": [
+        "Process completed with exit code 1.",
+        "ppc: 851 tests, 826 passed, 15 failed, 10 skipped (on+off)",
+        "ppc: the suite failed; the whole log is the artifact ppc-logs.",
+        "ppc: the guest died inside the emulator (Illegal instruction); the instruction trace is the file trace.txt of the artifact ppc-logs",
+        "ppc: the suite did not finish, the architecture stays pending and unresolved (DEBT-037)"
+      ],
+      "failed_cases": [
+        "[on] cases/53_cdata_idiv.lua:floor division of uint64 is plain division",
+        "[on] cases/53_cdata_idiv.lua:floor division mixes with numbers and with other cdata",
+        "[off] cases/53_cdata_idiv.lua:floor division of uint64 is plain division",
+        "[off] cases/53_cdata_idiv.lua:floor division mixes with numbers and with other cdata",
+        "[on] cases/53_idiv.lua:floor division coerces numeric strings",
+        "[on] cases/53_idiv.lua:floor division calls __idiv when an operand is not a number",
+        "[on] cases/53_idiv.lua:unary minus and floor division",
+        "[on] cases/53_idiv.lua:floor division keeps working inside loops and calls",
+        "[off] cases/53_idiv.lua:floor division coerces numeric strings",
+        "[off] cases/53_idiv.lua:floor division calls __idiv when an operand is not a number",
+        "[off] cases/53_idiv.lua:unary minus and floor division",
+        "[off] cases/53_idiv.lua:floor division keeps working inside loops and calls",
+        "cases/regression/05_stdlib.lua: the case file did not finish",
+        "[on] cases/regression/08_bcdump.lua:fresh dump round-trips with the same results and source name",
+        "[off] cases/regression/08_bcdump.lua:fresh dump round-trips with the same results and source name"
+      ],
+      "artifact_download": "ppc-logs artifact id 18268817748; gh run download and logs endpoint failed with EOF; public annotations used instead"
+    },
+    "flags_lua55compat": {
+      "run_id": 52819446469,
+      "job_id": 163501143494,
+      "url": "https://github.com/mikhail-miguel/LuaJIT/actions/runs/52819446469/job/163501143494",
+      "api_conclusion": "success",
+      "suite_step_conclusion": "success",
+      "extra_probe_step_conclusion": "skipped",
+      "note": "CI success is not a substitute for a local behavioral probe or readable suite outcome"
+    }
+  },
+  "matrix_triage": {
+    "artifact": "docs/audit/matrix-triage.json",
+    "rows": 65,
+    "counts": {
+      "total": 65,
+      "COMPORTAMENTO_CONFIRMADO": 35,
+      "DESVIO": 18,
+      "COBERTURA_INSUFICIENTE": 12
+    },
+    "coverage_counts": {
+      "suficiente_para_o_escopo": 48,
+      "insuficiente": 17
+    }
+  },
+  "composite_method": "Base isolated results from run_isolated.py; supplemental C API, suite, targeted and CI sections are separate audit annotations. Use a separate --output when rerunning a partial base result.",
+  "official_sources": {
+    "note": "Fontes oficiais usadas somente como oráculos semânticos; caminho e hash identificam os arquivos inspecionados.",
+    "sources": [
+      {
+        "name": "lua-5.2.4/ldblib.c",
+        "path": "/tmp/lua-official/lua-5.2.4/ldblib.c",
+        "lines": "64-72",
+        "fact": "db_setuservalue exige full userdata e, quando o segundo valor não é nil, exige tabela; números/strings são rejeitados.",
+        "sha256": "1224e99e251a81801df7a4df9f52afa97d9bf24c2e0b16f831305c6a291742c0"
+      },
+      {
+        "name": "lua-5.2.4/ltablib.c",
+        "path": "/tmp/lua-official/lua-5.2.4/ltablib.c",
+        "lines": "137-150",
+        "fact": "table.unpack usa luaL_len para o limite padrão e lua_rawgeti para os elementos; não segue __index.",
+        "sha256": "ec757268c2778cbe283cc6d2837cfdca906519590670ccac2dfaffa14d40bd18"
+      },
+      {
+        "name": "lua-5.2.4/lstrlib.c",
+        "path": "/tmp/lua-official/lua-5.2.4/lstrlib.c",
+        "lines": "833-855 e 946-948",
+        "fact": "string.format(\"%q\") usa luaL_checklstring e addquoted; os valores não finitos são convertidos em strings citadas.",
+        "sha256": "d714e043fe6cc0fcc77220e885cbbdd882a7b5e849093c1b3b22438a2d349c13"
+      }
+    ]
+  }
+}
