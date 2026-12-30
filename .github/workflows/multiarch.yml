@@ -1000,7 +1000,7 @@ jobs:
           asm2=$(grep -A16 '^abi_pair_return:' abi_pair.s 2>/dev/null | tr '\n' ' ' | cut -c1-700)
           printf '::notice::${{ matrix.arch }} pair | rc=%s saida[%s]\n' \
             "$rc" "$(tail -n 10 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
-          nmout=$(LC_ALL=C "${{ matrix.cc }}" -nm -D pairprobe.so 2>/dev/null | grep abi_seen || echo sem-simbolo)
+          nmout=$(LC_ALL=C "${{ matrix.cc }}" -D pairprobe.so 2>/dev/null | grep abi_seen || echo sem-simbolo)
           nmout="flags[$extra] $nmout"
           printf '::notice::${{ matrix.arch }} pairasm | nm[%s] | sonda[%s] | abi.c[%s]\n' \
             "$(echo "$nmout" | tr '\n' ' ')" \

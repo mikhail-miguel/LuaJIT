@@ -18,7 +18,7 @@ ffi.cdef[[
 ]]
 local lib = ffi.load(path)
 
-ffi.cdef[[ void abi_seen_get(unsigned int out[7]); ]]
+ffi.cdef[[ void abi_seen_get(unsigned int out[12]); ]]
 local ok_diag, fn_diag = pcall(function() return lib.abi_seen_get end)
 local have_diag = ok_diag and fn_diag ~= nil
 if not have_diag then
@@ -34,15 +34,18 @@ local hex = (bytes:gsub(".", function(c)
   return string.format("%02x", c:byte())
 end))
 
+print(("ffi.abi: fpu=%s softfp=%s"):format(tostring(ffi.abi("fpu")), tostring(ffi.abi("softfp"))))
 print(("args: %.17g (esperado 1497.75)"):format(args))
 print(("oracle: %.17g"):format(want))
 print(("p.x = %.17g  p.y = %.17g"):format(p.x, p.y))
 print(("bytes: %s"):format(hex))
 if have_diag then
-  local seen = ffi.new("unsigned int[7]")
+  local seen = ffi.new("unsigned int[12]")
   lib.abi_seen_get(seen)
   print(("C viu: $a1=%08x $a2=%08x $a3=%08x 16sp=%08x 20sp=%08x 24sp=%08x 28sp=%08x")
     :format(seen[0], seen[1], seen[2], seen[3], seen[4], seen[5], seen[6]))
+  local f = ffi.cast("double *", seen)
+  print(("C viu FPR: $f12=%.17g $f14=%.17g"):format(f[7], f[9]))
   print("esperado C: $a2=00000000 $a3=3ff80000 16sp=00000000 20sp=c0020000")
 end
 print(("soma: %.17g (esperado %.17g)"):format(got, want))

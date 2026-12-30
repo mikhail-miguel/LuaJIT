@@ -6,7 +6,7 @@
 typedef struct { double x, y; } pair;
 
 #ifdef ABI_PAIR_DIAG
-unsigned int abi_seen[7];
+unsigned int abi_seen[12];
 #endif
 
 pair abi_pair(double x, double y)
@@ -22,6 +22,8 @@ pair abi_pair(double x, double y)
     "lw $t0, 20($sp)\n\t sw $t0, 16(%0)\n\t"
     "lw $t0, 24($sp)\n\t sw $t0, 20(%0)\n\t"
     "lw $t0, 28($sp)\n\t sw $t0, 24(%0)\n\t"
+    "sdc1 $f12, 28(%0)\n\t"
+    "sdc1 $f14, 36(%0)\n\t"
     : : "r"(abi_seen) : "t0", "memory");
 #endif
   p.x = x; p.y = y;
@@ -41,9 +43,9 @@ double abi_args(double x, double y)
 }
 
 #ifdef ABI_PAIR_DIAG
-void abi_seen_get(unsigned int out[7])
+void abi_seen_get(unsigned int out[12])
 {
   int i;
-  for (i = 0; i < 7; i++) out[i] = abi_seen[i];
+  for (i = 0; i < 12; i++) out[i] = abi_seen[i];
 }
 #endif
