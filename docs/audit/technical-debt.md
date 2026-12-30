@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 76 |
-| fechados (marcador no título) | 70 |
+| itens no catálogo | 77 |
+| fechados (marcador no título) | 71 |
 | **abertos** | **6** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -3441,3 +3441,55 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   return” deixaram de ser não bloqueantes, e a suíte de mips entrou no gate;
   o único `continue-on-error` da matriz que resta é o do ppc (MIK-86).
 - **Relacionados:** DEBT-075 (de onde foi separado), DEBT-037.
+
+## DEBT-078 — `__gc` em tabelas: integração do patch de orientação atrás de flag [resolvido na 36]
+
+- **Origem:** integração autorizada do patch anexado `luajit-b82d612-tabgc.patch.txt`
+  (652 linhas, escrito para `b82d612` do LuaJIT original, **não** para este
+  fork) · **Categoria:** GC / compatibilidade Lua 5.2+ · **Criticidade:** alta ·
+  **Prioridade:** P2
+- **Local:** `src/lj_arch.h:895` (`LJ_TABGC` / `LUAJIT_ENABLE_TABGC`, desligada
+  por padrão), `src/lj_gc.c`, `src/lj_gc.h`, `src/lj_obj.h`, `src/lj_ircall.h`,
+  `src/lj_ffrecord.c`, `src/lib_base.c`, `src/lj_api.c`, `src/lj_serialize.c`,
+  `src/lj_state.c`, `src/vm_{arm,arm64,mips,mips64,ppc,x64,x86}.dasc`.
+- **Problema:** neste fork, como no LuaJIT 2.1, `__gc` só roda para userdata e
+  cdata (`test/cases/regression/02_metamethods.lua`, `BEHAVIOUR-PIN(5.2)`).
+  A orientação anexada propõe o mecanismo para tabelas, com seis lacunas
+  declaradas pelo próprio autor: apenas x86-64 validado, ordem global entre
+  userdata e tabelas não demonstrada, custo do recorder sem `__gc` não medido,
+  ausência de AddressSanitizer, e (não declarada mas crítica para este fork)
+  o recorder JIT podia bypassar o registro.
+- **Sonda e prova integral:** `make tabgcprobe` (com `LUAJIT_ENABLE_TABGC`)
+  roda `test/tabgc/tabgc.lua` pelo harness e dois oráculos C:
+  `test/tabgc/tabgc-close.c` (1 000 tabelas alcançáveis finalizadas em ordem
+  inversa no `lua_close`) e `test/tabgc/tabgc-close-ud.c` (três tabelas e dois
+  userdata intercalados: `0:ud-B 1:ud-A 2:tab-C 3:tab-B 4:tab-A`, ordem global
+  userdata → tabelas em ordem inversa de registro). O caso Lua cobre ordem
+  inversa com ciclos (`312`), `__gc` tardio sem registro, tabelas fracas
+  (valor fraco removido antes, chave fraca preservada durante e removida
+  depois), ressurreição sem segunda finalização, erro sem corromper a fila,
+  laço quente 100/100 com trace compilado, `TNEW` sem stores, metatabela
+  dinâmica adquirindo `__gc` a meio do laço e 10 000 passos incrementais.
+- **Adaptações ao fork e divergências (ADR-061):** vetor lateral único em
+  alocação única (registro fraco à frente, pilha forte pendente no fim), bit
+  `LJ_GC_TABREG = 0x80`, registro antes da gravação da metatabela em
+  `LJLIB_ASM(setmetatable)`, `lua_setmetatable` e `serialize_get`, separação
+  conservativa na fase atômica, convergência de chaves fracas, drenagem em
+  `GCSfinalize` e `lua_close`, `IRCALLDEF_TABGC` condicional em `lj_ircall.h`
+  e `lj_ir_call(J, IRCALL_lj_gc_checkfin, tr, mt)` no recorder de
+  `setmetatable`. Os `.dasc` de x64/x86 ganharam o teste de `nomm`/`MM_gc`
+  e os outros cinco backends caem no fallback C; todos os sete foram montados
+  no CI. `test/run.lua`/`test/harness.lua` ganharam os features `tabgc` e
+  `not_tabgc` para pular o pin de 5.1 somente no build com a flag.
+- **Placar e lacunas fechadas:** build padrão **842/834/0/8** (inalterado);
+  com a flag **842/832/0/10** (2 skips do pin de 5.1), `make tabgcprobe` PASS
+  nos dois oráculos C e no caso integral; **AddressSanitizer** (`make asan`
+  e flag ON + ASAN) sem erro em suíte e oráculos; **segunda arquitetura**
+  arm64 nativa no `multiarch.yml` com flag ON e `IRCALL_lj_gc_checkfin`
+  compilado; **custo do recorder sem `__gc` medido** em 2 000 000 de
+  `setmetatable({}, mt)` traced: 0,001 s sem a flag contra 0,044–0,057 s
+  (22–28 ns/iter) com a flag, custo aceite do registro incondicional que
+  mantém o caso de metatabela dinâmica correto. Gate no job `flags` de `ci.yml`
+  (`LUAJIT_ENABLE_TABGC`, 10 skips, `make tabgcprobe`).
+- **Relacionados:** DEBT-033 (decisão pendente sobre `__gc` em tabelas por
+  padrão; esta integração não altera o padrão), DEBT-076.

@@ -254,13 +254,6 @@ static void LJ_FASTCALL recff_getmetatable(jit_State *J, RecordFFData *rd)
 
 static void LJ_FASTCALL recff_setmetatable(jit_State *J, RecordFFData *rd)
 {
-#if LJ_TABGC
-  /* Registration of table finalizers is observable even when the table
-  ** never escapes Lua. Until the recorder emits lj_gc_checkfin, abort the
-  ** trace so the interpreter performs the C registration (DEBT-078).
-  */
-  lj_trace_err(J, LJ_TRERR_NYIFFU);  /* Force interpreter registration. */
-#else
   TRef tr = J->base[0];
   TRef mt = J->base[1];
   if (tref_istab(tr) && (tref_istab(mt) || (mt && tref_isnil(mt)))) {
@@ -269,6 +262,13 @@ static void LJ_FASTCALL recff_setmetatable(jit_State *J, RecordFFData *rd)
     ix.tab = tr;
     copyTV(J->L, &ix.tabv, &rd->argv[0]);
     lj_record_mm_lookup(J, &ix, MM_metatable); /* Guard for no __metatable. */
+#if LJ_TABGC
+    /* Registration is observable even when the table never escapes Lua, so
+    ** emit the C call before storing the metatable. It is unconditional: a
+    ** metatable without __gc may acquire one halfway through a trace.
+    */
+    lj_ir_call(J, IRCALL_lj_gc_checkfin, tr, mt);
+#endif
     fref = emitir(IRT(IR_FREF, IRT_PGC), tr, IRFL_TAB_META);
     mtref = tref_isnil(mt) ? lj_ir_knull(J, IRT_TAB) : mt;
     emitir(IRT(IR_FSTORE, IRT_TAB), fref, mtref);
@@ -277,7 +277,6 @@ static void LJ_FASTCALL recff_setmetatable(jit_State *J, RecordFFData *rd)
     J->base[0] = tr;
     J->needsnap = 1;
   }  /* else: Interpreter will throw. */
-#endif
 }
 
 static void LJ_FASTCALL recff_rawget(jit_State *J, RecordFFData *rd)

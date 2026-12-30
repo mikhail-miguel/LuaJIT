@@ -307,10 +307,10 @@ gcuvprobe: $(INSTALL_DEP)
 # LUAJIT_ENABLE_TABGC) e oraculo C de lua_close finalizando alcancaveis.
 tabgcprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/run.lua test/tabgc/tabgc.lua
-	$(CC) -I src -O2 -o tabgc-close test/tabgc/tabgc-close.c src/libluajit.a -lm -ldl
-	./tabgc-close
-	$(CC) -I src -O2 -o tabgc-close-ud test/tabgc/tabgc-close-ud.c src/libluajit.a -lm -ldl
-	./tabgc-close-ud
+	$(CC) -I src -O2 -o tabgc-close test/tabgc/tabgc-close.c src/libluajit.a $(TABGC_ORACLE_LDFLAGS) -lm -ldl
+	$(TABGC_ORACLE_TEST) ./tabgc-close
+	$(CC) -I src -O2 -o tabgc-close-ud test/tabgc/tabgc-close-ud.c src/libluajit.a $(TABGC_ORACLE_LDFLAGS) -lm -ldl
+	$(TABGC_ORACLE_TEST) ./tabgc-close-ud
 
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
@@ -346,7 +346,7 @@ deb: $(INSTALL_DEP)
 asan:
 	$(MAKE) clean
 	$(MAKE) TARGET_CFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
-		TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
+		TARGET_LDFLAGS="-Wl,-E -fsanitize=address" TABGC_ORACLE_LDFLAGS="-fsanitize=address"
 	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the

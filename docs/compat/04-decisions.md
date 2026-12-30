@@ -2488,3 +2488,50 @@ arquivo por arquivo, em [`11-loongarch64-port.md`](11-loongarch64-port.md) §2:
 numeração e convenções próprias — aí a comparação é commit a commit contra os 20
 daqui; ou (b) o CI mostrar que o caminho da divisão de piso, o `num2u64` escrito
 à mão ou os oito opcodes novos divergem do interpretador.
+
+## ADR-061 — `__gc` em tabelas entra desligado por padrão, adaptado ao fork e com as quatro lacunas medidas (DEBT-078)
+
+**Contexto.** O patch anexado `luajit-b82d612-tabgc.patch.txt` foi escrito
+contra `b82d612` do LuaJIT original, não contra este fork. Apliqué-lo
+mecanicamente destruiria a superfície de compatibilidade construída até aqui
+(76 itens de dívida, 69 fechados, oito backends, o harness de features e o
+recorder JIT). O patch também declarava quatro lacunas: validação apenas em
+x86-64, ordem global entre userdata e tabelas não demonstrada, custo do
+recorder sem `__gc` não medido e ausência de AddressSanitizer.
+
+**Decisão.**
+1. **Flag opt-in desligada por padrão:** `LUAJIT_ENABLE_TABGC` em
+   `src/lj_arch.h`, derivada de `#ifdef LUAJIT_ENABLE_TABGC`. O comportamento
+   padrão de `__gc` (somente userdata e cdata, `BEHAVIOUR-PIN(5.2)`) não muda;
+   a decisão de semântica DEBT-033 permanece com o dono.
+2. **Nenhuma aplicação mecânica:** cada ponto de integração foi reescrito para
+   as macros e o harness deste fork. Onde o patch original substituía o fast
+   path inteiro de `setmetatable` nos `.dasc`, aqui x64 e x86 receberam só o
+   teste de `nomm`/`MM_gc` e os outros cinco backends foram desviados ao
+   fallback C; os sete continuam montados no CI. `IRCALLDEF_TABGC` mantém a
+   tabela `IRCALLDEF` inalterada quando a flag está desligada.
+3. **Registro no recorder antes de fechar a etapa:** `recff_setmetatable()`
+   emite `IRCALL_lj_gc_checkfin` antes do `FSTORE` de `tab.meta`. Uma
+  perimental prova com `LJ_TRERR_NYIFFU` no recorder (JIT forçado desligado)
+   foi descartada porque um laço quente de 100 tabelas registrava só 2
+   finalizações; a chamada incondicional no IR registra as 100 e também
+   resolve a metatabela que adquire `__gc` a meio do laço (50 de 100).
+4. **Lacunas do autor fechadas por medição, não por afirmação:** ordem global
+   medida em `tabgc-close-ud.c` (`0:ud-B 1:ud-A 2:tab-C 3:tab-B 4:tab-A`:
+   userdata primeiro, tabelas depois em ordem inversa); custo do recorder sem
+   `__gc` medido em 2 000 000 iterações (0,001 s desligado contra 0,044–0,057 s
+   ligado, ~22–28 ns/iter, custo aceite da chamada incondicional);
+   AddressSanitizer estendido aos oráculos C via `TABGC_ORACLE_LDFLAGS`;
+   segunda arquitetura (arm64 nativo) no `multiarch.yml` com a flag ligada.
+
+**Consequências.** Com a flag ligada a suíte fecha 842/832/0/10 (os dois skips
+são o pin de 5.1, nomeados por `not_tabgc`), `make tabgcprobe` passa no
+caso Lua e nos dois oráculos C, em x86-64 e arm64, incluindo ASAN. Com a flag
+desligada a suíte segue 842/834/0/8. Os `GCState` novos (`tabfin`, `nreg`,
+`npend`, `fincap`, `closing`) só são compilados com `LJ_TABGC`, então nenhum
+build de release altera layout ou desempenho por padrão.
+
+**Reabrir** se a decisão DEBT-033 mudar o padrão, se o custo de ~25 ns por
+`setmetatable` traced se tornar inaceitável (aí otimizar com guarda de `nomm`
+sem quebrar a metatabela dinâmica), ou se outra arquitetura da matriz falhar
+ao compilar `IRCALL_lj_gc_checkfin`.

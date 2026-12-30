@@ -89,7 +89,7 @@ local function produce()
 end
 local traced = false
 local function trace(event, id, fn)
-  if fn == produce then traced = true end
+  if event == "stop" and fn == produce then traced = true end
 end
 local on = jit.status()
 if on then

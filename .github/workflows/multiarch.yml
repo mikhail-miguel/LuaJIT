@@ -200,6 +200,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+
+      # DEBT-078: second architecture (beyond x86-64) with LUAJIT_ENABLE_TABGC,
+      # exercising the JIT recorder call IRCALL_lj_gc_checkfin on arm64 too.
+      - name: Probe __gc on tables with LUAJIT_ENABLE_TABGC (DEBT-078)
+        run: |
+          make clean
+          make -j"$(nproc)" XCFLAGS=-DLUAJIT_ENABLE_TABGC
+          make tabgcprobe
+
   qemu:
     # Debian ships the 32-bit powerpc cross compiler, which Ubuntu dropped, and
     # the i686 cross compiler gives the 32-bit host `buildvm` that the ppc and

@@ -149,8 +149,16 @@ typedef struct CCallInfo {
 #define XA2_64		0
 #endif
 
+#if LJ_TABGC
+#define IRCALLDEF_TABGC(_) \
+  _(ANY,	lj_gc_checkfin,		3,   S, NIL, CCI_L|CCI_T)
+#else
+#define IRCALLDEF_TABGC(_)
+#endif
+
 /* Function definitions for CALL* instructions. */
 #define IRCALLDEF(_) \
+  IRCALLDEF_TABGC(_) \
   _(ANY,	lj_str_cmp,		2,  FN, INT, CCI_NOFPRCLOBBER) \
   _(ANY,	lj_str_find,		4,   N, PGC, 0) \
   _(ANY,	lj_str_new,		3,   S, STR, CCI_L|CCI_T) \
