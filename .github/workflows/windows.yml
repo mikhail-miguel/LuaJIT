@@ -123,7 +123,7 @@ jobs:
       - name: Run every case in both JIT modes
         shell: pwsh
         run: |
-          $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 -ExpectedTests 840 2>&1)
+          $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 -ExpectedTests 844 2>&1)
           $output | ForEach-Object { Write-Host $_ }
           [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
           if ($LASTEXITCODE -ne 0) {
