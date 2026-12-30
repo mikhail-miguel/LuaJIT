@@ -674,11 +674,11 @@ jobs:
         # itself; the build and the isolation step above stay gating, the state
         # below is published in the summary, and MIK-86 tracks the replacement
         # of the emulator.
-        # mips and mips64 build and run, but the suite does not close there yet
-        # (DEBT-075: `<close>`, `//` on cdata, bcdump and the sign of
-        # `math.round`). Until that entry closes, the artifact, the summary and
-        # the probes publish and only the red does not fail the run.
-        continue-on-error: ${{ matrix.arch == 'ppc' || matrix.arch == 'mips' || matrix.arch == 'mips64' }}
+        # mips64 fechou a suíte no DEBT-075 e agora e' gate. mips tambem fechou
+        # a suíte, mas o `make ffiabi` ainda falha em struct de dois dobros por
+        # valor (DEBT-077), e por isso segue nao bloqueante no passo proprio;
+        # ppc ainda nao executa sob o emulador (MIK-86).
+        continue-on-error: ${{ matrix.arch == 'ppc' || matrix.arch == 'mips' }}
         run: |
           emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
           status=0
@@ -904,10 +904,10 @@ jobs:
       # crash inside a call shows up here as the last `check:` line printed
       # before the emulator died.
       # mips fails this one on a struct of two doubles returned by value
-      # (DEBT-075): it is a defect of the back-end, not of the check, so the step
-      # publishes instead of gating until the entry closes.
+      # (DEBT-077): it is a defect of the back-end, not of the check, so the step
+      # publishes instead of gating until the entry closes. mips64 passed.
       - name: Check the FFI calling convention of this architecture
-        continue-on-error: ${{ matrix.arch == 'mips' || matrix.arch == 'mips64' }}
+        continue-on-error: ${{ matrix.arch == 'mips' }}
         run: |
           status=0
           make ffiabi CC="${{ matrix.cc }}" > ffiabi.out 2>&1 || status=$?
@@ -975,36 +975,36 @@ jobs:
       # package install, the build, the suite and, when the guest died, the
       # instruction trace. The annotations above point here instead of carrying
       # an escaped copy of the log.
+      # Instrumentacao permanente do `<close>` (DEBT-075): a sonda minima roda
+      # sob `-singlestep -d in_asm,cpu`, e o endereco do PC/at/ra e' deslocado
+      # pela base PIE antes de ir ao `addr2line` e ao `nm` cruzados. Os treze
+      # passos isolados, um processo cada, dizem qual declaracao volta a falhar.
       - name: Trace the fault of the to-be-closed probe
         continue-on-error: true
         run: |-
           set +e
           emu="${{ matrix.emulator }}"
           prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
-          # Um passe so', com `-d in_asm,cpu`: `-singlestep` traduz uma
-          # instrucao por vez, entao o ultimo bloco registrado e' o que estava
-          # no PC, e o dump de registradores vem do mesmo ponto.
           timeout 120 "$emu" -L "${{ matrix.sysroot }}" -singlestep \
             -d in_asm,cpu -D traco.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
-          # O ELF e' PIE (vaddr 0), e o qemu carrega o convidado na base
-          # 0x40000000 (mips32) ou 0x4000000000 (mips64). Sem descontar essa
-          # base, `addr2line` e o `nm` veem enderecos fora da tabela e respondem
-          # `?? ??:0` / `_gp`.
+          # O ELF e' PIE (vaddr 0) e o qemu carrega o convidado em 0x40000000
+          # (mips32) ou 0x4000000000 (mips64); sem descontar a base, os
+          # enderecos do dump nao batem na tabela de simbolos do ELF.
           if readelf -h src/luajit 2>/dev/null | grep -q 'Class:.*ELF64'; then
             base=4000000000
+            linha=vm_mips64.dasc:4402-4407
           else
             base=40000000
+            linha=vm_mips.dasc:4183-4188
           fi
           conta=$(printf 'tbcopen=%s tbc=%s' \
             "$(grep -c 'IN: lj_state_tbcopen' traco.log)" \
             "$(grep -c 'IN: lj_BC_TBC' traco.log)")
-          fim=$(tail -n 14 traco.log | tr '\n' ' ' | cut -c1-650)
-          pc=$(grep -oE 'pc=0x[0-9a-f]+' traco.log | tail -n 1 | cut -d= -f2)
           at=$(grep -oE ' at [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           ra=$(grep -oE ' ra [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
-          # `addr2line` nao tem `--adjust-vma`: subtrai a base do qemu em bash
-          # (validando a forma antes da conta, para nao derrubar o shell).
+          # Validar a forma antes da conta: `$((16#...))` com lixo derruba o
+          # shell mesmo sob `set +e`.
           case "$at" in ''|*[!0-9a-f]*) at=0;; esac
           case "$ra" in ''|*[!0-9a-f]*) ra=0;; esac
           at_rel=$(printf '%x' "$((0x$at - 0x$base))")
@@ -1012,21 +1012,8 @@ jobs:
           fonte=$("${prefix}-addr2line" -e src/luajit -f -i -C \
             "$at_rel" "$ra_rel" 2>/dev/null | tr '\n' ' ')
           sim=$(NM="${prefix}-nm" perl -e 'my @a=@ARGV; open(my $fh,"-|",$ENV{NM},"-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ my $v=hex($x); my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "$at_rel" "$ra_rel" 2>/dev/null)
-          info="base=0x$base $sim"
-          case "$pc" in 0x[0-9a-f]*|''|*[!0-9a-f]*) ;; *) pc="0x$pc";; esac
-          pc=${pc:-0x0}
-          pc_rel=$(printf '%x' "$((0x${pc#0x} - 0x$base))")
-          fim_pc=$("${prefix}-objdump" -d \
-            --start-address="0x$pc_rel" \
-            --stop-address="0x$(printf '%x' "$((0x$pc_rel + 0x18))")" \
-            src/luajit 2>/dev/null | grep -E '^ +[0-9a-f]+:' | tr '\n' ' ' | cut -c1-600)
-          fim_ra=$("${prefix}-objdump" -d \
-            --start-address="0x$ra_rel" \
-            --stop-address="0x$(printf '%x' "$((0x$ra_rel + 0x20))")" \
-            src/luajit 2>/dev/null | grep -E '^ +[0-9a-f]+:' | tr '\n' ' ' | cut -c1-600)
-          # Cada forma de declaracao no proprio processo: o codigo de saida de
-          # cada uma, com `ulimit -c 0` e um subshell por passo para que a
-          # morte do convidado nao leve embora os outros nem encha o disco.
+          # Cada declaracao no proprio processo: `ulimit -c 0` e um subshell
+          # por passo impedem que a morte do convidado leve os outros.
           ulimit -c 0
           passos=""
           for i in $(seq 1 13); do
@@ -1036,12 +1023,10 @@ jobs:
             ) >/dev/null 2>&1
             passos="$passos [$i:$?]"
           done
-          # Uma anotacao so': o GitHub descarta as de um passo depois de dez,
-          # e as mensagens longas tambem nao aparecem.
-          printf '::notice::${{ matrix.arch }} traco | %s at=%s ra=%s | fonte[%s] | info[%s] | fim[%s]\n' \
-            "$conta" "${at:-?}" "${ra:-?}" "${fonte:-?}" "$info" "$fim"
+          # Duas anotacoes curtas: o GitHub descarta as demais depois de dez.
+          printf '::notice::${{ matrix.arch }} traco | %s at=%s ra=%s | addr2line[%s] | sim[%s] | linha[%s]\n' \
+            "$conta" "${at:-?}" "${ra:-?}" "${fonte:-?}" "${sim:-?}" "$linha"
           printf '::notice::${{ matrix.arch }} passos |%s\n' "$passos"
-          printf '::notice::${{ matrix.arch }} codigo | pc[%s] ra[%s]\n' "$fim_pc" "$fim_ra"
           rm -f traco.log
 
       # Separates the two things a red suite can mean: the emulator and the

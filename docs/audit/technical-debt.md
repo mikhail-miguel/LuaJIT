@@ -137,11 +137,11 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 75 |
-| fechados (marcador no título) | 67 |
+| itens no catálogo | 76 |
+| fechados (marcador no título) | 68 |
 | **abertos** | **8** |
-| abertos: executáveis | 1 |
-| abertos: bloqueados | 2 |
+| abertos: executáveis | 2 |
+| abertos: bloqueados | 1 |
 | abertos: dependem de decisão | 5 |
 
 | criticidade | abertos |
@@ -3185,7 +3185,7 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   compilação, então o gate é o passo `Build` do job.
 - **Relacionados:** DEBT-037, DEBT-073, ADR-060 (o porte que trouxe o `<close>`).
 
-## DEBT-075 — mips e mips64 montam e executam, mas a suíte não fecha: `<close>`, `//` em cdata, `bcdump` e o sinal de `math.round`
+## DEBT-075 — mips e mips64 montam e executam, mas a suíte não fecha: `<close>`, `//` em cdata, `bcdump` e o sinal de `math.round` [resolvido na 36]
 
 - **Origem:** encontrado pelas linhas `mips` e `mips64` da matriz, na etapa 34
   (a primeira execução da suíte nos dois back-ends) · **Categoria:** VM
@@ -3281,12 +3281,55 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   o certo, e é o `kidx` usado só na mensagem de "não fechável"). O que morre é o
   **despacho imediatamente seguinte**: `jr at` com o slot de atraso já executado
   e registradores coerentes (`INS` = `BC_KSTR`, `DISPATCH` = tabela, `RA` = 16).
-- **Próximo passo desta frente:** o binário não tem informação de depuração
-  (`addr2line` devolve `?? ??:0`), e sem ela o traço só nomeia símbolos. A rodada
-  seguinte começa construindo mips/mips64 com `-g` no `TARGET_CFLAGS` da linha
-  da matriz para o `addr2line` responder linha, e repete a sonda sob
-  `-singlestep -d in_asm` — com o cuidado de que o bloco registrado é o último
-  **traduzido**, não necessariamente o que estava no PC.
+- **Terceira frente, `<close>` (diagnóstico com `-g` e `addr2line`, resolvido na
+  etapa 36):** a linha `qemu` da matriz passou a construir com `XCFLAGS=-g
+  TARGET_STRIP=:` e o passo permanente “Trace the fault of the to-be-closed
+  probe” roda a sonda mínima `test/tools/mips/tbcprobe.lua` sob
+  `-singlestep -d in_asm,cpu`. O ELF é PIE (primeiro `LOAD` em vaddr 0) e o qemu
+  carrega o convidado em `0x40000000` (mips32) ou `0x4000000000` (mips64): sem
+  descontar essa base o `addr2line` devolvia `?? ??:0` e o `nm` escolhia `_gp`.
+  Com a subtração da base (run `52645950827`), os dois alvos deram o mesmo
+  retrato: `at = lj_BC_UGET+0x0`, `ra = lj_BC_TBC+0x18`,
+  `pc = lj_BC_UGET+0x18` (`lw t5,16(t0)` no mips; `ld a4,40(a6)` no mips64) com
+  `t0 = 0x20206d61` (“  ma”, dado de string lido como ponteiro). O `addr2line`
+  nomeia `lj_BC_TBC` e `lj_BC_UGET`, e o `objdump` cruzado situa a leitura da
+  falha em `src/vm_mips.dasc:4057` / `src/vm_mips64.dasc:4283` (`BC_UGET`) e o
+  retorno em **`src/vm_mips.dasc:4187` (`lw BASE, L->base`)** /
+  **`src/vm_mips64.dasc:4406` (`ld BASE, L->base`)** — linhas **antes da
+  correção** (o `lj_vm.S` gerado não tem `.loc`, então o número da linha `.dasc`
+  vem da correspondência das instruções desmontadas).
+- **Mecanismo:** `BC_TBC` restaurava `BASE` de `L->base` depois de chamar
+  `lj_state_tbcopen`, mas **não gravava `BASE` em `L->base` antes da chamada**.
+  Os outros oito backends (`arm`, `arm64`, `loongarch64`, `ppc`, `riscv64`,
+  `s390x`, `x64`, `x86`) gravam. No mips o `CARG2 = BASE+RA = 3ecfebd8` e o
+  `RA = 0x10` fixavam `BASE = 3ecfebc8`, enquanto o `L->base` obsoleto era
+  `3ecfebf0` (40 bytes acima); `BC_UGET` lia `FRAME_FUNC(BASE)` no endereço
+  errado, `uvptr` virava `0x20206d61` e a carga dava `Bus error` (135), sem
+  JIT e sem coletor. Além disso, `lj_state_tbcopen` usa `L->base` para atualizar
+  `L->top` quando o valor é fechável, então o `L->base` obsoleto também
+  corrompia a semântica de `__close` nos passos que não morriam.
+- **Correção:** `|   sw BASE, L->base` em `src/vm_mips.dasc:4183` e
+  `|   sd BASE, L->base` em `src/vm_mips64.dasc:4402`, antes de `load_got
+  lj_state_tbcopen`. A sonda isolada passou de `[2:135] [3:135] [5:139]
+  [9:139] [10:135/139] [12:139]` para **`[1:0]`…`[13:0]` nos dois alvos**, e a
+  contagem de chamadas a `lj_state_tbcopen` subiu de 9/6 para 82/77.
+- **Placar antes e depois, por alvo** (antes: run `52645304202`; depois: run
+  `52646417351`, com `54_tbc` e `regression/11_close_jit` verdes nos dois):
+
+  | alvo | antes | depois | falhas antes |
+  |------|-------|--------|--------------|
+  | mips | 804 testes, 794 passam, **2 falham**, 8 pulos | **842 testes, 834 passam, 0 falham, 8 pulos** | `54_tbc`, `regression/11_close_jit` |
+  | mips64 | 805 testes, 794 passam, **3 falham**, 8 pulos | **842 testes, 834 passam, 0 falham, 8 pulos** | `54_tbc` (2 asserções) e `regression/11_close_jit` |
+
+  A diferença de denominador (804/805 → 842) vem dos casos acrescentados ao
+  catálogo de teste entre as duas rodadas, não de pulos novos. O `make ffiabi`
+  de mips64 ficou verde e a suíte e o `ffiabi` de mips64 passaram a ser gate;
+  o `make ffiabi` de mips ainda reprova em struct de dois dobros por valor e
+  virou o **DEBT-077**.
+- **Instrumentação permanente:** o passo “Trace the fault of the to-be-closed
+  probe” publica `tbcopen`/`tbc`, `at`/`ra`, o resultado do `addr2line`/`nm`
+  deslocados pela base PIE, a linha do `BC_TBC` de cada alvo e os treze códigos
+  de saída de `TBC_ONLY` — sem reprovar o job.
 
 ## DEBT-076 — a marcação de `ud->uv` recursa e estoura a pilha C numa cadeia de userdata
 
@@ -3330,3 +3373,26 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   não depende de outra arquitetura.
 - **Relacionados:** DEBT-033 (a rodada de `__gc` em tabela mexe no mesmo
   `gc_mark`/`gc_marktv`), DEBT-037.
+
+## DEBT-077 — mips devolve struct de dois dobros por valor com bytes errados no `make ffiabi`
+
+- **Origem:** separado do DEBT-075 quando o `<close>` fechou nos dois alvos
+  (etapa 36) · **Categoria:** FFI / ABI · **Criticidade:** alta · **Prioridade:** P2
+- **Local:** `src/lj_ccall.c` e `src/lj_asm_mips.h` (convenção de chamada de
+  retorno de struct por valor no mips O32).
+- **Problema (medido no run `52646417351`, job `qemu (mips, …)`):** `make ffiabi`
+  reprova com exit 2 em `struct de dois dobros devolvido por valor`:
+  `obtido 1.0869923418311e-311, esperado 1497.75`. As outras verificações,
+  incluindo struct de 32 bytes devolvido por valor e varargs com dez inteiros e
+  oito dobros, passam; no mips64 o mesmo `make ffiabi` passa inteiro. A suíte
+  de mips fecha **842/834/0/8** e o defeito é só da ABI de retorno.
+- **Sonda:** `make ffiabi CC=mips-linux-gnu-gcc` sob
+  `qemu-mips-static -L /usr/mips-linux-gnu src/luajit` — é o próprio passo
+  “Check the FFI calling convention of this architecture” da matriz, que
+  publica o `verdict:` e mantém mips não bloqueante só nesse passo até fechar.
+- **Triagem (etapa 9):** execucao — a sonda reproduz no CI a cada push, sem
+  dependência de hardware ou emulador novo; a causa (registradores de retorno
+  `v0`/`v1` e o slot de atraso do `jalr` na chamada C) ainda não foi isolada.
+- **Condição de encerramento:** `make ffiabi` verde no mips sob qemu e o passo
+  da matriz deixar de ser `continue-on-error` para mips.
+- **Relacionados:** DEBT-075 (de onde foi separado), DEBT-037.
