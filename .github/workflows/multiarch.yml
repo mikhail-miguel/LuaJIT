@@ -999,7 +999,7 @@ jobs:
             ${pc:-0} ${at:-0} ${ra:-0} 2>/dev/null | tr '\n' ' ')
           # O `nm -n` em perl resolve o simbolo mais proximo por baixo de cada
           # endereco (o `addr2line` nao tem linhas no lj_vm.S gerado).
-          sim=$(perl -e 'my @a=@ARGV; open(my $fh,"-|","nm","-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ next unless $x=~/^[0-9a-f]+$/i; my $v=hex($x); my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "${at:-0}" "${ra:-0}" 2>/dev/null)
+          sim=$(NM="${prefix}-nm" perl -e 'my @a=@ARGV; open(my $fh,"-|",$ENV{NM},"-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ next unless $x=~/^[0-9a-f]+$/i; my $v=hex($x); my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "${at:-0}" "${ra:-0}" 2>/dev/null)
           info="dbg=$(readelf -S src/luajit 2>/dev/null | grep -c '\.debug_')"
           info="$info $sim"
           info="$info $(LC_ALL=C "${prefix}-addr2line" -e src/luajit -f -i "${at:-0}" 2>&1 | tr '\n' ' ')"
