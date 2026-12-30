@@ -72,7 +72,7 @@ jobs:
           status=0
           make test > suite.out 2>&1 || status=$?
           cat suite.out
-          summary=$(grep -E '^[0-9]+ tests, ' suite.out | tail -n 1)
+          summary=$(grep -E '^[0-9]+ tests, .*on[+]off' suite.out | head -n 1)
           if [ -n "$summary" ]; then
             printf '::notice::arm64: %s (exit %s)\n' "$summary" "$status"
           fi
