@@ -83,7 +83,7 @@ local function add(ver, area, risk, id, title, check)
 end
 
 ------------------------------------------------------------------ Lua 5.2
-add("5.2", "lang", "high", "LUA52-ENV", "_ENV variable / lexical environments", function()
+add("5.2", "lang", "high", "LUA52-ENV", "_ENV lexical opt-in via mode tE; bytecode dump/reload partial", function()
   -- The opt-in tE mode routes free names through the lexical _ENV.
   local loader = loadstring or load
   if not loader then return false end
