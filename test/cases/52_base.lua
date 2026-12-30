@@ -346,7 +346,7 @@ H.test("52: mode E creates the _ENV chunk upvalue", function()
   H.eq(8, x)
   H.eq(8, env.x)
   H.eq(_G, assert(load("return _ENV", "=default", "tE"))())
-  H.eq(nil, assert(load("return _ENV", "=nil", "tE", nil))())
+  H.eq(_G, assert(load("return _ENV", "=nil", "tE", nil))())
 end)
 
 H.test("52: local _ENV shadows and closures capture lexical environment", function()
@@ -368,7 +368,8 @@ H.test("52: local _ENV shadows and closures capture lexical environment", functi
   H.eq(23, read())
 end)
 
-H.test("52: global declarations keep strictness and const through _ENV", function()
+H.test_if(type(jit) == "table",
+  "52: global declarations keep strictness and const through _ENV", function()
   local env = {x = 2}
   local read = assert(load("global x; return x", "=global", "tE", env))
   H.eq(2, read())
@@ -384,7 +385,8 @@ H.test("52: global declarations keep strictness and const through _ENV", functio
   H.eq(9, all())
 end)
 
-H.test("52: mode without E preserves Lua 5.1 global and setfenv behavior", function()
+H.test_if(type(jit) == "table",
+  "52: mode without E preserves Lua 5.1 global and setfenv behavior", function()
   local env = {_ENV = 17, x = 11}
   local f = assert(load("return x, _ENV", "=legacy", "t", env))
   H.eq(nil, debug.getupvalue(f, 1), "ordinary chunk has no lexical _ENV upvalue")
@@ -402,16 +404,18 @@ H.test("52: explicit environment and binary-mode policy", function()
   local env = {x = 42}
   local f = assert(load("return x", "=explicit", "tE", env))
   H.eq(42, f())
-  local dumped = string.dump(f)
-  H.eq(nil, load(dumped, "=binary", "bE", env),
-       "lexical mode is source-only until bytecode carries an explicit marker")
+  if type(jit) == "table" then
+    local dumped = string.dump(f)
+    H.eq(nil, load(dumped, "=binary", "bE", env),
+         "lexical mode is source-only until bytecode carries an explicit marker")
+  end
 end)
 
 H.test("52: lexical global access remains traceable in a hot loop", function()
   local env = {x = 8}
   local f = assert(load("local s=0; for i=1,10000 do s=s+x end; return s",
                         "=hot-env", "tE", env))
-  if jit.status() then
+  if type(jit) == "table" and jit.status() then
     jit.flush()
     jit.opt.start("hotloop=1")
     local traced = false

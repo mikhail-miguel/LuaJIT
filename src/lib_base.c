@@ -7,6 +7,7 @@
 */
 
 #include <stdio.h>
+#include <string.h>
 
 #define lib_base_c
 #define LUA_LIB
@@ -401,8 +402,11 @@ static int load_aux(lua_State *L, int status, int envarg, int lexical)
     if (lexical && tvisfunc(L->top-1)) {
       GCfunc *fn = funcV(L->top-1);
       GCupval *uv = gco2uv(gcref(fn->l.uvptr[0]));
-      copyTV(L, uvval(uv), L->base+envarg-1);
-      lj_gc_barrier(L, obj2gco(uv), L->base+envarg-1);
+      if (tvisnil(L->base+envarg-1))
+        settabV(L, uvval(uv), tabref(L->env));
+      else
+        copyTV(L, uvval(uv), L->base+envarg-1);
+      lj_gc_barrier(L, obj2gco(uv), uvval(uv));
     }
     if (tvistab(L->base+envarg-1) && tvisfunc(L->top-1)) {
       GCfunc *fn = funcV(L->top-1);
