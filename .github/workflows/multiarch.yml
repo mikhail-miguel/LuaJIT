@@ -997,6 +997,10 @@ jobs:
           ra=$(grep -oE ' ra [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           fonte=$("${prefix}-addr2line" -e src/luajit -f -i -C \
             ${pc:-0} ${at:-0} ${ra:-0} 2>/dev/null | tr '\n' ' ')
+          info="dbg=$(readelf -S src/luajit 2>/dev/null | grep -c '\.debug_')"
+          info="$info sims=$(LC_ALL=C "${prefix}-nm" -n src/luajit 2>/dev/null | grep -c .)"
+          info="$info $(LC_ALL=C "${prefix}-addr2line" -e src/luajit -f -i "${at:-0}" 2>&1 | tr '\n' ' ')"
+          info="$info $(grep -m 1 -o ' -g' build.out)"
           # Cada forma de declaracao no proprio processo: o codigo de saida de
           # cada uma, com `ulimit -c 0` e um subshell por passo para que a
           # morte do convidado nao leve embora os outros nem encha o disco.
@@ -1011,8 +1015,8 @@ jobs:
           done
           # Uma anotacao so': o GitHub descarta as de um passo depois de dez,
           # e as mensagens longas tambem nao aparecem.
-          printf '::notice::${{ matrix.arch }} traco | %s pc=%s at=%s ra=%s | fonte[%s] | passos[%s]\n' \
-            "$conta" "${pc:-?}" "${at:-?}" "${ra:-?}" "${fonte:-?}" "$passos"
+          printf '::notice::${{ matrix.arch }} traco | %s pc=%s at=%s ra=%s | fonte[%s] | info[%s] | passos[%s]\n' \
+            "$conta" "${pc:-?}" "${at:-?}" "${ra:-?}" "${fonte:-?}" "$info" "$passos"
           rm -f traco.log
 
       # Separates the two things a red suite can mean: the emulator and the
