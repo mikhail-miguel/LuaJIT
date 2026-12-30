@@ -2489,49 +2489,96 @@ numeração e convenções próprias — aí a comparação é commit a commit c
 daqui; ou (b) o CI mostrar que o caminho da divisão de piso, o `num2u64` escrito
 à mão ou os oito opcodes novos divergem do interpretador.
 
-## ADR-061 — `__gc` em tabelas entra desligado por padrão, adaptado ao fork e com as quatro lacunas medidas (DEBT-078)
+## ADR-061 — `__gc` em tabelas entra ligado por padrão, adaptado ao fork e com o custo do recorder medido (DEBT-033/DEBT-078)
 
 **Contexto.** O patch anexado `luajit-b82d612-tabgc.patch.txt` foi escrito
 contra `b82d612` do LuaJIT original, não contra este fork. Apliqué-lo
 mecanicamente destruiria a superfície de compatibilidade construída até aqui
-(76 itens de dívida, 69 fechados, oito backends, o harness de features e o
-recorder JIT). O patch também declarava quatro lacunas: validação apenas em
-x86-64, ordem global entre userdata e tabelas não demonstrada, custo do
-recorder sem `__gc` não medido e ausência de AddressSanitizer.
+(oito backends, o harness de features e o recorder JIT). O patch também
+declarava quatro lacunas: validação apenas em x86-64, ordem global entre
+userdata e tabelas não demonstrada, custo do recorder sem `__gc` não medido e
+ausência de AddressSanitizer. Na etapa 36 (release `0.0.30`) a integração
+entrou **atrás de `LUAJIT_ENABLE_TABGC`, desligada por padrão**, para que o
+dono decidisse a semântica com as quatro lacunas fechadas por medição. Na
+rodada seguinte o dono decidiu **ligar `__gc` em tabelas por padrão**, mantendo
+a flag de desligamento para quem precisar do pin de 5.1 (DEBT-033).
 
 **Decisão.**
-1. **Flag opt-in desligada por padrão:** `LUAJIT_ENABLE_TABGC` em
-   `src/lj_arch.h`, derivada de `#ifdef LUAJIT_ENABLE_TABGC`. O comportamento
-   padrão de `__gc` (somente userdata e cdata, `BEHAVIOUR-PIN(5.2)`) não muda;
-   a decisão de semântica DEBT-033 permanece com o dono.
+1. **Default ligado, com saída explícita:** `LJ_TABGC` em `src/lj_arch.h` é
+   `#if defined(LUAJIT_DISABLE_TABGC) → 0 #else → 1`. `LUAJIT_ENABLE_TABGC`
+   permanece aceito como sinônimo de ligação explícita. A semântica padrão
+   passa a ser a da Lua 5.2+ (`__gc` em tabelas); a de 5.1 (somente userdata e
+   cdata, `BEHAVIOUR-PIN(5.2)`) continua disponível compilando com
+   `XCFLAGS=-DLUAJIT_DISABLE_TABGC`, e o pin correspondente do harness
+   (`not_tabgc`) é pulado com motivo nomeado no build padrão. A linha da matriz
+   `LUA52-GC-TABLE` passa de `ABSENT` a `OK` (61 → 62 OK).
 2. **Nenhuma aplicação mecânica:** cada ponto de integração foi reescrito para
    as macros e o harness deste fork. Onde o patch original substituía o fast
    path inteiro de `setmetatable` nos `.dasc`, aqui x64 e x86 receberam só o
    teste de `nomm`/`MM_gc` e os outros cinco backends foram desviados ao
    fallback C; os sete continuam montados no CI. `IRCALLDEF_TABGC` mantém a
-   tabela `IRCALLDEF` inalterada quando a flag está desligada.
+   tabela `IRCALLDEF` inalterada somente no build `LUAJIT_DISABLE_TABGC`.
 3. **Registro no recorder antes de fechar a etapa:** `recff_setmetatable()`
    emite `IRCALL_lj_gc_checkfin` antes do `FSTORE` de `tab.meta`. Uma
-  perimental prova com `LJ_TRERR_NYIFFU` no recorder (JIT forçado desligado)
+   experimental prova com `LJ_TRERR_NYIFFU` no recorder (JIT forçado desligado)
    foi descartada porque um laço quente de 100 tabelas registrava só 2
    finalizações; a chamada incondicional no IR registra as 100 e também
-   resolve a metatabela que adquire `__gc` a meio do laço (50 de 100).
+   resolve a metatabela que adquire `__gc` a meio do laço (50 de 100). Em
+   `src/lj_ffrecord.c` a chamada é protegida por `if (!tref_isnil(mt))`:
+   emitir `IRCALL_lj_gc_checkfin` com `mt = TREF_NIL` deixava `args[2] = 0` em
+   `asm_collectargs` e derrubava `cases/regression/06_jit.lua` em ASan dentro
+   de `asm_gencall` (`src/lj_asm_x86.h:624`), porque `lj_gc_checkfin` já
+   retorna cedo para metatabela nula.
 4. **Lacunas do autor fechadas por medição, não por afirmação:** ordem global
    medida em `tabgc-close-ud.c` (`0:ud-B 1:ud-A 2:tab-C 3:tab-B 4:tab-A`:
    userdata primeiro, tabelas depois em ordem inversa); custo do recorder sem
-   `__gc` medido em 2 000 000 iterações (0,001 s desligado contra 0,044–0,057 s
-   ligado, ~22–28 ns/iter, custo aceite da chamada incondicional);
-   AddressSanitizer estendido aos oráculos C via `TABGC_ORACLE_LDFLAGS`;
-   segunda arquitetura (arm64 nativo) no `multiarch.yml` com a flag ligada.
+   `__gc` medido em 2 000 000 de `setmetatable({}, mt)` traced: **0,056 s /
+   0,057 s (28–29 ns/iter)** no default ligado contra **0,001 s × 2** em
+   `LUAJIT_DISABLE_TABGC` — custo aceite, declarado nas notas da `0.0.31`, da
+   chamada incondicional que mantém o caso de metatabela dinâmica correto;
+   AddressSanitizer estendido aos oráculos C via `TABGC_ORACLE_LDFLAGS`
+   (`make asan` roda `tabgcprobe` instrumentado); segunda arquitetura (arm64
+   nativo) no `multiarch.yml` com o default ligado.
 
-**Consequências.** Com a flag ligada a suíte fecha 842/832/0/10 (os dois skips
-são o pin de 5.1, nomeados por `not_tabgc`), `make tabgcprobe` passa no
-caso Lua e nos dois oráculos C, em x86-64 e arm64, incluindo ASAN. Com a flag
-desligada a suíte segue 842/834/0/8. Os `GCState` novos (`tabfin`, `nreg`,
-`npend`, `fincap`, `closing`) só são compilados com `LJ_TABGC`, então nenhum
-build de release altera layout ou desempenho por padrão.
+**Consequências.** No default ligado a suíte fecha **844/834/0/10** (os 2
+skips do pin de 5.1, nomeados por `not_tabgc`, e 8 de alvos ausentes neste
+host), `make tabgcprobe` passa 2/2 no caso Lua e nos dois oráculos C, em
+x86-64 e arm64, incluindo ASAN. Com `LUAJIT_DISABLE_TABGC` a suíte fecha
+844/834/0/10 (os 2 skips nomeiam a flag removida). Os `GCState` novos
+(`tabfin`, `nreg`, `npend`, `fincap`, `closing`) passam a existir em toda build
+de release, e toda `setmetatable` traceada paga ~28–29 ns/iter mesmo sem
+`__gc`. O caso `test/cases/regression/23_tabgc_default.lua` leva a prova de
+ordem inversa e laço quente para a suíte de todas as arquiteturas.
 
-**Reabrir** se a decisão DEBT-033 mudar o padrão, se o custo de ~25 ns por
-`setmetatable` traced se tornar inaceitável (aí otimizar com guarda de `nomm`
-sem quebrar a metatabela dinâmica), ou se outra arquitetura da matriz falhar
-ao compilar `IRCALL_lj_gc_checkfin`.
+**Reabrir** se o custo de ~28 ns por `setmetatable` traced se tornar
+inaceitável (aí otimizar com guarda de `nomm` sem quebrar a metatabela
+dinâmica), se outra arquitetura da matriz falhar ao compilar
+`IRCALL_lj_gc_checkfin`, ou se o dono voltar ao pin de 5.1 por default.
+
+## ADR-062 — A branch padrão do GitHub passa a apontar para o código corrente de `v2.1-compat55`
+
+**Contexto.** Pela ADR-053, `refs/heads/v2.1-compat55` ficou parada em
+`1ef0c0d` (índice da `0.0.22`) porque a sessão de agente escrevia só na própria
+branch de trabalho e a referência publicada era a tag móvel
+`refs/tags/v2.1-compat55`. O dono decidiu atualizar a branch padrão do
+repositório: `gh api repos/mikhail-miguel/LuaJIT` e
+`git ls-remote --symref origin HEAD` já devolviam `default_branch =
+v2.1-compat55` / `ref: refs/heads/v2.1-compat55`, mas o conteúdo dessa branch
+estava atrasado em relação às releases `0.0.23`…`0.0.30`.
+
+**Decisão.**
+1. Avançar `refs/heads/v2.1-compat55` até o commit final da rodada que liga
+   `__gc` em tabelas por padrão, **sem tocar em `refs/heads/v2.1`** (permanece
+   `b82d612`, base herdada do upstream).
+2. A tag móvel `refs/tags/v2.1-compat55` avança **depois** do run verde da
+   release `0.0.31`, com `--force-with-lease`, pelo mesmo precedente das
+   `0.0.24`, `0.0.25` e `0.0.28`: `LUA52-GC-TABLE` saiu de `ABSENT` para `OK`,
+   degrau de compatibilidade e não mera correção.
+3. Fica registrado no repositório o passo manual de conferência/troca caso a
+   sessão não tenha permissão de admin: **Settings → General → Default branch →
+   `v2.1-compat55` → Update**, ou
+   `gh api -X PATCH repos/mikhail-miguel/LuaJIT -f default_branch=v2.1-compat55`.
+
+**Consequências.** Quem abrir a página do repositório ou clonar sem `--branch`
+recebe o código corrente do fork, no mesmo commit da release `0.0.31`. Toda referência é medida por `git ls-remote` no fechamento e declarada nas notas
+e em `03-state.md`, em particular `refs/heads/v2.1` intocada em `b82d612`.

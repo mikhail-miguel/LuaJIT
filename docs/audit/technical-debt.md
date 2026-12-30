@@ -138,17 +138,17 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 77 |
-| fechados (marcador no título) | 71 |
-| **abertos** | **6** |
+| fechados (marcador no título) | 72 |
+| **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
-| abertos: dependem de decisão | 5 |
+| abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 0 |
-| média | 4 |
+| média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -1427,7 +1427,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `load(chunk, nome, modo, env)` é o caminho suportado. Matriz `LUA52-ENV` segue
   ABSENT de propósito. Reabrir com demanda real de código que não possa usar
   `load(..., env)`.
-## DEBT-033 — `__gc` para tabelas é recusado (reaberto na etapa 35)
+## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 37]
 
 - **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3
 - **Local:** `src/lj_gc.c:145-160,565-585` (só `GCudata` é finalizado),
@@ -1493,7 +1493,18 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Alternativas:** (a) implementar no GC — custo alto, risco alto;
   (b) manter, documentando que só userdata/cdata finalizam.
 - **Recomendação:** (b).
-- **Encerramento:** ADR (existe) e documentação da alternativa (`newproxy`/FFI).
+- **Encerramento (etapa 37, decisão do dono):** `__gc` em tabelas passou a ser o
+  **default** em `src/lj_arch.h` (`LJ_TABGC = 1` salvo `LUAJIT_DISABLE_TABGC`,
+  ADR-061 reescrita); `LUA52-GC-TABLE` saiu de `ABSENT` para `OK` na matriz
+  (62 OK, 6 partial, 21 absent), suíte **844/834/0/10** (2 skips são o pin de
+  5.1), `make tabgcprobe` 2/2 (laço quente 100/100, ordem global
+  `0:ud-B 1:ud-A 2:tab-C 3:tab-B 4:tab-A`, `lua_close` 1000/1000), `make asan` e
+  `make -s compat` verdes, casos novos `test/cases/regression/23_tabgc_default.lua`
+  e gates `flags` (`LUAJIT_DISABLE_TABGC`), `compat` e `multiarch.yml` no default
+  ligado. Custo medido e aceite: 2 000 000 `setmetatable({}, mt)` traced sem
+  `__gc` em 0,056–0,057 s (28–29 ns/iter) contra 0,001 s com
+  `LUAJIT_DISABLE_TABGC`, declarado nas notas da `0.0.31`. A saída para 5.1 é
+  compilar com `XCFLAGS=-DLUAJIT_DISABLE_TABGC`.
 ## DEBT-034 — `select(-1)` aceito (semântica 5.1) [resolvido na 9]
 
 - **Origem:** upstream · **Categoria:** linguagem ·
@@ -3448,8 +3459,8 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   (652 linhas, escrito para `b82d612` do LuaJIT original, **não** para este
   fork) · **Categoria:** GC / compatibilidade Lua 5.2+ · **Criticidade:** alta ·
   **Prioridade:** P2
-- **Local:** `src/lj_arch.h:895` (`LJ_TABGC` / `LUAJIT_ENABLE_TABGC`, desligada
-  por padrão), `src/lj_gc.c`, `src/lj_gc.h`, `src/lj_obj.h`, `src/lj_ircall.h`,
+- **Local:** `src/lj_arch.h:895` (`LJ_TABGC`, ligada por padrão desde a etapa
+  37; `LUAJIT_DISABLE_TABGC` para desligar), `src/lj_gc.c`, `src/lj_gc.h`, `src/lj_obj.h`, `src/lj_ircall.h`,
   `src/lj_ffrecord.c`, `src/lib_base.c`, `src/lj_api.c`, `src/lj_serialize.c`,
   `src/lj_state.c`, `src/vm_{arm,arm64,mips,mips64,ppc,x64,x86}.dasc`.
 - **Problema:** neste fork, como no LuaJIT 2.1, `__gc` só roda para userdata e
@@ -3459,7 +3470,7 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   userdata e tabelas não demonstrada, custo do recorder sem `__gc` não medido,
   ausência de AddressSanitizer, e (não declarada mas crítica para este fork)
   o recorder JIT podia bypassar o registro.
-- **Sonda e prova integral:** `make tabgcprobe` (com `LUAJIT_ENABLE_TABGC`)
+- **Sonda e prova integral:** `make tabgcprobe` (default ligado)
   roda `test/tabgc/tabgc.lua` pelo harness e dois oráculos C:
   `test/tabgc/tabgc-close.c` (1 000 tabelas alcançáveis finalizadas em ordem
   inversa no `lua_close`) e `test/tabgc/tabgc-close-ud.c` (três tabelas e dois
@@ -3481,15 +3492,17 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   e os outros cinco backends caem no fallback C; todos os sete foram montados
   no CI. `test/run.lua`/`test/harness.lua` ganharam os features `tabgc` e
   `not_tabgc` para pular o pin de 5.1 somente no build com a flag.
-- **Placar e lacunas fechadas:** build padrão **842/834/0/8** (inalterado);
-  com a flag **842/832/0/10** (2 skips do pin de 5.1), `make tabgcprobe` PASS
-  nos dois oráculos C e no caso integral; **AddressSanitizer** (`make asan`
-  e flag ON + ASAN) sem erro em suíte e oráculos; **segunda arquitetura**
-  arm64 nativa no `multiarch.yml` com flag ON e `IRCALL_lj_gc_checkfin`
-  compilado; **custo do recorder sem `__gc` medido** em 2 000 000 de
-  `setmetatable({}, mt)` traced: 0,001 s sem a flag contra 0,044–0,057 s
-  (22–28 ns/iter) com a flag, custo aceite do registro incondicional que
-  mantém o caso de metatabela dinâmica correto. Gate no job `flags` de `ci.yml`
-  (`LUAJIT_ENABLE_TABGC`, 10 skips, `make tabgcprobe`).
-- **Relacionados:** DEBT-033 (decisão pendente sobre `__gc` em tabelas por
-  padrão; esta integração não altera o padrão), DEBT-076.
+- **Placar e lacunas fechadas:** na entrega da etapa 36 o build padrão era
+  **842/834/0/8** e o opt-in **842/832/0/10**; depois da decisão do dono na
+  etapa 37 (DEBT-033) o default passou a ser **844/834/0/10**, com
+  `make tabgcprobe` 2/2 (PASS nos dois oráculos C e no caso integral) e
+  `make -s compat` incluindo `tabgcprobe`; **AddressSanitizer** (`make asan`
+  com oráculos instrumentados) sem erro em suíte e oráculos; **segunda
+  arquitetura** arm64 nativa no `multiarch.yml` no default ligado e
+  `IRCALL_lj_gc_checkfin` compilado; **custo do recorder sem `__gc` medido** em
+  2 000 000 de `setmetatable({}, mt)` traced: 0,001 s × 2 com
+  `LUAJIT_DISABLE_TABGC` contra 0,056–0,057 s (28–29 ns/iter) no default
+  ligado, custo aceite do registro incondicional que mantém o caso de
+  metatabela dinâmica correto. Gate no job `flags` de `ci.yml` com
+  `LUAJIT_DISABLE_TABGC` (844/834/0/10, os 2 skips nomeando a flag removida).
+- **Relacionados:** DEBT-033 (fechado na 37: default ligado), DEBT-076.

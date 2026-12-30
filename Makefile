@@ -303,8 +303,8 @@ pairprobe: $(INSTALL_DEP)
 gcuvprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/gcuvprobe.lua
 
-# DEBT-078: prova integral do __gc em tabelas (somente com
-# LUAJIT_ENABLE_TABGC) e oraculo C de lua_close finalizando alcancaveis.
+# DEBT-078: prova integral do __gc em tabelas (padrao; pulada quando
+# LUAJIT_DISABLE_TABGC) e oraculo C de lua_close finalizando alcancaveis.
 tabgcprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/run.lua test/tabgc/tabgc.lua
 	$(CC) -I src -O2 -o tabgc-close test/tabgc/tabgc-close.c src/libluajit.a $(TABGC_ORACLE_LDFLAGS) -lm -ldl
@@ -346,16 +346,17 @@ deb: $(INSTALL_DEP)
 asan:
 	$(MAKE) clean
 	$(MAKE) TARGET_CFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
-		TARGET_LDFLAGS="-Wl,-E -fsanitize=address" TABGC_ORACLE_LDFLAGS="-fsanitize=address"
+		TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
 	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
+	ASAN_OPTIONS=detect_leaks=0 $(MAKE) tabgcprobe TABGC_ORACLE_LDFLAGS="-fsanitize=address"
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe coverage bench compat deb asan
 
 ##############################################################################

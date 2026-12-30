@@ -4,7 +4,7 @@ LUA52-ESC-Z            OK
 LUA52-ESC-HEX          OK
 LUA52-HEXFLOAT         OK
 LUA52-LEN-TABLE        OK
-LUA52-GC-TABLE         ABSENT
+LUA52-GC-TABLE         OK
 LUA52-PAIRS            OK
 LUA52-RAWLEN           OK
 LUA52-LOAD-STR         OK

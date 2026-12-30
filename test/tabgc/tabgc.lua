@@ -1,5 +1,5 @@
--- Prova integral do __gc em tabelas (DEBT-078), trasladada do patch de
--- orientacao para o harness e o build LUAJIT_ENABLE_TABGC deste fork.
+-- Prova integral do __gc em tabelas (DEBT-078/033), trasladada do patch de
+-- orientacao para o harness deste fork, ligado por padrao desde a etapa 37.
 local H = require "harness"
 H.needs("tabgc")
 H.test("__gc em tabelas: ordem inversa, fraqueza, ressurreicao, erro e JIT", function()

@@ -201,12 +201,13 @@ jobs:
           retention-days: 30
 
 
-      # DEBT-078: second architecture (beyond x86-64) with LUAJIT_ENABLE_TABGC,
-      # exercising the JIT recorder call IRCALL_lj_gc_checkfin on arm64 too.
-      - name: Probe __gc on tables with LUAJIT_ENABLE_TABGC (DEBT-078)
+      # DEBT-033/DEBT-078: second architecture (beyond x86-64) exercising the
+      # default-on __gc on tables and the JIT recorder call
+      # IRCALL_lj_gc_checkfin on arm64 too.
+      - name: Probe default __gc on tables (DEBT-033/DEBT-078)
         run: |
           make clean
-          make -j"$(nproc)" XCFLAGS=-DLUAJIT_ENABLE_TABGC
+          make -j"$(nproc)"
           make tabgcprobe
 
   qemu:

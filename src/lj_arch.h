@@ -892,15 +892,16 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_55COMPAT		0
 #endif
 
-/* LJ_TABGC  experimental __gc on tables guarded by one allocation and a
-** reverse-order pending stack, behind LUAJIT_ENABLE_TABGC (off by default).
-** JIT recording of setmetatable stays disabled until the recorder lands, so
-** compiled traces never bypass registration (DEBT-078).
+/* LJ_TABGC  __gc on tables, with one allocation holding weak registrations
+** and a reverse-order pending stack. Enabled by default (owner decision,
+** DEBT-033/DEBT-078); compile with LUAJIT_DISABLE_TABGC to restore the
+** Lua 5.1-compatible behaviour where __gc runs only for userdata and cdata.
+** LUAJIT_ENABLE_TABGC is still accepted as an explicit opt-in synonym.
 */
-#ifdef LUAJIT_ENABLE_TABGC
-#define LJ_TABGC		1
-#else
+#if defined(LUAJIT_DISABLE_TABGC)
 #define LJ_TABGC		0
+#else
+#define LJ_TABGC		1
 #endif
 
 /* -- VM security --------------------------------------------------------- */

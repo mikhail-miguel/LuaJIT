@@ -120,8 +120,9 @@ H.needs("not_tabgc")
 H.test("__gc on userdata-like values is 5.1 compatible", function()
   -- BEHAVIOUR-PIN(5.2): LuaJIT only runs __gc for userdata and cdata, never
   -- for tables. Lua 5.2+ finalises tables too. Tracked as LUA52-__gc-table.
-  -- With LUAJIT_ENABLE_TABGC (DEBT-078) the experimental build finalizes
-  -- tables, and this test is skipped by H.needs("not_tabgc") above.
+  -- With __gc on tables enabled by default (DEBT-033/078) this build finalizes
+  -- tables, and this test is skipped by H.needs("not_tabgc") above; a build
+  -- with LUAJIT_DISABLE_TABGC restores the 5.1 behaviour and runs this pin.
   local collected = false
   do local t = setmetatable({}, {__gc = function() collected = true end}) end
   collectgarbage() collectgarbage()

@@ -51,7 +51,7 @@ reconciliado por parse contra a matriz e contra o título da última release
 ## Grau de compatibilidade declarado
 
 <!-- grau:start -->
-Última release: **[`v2.1-compat55-0.0.30`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.30)** — título publicado: “LuaJIT 2.1 compat55-0.0.30: compatibilidade parcial com Lua 5.5”.
+Última release: **[`v2.1-compat55-0.0.31`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.31)** — título publicado: “LuaJIT 2.1 compat55-0.0.31: compatibilidade parcial com Lua 5.5”.
 Grau declarado ali: **compatibilidade parcial com Lua 5.5**.
 <!-- grau:end -->
 
@@ -65,11 +65,11 @@ renomeia artefato mantém o grau anterior, declarando isso nas notas.
 | versão-alvo | OK | partial | absent | verificações |
 |-------------|----|---------|--------|--------------|
 | Lua 5.1 | 4 | 0 | 0 | 4 |
-| Lua 5.2 | 33 | 0 | 12 | 45 |
+| Lua 5.2 | 34 | 0 | 11 | 45 |
 | Lua 5.3 | 11 | 3 | 7 | 21 |
 | Lua 5.4 | 10 | 2 | 2 | 14 |
 | Lua 5.5 | 3 | 1 | 1 | 5 |
-| **total** | **61** | **6** | **22** | **89** |
+| **total** | **62** | **6** | **21** | **89** |
 <!-- matriz:end -->
 
 As verificações são agrupadas pela versão de Lua que cada uma mira (o mesmo
