@@ -1,10 +1,9 @@
 name: diag-x86
-on:
-  workflow_dispatch:
+on: push
 jobs:
   diag:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Build 32-bit x86
@@ -12,11 +11,28 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-multilib gdb >/dev/null
           make clean
-          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_TESTARCH="$(gcc -m32 -dM -E - </dev/null | grep -E 'LJ_' | tr '\n' ' ')" TARGET_STRIP=: 2>&1 | tail -n 20
-          file src/luajit
-      - name: Backtrace of the meta52 crash
+          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > build.out 2>&1 || { tail -n 40 build.out; exit 1; }
+          echo "::notice::BUILD 32-bit OK"
+      - name: Functional probes
         run: |
-          gdb -q -batch -ex "set pagination off" -ex "run" \
-            -ex "bt 15" -ex "info registers" -ex "x/12i \$eip" \
-            --args ./src/luajit -e 'local ok, len = pcall(function() return #setmetatable({}, {__len = function() return 7 end}) end); print(ok, len)' 2>&1 | tee gdb.out
-          grep -E "^#[0-9]|SIGSEGV|Program received|eip|0x" gdb.out | head -n 40 >> "$GITHUB_STEP_SUMMARY"
+          emit() { sed 's/%/%25/g; s/\r//g' "$1" | head -n 50 | awk '{printf "::notice::%s\n", $0}'; }
+          run_probe() {
+            name="$1"; shift
+            echo "::notice::PROBE $name"
+            timeout 40 "$@" > "out-$name.txt" 2>&1
+            rc=$?
+            echo "::notice::PROBE $name rc=$rc"
+            emit "out-$name.txt"
+          }
+          run_probe sanity ./src/luajit -e 'print(_VERSION, jit and jit.arch or "no-jit")'
+          run_probe setmeta ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)'
+          run_probe gc ./src/luajit -e 'for i=1,100 do local t=setmetatable({},{__gc=function() end}) end; collectgarbage(); print("gc ok")'
+          run_probe tbc4 env TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
+          run_probe tbc4nogc env TBC_NOGC=1 TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
+          run_probe tbc env TBC_NOGC=1 ./src/luajit test/tools/mips/tbcprobe.lua
+      - name: Backtrace
+        run: |
+          timeout 120 gdb -q -batch -ex "set pagination off" -ex run -ex "bt 20" \
+            --args ./src/luajit test/tools/mips/tbcprobe.lua > gdb.out 2>&1
+          echo "::notice::gdb rc=$?"
+          sed 's/%/%25/g; s/\r//g' gdb.out | head -n 60 | awk '{printf "::notice::%s\n", $0}'
