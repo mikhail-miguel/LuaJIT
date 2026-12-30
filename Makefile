@@ -312,6 +312,13 @@ tabgcprobe: $(INSTALL_DEP)
 	$(CC) -I src -O2 -o tabgc-close-ud test/tabgc/tabgc-close-ud.c src/libluajit.a $(TABGC_ORACLE_LDFLAGS) -lm -ldl
 	$(TABGC_ORACLE_TEST) ./tabgc-close-ud
 
+# DEBT-080: close every VM after accepted and rejected source. The default
+# allocator can hide leaks from LSan, so the C oracle counts allocations.
+gdeclprobe: $(INSTALL_DEP)
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; \
+	$(CC) $(XCFLAGS) -I src -O2 -o "$$tmp/gdecl-close" test/tools/parse/gdecl_close.c src/libluajit.a $(GDECL_ORACLE_LDFLAGS) -lm -ldl && \
+	"$$tmp/gdecl-close"
+
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
 # `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo
@@ -340,23 +347,24 @@ deb: $(INSTALL_DEP)
 # buildvm, `TARGET_CFLAGS` builds the interpreter and the libraries. The
 # sanitizer flags break the Makefile's unwind-table probe, so
 # LUAJIT_UNWIND_EXTERNAL is forced by hand -- without it lj_err.c stops with
-# "Broken build system" (docs/build.md section 5). Leak detection stays off: the
-# suite runs a script and exits, and the leaks it would report belong to the
-# process teardown, not to a test.
+# "Broken build system" (docs/build.md section 5). The C parser oracle closes
+# every state and enables leak detection. The script runner does not close
+# its states, so leak detection stays off for that suite.
 asan:
 	$(MAKE) clean
 	$(MAKE) TARGET_CFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
 		TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
+	ASAN_OPTIONS=detect_leaks=1 $(MAKE) gdeclprobe GDECL_ORACLE_LDFLAGS="-fsanitize=address"
 	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
 	ASAN_OPTIONS=detect_leaks=0 $(MAKE) tabgcprobe TABGC_ORACLE_LDFLAGS="-fsanitize=address"
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe coverage bench compat deb asan
 
 ##############################################################################

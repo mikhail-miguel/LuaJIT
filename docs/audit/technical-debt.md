@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 78 |
-| fechados (marcador no título) | 73 |
+| itens no catálogo | 79 |
+| fechados (marcador no título) | 74 |
 | **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -3587,3 +3587,42 @@ aprovações, zero falhas e dez casos ignorados.
 Com ASan, a suíte repetiu esse placar. Os dois casos adicionais de
 `tabgcprobe`, ambos os oráculos C de fechamento e o estresse nos dois
 modos com `ASAN_OPTIONS=detect_leaks=0` passaram.
+
+## DEBT-080 — vetores de declaração global não liberados após erro do parser [resolvido]
+
+- **Origem:** fork, defeito preexistente à implementação de `_ENV` lexical.
+  O controle `7519458e` já tinha `gdecl` e `gdeclc` em `FuncState` e `names`
+  e `attrs` locais de `parse_gdecl`. O controle mesclado `4c843755` apresentou
+  o mesmo vazamento: a sonda C, compilada sem asserções, detectou saldo
+  não nulo em 26 de 36 estados, inclusive em `t`, sem `_ENV` lexical.
+  A fonte `global x; return missing` retorna erro de sintaxe e o fechamento
+  com asserções aborta por vazamento de 72 bytes em x86-64.
+- **Correção:** uma pilha de declarações de propriedade de `LexState`,
+  liberada por `lj_lex_cleanup` após o retorno protegido de `cpparser` em
+  `lua_loadx`, tanto em sucesso como em erro. Cada `FuncState` guarda seu
+  índice inicial e o tamanho do prefixo visível. Os nomes pendentes só se
+  tornam visíveis após a análise do inicializador. O término de função
+  restaura o topo, sem liberar a memória compartilhada. Os nomes continuam
+  ancorados nas tabelas de constantes; índices, não ponteiros para o vetor,
+  sobrevivem a realocações causadas por funções aninhadas.
+- **Auditoria:** `bcstack`, `vstack` e o buffer `sb` já pertenciam ao estado
+  léxico e são liberados pela mesma rotina. Protótipos e tabelas de constantes
+  são objetos do GC; não requerem liberação manual no parser. A busca abaixo
+  inventaria as alocações explícitas do lexer e parser.
+
+```sh
+git grep -nE 'lj_mem_|lj_buf_|malloc|freevec' -- src/lj_parse.c src/lj_lex.c
+git grep -nE 'lj_lex_setup|lj_lex_cleanup|cpparser' -- src/lj_load.c
+make gdeclprobe
+```
+
+- **Prova:** `gdeclprobe` cria e fecha 36 estados independentes, abrangendo
+  sintaxe inválida, rejeição semântica, duplicação, atributos, funções
+  aninhadas, crescimento do vetor e fontes válidas nos modos `t` e `tE`.
+  Além da mensagem de erro ou do resultado esperado, o alocador da sonda
+  verifica saldo zero (exceto em arquitetura de 64 bits sem GC64, que usa o
+  alocador próprio). A sonda integra `make compat`, o job de asserções e
+  `make asan` com `detect_leaks=1`. O runner usa `os.exit(0)`; a cobertura
+  de fechamento deve ser ampliada por etapa opt-in independente, preservando
+  o comportamento do runner normal até medir efeitos de finalizadores e
+  das plataformas. A sonda C não depende dessa mudança.
