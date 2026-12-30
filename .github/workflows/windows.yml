@@ -73,3 +73,51 @@ jobs:
             windows-suite.log
           if-no-files-found: warn
           retention-days: 30
+
+  windows-x64-mingw:
+    name: Windows x86-64 (MinGW-w64 UCRT diagnostic)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the MSYS2 UCRT64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
+            coreutils diffutils grep sed findutils
+      - name: Build with the project MinGW Makefile
+        shell: msys2 {0}
+        run: |
+          set -e
+          uname -a
+          gcc --version | head -n 1
+          make -C src clean
+          make -C src -j2 > windows-mingw-build.log 2>&1 || { tail -n 80 windows-mingw-build.log; exit 1; }
+          tail -n 20 windows-mingw-build.log
+          ls -l src/luajit.exe src/lua51.dll
+      - name: Identify the Windows binary
+        shell: msys2 {0}
+        run: |
+          ./src/luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
+      - name: Run the suite as shipped
+        shell: msys2 {0}
+        run: |
+          set +e
+          ./src/luajit.exe test/run.lua --verbose > windows-mingw-suite.log 2>&1
+          rc=$?
+          tail -n 80 windows-mingw-suite.log
+          echo "::notice::MinGW suite rc=$rc"
+          exit $rc
+      - name: Keep the MinGW logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-mingw-logs
+          path: |
+            windows-mingw-build.log
+            windows-mingw-suite.log
+          if-no-files-found: warn
+          retention-days: 30
