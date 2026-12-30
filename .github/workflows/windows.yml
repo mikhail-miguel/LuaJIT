@@ -1,0 +1,162 @@
+name: windows
+on:
+  push:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'src/**'
+      - 'test/**'
+      - 'Makefile'
+      - 'dynasm/**'
+  pull_request:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'src/**'
+      - 'test/**'
+      - 'Makefile'
+      - 'dynasm/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x86-64 (MSVC)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure the MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build with the project MSVC script
+        shell: cmd
+        run: |
+          cd src
+          msvcbuild.bat > ..\windows-build.log 2>&1
+          set rc=%errorlevel%
+          type ..\windows-build.log
+          if not exist luajit.exe (
+            echo ::error::msvcbuild.bat ended without src/luajit.exe (rc=%rc%)
+            exit /b 1
+          )
+          exit /b %rc%
+      - name: Publish the build log tail
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path windows-build.log) {
+            $lines = @(Get-Content windows-build.log)
+            $sample = @($lines | Select-Object -First 12) + @($lines | Select-Object -Last 12)
+            $sample = $sample | Select-Object -Unique
+            $text = ($sample -join ' | ').Replace('%', '%25').Replace("`r", '')
+            Write-Host ("::notice::MSVC build log :: " + $text)
+          }
+      - name: Identify the Windows binary
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path .\src\luajit.exe)) { exit 1 }
+          & .\src\luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run every case in both JIT modes
+        shell: pwsh
+        run: |
+          $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 -ExpectedTests 866 2>&1)
+          $output | ForEach-Object { Write-Host $_ }
+          [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
+          if ($LASTEXITCODE -ne 0) {
+            $failures = @($output | Where-Object { $_ -match '^not ok' -or $_ -match '^\s+#' -or $_ -match '^Bail out!' } | Select-Object -First 40)
+            if ($failures.Count -gt 0) {
+              $detail = ($failures -join ' | ').Replace('%', '%25')
+              Write-Host ("::error::Windows suite failure details :: $detail")
+            }
+            $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
+            Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
+            exit $LASTEXITCODE
+          }
+      - name: Keep the Windows logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-logs
+          path: |
+            windows-build.log
+            windows-driver.log
+            windows-driver-console.log
+            windows-driver-summary.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+  windows-x64-mingw:
+    name: Windows x86-64 (MinGW-w64 UCRT)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the MSYS2 UCRT64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false
+          update: false
+          cache: false
+          install: >-
+            make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
+            coreutils diffutils grep sed findutils
+      - name: Build with the project MinGW Makefile
+        shell: msys2 {0}
+        run: |
+          set -e
+          uname -a
+          gcc --version | head -n 1
+          make -C src clean
+          make -C src -j2 > windows-mingw-build.log 2>&1 || {
+            rc=$?
+            tail -n 80 windows-mingw-build.log
+            msg=$(tail -n 5 windows-mingw-build.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error::MinGW build failed (rc=$rc) :: $msg"
+            exit $rc
+          }
+          make -C src -j2 libluajit.a >> windows-mingw-build.log 2>&1 || {
+            rc=$?
+            tail -n 80 windows-mingw-build.log
+            exit $rc
+          }
+          tail -n 20 windows-mingw-build.log
+          ls -l src/luajit.exe src/lua51.dll src/libluajit.a src/libluajit-5.1.dll.a
+      - name: Identify the Windows binary
+        shell: pwsh
+        run: |
+          & .\src\luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run every case in both JIT modes
+        shell: pwsh
+        run: |
+          $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 -ExpectedTests 866 2>&1)
+          $output | ForEach-Object { Write-Host $_ }
+          [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
+          if ($LASTEXITCODE -ne 0) {
+            $failures = @($output | Where-Object { $_ -match '^not ok' -or $_ -match '^\s+#' -or $_ -match '^Bail out!' } | Select-Object -First 40)
+            if ($failures.Count -gt 0) {
+              $detail = ($failures -join ' | ').Replace('%', '%25')
+              Write-Host ("::error::Windows suite failure details :: $detail")
+            }
+            $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
+            Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
+            exit $LASTEXITCODE
+          }
+      - name: Keep the MinGW logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-mingw-logs
+          path: |
+            windows-mingw-build.log
+            windows-driver.log
+            windows-driver-console.log
+            windows-driver-summary.txt
+          if-no-files-found: warn
+          retention-days: 30
