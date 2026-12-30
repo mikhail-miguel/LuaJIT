@@ -57,7 +57,14 @@ jobs:
       - name: Run every case in both JIT modes
         shell: pwsh
         run: |
-          pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000
+          $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 2>&1)
+          $output | ForEach-Object { Write-Host $_ }
+          [IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
+            Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
+            exit $LASTEXITCODE
+          }
       - name: Keep the Windows logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -66,6 +73,7 @@ jobs:
           path: |
             windows-build.log
             windows-driver.log
+            windows-driver-console.log
           if-no-files-found: warn
           retention-days: 30
 
@@ -92,7 +100,13 @@ jobs:
           uname -a
           gcc --version | head -n 1
           make -C src clean
-          make -C src -j2 > windows-mingw-build.log 2>&1 || { tail -n 80 windows-mingw-build.log; exit 1; }
+          make -C src -j2 > windows-mingw-build.log 2>&1 || {
+            rc=$?
+            tail -n 80 windows-mingw-build.log
+            msg=$(tail -n 5 windows-mingw-build.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error::MinGW build failed (rc=$rc) :: $msg"
+            exit $rc
+          }
           tail -n 20 windows-mingw-build.log
           ls -l src/luajit.exe src/lua51.dll
       - name: Identify the Windows binary
@@ -103,7 +117,14 @@ jobs:
       - name: Run every case in both JIT modes
         shell: pwsh
         run: |
-          pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000
+          $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 2>&1)
+          $output | ForEach-Object { Write-Host $_ }
+          [IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
+            Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
+            exit $LASTEXITCODE
+          }
       - name: Keep the MinGW logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -112,5 +133,6 @@ jobs:
           path: |
             windows-mingw-build.log
             windows-driver.log
+            windows-driver-console.log
           if-no-files-found: warn
           retention-days: 30
