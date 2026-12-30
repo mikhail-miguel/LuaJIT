@@ -213,7 +213,7 @@ abertas e são as mesmas da tabela do topo.
 | DEBT-029 | aceitar o desvio de `debug.setuservalue` ou autorizar o slot novo por userdata (ABI) |
 | DEBT-030 | autorizar `debug.getlocal(level, -n)` como entrega da 5.2 |
 | DEBT-031 | aceitar o desvio de `istailcall` ou autorizar a mudança de moldura (`lj_frame.h`, JIT) |
-| DEBT-032 | declarar `_ENV` fora de escopo por ADR (com o teste do silêncio atual) ou autorizar a implementação |
+| DEBT-032 | PR #3 implementa `_ENV` lexical opt-in `tE`; residual de bytecode dump/reload e validação de integração |
 | DEBT-035 | encerrar o item como escopo (aponta `02-plan.md`) ou destrinchá-lo em itens verificáveis |
 | DEBT-042 | criar a chave de assinatura, ou declarar que a proveniência do GitHub substitui a assinatura do `.deb` |
 | DEBT-051 | autorizar a etapa que mexe em bytecode (opcode `ERRNNIL` + `BCDUMP_VERSION`) |
