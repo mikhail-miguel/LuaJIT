@@ -1000,6 +1000,7 @@ jobs:
             "$(grep -c 'IN: lj_state_tbcopen' traco.log)" \
             "$(grep -c 'IN: lj_BC_TBC' traco.log)")
           fim=$(tail -n 14 traco.log | tr '\n' ' ' | cut -c1-650)
+          pc=$(grep -oE 'pc=0x[0-9a-f]+' traco.log | tail -n 1 | cut -d= -f2)
           at=$(grep -oE ' at [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           ra=$(grep -oE ' ra [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           # `addr2line` nao tem `--adjust-vma`: subtrai a base do qemu em bash
@@ -1012,6 +1013,17 @@ jobs:
             "$at_rel" "$ra_rel" 2>/dev/null | tr '\n' ' ')
           sim=$(NM="${prefix}-nm" perl -e 'my @a=@ARGV; open(my $fh,"-|",$ENV{NM},"-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ my $v=hex($x); my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "$at_rel" "$ra_rel" 2>/dev/null)
           info="base=0x$base $sim"
+          case "$pc" in 0x[0-9a-f]*|''|*[!0-9a-f]*) ;; *) pc="0x$pc";; esac
+          pc=${pc:-0x0}
+          pc_rel=$(printf '%x' "$((0x${pc#0x} - 0x$base))")
+          fim_pc=$("${prefix}-objdump" -d \
+            --start-address="0x$pc_rel" \
+            --stop-address="0x$(printf '%x' "$((0x$pc_rel + 0x18))")" \
+            src/luajit 2>/dev/null | grep -E '^ +[0-9a-f]+:' | tr '\n' ' ' | cut -c1-600)
+          fim_ra=$("${prefix}-objdump" -d \
+            --start-address="0x$ra_rel" \
+            --stop-address="0x$(printf '%x' "$((0x$ra_rel + 0x20))")" \
+            src/luajit 2>/dev/null | grep -E '^ +[0-9a-f]+:' | tr '\n' ' ' | cut -c1-600)
           # Cada forma de declaracao no proprio processo: o codigo de saida de
           # cada uma, com `ulimit -c 0` e um subshell por passo para que a
           # morte do convidado nao leve embora os outros nem encha o disco.
@@ -1029,6 +1041,7 @@ jobs:
           printf '::notice::${{ matrix.arch }} traco | %s at=%s ra=%s | fonte[%s] | info[%s] | fim[%s]\n' \
             "$conta" "${at:-?}" "${ra:-?}" "${fonte:-?}" "$info" "$fim"
           printf '::notice::${{ matrix.arch }} passos |%s\n' "$passos"
+          printf '::notice::${{ matrix.arch }} codigo | pc[%s] ra[%s]\n' "$fim_pc" "$fim_ra"
           rm -f traco.log
 
       # Separates the two things a red suite can mean: the emulator and the
