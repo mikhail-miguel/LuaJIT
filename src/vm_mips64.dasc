@@ -4399,6 +4399,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  // RA = TBC register*8, RD = name str const*8
     |  sd PC, SAVE_PC			// May raise a non-closable value error.
     |  dsrl CARG3, RD, 3			// Plain string constant index.
+    |   sd BASE, L->base
     |  load_got lj_state_tbcopen
     |  move CARG1, L
     |  call_intern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
