@@ -264,10 +264,13 @@ static void LJ_FASTCALL recff_setmetatable(jit_State *J, RecordFFData *rd)
     lj_record_mm_lookup(J, &ix, MM_metatable); /* Guard for no __metatable. */
 #if LJ_TABGC
     /* Registration is observable even when the table never escapes Lua, so
-    ** emit the C call before storing the metatable. It is unconditional: a
-    ** metatable without __gc may acquire one halfway through a trace.
+    ** emit the C call before storing the metatable. It is unconditional for
+    ** every non-nil metatable: one without __gc may acquire one halfway
+    ** through a trace. A nil metatable needs no registration (and would pass
+    ** a zero IR ref to the assembler).
     */
-    lj_ir_call(J, IRCALL_lj_gc_checkfin, tr, mt);
+    if (!tref_isnil(mt))
+      lj_ir_call(J, IRCALL_lj_gc_checkfin, tr, mt);
 #endif
     fref = emitir(IRT(IR_FREF, IRT_PGC), tr, IRFL_TAB_META);
     mtref = tref_isnil(mt) ? lj_ir_knull(J, IRT_TAB) : mt;
