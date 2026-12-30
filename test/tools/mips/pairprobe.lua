@@ -18,9 +18,12 @@ ffi.cdef[[
 ]]
 local lib = ffi.load(path)
 
-local have_diag = pcall(function() return lib.abi_seen_get end)
+local ok_diag, fn_diag = pcall(function() return lib.abi_seen_get end)
+local have_diag = ok_diag and fn_diag ~= nil
 if have_diag then
   ffi.cdef[[ void abi_seen_get(unsigned int out[7]); ]]
+else
+  print("diag: ausente")
 end
 
 local want = lib.abi_pair_expected()
