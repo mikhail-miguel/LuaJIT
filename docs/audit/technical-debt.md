@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 80 |
-| fechados (marcador no título) | 75 |
+| itens no catálogo | 81 |
+| fechados (marcador no título) | 76 |
 | **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -3639,3 +3639,15 @@ make gdeclprobe
   `LUA52-IO-READ-L`. O pacote oficial está identificado em
   `docs/audit/divergence-results.json`. Para validar, extraia os arquivos
   de `lua-5.2.4/src/` em `/tmp/lua-official/lua-5.2.4/`.
+
+## DEBT-082 — cobertura e controles do PR 9 [resolvido no escopo local]
+
+- **Origem:** a ponta `f3d3182a` importou hashes de commits ausentes do
+  histórico, manteve o total Windows anterior e testou opções de GC sem
+  consultar a disponibilidade da biblioteca 5.4.
+- **Correção:** regenerar com histórico local, exigir 892 testes no Windows,
+  respeitar gc_modes e executar sonda explícita na configuração 5.5.
+- **Limites:** `docs/audit/contracts.md` registra as doze sondas e os riscos
+  das quatro mudanças avaliadas. O oráculo FFI em PPC continua pendente
+  no DEBT-003. A limitação do DEBT-002 permanece. O desenho não implementa
+  gravação de BC_TBC. A validação remota permanece pendente.

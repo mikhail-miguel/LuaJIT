@@ -103,6 +103,22 @@ check(set(T["differential"]["different_ids"]) == set(different), "triage differe
 check(len(T["differential"]["review"]) == 14, "differential review count differs")
 check({r["id"] for r in T["differential"]["review"]} == set(different), "differential review IDs differ")
 
+contracts = DATA["contracts_pr9"]
+check(len(contracts) == 12, "expected twelve PR 9 contracts")
+by_id = {r["id"]: r for r in rows}
+for key, case in contracts.items():
+    check(by_id[key]["scope"] == case["scope"], f"contract scope differs: {key}")
+    outcome = "igual" if case["fork"] == case["reference"] else "diferente"
+    check(by_id[key]["difference"]["status"].endswith("contrato_" + outcome),
+          f"wrong comparison: {key}")
+    expected = "DESVIO" if outcome == "diferente" else "COMPORTAMENTO_CONFIRMADO"
+    if key == "LUA53-IDIV-CDATA":
+        expected = "COBERTURA_INSUFICIENTE"
+    check(by_id[key]["verdict"] == expected, f"wrong verdict: {key}")
+loop = contracts["LUA54-FOR-READONLY"]
+check(loop["flag"] == loop["lua55"] == "false,false,true,true", "wrong loop flag result")
+check(loop["fork"] == loop["reference"] == "true,true,true,true", "wrong Lua 5.4 result")
+
 # Every evidence reference must resolve to a real path or raw section.
 def evidence_refs(value):
     if isinstance(value, dict):

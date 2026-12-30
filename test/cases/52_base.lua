@@ -277,12 +277,14 @@ H.test("52: assert returns every argument", function()
   H.eq("custom", msg)
 end)
 
+H.needs("gc_modes")
 -- BEHAVIOUR-PIN: ADR-019. Lua 5.2 switches modes and returns zero.
 H.test("52: GC mode requests always report incremental", function()
   H.eq("incremental", collectgarbage("generational"))
   H.eq("incremental", collectgarbage("incremental"))
 end)
 
+H.needs()
 H.test("52: read rejects L without consuming input and accepts *L", function()
   local f = assert(io.tmpfile())
   f:write("a\nb\n")

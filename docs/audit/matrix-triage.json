@@ -73,29 +73,27 @@
   },
   "counts": {
     "total": 65,
-    "COMPORTAMENTO_CONFIRMADO": 37,
-    "DESVIO": 16,
-    "COBERTURA_INSUFICIENTE": 12
+    "COMPORTAMENTO_CONFIRMADO": 43,
+    "DESVIO": 21,
+    "COBERTURA_INSUFICIENTE": 1
   },
   "coverage_counts": {
-    "suficiente_para_o_escopo": 50,
-    "insuficiente": 15
+    "suficiente_para_o_escopo": 61,
+    "insuficiente": 4
   },
   "by_version": {
     "LUA52": {
-      "COMPORTAMENTO_CONFIRMADO": 26,
-      "DESVIO": 5,
-      "COBERTURA_INSUFICIENTE": 4
-    },
-    "LUA53": {
-      "COMPORTAMENTO_CONFIRMADO": 3,
-      "COBERTURA_INSUFICIENTE": 6,
+      "COMPORTAMENTO_CONFIRMADO": 30,
       "DESVIO": 5
     },
+    "LUA53": {
+      "COMPORTAMENTO_CONFIRMADO": 4,
+      "COBERTURA_INSUFICIENTE": 1,
+      "DESVIO": 9
+    },
     "LUA54": {
-      "DESVIO": 4,
-      "COMPORTAMENTO_CONFIRMADO": 6,
-      "COBERTURA_INSUFICIENTE": 2
+      "DESVIO": 5,
+      "COMPORTAMENTO_CONFIRMADO": 7
     },
     "LUA55": {
       "DESVIO": 2,
@@ -909,34 +907,38 @@
       "matrix_status": "OK",
       "id": "LUA52-SEARCHPATH",
       "area": "package",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Busca após uma tentativa falha, separador personalizado, nome ausente e argumento inválido.",
       "behavior": {
-        "status": "presença",
+        "status": "testado",
         "evidence": [
-          "isolated:LUA52-SEARCHPATH"
+          "isolated:LUA52-SEARCHPATH",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "somente presença/tipo; não comprova comportamento"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_igual",
         "evidence": [
-          "isolated:LUA52-SEARCHPATH"
+          "isolated:LUA52-SEARCHPATH",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.2.4 igual (contracts_pr9)",
         "fork_stdout": "LUA52-SEARCHPATH=boolean(true)\n",
         "reference_stdout": "LUA52-SEARCHPATH=boolean(true)\n",
         "reference": "lua52"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "somente a presença de package.searchpath; faltam busca, nomes retornados e erros"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "nenhum",
         "evidence": [],
         "note": ""
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
@@ -1046,34 +1048,38 @@
       "matrix_status": "OK",
       "id": "LUA52-UPVALUEID",
       "area": "debug",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Identidade compartilhada, junção, mutação após junção e índices inválidos.",
       "behavior": {
-        "status": "presença",
+        "status": "testado",
         "evidence": [
-          "isolated:LUA52-UPVALUEID"
+          "isolated:LUA52-UPVALUEID",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "somente presença/tipo; não comprova comportamento"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_igual",
         "evidence": [
-          "isolated:LUA52-UPVALUEID"
+          "isolated:LUA52-UPVALUEID",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.2.4 igual (contracts_pr9)",
         "fork_stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
         "reference_stdout": "LUA52-UPVALUEID=boolean(true),boolean(true)\n",
         "reference": "lua52"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "a sonda verifica id não-nulo e presença de upvaluejoin; faltam join e identidade compartilhada"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "nenhum",
         "evidence": [],
         "note": ""
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
@@ -1186,35 +1192,39 @@
       "matrix_status": "OK",
       "id": "LUA52-IO-LINES-FMT",
       "area": "io",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Leitura de *n e *L, última linha sem quebra, EOF e formato inválido.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "isolated:LUA52-IO-LINES-FMT",
-          "test/cases/regression/05_stdlib.lua"
+          "test/cases/regression/05_stdlib.lua",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_igual",
         "evidence": [
-          "isolated:LUA52-IO-LINES-FMT"
+          "isolated:LUA52-IO-LINES-FMT",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.2.4 igual (contracts_pr9)",
         "fork_stdout": "LUA52-IO-LINES-FMT=n(3)\n",
         "reference_stdout": "LUA52-IO-LINES-FMT=n(3)\n",
         "reference": "lua52"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "há uma amostra *n e testes básicos de io.lines; faltam formatos, EOF e erros"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "nenhum",
         "evidence": [],
         "note": ""
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
@@ -1290,31 +1300,35 @@
       "matrix_status": "OK",
       "id": "LUA52API-COPY",
       "area": "api",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Índices positivos e negativos, alias, fonte ausente dentro da reserva, 256 posições e retenção após GC. Destino inválido viola a pré-condição da API C.",
       "behavior": {
-        "status": "amostra_C",
+        "status": "testado",
         "evidence": [
-          "c_api:copy"
+          "c_api:copy",
+          "test/tools/audit/api_copy.c",
+          "Makefile"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "idêntica_em_tres_casos",
+        "status": "idêntica_em_tres_casos+contrato_igual",
         "evidence": [
-          "c_api:copy"
+          "c_api:copy",
+          "test/tools/audit/api_copy.c",
+          "Makefile"
         ],
-        "detail": "saída C idêntica em top/middle/nil; amostra, não contrato integral"
+        "detail": "saída C idêntica em top/middle/nil; amostra, não contrato integral; contrato 5.2.4 igual (contracts_pr9)"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "três casos C são uma amostra; faltam índices inválidos, alias e bordas de stack"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "nenhum",
         "evidence": [],
         "note": ""
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
@@ -1355,21 +1369,25 @@
       "matrix_status": "OK",
       "id": "LUA53-IDIV-CDATA",
       "area": "lang",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Quocientes com sinais e divisor zero coincidem com inteiros PUC em x86-64. Lua 5.3.6 não possui FFI. Os quatro casos PPC de cdata continuam pendentes.",
       "behavior": {
         "status": "testado",
         "evidence": [
           "test/cases/53_cdata_idiv.lua",
-          "isolated:LUA53-IDIV-CDATA"
+          "isolated:LUA53-IDIV-CDATA",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
         "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "diferenca_de_superficie_ou_oraculo",
+        "status": "diferenca_de_superficie_ou_oraculo+contrato_igual",
         "evidence": [
-          "isolated:LUA53-IDIV-CDATA"
+          "isolated:LUA53-IDIV-CDATA",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\")",
+        "detail": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\"); contrato 5.3.6 igual (contracts_pr9)",
         "fork_stdout": "LUA53-IDIV-CDATA=cdata(3LL)\n",
         "reference_stdout": "LUA53-IDIV-CDATA=s(\"NO_FFI\")\n",
         "reference": "lua53"
@@ -1424,68 +1442,79 @@
       "matrix_status": "OK",
       "id": "LUA53-BITOPS",
       "area": "lang",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Deslocamentos usam contagem módulo 32 e operandos fracionários são convertidos. Lua 5.3.6 inverte a direção para negativos e rejeita 1.5. Mudar afeta o contrato bit e o JIT.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "isolated:LUA53-BITOPS",
-          "test/cases/regression/18_shift_mask.lua"
+          "test/cases/regression/18_shift_mask.lua",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_diferente",
         "evidence": [
-          "isolated:LUA53-BITOPS"
+          "isolated:LUA53-BITOPS",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.3.6 diferente (contracts_pr9)",
         "fork_stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
         "reference_stdout": "LUA53-BITOPS=n(1),n(7),n(-1),n(8),n(4)\n",
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "há uma expressão e regressões de shift; faltam &, |, ~, erros e casos-limite"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
-        "status": "nenhum",
-        "evidence": [],
-        "note": ""
+        "status": "documentado",
+        "evidence": [
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
+        ],
+        "note": "Deslocamentos usam contagem módulo 32 e operandos fracionários são convertidos. Lua 5.3.6 inverte a direção para negativos e rejeita 1.5. Mudar afeta o contrato bit e o JIT."
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "DESVIO"
     },
     {
       "matrix_status": "OK",
       "id": "LUA53-ESC-U",
       "area": "lang",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Limites de 1 a 4 bytes em hexadecimal. Rejeição de U+110000, campo vazio e dígitos inválidos.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
-          "isolated:LUA53-ESC-U"
+          "isolated:LUA53-ESC-U",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_igual",
         "evidence": [
-          "isolated:LUA53-ESC-U"
+          "isolated:LUA53-ESC-U",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.3.6 igual (contracts_pr9)",
         "fork_stdout": "LUA53-ESC-U=s(\"A\")\n",
         "reference_stdout": "LUA53-ESC-U=s(\"A\")\n",
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "há uma amostra \\u{41}; faltam faixas, código inválido e erros"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "nenhum",
         "evidence": [],
         "note": ""
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "PARTIAL",
@@ -1528,34 +1557,41 @@
       "matrix_status": "OK",
       "id": "LUA53-TABLE-MOVE",
       "area": "table",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "Sobreposição nos dois sentidos, intervalo vazio e índice 2147483647 passam. A leitura é raw e ignora __index. Invocar metamétodos introduziria efeitos observáveis.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
-          "isolated:LUA53-TABLE-MOVE"
+          "isolated:LUA53-TABLE-MOVE",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_diferente",
         "evidence": [
-          "isolated:LUA53-TABLE-MOVE"
+          "isolated:LUA53-TABLE-MOVE",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.3.6 diferente (contracts_pr9)",
         "fork_stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
         "reference_stdout": "LUA53-TABLE-MOVE=n(1),n(2),n(3)\n",
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "há uma amostra simples; faltam sobreposição, limites, erros e __index"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
-        "status": "nenhum",
-        "evidence": [],
-        "note": ""
+        "status": "documentado",
+        "evidence": [
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
+        ],
+        "note": "Sobreposição nos dois sentidos, intervalo vazio e índice 2147483647 passam. A leitura é raw e ignora __index. Invocar metamétodos introduziria efeitos observáveis."
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "DESVIO"
     },
     {
       "matrix_status": "OK",
@@ -1635,35 +1671,42 @@
       "matrix_status": "OK",
       "id": "LUA53-MATH-FLOOR-INT",
       "area": "math",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "floor e ceil acertam negativos e limites de math.type testados. ±(2^53+1) já chegam arredondados ao cálculo no fork. Não se atribui a perda à função.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "isolated:LUA53-MATH-FLOOR-INT",
-          "test/cases/regression/13_math_round_sign.lua"
+          "test/cases/regression/13_math_round_sign.lua",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_diferente",
         "evidence": [
-          "isolated:LUA53-MATH-FLOOR-INT"
+          "isolated:LUA53-MATH-FLOOR-INT",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.3.6 diferente (contracts_pr9)",
         "fork_stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
         "reference_stdout": "LUA53-MATH-FLOOR-INT=s(\"integer\"),s(\"integer\")\n",
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "math.type em uma amostra não prova subtype inteiro real nem todos os limites"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
-        "status": "nenhum",
-        "evidence": [],
-        "note": ""
+        "status": "documentado",
+        "evidence": [
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
+        ],
+        "note": "floor e ceil acertam negativos e limites de math.type testados. ±(2^53+1) já chegam arredondados ao cálculo no fork. Não se atribui a perda à função."
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "DESVIO"
     },
     {
       "matrix_status": "OK",
@@ -1779,36 +1822,43 @@
       "matrix_status": "OK",
       "id": "LUA53-REMOVED-ALIASES",
       "area": "base",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "pow e atan2 funcionam na referência com LUA_COMPAT_5_2. loadstring e unpack globais são preservados por compatibilidade 5.1 no fork.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "isolated:LUA53-REMOVED-ALIASES",
-          "test/cases/legacy_surface.lua"
+          "test/cases/legacy_surface.lua",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "diferente+diferenca_intencional_de_presenca",
+        "status": "diferente+diferenca_intencional_de_presenca+contrato_diferente",
         "evidence": [
           "isolated:LUA53-REMOVED-ALIASES",
-          "test/cases/legacy_surface.lua"
+          "test/cases/legacy_surface.lua",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "fork=LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\"); a diferença contra 5.3 é a compatibilidade legada intencional; a cobertura comportamental dos aliases é parcial",
+        "detail": "fork=LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\"); a diferença contra 5.3 é a compatibilidade legada intencional; os quatro aliases foram exercitados; contrato 5.3.6 diferente (contracts_pr9)",
         "fork_stdout": "LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\")\n",
         "reference_stdout": "LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\")\n",
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "a sonda principal só verifica tipos; legacy_surface testa alguns aliases, não todos"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
-        "status": "nenhum",
-        "evidence": [],
-        "note": ""
+        "status": "documentado",
+        "evidence": [
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
+        ],
+        "note": "pow e atan2 funcionam na referência com LUA_COMPAT_5_2. loadstring e unpack globais são preservados por compatibilidade 5.1 no fork."
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "DESVIO"
     },
     {
       "matrix_status": "OK",
@@ -1888,38 +1938,42 @@
       "matrix_status": "PARTIAL",
       "id": "LUA54-FOR-READONLY",
       "area": "lang",
-      "scope": "build padrão e configuração com flag; a flag não foi validada comportamentalmente",
+      "scope": "Lua 5.4.8 e 5.4.9 permitem atribuição. Na 5.5.1 e com LUAJIT_ENABLE_LUA55COMPAT, só a primeira variável é protegida. Sombreamento local permitido.",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "isolated:LUA54-FOR-READONLY",
           "test/cases/regression/10_for_assign.lua",
-          "ci:flags_lua55compat"
+          "ci:flags_lua55compat",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "nenhuma_na_sonda_principal",
+        "status": "nenhuma_na_sonda_principal+contrato_igual",
         "evidence": [
-          "isolated:LUA54-FOR-READONLY"
+          "isolated:LUA54-FOR-READONLY",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal",
+        "detail": "saída idêntica na sonda principal; contrato 5.4.9 igual (contracts_pr9)",
         "fork_stdout": "LUA54-FOR-READONLY=OK\n",
         "reference_stdout": "LUA54-FOR-READONLY=OK\n",
         "reference": "lua54-9"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "a build com LUAJIT_ENABLE_LUA55COMPAT não tem resultado comportamental legível; o passo extra do CI está skipped"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "fixado_fora_da_build_padrao",
         "evidence": [
           "test/cases/regression/10_for_assign.lua"
         ],
-        "note": "escrita no for é fixada na build padrão; a regra com flag precisa de evidência"
+        "note": "escrita no for é fixada na build padrão; a flag segue a regra da 5.5.1"
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
@@ -2032,37 +2086,44 @@
       "matrix_status": "OK",
       "id": "LUA54-RANDOM-INT",
       "area": "math",
-      "scope": "random(m,n): valores inteiros em amostras de intervalo; não prova subtype inteiro real",
+      "scope": "128 amostras, intervalo unitário, vazio, fracionário e 2^40. Em [2^53+1,2^53+1] o limite já chega arredondado no fork. Nenhuma inferência sobre distribuição.",
       "behavior": {
         "status": "testado",
         "evidence": [
           "test/cases/53_math.lua",
-          "isolated:LUA54-RANDOM-INT"
+          "isolated:LUA54-RANDOM-INT",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
         "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "fora_do_escopo_random_m_n",
+        "status": "interface_separada+contrato_diferente",
         "evidence": [
           "isolated:LUA54-RANDOM-INT",
           "targeted:random0_interface_repro",
-          "targeted:random0_bits_repro"
+          "targeted:random0_bits_repro",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ],
-        "detail": "saída idêntica na sonda principal; random(0) não é random(m,n); a sonda de bits não é oráculo semântico",
+        "detail": "saída idêntica na sonda principal; random(0) não é random(m,n); a sonda de bits não é oráculo semântico; contrato 5.4.9 diferente (contracts_pr9)",
         "fork_stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
         "reference_stdout": "LUA54-RANDOM-INT=s(\"integer\"),boolean(true)\n",
         "reference": "lua54-9"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "há amostras de intervalo e valor inteiro, mas não há prova de subtype inteiro real/64 bits; random(0) é sonda separada"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
-        "status": "nenhum",
-        "evidence": [],
-        "note": ""
+        "status": "documentado",
+        "evidence": [
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
+        ],
+        "note": "128 amostras, intervalo unitário, vazio, fracionário e 2^40. Em [2^53+1,2^53+1] o limite já chega arredondado no fork. Nenhuma inferência sobre distribuição."
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "DESVIO"
     },
     {
       "matrix_status": "OK",
@@ -2440,9 +2501,11 @@
       {
         "id": "LUA53-IDIV-CDATA",
         "verdict": "COBERTURA_INSUFICIENTE",
-        "rationale": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\")",
+        "rationale": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\"); contrato 5.3.6 igual (contracts_pr9)",
         "evidence": [
-          "isolated:LUA53-IDIV-CDATA"
+          "isolated:LUA53-IDIV-CDATA",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ]
       },
       {
@@ -2455,11 +2518,13 @@
       },
       {
         "id": "LUA53-REMOVED-ALIASES",
-        "verdict": "COBERTURA_INSUFICIENTE",
-        "rationale": "fork=LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\"); a diferença contra 5.3 é a compatibilidade legada intencional; a cobertura comportamental dos aliases é parcial",
+        "verdict": "DESVIO",
+        "rationale": "fork=LUA53-REMOVED-ALIASES=s(\"function\"),s(\"function\"),s(\"function\"),s(\"function\"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s(\"nil\"),s(\"nil\"),s(\"nil\"),s(\"nil\"); a diferença contra 5.3 é a compatibilidade legada intencional; os quatro aliases foram exercitados; contrato 5.3.6 diferente (contracts_pr9)",
         "evidence": [
           "isolated:LUA53-REMOVED-ALIASES",
-          "test/cases/legacy_surface.lua"
+          "test/cases/legacy_surface.lua",
+          "test/tools/audit/contracts.lua",
+          "test/cases/audit_contracts.lua"
         ]
       },
       {

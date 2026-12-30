@@ -5718,13 +5718,13 @@
     "rows": 65,
     "counts": {
       "total": 65,
-      "COMPORTAMENTO_CONFIRMADO": 37,
-      "DESVIO": 16,
-      "COBERTURA_INSUFICIENTE": 12
+      "COMPORTAMENTO_CONFIRMADO": 43,
+      "DESVIO": 21,
+      "COBERTURA_INSUFICIENTE": 1
     },
     "coverage_counts": {
-      "suficiente_para_o_escopo": 50,
-      "insuficiente": 15
+      "suficiente_para_o_escopo": 61,
+      "insuficiente": 4
     }
   },
   "composite_method": "Base isolated results from run_isolated.py; supplemental C API, suite, targeted and CI sections are separate audit annotations. Use a separate --output when rerunning a partial base result.",
@@ -5784,6 +5784,82 @@
       "LUA52-COLLECTGC-OPTS": "LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s(\"string\"),s(\"incremental\")\n",
       "LUA52-USERVALUE-ANY": "LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil\n",
       "fmtq": "fmtq=s(\"1e9999\"),s(\"-1e9999\"),s(\"(0/0)\")\n"
+    }
+  },
+  "contracts_pr9": {
+    "LUA52-SEARCHPATH": {
+      "version": "5.2.4",
+      "fork": "true,true,true,false",
+      "reference": "true,true,true,false",
+      "scope": "Busca após uma tentativa falha, separador personalizado, nome ausente e argumento inválido."
+    },
+    "LUA52-UPVALUEID": {
+      "version": "5.2.4",
+      "fork": "true,4,false,false",
+      "reference": "true,4,false,false",
+      "scope": "Identidade compartilhada, junção, mutação após junção e índices inválidos."
+    },
+    "LUA52-IO-LINES-FMT": {
+      "version": "5.2.4",
+      "fork": "12,true,34,true,true,false",
+      "reference": "12,true,34,true,true,false",
+      "scope": "Leitura de *n e *L, última linha sem quebra, EOF e formato inválido."
+    },
+    "LUA52API-COPY": {
+      "version": "5.2.4",
+      "fork": "copy-top top=2 type=number value=42\ncopy-middle first=7 second=7\ncopy-nil top=2 type=nil value=0\ncopy-alias stack=256 absent=nil retained=table\n",
+      "reference": "copy-top top=2 type=number value=42\ncopy-middle first=7 second=7\ncopy-nil top=2 type=nil value=0\ncopy-alias stack=256 absent=nil retained=table\n",
+      "scope": "Índices positivos e negativos, alias, fonte ausente dentro da reserva, 256 posições e retenção após GC. Destino inválido viola a pré-condição da API C."
+    },
+    "LUA53-IDIV-CDATA": {
+      "version": "5.3.6",
+      "fork": "-4,-4,3,false",
+      "reference": "-4,-4,3,false",
+      "scope": "Quocientes com sinais e divisor zero coincidem com inteiros PUC em x86-64. Lua 5.3.6 não possui FFI. Os quatro casos PPC de cdata continuam pendentes."
+    },
+    "LUA53-BITOPS": {
+      "version": "5.3.6",
+      "fork": "false,true,3,5,5,-1,0,0,1,1",
+      "reference": "false,false,3,5,5,-1,4,8,4294967296,0",
+      "scope": "Deslocamentos usam contagem módulo 32 e operandos fracionários são convertidos. Lua 5.3.6 inverte a direção para negativos e rejeita 1.5. Mudar afeta o contrato bit e o JIT."
+    },
+    "LUA53-ESC-U": {
+      "version": "5.3.6",
+      "fork": "00,7f,c280,dfbf,e0a080,efbfbf,f0908080,f48fbfbf,err,err,err",
+      "reference": "00,7f,c280,dfbf,e0a080,efbfbf,f0908080,f48fbfbf,err,err,err",
+      "scope": "Limites de 1 a 4 bytes em hexadecimal. Rejeição de U+110000, campo vazio e dígitos inválidos."
+    },
+    "LUA53-TABLE-MOVE": {
+      "version": "5.3.6",
+      "fork": "nil,nil,false",
+      "reference": "7,8,false",
+      "scope": "Sobreposição nos dois sentidos, intervalo vazio e índice 2147483647 passam. A leitura é raw e ignora __index. Invocar metamétodos introduziria efeitos observáveis."
+    },
+    "LUA53-MATH-FLOOR-INT": {
+      "version": "5.3.6",
+      "fork": "integer,integer,integer,float,float,false,true,true",
+      "reference": "integer,integer,integer,float,float,false,false,false",
+      "scope": "floor e ceil acertam negativos e limites de math.type testados. ±(2^53+1) já chegam arredondados ao cálculo no fork. Não se atribui a perda à função."
+    },
+    "LUA53-REMOVED-ALIASES": {
+      "version": "5.3.6",
+      "fork": "true,true,42,4,false,false,false,nil",
+      "reference": "true,true,absent,absent,false,false,false,absent",
+      "scope": "pow e atan2 funcionam na referência com LUA_COMPAT_5_2. loadstring e unpack globais são preservados por compatibilidade 5.1 no fork."
+    },
+    "LUA54-FOR-READONLY": {
+      "version": "5.4.9",
+      "fork": "true,true,true,true",
+      "reference": "true,true,true,true",
+      "scope": "Lua 5.4.8 e 5.4.9 permitem atribuição. Na 5.5.1 e com LUAJIT_ENABLE_LUA55COMPAT, só a primeira variável é protegida. Sombreamento local permitido.",
+      "flag": "false,false,true,true",
+      "lua55": "false,false,true,true"
+    },
+    "LUA54-RANDOM-INT": {
+      "version": "5.4.9",
+      "fork": "-3,false,false,true,integer,true",
+      "reference": "-3,false,false,true,integer,false",
+      "scope": "128 amostras, intervalo unitário, vazio, fracionário e 2^40. Em [2^53+1,2^53+1] o limite já chega arredondado no fork. Nenhuma inferência sobre distribuição."
     }
   }
 }
