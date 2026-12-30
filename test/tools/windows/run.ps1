@@ -73,7 +73,7 @@ foreach ($file in $files) {
   }
   if ($problem) {
     $total++; $failed++
-    Write-Host "not ok - $relative: $problem"
+    Write-Host "not ok - ${relative}: $problem"
   }
   $p.Dispose()
   Write-Host ("CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
