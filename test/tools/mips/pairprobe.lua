@@ -23,7 +23,7 @@ local have_diag = ok_diag and fn_diag ~= nil
 if have_diag then
   ffi.cdef[[ void abi_seen_get(unsigned int out[7]); ]]
 else
-  print("diag: ausente")
+  print("diag: ausente pcall=" .. tostring(ok_diag) .. " simbolo=" .. tostring(fn_diag))
 end
 
 local want = lib.abi_pair_expected()
