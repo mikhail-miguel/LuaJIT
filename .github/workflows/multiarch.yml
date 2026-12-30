@@ -992,19 +992,25 @@ jobs:
           # base, `addr2line` e o `nm` veem enderecos fora da tabela e respondem
           # `?? ??:0` / `_gp`.
           if readelf -h src/luajit 2>/dev/null | grep -q 'Class:.*ELF64'; then
-            base=0x400000000000
+            base=400000000000
           else
-            base=0x40000000
+            base=40000000
           fi
           conta=$(printf 'tbcopen=%s tbc=%s' \
             "$(grep -c 'IN: lj_state_tbcopen' traco.log)" \
             "$(grep -c 'IN: lj_BC_TBC' traco.log)")
           at=$(grep -oE ' at [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           ra=$(grep -oE ' ra [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
-          fonte=$("${prefix}-addr2line" -e src/luajit --adjust-vma="$base" -f -i -C \
-            "${at:-0}" "${ra:-0}" 2>/dev/null | tr '\n' ' ')
-          sim=$(BASE="$base" NM="${prefix}-nm" perl -e 'my @a=@ARGV; my $base=hex($ENV{BASE}); open(my $fh,"-|",$ENV{NM},"-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ next unless $x=~/^[0-9a-f]+$/i; my $v=hex($x)-$base; my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "${at:-0}" "${ra:-0}" 2>/dev/null)
-          info="base=$base $sim"
+          # `addr2line` nao tem `--adjust-vma`: subtrai a base do qemu em bash
+          # (validando a forma antes da conta, para nao derrubar o shell).
+          case "$at" in ''|*[!0-9a-f]*) at=0;; esac
+          case "$ra" in ''|*[!0-9a-f]*) ra=0;; esac
+          at_rel=$(printf '%x' "$((0x$at - 0x$base))")
+          ra_rel=$(printf '%x' "$((0x$ra - 0x$base))")
+          fonte=$("${prefix}-addr2line" -e src/luajit -f -i -C \
+            "$at_rel" "$ra_rel" 2>/dev/null | tr '\n' ' ')
+          sim=$(NM="${prefix}-nm" perl -e 'my @a=@ARGV; open(my $fh,"-|",$ENV{NM},"-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ my $v=hex($x); my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "$at_rel" "$ra_rel" 2>/dev/null)
+          info="base=0x$base $sim"
           # Cada forma de declaracao no proprio processo: o codigo de saida de
           # cada uma, com `ulimit -c 0` e um subshell por passo para que a
           # morte do convidado nao leve embora os outros nem encha o disco.
