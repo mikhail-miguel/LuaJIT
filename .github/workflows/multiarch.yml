@@ -988,7 +988,7 @@ jobs:
             -d in_asm,cpu -D traco.log \
             src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
           # O ELF e' PIE (vaddr 0), e o qemu carrega o convidado na base
-          # 0x40000000 (mips32) ou 0x400000000000 (mips64). Sem descontar essa
+          # 0x40000000 (mips32) ou 0x4000000000 (mips64). Sem descontar essa
           # base, `addr2line` e o `nm` veem enderecos fora da tabela e respondem
           # `?? ??:0` / `_gp`.
           if readelf -h src/luajit 2>/dev/null | grep -q 'Class:.*ELF64'; then
@@ -999,6 +999,7 @@ jobs:
           conta=$(printf 'tbcopen=%s tbc=%s' \
             "$(grep -c 'IN: lj_state_tbcopen' traco.log)" \
             "$(grep -c 'IN: lj_BC_TBC' traco.log)")
+          fim=$(tail -n 14 traco.log | tr '\n' ' ' | cut -c1-650)
           at=$(grep -oE ' at [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           ra=$(grep -oE ' ra [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
           # `addr2line` nao tem `--adjust-vma`: subtrai a base do qemu em bash
@@ -1025,8 +1026,9 @@ jobs:
           done
           # Uma anotacao so': o GitHub descarta as de um passo depois de dez,
           # e as mensagens longas tambem nao aparecem.
-          printf '::notice::${{ matrix.arch }} traco | %s at=%s ra=%s | fonte[%s] | info[%s] | passos[%s]\n' \
-            "$conta" "${at:-?}" "${ra:-?}" "${fonte:-?}" "$info" "$passos"
+          printf '::notice::${{ matrix.arch }} traco | %s at=%s ra=%s | fonte[%s] | info[%s] | fim[%s]\n' \
+            "$conta" "${at:-?}" "${ra:-?}" "${fonte:-?}" "$info" "$fim"
+          printf '::notice::${{ matrix.arch }} passos |%s\n' "$passos"
           rm -f traco.log
 
       # Separates the two things a red suite can mean: the emulator and the
