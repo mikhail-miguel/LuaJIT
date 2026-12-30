@@ -104,6 +104,13 @@ int32_t LJ_FASTCALL lj_vm_modi(int32_t a, int32_t b)
 }
 #endif
 
+#if LJ_TARGET_WINDOWS && !defined(LUAJIT_NO_LOG2)
+double lj_vm_log2(double a)
+{
+  return log2(a);
+}
+#endif
+
 #if LJ_HASJIT
 
 #ifdef LUAJIT_NO_LOG2
