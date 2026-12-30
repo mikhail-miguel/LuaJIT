@@ -20,21 +20,23 @@ jobs:
         shell: bash
         run: |
           sed -i 's|#include <stdlib.h>|#include <stdlib.h>\n#include <stdio.h>|' dynasm/dasm_arm.h
-          sed -i 's|CK(dasm_imm12((unsigned int)n) != -1, RANGE_I);|if (dasm_imm12((unsigned int)n) == -1) { fprintf(stderr, "IMMSKIP12 pos=%d n=%d\\n", pos, n); n = 0; }|' dynasm/dasm_arm.h
-          grep -n "IMMSKIP12\|stdio" dynasm/dasm_arm.h
+          sed -i 's@    D->status = DASM_S_##st|(p-D->actionlist-1); return; } } while (0)@    fprintf(stderr, "CKFAIL pos=%d idx=%d n=%d\\n", pos, (int)(p-D->actionlist-1), n); n = 0; } } while (0)@' dynasm/dasm_arm.h
+          grep -n "CKFAIL\|stdio" dynasm/dasm_arm.h
           status=0
           make -j"$(nproc)" CC="arm-linux-gnueabihf-gcc" HOST_CC="i686-linux-gnu-gcc -static" TARGET_SYS=Linux TARGET_STRIP=: > build.out 2>&1 || status=$?
           echo "::notice::make rc=$status :: $(grep -m 1 -E 'DASM error|Error' build.out | cut -c1-200 | sed 's/%/%%25/g')"
-          echo "::notice::COUNT :: $(grep -c 'IMMSKIP12' build.out)"
-          echo "::notice::SKIPS :: $(grep 'IMMSKIP12' build.out | head -n 10 | tr '\n' '|' | cut -c1-1600 | sed 's/%/%%25/g')"
+          echo "::notice::COUNT :: $(grep -c 'CKFAIL' build.out)"
+          echo "::notice::SKIPS :: $(grep 'CKFAIL' build.out | head -n 10 | tr '\n' '|' | cut -c1-1600 | sed 's/%/%%25/g')"
           exit 0
       - name: Map each bad immediate to the source
         shell: bash
         run: |
           hdr=src/host/buildvm_arch.h
-          grep 'IMMSKIP12' build.out | sed -E 's/.*pos=([0-9]+).*/\1/' | head -n 5 > positions.txt
+          grep 'CKFAIL' build.out | sed -E 's/.*pos=([0-9]+).*/\1/' | head -n 5 > positions.txt
           while read -r pos; do
             [ -n "$pos" ] || continue
+            echo "::notice::SEC pos=$pos :: section=$(( pos >> 24 )) index=$(( pos & 16777215 ))"
+            pos=$(( pos & 16777215 ))
             line=$(awk -v target="$pos" '
               /dasm_put\(Dst, [0-9]+/ {
                 p=$0; sub(/.*dasm_put\(Dst, /,"",p); sub(/,.*/,"",p);

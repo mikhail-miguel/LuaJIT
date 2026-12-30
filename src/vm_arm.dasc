@@ -581,7 +581,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  b >2
   |
   |->vmeta_tgets:
-  |  sub CARG2, DISPATCH, #-DISPATCH_GL(tmptv)
+  |  // Split the 12-bit immediate: GG_State grew with LJ_TABGC (DEBT-033).
+  |  sub CARG2, DISPATCH, #(-DISPATCH_GL(tmptv)) & ~0xff
+  |  sub CARG2, CARG2, #(-DISPATCH_GL(tmptv)) & 0xff
   |   mvn CARG4, #~LJ_TTAB
   |  str TAB:RB, [CARG2]
   |   str CARG4, [CARG2, #4]
@@ -646,7 +648,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  b >2
   |
   |->vmeta_tsets:
-  |  sub CARG2, DISPATCH, #-DISPATCH_GL(tmptv)
+  |  // Split the 12-bit immediate: GG_State grew with LJ_TABGC (DEBT-033).
+  |  sub CARG2, DISPATCH, #(-DISPATCH_GL(tmptv)) & ~0xff
+  |  sub CARG2, CARG2, #(-DISPATCH_GL(tmptv)) & 0xff
   |   mvn CARG4, #~LJ_TTAB
   |  str TAB:RB, [CARG2]
   |   str CARG4, [CARG2, #4]
