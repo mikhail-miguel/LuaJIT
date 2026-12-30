@@ -70,6 +70,11 @@ jobs:
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
             exit $LASTEXITCODE
           }
+      - name: Test the MSVC package before release
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File test/tools/windows/package.ps1 -Toolchain msvc -Tag v2.1-compat55-0.0.32
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the Windows logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -136,6 +141,11 @@ jobs:
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
             exit $LASTEXITCODE
           }
+      - name: Test the MinGW package before release
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File test/tools/windows/package.ps1 -Toolchain mingw -Tag v2.1-compat55-0.0.32
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the MinGW logs
         if: always()
         uses: actions/upload-artifact@v4

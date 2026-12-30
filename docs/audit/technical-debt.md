@@ -3545,7 +3545,8 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   cada `--child` nos modos on/off e recus a zero testes, abortos e contagem
   esperada. Nos dois casos que spawnam interpretadores, o Windows usa arquivo
   temporário/caminhos entre aspas; o caminho POSIX permanece intacto. O run
-  `52689849831` mediu 844 execuções no MSVC e o gate local continua 844/834/0/10.
+  `52691393177` mediu 844 execuções nos dois toolchains e o gate local continua
+  844/834/0/10.
 - **Relacionados:** ADR-063.
 
 ## DEBT-082 — `math.log` com igualdade exata no CRT Windows [desvio declarado na 38]
@@ -3561,16 +3562,19 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   os outros alvos mantêm `H.eq`. O run `52689849831` passou nos dois modos.
 - **Relacionados:** ADR-063.
 
-## DEBT-083 — MinGW UCRT64: quatro execuções condicionais de FFI ausentes [desvio declarado na 38]
+## DEBT-083 — MinGW UCRT64: `snprintf` não exportado [resolvido na 38]
 
 - **Origem:** sonda de toolchain · **Categoria:** cobertura Windows/MinGW ·
   **Criticidade:** média · **Prioridade:** P3
-- **Local:** `test/cases/regression/19_ffi_call_abi.lua` e o job de diagnóstico
-  MinGW de `.github/workflows/windows.yml`.
-- **Problema e sonda:** no run `52689849831`, o MinGW executou **840** testes
-  contra **844** no MSVC; dentro de `19_ffi_call_abi.lua`, foram 14 contra 18
-  execuções nos blocos condicionais de `ffi.C` (`div`, `snprintf`, `ldexp`).
-- **Desvio e prova:** o MinGW fica explícito como diagnóstico, com contagem
-  esperada de 840, e não é apresentado como build completo de release. O MSVC
-  é o alvo validado; promover MinGW exige fechar essa lacuna e revisar o ADR.
+- **Local:** `test/cases/regression/19_ffi_call_abi.lua` e o job MinGW de
+  `.github/workflows/windows.yml`.
+- **Problema e sonda:** o run `52689849831` executou 840 testes contra 844 no
+  MSVC. A sonda consolidada mostrou que faltavam somente os dois testes
+  variadic de `snprintf` em cada modo JIT; `div` e `ldexp` já executavam. O run
+  `52690922980` encontrou `__stdio_common_vsprintf` no UCRT, mas não
+  `snprintf`/`__mingw_snprintf`; o `msvcrt` expõe `_snprintf`.
+- **Correção e prova:** o caso usa `_snprintf` somente como fallback Windows
+  quando `ffi.C.snprintf` não existe; POSIX e MSVC mantêm o caminho original.
+  O run `52691393177` executou 18 testes no caso e **844/834/0/10** nos dois
+  toolchains, com os 50 arquivos e JIT `on+off`.
 - **Relacionados:** ADR-063, DEBT-081.

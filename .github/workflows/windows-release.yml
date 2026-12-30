@@ -1,0 +1,228 @@
+# Build and attach the Windows x86-64 packages for a compatibility tag.
+# The Linux release workflow creates the release and uploads SHA256SUMS.txt;
+# prepare waits for the Linux release run so the two tag-triggered workflows
+# cannot race to create the release or publish before Linux verification. Windows packages use a separate checksum file and are
+# uploaded only after both toolchains have built, tested and attested their zip.
+name: windows-release
+
+on:
+  push:
+    tags:
+      - "v2.1-compat55-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing v2.1-compat55-X.Y.Z tag to build and attach to its release"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Check the tag and wait for the Linux release
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          out=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+          tagged=$(printf '%s\n' "$out" | awk -v t="refs/tags/${TAG}^{}" '$2 == t { print $1 }')
+          if [ -z "$tagged" ]; then
+            tagged=$(printf '%s\n' "$out" | awk -v t="refs/tags/${TAG}" '$2 == t { print $1 }')
+          fi
+          built=$(git rev-parse HEAD)
+          if [ -z "$tagged" ] || [ "$tagged" != "$built" ]; then
+            echo "::error::tag ${TAG} does not match the checked-out commit ${built}"
+            exit 1
+          fi
+          echo "tag ${TAG} -> ${built}"
+
+          # Wait for the Linux release run itself, not just for the release
+          # object: both workflows are triggered by the same tag and only the
+          # Linux workflow creates it. A failed Linux verification stops here.
+          release_state() {
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" 2>/dev/null |
+              python3 -c 'import json,sys; tag=sys.argv[1]; runs=json.load(sys.stdin)["workflow_runs"]; r=next((r for r in runs if r.get("name")=="release" and r.get("head_branch")==tag),None); print("pending" if r is None or r.get("status")!="completed" else ("success" if r.get("conclusion")=="success" else "failed:"+str(r.get("conclusion"))))' "$TAG" 2>/dev/null || printf 'pending\n'
+          }
+          state=$(release_state)
+          i=0
+          while [ "$state" != success ]; do
+            case "$state" in
+              failed:*)
+                echo "::error::Linux release run for ${TAG} ended with ${state}"
+                exit 1
+                ;;
+            esac
+            i=$((i + 1))
+            if [ "$i" -ge 120 ]; then
+              echo "::error::Linux release run for ${TAG} did not finish within 10 minutes"
+              exit 1
+            fi
+            sleep 5
+            state=$(release_state)
+          done
+          echo "Linux release run for ${TAG} completed successfully"
+
+  windows-msvc:
+    needs: prepare
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Configure the MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build with the project MSVC script
+        shell: cmd
+        run: |
+          cd src
+          msvcbuild.bat > ..\windows-build.log 2>&1
+          set rc=%errorlevel%
+          type ..\windows-build.log
+          if not exist luajit.exe (
+            echo ::error::msvcbuild.bat ended without src/luajit.exe (rc=%rc%)
+            exit /b 1
+          )
+          exit /b %rc%
+      - name: Run all 50 cases in both JIT modes
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File test/tools/windows/run.ps1 -ExpectedTests 844
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package the MSVC x86-64 zip
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File test/tools/windows/package.ps1 -Toolchain msvc -Tag $env:TAG
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Attest the MSVC package provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*windows-msvc-x86_64.zip
+      - name: Keep the MSVC package for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msvc-package
+          path: dist/*windows-msvc-x86_64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-mingw:
+    needs: prepare
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install the MSYS2 UCRT64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          release: false
+          update: false
+          cache: false
+          install: >-
+            make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
+            coreutils diffutils grep sed findutils
+      - name: Build with the project MinGW Makefile
+        shell: msys2 {0}
+        run: |
+          set -e
+          uname -a
+          gcc --version | head -n 1
+          make -C src clean
+          make -C src -j2 > windows-mingw-build.log 2>&1 || {
+            rc=$?
+            tail -n 80 windows-mingw-build.log
+            exit $rc
+          }
+          tail -n 20 windows-mingw-build.log
+          ls -l src/luajit.exe src/lua51.dll src/libluajit.a src/libluajit-5.1.dll.a
+      - name: Run all 50 cases in both JIT modes
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File test/tools/windows/run.ps1 -ExpectedTests 844
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package the MinGW x86-64 zip
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File test/tools/windows/package.ps1 -Toolchain mingw -Tag $env:TAG
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Attest the MinGW package provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*windows-mingw-x86_64.zip
+      - name: Keep the MinGW package for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-mingw-package
+          path: dist/*windows-mingw-x86_64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [windows-msvc, windows-mingw]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Download both attested packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write the Windows checksums
+        run: |
+          set -eu
+          cd dist
+          sha256sum ./*windows-msvc-x86_64.zip ./*windows-mingw-x86_64.zip \
+            > SHA256SUMS-windows.txt
+          cat SHA256SUMS-windows.txt
+      - name: Attach the Windows packages without overwriting assets
+        run: |
+          set -eu
+          for f in dist/*windows-msvc-x86_64.zip \
+              dist/*windows-mingw-x86_64.zip dist/SHA256SUMS-windows.txt; do
+            if output=$(gh release upload "$TAG" "$f" 2>&1); then
+              echo "uploaded: $f"
+            else
+              printf '%s\n' "$output"
+              exit 1
+            fi
+          done
+      - name: Verify the published Windows assets
+        run: |
+          set -eu
+          verify="$RUNNER_TEMP/verify-windows"
+          rm -rf "$verify"
+          mkdir -p "$verify"
+          gh release download "$TAG" -D "$verify" \
+            --pattern '*windows-msvc-x86_64.zip' \
+            --pattern '*windows-mingw-x86_64.zip' \
+            --pattern 'SHA256SUMS-windows.txt'
+          (cd "$verify" && sha256sum -c SHA256SUMS-windows.txt)
+          for zip in "$verify"/*.zip; do
+            unzip -t "$zip"
+          done
