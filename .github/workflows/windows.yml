@@ -35,13 +35,26 @@ jobs:
             exit /b 1
           )
           exit /b %rc%
+      - name: Publish the build log tail
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path windows-build.log) {
+            $lines = @(Get-Content windows-build.log)
+            $sample = @($lines | Select-Object -First 12) + @($lines | Select-Object -Last 12)
+            $sample = $sample | Select-Object -Unique
+            $text = ($sample -join ' | ').Replace('%', '%25').Replace("`r", '')
+            Write-Host ("::notice::MSVC build log :: " + $text)
+          }
       - name: Identify the Windows binary
+        if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           & .\src\luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run the suite as shipped
+        if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
