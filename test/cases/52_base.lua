@@ -424,7 +424,7 @@ H.test("52: lexical global access remains traceable in a hot loop", function()
     end
     jit.attach(trace_event, "trace")
     H.eq(80000, f())
-    jit.attach()
+    jit.attach(function() end, "trace")
     H.ok(traced, "the lexical global loop must produce a compiled trace")
   else
     H.eq(80000, f())
