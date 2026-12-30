@@ -1002,8 +1002,9 @@ jobs:
             "$rc" "$(tail -n 10 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
           nmout=$(LC_ALL=C "${{ matrix.cc }}" -D pairprobe.so 2>/dev/null | grep abi_seen || echo sem-simbolo)
           nmout="flags[$extra] $nmout"
-          printf '::notice::${{ matrix.arch }} pairasm | nm[%s] | sonda[%s] | abi.c[%s]\n' \
-            "$(echo "$nmout" | tr '\n' ' ')" \
+          defs=$("${{ matrix.cc }}" -dM -E - < /dev/null 2>/dev/null | grep -iE '__mips|soft_float|hard_float|__FLOAT_WORD_ORDER' | tr '\n' ' ' | cut -c1-400)
+          printf '::notice::${{ matrix.arch }} pairasm | defs[%s] | nm[%s] | sonda[%s] | abi.c[%s]\n' \
+            "$defs" "$(echo "$nmout" | tr '\n' ' ')" \
             "${asm:-sem-asm}" "${asm2:-sem-asm}"
           exit 0
 
