@@ -136,6 +136,41 @@ jobs:
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
             exit $LASTEXITCODE
           }
+      - name: Probe the Windows C runtime symbols
+        if: always()
+        shell: pwsh
+        run: |
+          $probe = @'
+local ffi = require "ffi"
+ffi.cdef [[
+int snprintf();
+int __mingw_snprintf();
+int _snprintf();
+int __stdio_common_vsprintf();
+]]
+local function has(namespace, name)
+  local ok = pcall(function() return namespace[name] end)
+  return tostring(ok)
+end
+print("::notice::FFI_PROBE ffi.C snprintf=" .. has(ffi.C, "snprintf") ..
+  " __mingw_snprintf=" .. has(ffi.C, "__mingw_snprintf") ..
+  " _snprintf=" .. has(ffi.C, "_snprintf") ..
+  " __stdio_common_vsprintf=" .. has(ffi.C, "__stdio_common_vsprintf"))
+for _, name in ipairs({"msvcrt", "ucrtbase", "api-ms-win-crt-stdio-l1-1-0"}) do
+  local ok, lib = pcall(ffi.load, name)
+  if ok then
+    print("::notice::FFI_PROBE load=" .. name .. " snprintf=" .. has(lib, "snprintf") ..
+      " __mingw_snprintf=" .. has(lib, "__mingw_snprintf") ..
+      " _snprintf=" .. has(lib, "_snprintf") ..
+      " __stdio_common_vsprintf=" .. has(lib, "__stdio_common_vsprintf"))
+  else
+    print("::notice::FFI_PROBE load=" .. name .. " failed=" .. tostring(lib))
+  end
+end
+'@
+          [System.IO.File]::WriteAllText('windows-ffi-probe.lua', $probe)
+          & .\src\luajit.exe windows-ffi-probe.lua
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the MinGW logs
         if: always()
         uses: actions/upload-artifact@v4
