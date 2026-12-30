@@ -11,19 +11,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-multilib gdb >/dev/null
           make clean
-          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > build.out 2>&1 || { tail -n 40 build.out; exit 1; }
+          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: > build.out 2>&1 || { tail -n 40 build.out | tr '\n' '|'; exit 1; }
           echo "::notice::BUILD 32-bit OK"
       - name: Functional probes
         run: |
           set +e
-          emit() { sed 's/%/%25/g; s/\r//g' "$1" | head -n 50 | awk '{printf "::notice::%s\n", $0}'; }
           run_probe() {
             name="$1"; shift
-            echo "::notice::PROBE $name"
             timeout 40 "$@" > "out-$name.txt" 2>&1
             rc=$?
-            echo "::notice::PROBE $name rc=$rc"
-            emit "out-$name.txt"
+            body=$(tr '\n' '|' < "out-$name.txt" | cut -c1-1500)
+            body=${body//%/%%25}
+            echo "::notice::PROBE $name rc=$rc :: $body"
           }
           run_probe sanity ./src/luajit -e 'print(_VERSION, jit and jit.arch or "no-jit")'
           run_probe plain ./src/luajit -e 'local t=setmetatable({},{}) print(#t)'
@@ -32,11 +31,16 @@ jobs:
           run_probe setmeta_noj ./src/luajit -e 'jit.off(); local t=setmetatable({},{__len=function() return 7 end}); print(#t)'
           run_probe gcmeta ./src/luajit -e 'local t=setmetatable({},{__gc=function() end}); t=nil; collectgarbage(); print("gc ok")'
           run_probe close4 env TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
+          exit 0
       - name: Backtrace
         run: |
           set +e
-          timeout 120 gdb -q -batch -ex "set pagination off" -ex run -ex "bt 20" -ex "info registers" \
+          timeout 120 gdb -q -batch -ex "set pagination off" -ex run -ex "bt 20" \
             --args ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)' > gdb.out 2>&1
-          echo "::notice::gdb rc=$?"
-          sed 's/%/%25/g; s/\r//g' gdb.out | head -n 70 | awk '{printf "::notice::%s\n", $0}'
+          rc=$?
+          body=$(grep -E '^#|SIGSEGV|Program received|Starting program|Inferior' gdb.out | tr '\n' '|' | cut -c1-2500)
+          body=${body//%/%%25}
+          echo "::notice::GDB rc=$rc :: $body"
+          regs=$(grep -E '^e(ax|bx|cx|dx|si|di|bp|sp|ip|flags) ' gdb.out | tr '\n' '|' | cut -c1-800)
+          echo "::notice::REGS :: $regs"
           exit 0
