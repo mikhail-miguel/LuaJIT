@@ -8,14 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install the ARM cross toolchain
+        shell: bash
         run: |
           apt-get update
           apt-get install --yes --no-install-recommends \
-            build-essential ca-certificates git qemu-user-static \
+            build-essential bash ca-certificates git qemu-user-static \
             gcc-i686-linux-gnu libc6-dev-i386-cross \
             gcc-arm-linux-gnueabihf libc6-dev-armhf-cross > apt.out 2>&1
           tail -n 3 apt.out
       - name: Reproduce the cross build
+        shell: bash
         run: |
           status=0
           make -j"$(nproc)" \
@@ -26,6 +28,7 @@ jobs:
           echo "::notice::make rc=$status :: $(grep -m 2 -E 'DASM error|Error|error:' build.out | tr '\n' '|' | cut -c1-400 | sed 's/%/%%25/g')"
           exit 0
       - name: Map the DynASM error position to the source
+        shell: bash
         run: |
           set +e
           err=$(grep -m 1 -oE 'DASM error [0-9a-f]+' build.out | grep -oE '[0-9a-f]+$')
