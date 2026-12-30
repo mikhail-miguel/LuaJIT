@@ -18,6 +18,11 @@ ffi.cdef[[
 ]]
 local lib = ffi.load(path)
 
+local have_diag = pcall(function() return lib.abi_seen_get end)
+if have_diag then
+  ffi.cdef[[ void abi_seen_get(unsigned int out[7]); ]]
+end
+
 local want = lib.abi_pair_expected()
 local args = lib.abi_args(1.5, -2.25)
 local p = lib.abi_pair(1.5, -2.25)
@@ -32,6 +37,13 @@ print(("oracle: %.17g"):format(want))
 print(("p.x = %.17g  p.y = %.17g"):format(p.x, p.y))
 print(("bytes: %s"):format(hex))
 print(("soma: %.17g (esperado %.17g)"):format(got, want))
+if have_diag then
+  local seen = ffi.new("unsigned int[7]")
+  lib.abi_seen_get(seen)
+  print(("C viu: $a1=%08x $a2=%08x $a3=%08x 16sp=%08x 20sp=%08x 24sp=%08x 28sp=%08x")
+    :format(seen[0], seen[1], seen[2], seen[3], seen[4], seen[5], seen[6]))
+  print("esperado C: $a2=00000000 $a3=3ff80000 16sp=00000000 20sp=c0020000")
+end
 
 if math.abs(args - 1497.75) > 1e-9 then
   print("verdict: FAIL argumentos double nao chegaram")
