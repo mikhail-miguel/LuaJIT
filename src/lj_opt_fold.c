@@ -1110,8 +1110,9 @@ LJFOLDF(simplify_numpow_k)
     return lj_ir_knum_one(J);  /* Result must be a number, not an int. */
   else if (knumright == 1.0)  /* x ^ 1 ==> x */
     return LEFTFOLD;
-  else if (knumright == 2.0)  /* x ^ 2 ==> x * x */
-    return emitir(IRTN(IR_MUL), fins->op1, fins->op1);
+  /* No x ^ 2 ==> x * x: pow(x, 2) and x * x differ by one ulp for some x, and
+  ** the compiled code has to agree with the interpreter's pow() (issue #1551).
+  */
   else
     return NEXTFOLD;
 }
@@ -1122,8 +1123,13 @@ LJFOLD(CONV CONV IRCONV_NUM_INT)  /* _NUM */
 LJFOLDF(shortcut_conv_num_int)
 {
   PHIBARRIER(fleft);
-  /* Only safe with a guarded conversion to int. */
-  if ((fleft->op2 & IRCONV_SRCMASK) == IRT_NUM && irt_isguard(fleft->t))
+  /* Only safe with a guarded conversion to int, and only where the round trip
+  ** is the identity: a guarded int-from-num conversion proves the value is an
+  ** integer, but -0.0 is one too and the round trip loses its sign. No FPMATH
+  ** result is exempt -- floor(), ceil(), trunc() and sqrt() all return -0.0
+  ** for -0.0 -- so those keep the explicit conversion to num (DEBT-054). */
+  if ((fleft->op2 & IRCONV_SRCMASK) == IRT_NUM && irt_isguard(fleft->t) &&
+      IR(fleft->op1)->o != IR_FPMATH)
     return fleft->op1;  /* f(g(x)) ==> x */
   return NEXTFOLD;
 }

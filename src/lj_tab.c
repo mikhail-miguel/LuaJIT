@@ -14,6 +14,44 @@
 #include "lj_err.h"
 #include "lj_tab.h"
 
+#include <math.h>  /* rint, for lj_tab_isarray */
+
+/* Mesmo trace do parser (ver lj_parse.c): escreve direto no fd 2. */
+#ifdef LUAJIT_PARSE_TRACE
+#include <unistd.h>
+#define PTRACE(s)	((void)write(2, (s), sizeof(s)-1))
+/* Marca com valor: o tamanho escolhido para o rehash e o dado que decide se
+** o retry de lj_tab_newkey vai achar no livre ou girar para sempre.
+*/
+static void PTRACEV(const char *tag, uint32_t v)
+{
+  char b[48];
+  size_t k = 0;
+  int i;
+  while (*tag) b[k++] = *tag++;
+  b[k++] = '=';
+  for (i = 28; i >= 0; i -= 4) b[k++] = "0123456789abcdef"[(v >> i) & 15];
+  b[k++] = '\n';
+  (void)write(2, b, k);
+}
+#define PTRACEV(t, v)	PTRACEV((t), (v))
+static void PTRACEV64(const char *tag, uint64_t v)
+{
+  char b[56];
+  size_t k = 0;
+  int i;
+  while (*tag) b[k++] = *tag++;
+  b[k++] = '=';
+  for (i = 60; i >= 0; i -= 4) b[k++] = "0123456789abcdef"[(v >> i) & 15];
+  b[k++] = '\n';
+  (void)write(2, b, k);
+}
+#else
+#define PTRACE(s)	((void)0)
+#define PTRACEV(t, v)	((void)0)
+#define PTRACEV64(t, v)	((void)0)
+#endif
+
 /* -- Object hashing ------------------------------------------------------ */
 
 /* Hash an arbitrary key and return its anchor position in the hash table. */
@@ -160,8 +198,14 @@ GCtab * LJ_FASTCALL lj_tab_new1(lua_State *L, uint32_t ahsize)
 }
 #endif
 
-/* Duplicate a table. */
-GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
+/* Duplicate a table. `clone` tells the two uses apart: the template copy that
+** BC_TDUP makes at load time (`clone` is 0) keeps marking a table value in the
+** node part as free, because that is how the compiler records a dead key; a
+** runtime clone (`clone` is 1, table.clone()) has to keep the value, since a
+** table value there is an ordinary value. Everything else -- array part, node
+** part, size, and the fresh, empty metatable -- is the same, and the metatable
+** is *not* copied in either case. */
+static GCtab *tab_dup(lua_State *L, const GCtab *kt, int clone)
 {
   GCtab *t;
   uint32_t asize, hmask;
@@ -194,11 +238,100 @@ GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
       Node *next = nextnode(kn);
       /* Don't use copyTV here, since it asserts on a copy of a dead key. */
       n->val = kn->val; n->key = kn->key;
-      if (tvistab(&n->val)) setnilV(&n->val); /* Replace nil value marker. */
+      if (!clone && tvistab(&n->val)) setnilV(&n->val); /* nil marker */
       setmref(n->next, next == NULL? next : (Node *)((char *)next + d));
     }
   }
   return t;
+}
+
+/* Duplicate a table template (BC_TDUP). */
+GCtab * LJ_FASTCALL lj_tab_dup(lua_State *L, const GCtab *kt)
+{
+  return tab_dup(L, kt, 0);
+}
+
+/* Whether a table is "pure array-like" (table.isarray()): every key in the
+** node part is an integral number. The array part is integer-keyed by
+** construction, so it is not examined -- which means holes are fine and so are
+** zero and negative integral keys; a fractional key, a string, a boolean or a
+** table key is what makes it false. Empty tables are arrays.
+*/
+int LJ_FASTCALL lj_tab_isarray(const GCtab *src)
+{
+  Node *node;
+  cTValue *o;
+  ptrdiff_t i;
+  node = noderef(src->node);
+  for (i = (ptrdiff_t)src->hmask; i >= 0; i--)
+    if (!tvisnil(&node[i].val)) {
+      o = &node[i].key;
+      if (LJ_UNLIKELY(tvisint(o))) {
+        continue;
+      }
+      if (LJ_UNLIKELY(tvisnum(o))) {
+        lua_Number n = numberVnum(o);
+        if (LJ_LIKELY(rint((double)n) == n)) {
+          continue;
+        }
+      }
+      return 0;
+    }
+  return 1;
+}
+
+/* Number of keys of a table, counting the array part and the node part
+** separately: a hole in the array part is not a key (table.nkeys()).
+*/
+MSize LJ_FASTCALL lj_tab_nkeys(const GCtab *t)
+{
+  MSize narr = (MSize)t->asize;
+  cTValue *e;
+  Node *node;
+  MSize i, cnt = 0;
+  e = tvref(t->array);
+  for (i = 0; i < narr; i++)
+    if (LJ_LIKELY(!tvisnil(&e[i])))
+      cnt++;
+  if (t->hmask <= 0)
+    return cnt;
+  node = noderef(t->node);
+  for (i = 0; i <= (MSize)t->hmask; i++) {
+    Node *n = &node[i];
+    if (LJ_LIKELY(!tvisnil(&n->val)))
+      cnt++;
+  }
+  return cnt;
+}
+
+/* Whether a table has no keys at all (table.isempty()). Same walk as
+** lj_tab_nkeys(), stopping at the first key found.
+*/
+int LJ_FASTCALL lj_tab_isempty(const GCtab *t)
+{
+  MSize narr = (MSize)t->asize;
+  cTValue *e;
+  Node *node;
+  MSize i;
+  e = tvref(t->array);
+  for (i = 0; i < narr; i++)
+    if (LJ_LIKELY(!tvisnil(&e[i])))
+      return 0;
+  if (t->hmask <= 0)
+    return 1;
+  node = noderef(t->node);
+  for (i = 0; i <= (MSize)t->hmask; i++) {
+    Node *n = &node[i];
+    if (LJ_LIKELY(!tvisnil(&n->val)))
+      return 0;
+  }
+  return 1;
+}
+
+/* Shallow copy of a real table (table.clone()). */
+GCtab * LJ_FASTCALL lj_tab_clone(lua_State *L, const GCtab *kt)
+{
+  return tab_dup(L, kt, 1);
 }
 
 /* Clear a table. */
@@ -255,7 +388,9 @@ void lj_tab_resize(lua_State *L, GCtab *t, uint32_t asize, uint32_t hbits)
       setnilV(&array[i]);
   }
   /* Create new (empty) hash part. */
+  PTRACEV("RS:hbits", hbits);
   if (hbits) {
+    PTRACEV("RS:hsize", 1u << hbits);
     newhpart(L, t, hbits);
     clearhpart(t);
   } else {
@@ -297,7 +432,12 @@ static uint32_t countint(cTValue *key, uint32_t *bins)
   if (tvisnum(key)) {
     int64_t i64;
     int32_t k;
-    if (lj_num2int_cond(numV(key), i64, k, (uint32_t)i64 < LJ_MAX_ASIZE)) {
+    int okc = lj_num2int_cond(numV(key), i64, k, (uint32_t)i64 < LJ_MAX_ASIZE);
+#if defined(LUAJIT_PARSE_TRACE)
+    PTRACEV("CI:ok", (uint32_t)okc);
+    PTRACEV64("CI:i64", (uint64_t)i64);
+#endif
+    if (okc) {
       bins[(k > 2 ? lj_fls((uint32_t)(k-1)) : 0)]++;
       return 1;
     }
@@ -331,14 +471,23 @@ static uint32_t counthash(const GCtab *t, uint32_t *bins, uint32_t *narray)
 {
   uint32_t total, na, i, hmask = t->hmask;
   Node *node = noderef(t->node);
+#if defined(LUAJIT_PARSE_TRACE)
+  PTRACEV("CH:hmask", hmask);
+#endif
   for (total = na = 0, i = 0; i <= hmask; i++) {
     Node *n = &node[i];
+#if defined(LUAJIT_PARSE_TRACE)
+    PTRACEV(i ? "CH:v1" : "CH:v0", tvisnil(&n->val) ? 0 : 1);
+#endif
     if (!tvisnil(&n->val)) {
       na += countint(&n->key, bins);
       total++;
     }
   }
   *narray += na;
+#if defined(LUAJIT_PARSE_TRACE)
+  PTRACEV("CH:total", total);
+#endif
   return total;
 }
 
@@ -365,6 +514,17 @@ static void rehashtab(lua_State *L, GCtab *t, cTValue *ek)
   asize += countint(ek, bins);
   na = bestasize(bins, &asize);
   total -= na;
+#if defined(LUAJIT_PARSE_TRACE)
+  {
+    volatile double d15 = 1.5, d20 = 2.0, d05 = 0.5;
+    PTRACEV64("NV:1.5", (uint64_t)lj_vm_num2int_check(d15));
+    PTRACEV64("NV:2.0", (uint64_t)lj_vm_num2int_check(d20));
+    PTRACEV64("NV:0.5", (uint64_t)lj_vm_num2int_check(d05));
+  }
+#endif
+  PTRACEV("RH:total", total);
+  PTRACEV("RH:hmask", (uint32_t)t->hmask);
+  PTRACEV("RH:hbits", hsize2hbits(total));
   lj_tab_resize(L, t, asize, hsize2hbits(total));
 }
 
@@ -436,13 +596,29 @@ cTValue *lj_tab_get(lua_State *L, GCtab *t, cTValue *key)
 TValue *lj_tab_newkey(lua_State *L, GCtab *t, cTValue *key)
 {
   Node *n = hashkey(t, key);
+  PTRACE("NK:in\n");
   if (!tvisnil(&n->val) || t->hmask == 0) {
     Node *nodebase = noderef(t->node);
     Node *collide, *freenode = getfreetop(t, nodebase);
+#if defined(LUAJIT_PARSE_TRACE)
+    unsigned traceguard = 0;
+    {
+      uint32_t i, occ = 0, keyed = 0;
+      for (i = 0; i <= (uint32_t)t->hmask; i++) {
+	if (!tvisnil(&nodebase[i].val)) occ++;
+	if (!tvisnil(&nodebase[i].key)) keyed++;
+      }
+      PTRACEV("NK:hmask", (uint32_t)t->hmask);
+      PTRACEV("NK:occ", occ);
+      PTRACEV("NK:keyed", keyed);
+      PTRACEV("NK:top", (uint32_t)(freenode - nodebase));
+    }
+#endif
     lj_assertL(freenode >= nodebase && freenode <= nodebase+t->hmask+1,
 	       "bad freenode");
     do {
       if (freenode == nodebase) {  /* No free node found? */
+	PTRACE("NK:rehash\n");
 	rehashtab(L, t, key);  /* Rehash table. */
 	return lj_tab_set(L, t, key);  /* Retry key insertion. */
       }
@@ -450,9 +626,16 @@ TValue *lj_tab_newkey(lua_State *L, GCtab *t, cTValue *key)
     setfreetop(t, nodebase, freenode);
     lj_assertL(freenode != &G(L)->nilnode, "store to fallback hash");
     collide = hashkey(t, &n->key);
+    PTRACE("NK:free\n");
     if (collide != n) {  /* Colliding node not the main node? */
-      while (noderef(collide->next) != n)  /* Find predecessor. */
+      PTRACE("NK:pred\n");
+      while (noderef(collide->next) != n) {  /* Find predecessor. */
 	collide = nextnode(collide);
+#if defined(LUAJIT_PARSE_TRACE)
+	if ((++traceguard & 1023) == 0) PTRACE("NK:loop\n");
+#endif
+      }
+      PTRACE("NK:predok\n");
       setmref(collide->next, freenode);  /* Relink chain. */
       /* Copy colliding node into free node and free main node. */
       freenode->val = n->val;

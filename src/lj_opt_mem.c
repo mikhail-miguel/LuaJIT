@@ -777,9 +777,17 @@ static AliasRet aa_xref(jit_State *J, IRIns *refa, IRIns *xa, IRIns *xb)
     /* NYI: extract, extend or reinterpret bits (int <-> fp). */
     return ALIAS_MAY;  /* Overlapping or type punning: force reload. */
   }
-  if (!irt_sametype(xa->t, xb->t) &&
-      !(irt_typerange(xa->t, IRT_I8, IRT_U64) &&
-	((xa->t.irt - IRT_I8) ^ (xb->t.irt - IRT_I8)) == 1))
+  /* Two integer accesses of different width on the same object are what a
+  ** union or a char buffer does, and this tree allows type punning through
+  ** both. So an integer store of any width invalidates an integer load of any
+  ** other width unless the allocations are provably different (issue #1563: an
+  ** int32_t load kept the value of a previous store after a uint8_t store into
+  ** the same union, because int and u8 were declared non-aliasing).
+  */
+  if (irt_typerange(xa->t, IRT_I8, IRT_U64) &&
+      irt_typerange(xb->t, IRT_I8, IRT_U64))
+    return aa_cnew(J, basea, baseb) == ALIAS_NO ? ALIAS_NO : ALIAS_MAY;
+  if (!irt_sametype(xa->t, xb->t))
     return ALIAS_NO;
   /* NYI: structural disambiguation. */
   return aa_cnew(J, basea, baseb);  /* Try to disambiguate allocations. */

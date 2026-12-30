@@ -1082,7 +1082,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  call extern lj_meta_len		// (lua_State *L, TValue *o)
   |  // NULL (retry) or TValue * (metamethod) returned in eax (RC).
   |  mov BASE, L:RB->base
-#if LJ_52
+#if LJ_52META
   |  test RC, RC
   |  jne ->vmeta_binop			// Binop call for compatibility.
   |  movzx RDd, PC_RD
@@ -1322,6 +1322,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  cmp aword TAB:RB->metatable, 0; jne ->fff_fallback
   |  mov TAB:RA, [BASE+8]
   |  checktab TAB:RA, ->fff_fallback
+#if LJ_TABGC
+  |  test byte TAB:RA->nomm, 1<<MM_gc; jz ->fff_fallback
+#endif
   |  mov TAB:RB->metatable, TAB:RA
   |  mov PC, [BASE-8]
   |  mov [BASE-16], TAB:TMPR			// Return original table.
@@ -1430,7 +1433,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  mov TAB:RB, [BASE]
   |  mov TMPR, TAB:RB
   |  checktab TAB:RB, ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |  cmp aword TAB:RB->metatable, 0; jne ->fff_fallback
 #endif
   |  mov CFUNC:RD, [BASE-16]
@@ -1447,6 +1450,7 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_2 ipairs_aux
   |  mov TAB:RB, [BASE]
   |  checktab TAB:RB, ->fff_fallback
+  |  cmp aword TAB:RB->metatable, 0; jne ->fff_fallback
   |.if DUALNUM
   |  mov RA, [BASE+8]
   |  checkint RA, ->fff_fallback
@@ -1499,7 +1503,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  mov TAB:RB, [BASE]
   |  mov TMPR, TAB:RB
   |  checktab TAB:RB, ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |  cmp aword TAB:RB->metatable, 0; jne ->fff_fallback
 #endif
   |  mov CFUNC:RD, [BASE-16]
@@ -3350,7 +3354,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |2:
     |  cmp ITYPEd, LJ_TTAB; jne ->vmeta_len
     |  mov TAB:CARG1, TAB:RD
-#if LJ_52
+#if LJ_52META
     |  mov TAB:RB, TAB:RD->metatable
     |  cmp TAB:RB, 0
     |  jnz >9
@@ -3368,7 +3372,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  mov BASE, RB			// Restore BASE.
     |  movzx RAd, PC_RA
     |  jmp <1
-#if LJ_52
+#if LJ_52META
     |9:  // Check for __len.
     |  test byte TAB:RB->nomm, 1<<MM_len
     |  jnz <3
@@ -3453,6 +3457,28 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  ins_next
     |.endmacro
     |
+    |// Floor division ("//", Lua 5.3) has no specialised machine code path:
+    |// it decodes the operands and hands the whole operation to
+    |// lj_meta_arith(), which computes floor(x/y) for numbers and looks up
+    |// __idiv for everything else. Converting this into a fast path means
+    |// duplicating the metamethod logic in every backend, which is not worth
+    |// it while the JIT compiles the hot loops anyway.
+    |.macro ins_idiv
+    |  ins_ABC
+    ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
+    ||switch (vk) {
+    ||case 0:
+    |   jmp ->vmeta_arith_vn
+    ||  break;
+    ||case 1:
+    |   jmp ->vmeta_arith_nv
+    ||  break;
+    ||default:
+    |   jmp ->vmeta_arith_vv
+    ||  break;
+    ||}
+    |.endmacro
+    |
     |.macro ins_arith, intins, sseins
     |.if DUALNUM
     |  ins_arithdn intins
@@ -3473,6 +3499,9 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     break;
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arith divsd
+    break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    |  ins_idiv
     break;
   case BC_MODVN:
     |  ins_arithpre movsd, xmm1
@@ -3762,13 +3791,30 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  branchPC RD			// Do this first to free RD.
     |  mov L:RB, SAVE_L
     |  cmp aword L:RB->openupval, 0
+    |  jne >2			// Open upvalues need closing.
+    |  cmp dword L:RB->ntbc, 0	// Pending to-be-closed variables?
     |  je >1
+    |2:
     |  mov L:RB->base, BASE
     |  lea CARG2, [BASE+RA*8]		// Caveat: CARG2 == BASE
     |  mov L:CARG1, L:RB		// Caveat: CARG1 == RA
-    |  call extern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  mov SAVE_PC, PC		// __close may raise an error.
+    |  call extern lj_state_close	// (lua_State *L, TValue *level)
     |  mov BASE, L:RB->base
     |1:
+    |  ins_next
+    break;
+
+  case BC_TBC:
+    |  // RA = TBC register, RD = name str const index (~ handled in C).
+    |  mov L:RB, SAVE_L
+    |  mov L:RB->base, BASE
+    |  lea CARG2, [BASE+RA*8]		// Caveat: CARG2 == BASE
+    |  mov CARG3d, RDd		// Caveat: CARG3 == BASE
+    |  mov L:CARG1, L:RB		// Caveat: CARG1 == RA
+    |  mov SAVE_PC, PC		// May raise a non-closable value error.
+    |  call extern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |  mov BASE, L:RB->base
     |  ins_next
     break;
 

@@ -1,0 +1,117 @@
+# Diagnostic runs for an architecture that has no runner of its own.
+#
+# A workbench, not a gate: it cross-builds the tree for RISC-V 64 and runs a Lua
+# script under qemu-riscv64, then publishes the script's output as an
+# annotation -- which is the only channel by which this environment can read
+# back what a guest did (the job log and the artifacts live on hosts it cannot
+# reach). Used to separate "the port is wrong" from "the emulator is wrong"
+# while bringing up the architecture, one probe at a time; nothing here asserts.
+#
+# Dispatch: `workflow_dispatch` needs the workflow to exist on the default
+# branch, which this branch is not, so a push that touches the probe (or this
+# file) is what dispatches it.
+name: diag
+
+on:
+  push:
+    paths:
+      - 'test/tools/diag/**'
+      - '.github/workflows/diag.yml'
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Lua file to run inside the guest
+        required: false
+        default: test/tools/diag/riscv64.lua
+      arch:
+        description: Architecture to cross-build for (riscv64 or s390x)
+        required: false
+        default: riscv64
+      case:
+        description: Case file to run through the runner in the guest
+        required: false
+        default: test/cases/54_tbc.lua
+
+concurrency:
+  group: diag-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    container: debian:bookworm
+    timeout-minutes: 60
+    env:
+      DIAG_SCRIPT: ${{ inputs.script || 'test/tools/diag/riscv64.lua' }}
+      DIAG_ARCH: ${{ inputs.arch || 'riscv64' }}
+      DIAG_CASE: ${{ inputs.case || 'test/cases/54_tbc.lua' }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install the cross compiler and the emulator
+        run: |
+          extra=""
+          case "$DIAG_ARCH" in
+            riscv64) extra="gcc-riscv64-linux-gnu libc6-dev-riscv64-cross" ;;
+            s390x) extra="gcc-s390x-linux-gnu libc6-dev-s390x-cross" ;;
+          esac
+          apt-get update
+          apt-get install --yes --no-install-recommends \
+            build-essential ca-certificates git qemu-user-static $extra
+
+      - name: Build
+        run: |
+          case "$DIAG_ARCH" in
+            riscv64) cc=riscv64-linux-gnu-gcc ;;
+            s390x) cc=s390x-linux-gnu-gcc ;;
+            *) cc="" ;;
+          esac
+          if [ -n "$cc" ]; then
+            make -j"$(nproc)" CC="$cc" HOST_CC=gcc \
+              TARGET_SYS=Linux TARGET_STRIP=:
+          else
+            make -j"$(nproc)"
+          fi
+
+      - name: Run the script in the guest
+        run: |
+          case "$DIAG_ARCH" in
+            riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
+            s390x) emulator="qemu-s390x-static -L /usr/s390x-linux-gnu" ;;
+            *) emulator="" ;;
+          esac
+          {
+            echo "\$ $DIAG_SCRIPT  (arch=$DIAG_ARCH)"
+            $emulator src/luajit "$DIAG_SCRIPT" 2>&1 || echo "[exit $?]"
+          } > diag.out
+          cat diag.out
+          body=$(sed 's/%/%25/g; s/\r//g' diag.out | head -n 80 \
+            | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::notice::diagnostico: %s\n' "$body"
+
+      # A case file that takes the process down says nothing on its own: the
+      # runner prints one TAP line per test as the child reports it, so the
+      # last line before the signal is the test that killed it.
+      - name: Run a case file in the guest
+        if: always()
+        run: |
+          case "$DIAG_ARCH" in
+            riscv64) emulator="qemu-riscv64-static -L /usr/riscv64-linux-gnu" ;;
+            s390x) emulator="qemu-s390x-static -L /usr/s390x-linux-gnu" ;;
+            *) emulator="" ;;
+          esac
+          # Unbuffered stdout: a process that dies on a signal loses whatever
+          # stdio had buffered, and the TAP line that names the test that
+          # killed it is exactly the one that would be lost.
+          {
+            echo "\$ test/run.lua --child $DIAG_CASE"
+            $emulator src/luajit -e 'io.stdout:setvbuf("no")' \
+              test/run.lua --child "$DIAG_CASE" --verbose 2>&1 \
+              || echo "[exit $?]"
+          } > case.out
+          tail -n 40 case.out
+          body=$(grep -E '^(ok|not ok|Bail|  #|\[exit)' case.out | tail -n 70 \
+            | sed 's/%/%25/g; s/\r//g' \
+            | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::notice::caso: %s\n' "$body"

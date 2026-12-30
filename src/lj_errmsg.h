@@ -78,6 +78,14 @@ ERRDEF(INVFMT,	"invalid format")
 ERRDEF(SETFENV,	LUA_QL("setfenv") " cannot change environment of given object")
 ERRDEF(CORUN,	"cannot resume running coroutine")
 ERRDEF(CODEAD,	"cannot resume dead coroutine")
+/* coroutine.close() (Lua 5.4): the caller cannot close what is still running,
+** and a coroutine waiting inside another resume is 'normal', not suspended, so
+** it cannot be closed either (ADR-019). */
+ERRDEF(CCLOSERUN,	"cannot close a running coroutine")
+ERRDEF(CCLOSENORM,	"cannot close a normal coroutine")
+/* lua_resetthread() (Lua 5.4 C API): the reference unwinds the frames of the
+** thread it is called on, which would destroy the caller; this fork refuses. */
+ERRDEF(TRESETRUN,	"cannot reset a running thread")
 ERRDEF(COSUSP,	"cannot resume non-suspended coroutine")
 ERRDEF(PRNGSD,	"PRNG seeding failed")
 ERRDEF(TABINS,	"wrong number of arguments to " LUA_QL("insert"))
@@ -110,6 +118,8 @@ ERRDEF(NOJIT,	"no JIT compiler for this architecture (yet)")
 ERRDEF(NOJIT,	"JIT compiler permanently disabled by build option")
 #endif
 ERRDEF(JITOPT,	"unknown or malformed optimization flag " LUA_QS)
+ERRDEF(PRNGSTATE,     "PRNG state must be an array with up to 8 integers "
+                  "or an integer")
 
 /* Lexer/parser errors. */
 ERRDEF(XMODE,	"attempt to load chunk with wrong mode")
@@ -146,7 +156,12 @@ ERRDEF(XLDUP,	"duplicate label " LUA_QS)
 ERRDEF(XGSCOPE,	"<goto %s> jumps into the scope of local " LUA_QS)
 ERRDEF(XCSCOPE,	"<continue> jumps into the scope of local " LUA_QS)
 ERRDEF(XCONSTA,	"attempt to assign to const variable " LUA_QS)
+ERRDEF(XNOTDECL,	"variable " LUA_QS " not declared")
+ERRDEF(XGDECL,	"global " LUA_QS " already defined")
+ERRDEF(XGTBC,	"global variables cannot be to-be-closed")
 ERRDEF(XCONSTR,	"attempt to re-declare const variable " LUA_QS)
+ERRDEF(XATTR,	"unknown attribute " LUA_QS)
+ERRDEF(XTBCLIST,	"multiple to-be-closed variables in local list")
 ERRDEF(XLINEDIR,	"malformed line number directive")
 
 /* Bytecode reader errors. */
@@ -179,11 +194,19 @@ ERRDEF(FFI_NODECL,	"missing declaration for symbol " LUA_QS)
 ERRDEF(FFI_BADCBACK,	"bad callback")
 #if LJ_OS_NOJIT
 ERRDEF(FFI_CBACKOV,	"no support for callbacks on this OS")
+#elif LJ_TARGET_S390X
+/* No callback trampoline was written for this architecture (the port's
+** vm_ffi_callback is a stub and lj_ccallback.c has no CALLBACK_MCODE_HEAD for
+** it), so the slot table is empty by construction. Saying "too many callbacks"
+** would describe a table that was never built. DEBT-065.
+*/
+ERRDEF(FFI_CBACKOV,	"no support for callbacks on this architecture")
 #else
 ERRDEF(FFI_CBACKOV,	"too many callbacks")
 #endif
 ERRDEF(FFI_NYIPACKBIT,	"NYI: packed bit fields")
 ERRDEF(FFI_NYICALL,	"NYI: cannot call this C function (yet)")
+ERRDEF(FFI_NOTLOAD,	"ffi module not loaded (yet)")
 #endif
 
 #if LJ_HASBUFFER
@@ -198,6 +221,27 @@ ERRDEF(BUFFER_DUPKEY,	"duplicate table key")
 ERRDEF(BUFFER_EOB,	"unexpected end of buffer")
 ERRDEF(BUFFER_LEFTOV,	"left-over data in buffer")
 #endif
+
+/* Argument checks for the Lua 5.3+ library surface.
+**
+** Lua 5.3 requires whole numbers where earlier versions accepted any number,
+** and both 5.3 and 5.4 refuse to draw from an empty interval. The texts are
+** the reference ones so that programs and test suites written for those
+** versions keep their expectations (ADR-007).
+*/
+ERRDEF(NOINT,	"number has no integer representation")
+ERRDEF(AOUTRANGE,	"out of range")
+ERRDEF(INTVL,	"interval is empty")
+
+/* Integer division by zero, for the cdata operator only (DEBT-003).
+**
+** The reference raises instead of producing a value: 5.3.6 and 5.4.8 both print
+** "attempt to divide by zero" for `7 // 0` (measured). The float path of this
+** fork keeps the IEEE result, because without an integer subtype `1//0` is
+** `1.0//0.0` (ADR-002); cdata int64 is the one place where an integer divisor
+** exists, so it is the one place that raises.
+*/
+ERRDEF(DIVZERO,	"attempt to divide by zero")
 
 #undef ERRDEF
 

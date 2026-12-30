@@ -16,6 +16,10 @@
 #include "lauxlib.h"
 #include "lualib.h"
 #include "luajit.h"
+#ifdef LJ_IR_CHECK_TYPES
+void lj_narrow_check_dump(void);  /* src/lj_opt_narrow.c, DEBT-067. */
+void lj_ir_stage_dump(void);  /* src/lj_ir.c, DEBT-067. */
+#endif
 
 #include "lj_arch.h"
 
@@ -596,6 +600,10 @@ int main(int argc, char **argv)
   status = lua_cpcall(L, pmain, NULL);
   report(L, status);
   lua_close(L);
+#ifdef LJ_IR_CHECK_TYPES
+  lj_narrow_check_dump();  /* DEBT-067: printing is safe only out here. */
+  lj_ir_stage_dump();
+#endif
   return (status || smain.status > 0) ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 

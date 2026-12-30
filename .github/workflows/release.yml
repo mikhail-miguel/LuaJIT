@@ -1,0 +1,361 @@
+# Builds a release for a validated compatibility stage and attaches the binary
+# tarball, the source tarball, the Debian package and the checksums file to the
+# GitHub release of the corresponding tag.
+#
+#   - on push of a `compat-*` (legacy) or `v2.1-compat55-*` (current, from
+#     stage 8 on) tag: builds that tag and attaches the artifacts; the artifact
+#     names follow the tag scheme, see "Resolve artifact names from the tag";
+#   - manually (workflow_dispatch): builds the tag passed as input, so a release
+#     whose artifacts could not be uploaded at publish time can be completed.
+#     Use `--ref` to pick which revision of *this file* runs (the build itself
+#     always uses the tag that was passed in).
+#
+# The build is intentionally the plain `make` of the tree: no extra flags, so
+# the binary in the release is exactly what a user gets by compiling the tag.
+#
+# The artifacts carry a build provenance attestation instead of a project
+# signature (ADR-037): there is no signing key in this repository, and the
+# attestation is issued by GitHub's OIDC identity for *this* workflow at *this*
+# commit, which is exactly the claim a user needs to check. What it does not
+# cover is written down in docs/releases/README.md, section "Proveniência".
+#
+# Published assets are never replaced: the upload below has no `--clobber`.
+# SHA256SUMS.txt is generated in the same run, so overwriting would make an
+# already downloaded copy disagree with the release with no way to tell which
+# one was built. A release that needs different bytes is a new version.
+name: release
+
+on:
+  push:
+    tags:
+      - "compat-*"
+      - "v2.1-compat55-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (compat-* or v2.1-compat55-*) to build and attach to its release"
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      id-token: write        # OIDC token for the provenance attestation
+      attestations: write    # store the attestation in this repository
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      # The tag and the release are two different objects, and this is where the
+      # difference is checked (DEBT-041). The tag was created on the developer
+      # machine with `git tag <tag> <sha>` and pushed, which is what started this
+      # run; the release is created here, from that tag. Before anything is
+      # built, the commit this run checked out is compared with the commit the
+      # remote tag points to: a release that carries artifacts of a commit the
+      # tag does not name is exactly the accident this check exists to stop.
+      #
+      # An annotated tag has two refs; the peeled one (`^{}`) is the commit.
+      - name: Check that the tag is the commit being built
+        run: |
+          set -eu
+          out=$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
+          tagged=$(printf '%s\n' "$out" |
+            awk -v t="refs/tags/${TAG}^{}" '$2 == t { print $1 }')
+          if [ -z "$tagged" ]; then
+            tagged=$(printf '%s\n' "$out" |
+              awk -v t="refs/tags/${TAG}" '$2 == t { print $1 }')
+          fi
+          built=$(git rev-parse HEAD)
+          if [ -z "$tagged" ]; then
+            echo "::error::tag ${TAG} does not exist in this repository; create it with 'git tag' and push it (docs/operations.md 4)"
+            exit 1
+          fi
+          if [ "$tagged" != "$built" ]; then
+            echo "::error::tag ${TAG} points at ${tagged}, but this run built ${built}"
+            exit 1
+          fi
+          echo "tag ${TAG} -> ${built} (checked against the remote)"
+          {
+            echo "### release ${TAG}"
+            echo
+            echo "- tag and built commit agree: \`${built}\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # Two tag schemes produce two artifact name families (docs/releases/
+      # README.md, "Nomenclatura"): the legacy `compat-*` tags keep the names
+      # they were published with, and the current `v2.1-compat55-X.Y.Z` tags
+      # produce `luajit-2.1-compat55-X.Y.Z-*`. Published assets are never
+      # renamed, so the mapping is decided by the tag and nothing else.
+      - name: Resolve artifact names from the tag
+        run: |
+          set -eu
+          case "$TAG" in
+            v2.1-compat55-*)
+              base="2.1-compat55-${TAG#v2.1-compat55-}"
+              notes="compat55-${TAG#v2.1-compat55-}"
+              ;;
+            *)
+              base="2.1-${TAG}"
+              notes="${TAG}"
+              ;;
+          esac
+          {
+            echo "NAME=${base}"
+            echo "NOTES=${notes}"
+          } >>"$GITHUB_ENV"
+          echo "artifact base: ${base}"
+          echo "notes: docs/releases/${notes}.md"
+
+      # Publishing used to need a human: `gh release upload` fails if the
+      # release does not exist, so the release had to be created first — and
+      # `gh release create --target <branch>` then created the *tag* at the head
+      # of the branch when it was missing, which moved `compat-6b` from `06af530`
+      # to `99ee53e` (MIK-83). Both halves are fixed here (DEBT-041, ADR-042):
+      # the release is created by this workflow when the tag has none, and
+      # `--verify-tag` makes that creation fail rather than invent a tag.
+      - name: Create the release if the tag has none
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release ${TAG} already exists; this run attaches its artifacts to it"
+            exit 0
+          fi
+          notes="docs/releases/${NOTES}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::tag ${TAG} has no release and no notes at ${notes}; the notes are part of the release, write and commit them before tagging"
+            exit 1
+          fi
+          case "$TAG" in
+            v2.1-compat55-*)
+              title="LuaJIT 2.1 compat55-${TAG#v2.1-compat55-}: compatibilidade parcial com Lua 5.5"
+              ;;
+            *)
+              title="$TAG"
+              echo "::warning::legacy tag ${TAG}: created without the three-block title (docs/releases/README.md)"
+              ;;
+          esac
+          gh release create "$TAG" --verify-tag --title "$title" --notes-file "$notes"
+          echo "created release ${TAG} on the commit its tag names, title: ${title}"
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Run the suite (JIT on and off)
+        run: make test
+
+      # The inventory is generated from the running binary. Older revisions
+      # stamped the build version into matrix.md, and that stamp follows the
+      # commit time, so regenerating it on the CI machine always produced a
+      # different line — this check failed on every run until the stamp was
+      # removed from the generator (test/tools/inventory.lua). The `Binary:`
+      # filter is kept so that old tags, whose generator still emits the stamp,
+      # can be published too: what matters is that the *checks* are unchanged.
+      - name: Regenerate the inventory and fail if it is stale
+        run: |
+          make inventory
+          diff_lines=$(git diff -U0 -- docs/compat/matrix.md docs/compat/baseline.txt |
+            grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' | grep -v 'Binary: ' || true)
+          if [ -n "$diff_lines" ]; then
+            echo "::error::docs/compat/matrix.md is stale; run 'make inventory' and commit it"
+            printf '%s\n' "$diff_lines"
+            exit 1
+          fi
+          echo "inventory matches what the tree generates"
+
+      - name: Package binary, library and headers
+        run: |
+          set -eu
+          package="luajit-${NAME}-linux-x86_64"
+          mkdir -p "dist/${package}/include"
+          cp src/luajit src/libluajit.a "dist/${package}/"
+          cp src/lua.h src/luaconf.h src/lualib.h src/lauxlib.h src/luajit.h src/lua.hpp src/lj_arch.h "dist/${package}/include/"
+          strip "dist/${package}/luajit"
+          # Upstream ships `README` (no extension); the release notes are the
+          # better front page for a compatibility stage, so both go in and the
+          # notes are named so nobody has to guess which file to open.
+          cp README "dist/${package}/README"
+          if [ -f "docs/releases/${NOTES}.md" ]; then
+            cp "docs/releases/${NOTES}.md" "dist/${package}/RELEASE.md"
+          fi
+          tar -C dist -czf "dist/${package}.tar.gz" "${package}"
+          git archive --format=tar.gz --prefix="luajit-${NAME}/" -o "dist/luajit-${NAME}-src.tar.gz" HEAD
+
+      # A .deb makes the release installable on Debian/Ubuntu. The script is
+      # part of the tree from compat-5 on; tags published before it existed
+      # (compat-3b, compat-4) get the same package from the inline fallback,
+      # which performs the same `make install` + `dpkg-deb` steps.
+      - name: Package the Debian package
+        run: |
+          set -eu
+          if [ -x tools/packaging/make-deb.sh ]; then
+            OUT=dist JOBS="$(nproc)" tools/packaging/make-deb.sh "$TAG"
+          else
+            echo "tools/packaging/make-deb.sh missing in $TAG; using the inline fallback"
+            case "$TAG" in
+              compat-*) stage="${TAG#compat-}"; deb_version="2.1.compat${stage}-1" ;;
+              *) echo "::error::no make-deb.sh in $TAG and no legacy version rule"; exit 1 ;;
+            esac
+            # Absolute on purpose: `make install` changes into src/ before
+            # writing, so a relative DESTDIR would land in src/dist/.
+            root="$PWD/dist/deb-root"
+            make install DESTDIR="$root" PREFIX=/usr >/dev/null
+            mkdir -p "$root/DEBIAN" "$root/usr/share/doc/luajit"
+            cp COPYRIGHT "$root/usr/share/doc/luajit/copyright"
+            installed_size=$(du -sk "$root" | cut -f1)
+            cat >"$root/DEBIAN/control" <<EOF
+          Package: luajit
+          Version: ${deb_version}
+          Architecture: $(dpkg --print-architecture)
+          Maintainer: LuaJIT compat maintainers <noreply@example.invalid>
+          Installed-Size: ${installed_size}
+          Depends: libc6, libgcc-s1 | libgcc1
+          Section: interpreters
+          Priority: optional
+          Conflicts: luajit
+          Replaces: luajit
+          Provides: luajit, libluajit-5.1-2
+          Homepage: https://github.com/mikhail-miguel/LuaJIT
+          Description: LuaJIT 2.1 with Lua 5.1-5.5 compatibility work (${TAG})
+           Compatibility build of LuaJIT; see the release notes for the stage.
+          EOF
+            ( cd "$root" && find . -path ./DEBIAN -prune -o -type f -print | sed 's|^\./||' |
+              while read -r file; do printf '%s  %s\n' "$(md5sum "$file" | cut -d' ' -f1)" "$file"; done ) \
+              >"$root/DEBIAN/md5sums"
+            dpkg-deb --root-owner-group -Zxz --build "$root" \
+              "dist/luajit_${deb_version}_$(dpkg --print-architecture).deb"
+            rm -rf "$root"
+          fi
+          ls -l dist/*.deb
+
+      - name: Write the checksums
+        run: |
+          set -eu
+          ( cd dist && sha256sum ./*.tar.gz ./*.deb > SHA256SUMS.txt && cat SHA256SUMS.txt )
+
+      # Signing with a project key needs a key that this repository does not
+      # have and will not store (tools/packaging/make-deb.sh says so too). The
+      # GitHub attestation binds each file's digest to the workflow run, the
+      # repository and the commit that produced it, and `gh attestation verify`
+      # checks that binding offline once the bundle is downloaded.
+      - name: Attest the provenance of the artifacts
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.deb
+
+      - name: Attach the artifacts to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          # One file at a time, without --clobber: a run that died after the
+          # first upload can still deliver the rest, and anything already
+          # published is reported and left alone. The run fails in that case,
+          # because a second upload of the same name means the release would
+          # have two different contents for one name (ADR-037).
+          dup=0
+          for f in dist/*.tar.gz dist/*.deb dist/SHA256SUMS.txt; do
+            if output=$(gh release upload "$TAG" "$f" 2>&1); then
+              echo "uploaded: $f"
+            elif printf '%s' "$output" | grep -qi 'already_exists\|already exists'; then
+              echo "::warning::$f is already published; not overwriting it"
+              dup=1
+            else
+              printf '%s\n' "$output"
+              exit 1
+            fi
+          done
+          if [ "$dup" -ne 0 ]; then
+            echo "::error::the release already has assets. Published bytes are not replaced: bump the project version (docs/releases/README.md) instead of re-uploading"
+            exit 1
+          fi
+
+      # Verification runs against what was *published*, not against dist/: the
+      # point is to prove the files a user downloads are the ones that were
+      # built here. Downloading is only possible on a runner — the release CDN
+      # (release-assets.githubusercontent.com) is outside the network allowlist
+      # of the environment that publishes these releases by hand. Each check
+      # reports its own annotation, because the run log itself is as
+      # unreachable as the CDN from that environment.
+      - name: Verify the published artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          verify="$RUNNER_TEMP/verify"
+          rm -rf "$verify"; mkdir -p "$verify"
+
+          # Every check appends to verify.out, which leaves with the run as an
+          # artifact when this step fails (DEBT-045). The annotation carries the
+          # first line of the failure only: a 700-byte escaped summary truncates
+          # the one line that mattered, which is how the earlier verification
+          # failures were reported.
+          check() {
+            label=$1; shift
+            {
+              echo "=== $label: $*"
+            } >>verify.out
+            if output=$("$@" 2>&1); then
+              echo "ok: $label"
+              echo "ok: $label" >>verify.out
+            else
+              printf '%s\n' "$output" >>verify.out
+              printf '%s\n' "$output" | tail -20
+              first=$(printf '%s\n' "$output" | head -n 1 | sed 's/%/%25/g')
+              echo "::error title=verify: $label::${first} -- the whole log is verify.out in the artifact release-verify-logs"
+              exit 1
+            fi
+          }
+
+          check "download" gh release download "$TAG" -D "$verify" --clobber
+          check "checksums" sh -c "cd '$verify' && sha256sum -c SHA256SUMS.txt"
+
+          # The published source tarball must build and pass the suite on its
+          # own: a release whose source does not compile is not a release.
+          src="luajit-${NAME}-src.tar.gz"
+          check "unpack-source" tar -C "$verify" -xzf "$verify/$src"
+          check "build-source" make -C "$verify/luajit-${NAME}" -j"$(nproc)"
+          check "test-source" make -C "$verify/luajit-${NAME}" test
+
+          # And the .deb must install from the downloaded file and run. The
+          # smoke check only uses features every published stage has (rawlen
+          # and table.pack from 5.2) and exercises `//` only when the binary
+          # supports it, so old tags verify with this same workflow.
+          check "install-deb" sudo dpkg -i "$verify"/*.deb
+          check "installed-version" luajit -v
+          check "installed-5.2-surface" luajit -e \
+            'assert(type(rawlen) == "function" and type(table.pack) == "function")'
+          # The strongest stage-independent check: run the published tree's own
+          # suite with the *installed* binary, so the package itself is
+          # exercised. (An inline `1 // 1` would be a syntax error on stages
+          # older than 4, which is why the suite is used instead.)
+          check "installed-suite" luajit "$verify/luajit-${NAME}/test/run.lua"
+
+      # The verification log and the published checksums, kept when the run goes
+      # red (DEBT-045). `if: failure()` on purpose: a green run needs neither.
+      - name: Upload the verification log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verify-logs
+          path: |
+            verify.out
+            dist/SHA256SUMS.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Keep the artifacts as workflow files too
+        uses: actions/upload-artifact@v4
+        with:
+          name: luajit-${{ env.NAME }}
+          path: |
+            dist/*.tar.gz
+            dist/*.deb

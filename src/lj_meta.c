@@ -223,7 +223,15 @@ TValue *lj_meta_arith(lua_State *L, TValue *ra, cTValue *rb, cTValue *rc,
   cTValue *b, *c;
   if ((b = str2num(rb, &tempb)) != NULL &&
       (c = str2num(rc, &tempc)) != NULL) {  /* Try coercion first. */
-    setnumV(ra, lj_vm_foldarith(numV(b), numV(c), (int)mm-MM_add));
+    /* Floor division (MM_idiv) lives outside the ORDER ARITH run, so it does
+    ** not fit the IR-ordered table lj_vm_foldarith() indexes; it gets its own
+    ** call. Everything else stays on the table path.
+    */
+    if (mm == MM_idiv) {
+      setnumV(ra, lj_vm_idiv(numV(b), numV(c)));
+    } else {
+      setnumV(ra, lj_vm_foldarith(numV(b), numV(c), (int)mm-MM_add));
+    }
     return NULL;
   } else {
     cTValue *mo = lj_meta_lookup(L, rb, mm);
@@ -391,13 +399,13 @@ TValue * LJ_FASTCALL lj_meta_len(lua_State *L, cTValue *o)
 {
   cTValue *mo = lj_meta_lookup(L, o, MM_len);
   if (tvisnil(mo)) {
-    if (LJ_52 && tvistab(o))
+    if (LJ_52META && tvistab(o))
       tabref(tabV(o)->metatable)->nomm |= (uint8_t)(1u<<MM_len);
     else
       lj_err_optype(L, o, LJ_ERR_OPLEN);
     return NULL;
   }
-  return mmcall(L, lj_cont_ra, mo, o, LJ_52 ? o : niltv(L));
+  return mmcall(L, lj_cont_ra, mo, o, LJ_52META ? o : niltv(L));
 }
 
 /* Helper for equality comparisons. __eq metamethod. */
@@ -513,16 +521,58 @@ void lj_meta_istype(lua_State *L, BCReg ra, BCReg tp)
   else lj_err_argtype(L, ra, lj_obj_itypename[tp]);
 }
 
-/* Helper for calls. __call metamethod. */
+/* Resolve a call to a non-function through __call, following a chain of
+** callable objects (Lua 5.5 allows 15 levels; LuaJIT answered one).
+**
+** The chain is resolved here instead of by re-entering the VM: after this
+** helper returns, the VM jumps into the value as if it were a function, with
+** one extra argument slot and no frame in which to retry. Following the chain
+** costs a metatable lookup per level, which is what the reference does too.
+**
+** Deviation, pinned by test/cases/55_callchain.lua: the reference passes every
+** intermediate callable object as an extra first argument, because its frame
+** loop shifts one slot per level (a two-level chain calls f(a, t, ...)). Here
+** the object the program tried to call is the single extra argument, so the
+** same call arrives as f(t, ...). Passing the intermediates would need one
+** stack slot per level, and LJ_STACK_EXTRA is what the VM reserves for the
+** whole metamethod detour.
+*/
 void lj_meta_call(lua_State *L, TValue *func, TValue *top)
 {
-  cTValue *mo = lj_meta_lookup(L, func, MM_call);
+  cTValue *mo = func;  /* Current candidate: the object the program called. */
   TValue *p;
-  if (!tvisfunc(mo))
-    lj_err_optype_call(L, func);
+  int hop;
+  for (hop = 0; !tvisfunc(mo); hop++) {
+    mo = lj_meta_lookup(L, mo, MM_call);
+    if (tvisnil(mo) || hop >= LJ_MAX_CALLCHAIN)
+      lj_err_optype_call(L, func);
+  }
   for (p = top; p > func+2*LJ_FR2; p--) copyTV(L, p, p-1);
   if (LJ_FR2) copyTV(L, func+2, func);
   copyTV(L, func, mo);
+}
+
+/* Call the __close metamethod of o, passing err as the second argument (nil
+** on a normal exit). The caller has already checked that o is closable.
+** The call is unprotected: an error inside __close propagates normally, and
+** the still-pending variables of the enclosing scopes are then closed by the
+** error path. Returns with no results on the stack, like the reference.
+*/
+void LJ_FASTCALL lj_meta_close(lua_State *L, cTValue *o, cTValue *err)
+{
+  cTValue *mo = lj_meta_lookup(L, o, MM_close);
+  TValue *top = L->top;
+  lj_assertL(!tvisnil(mo), "unchecked to-be-closed variable");
+  copyTV(L, top, mo);  /* Function. */
+  if (LJ_FR2) setnilV(top+1);  /* Frame link slot. */
+  copyTV(L, top+1+LJ_FR2, o);  /* Argument #1: the variable value. */
+  if (err)
+    copyTV(L, top+2+LJ_FR2, err);  /* Argument #2: pending error. */
+  else
+    setnilV(top+2+LJ_FR2);
+  L->top = top+3+LJ_FR2;
+  lj_vm_call(L, top+1+LJ_FR2, 0+1);  /* Two arguments, no results. */
+  L->top = top;
 }
 
 /* Helper for FORI. Coercion. */

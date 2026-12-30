@@ -24,6 +24,8 @@
 #include "lj_tab.h"
 #include "lj_meta.h"
 #include "lj_state.h"
+#include "lj_func.h"
+#include "lj_trace.h"  /* lj_trace_abort(), used when a coroutine is closed. */
 #include "lj_frame.h"
 #if LJ_HASFFI
 #include "lj_ctype.h"
@@ -36,6 +38,7 @@
 #include "lj_strscan.h"
 #include "lj_strfmt.h"
 #include "lj_lib.h"
+#include "lj_cdata.h"
 
 /* -- Base library: checks ------------------------------------------------ */
 
@@ -83,12 +86,12 @@ LJLIB_ASM(next)			LJLIB_REC(.)
   return FFH_UNREACHABLE;
 }
 
-#if LJ_52 || LJ_HASFFI
+#if LJ_52META || LJ_HASFFI
 static int ffh_pairs(lua_State *L, MMS mm)
 {
   TValue *o = lj_lib_checkany(L, 1);
   cTValue *mo = lj_meta_lookup(L, o, mm);
-  if ((LJ_52 || tviscdata(o)) && !tvisnil(mo)) {
+  if ((LJ_52META || tviscdata(o)) && !tvisnil(mo)) {
     L->top = o+1;  /* Only keep one argument. */
     copyTV(L, L->base-1-LJ_FR2, mo);  /* Replace callable. */
     return FFH_TAILCALL;
@@ -110,11 +113,33 @@ LJLIB_ASM(pairs)		LJLIB_REC(xpairs 0)
   return ffh_pairs(L, MM_pairs);
 }
 
+/* Iterator of ipairs(). The VM fast path only answers from the array part, so
+** every table with a metatable is sent here: the reference resolves each index
+** through __index and ends the loop at the first nil, whether the nil came from
+** the table or from the metamethod. The metatable is checked, not __index,
+** because the fast path can only afford one load.
+**
+** Stopping answers no results at all, exactly as the fast path always did; the
+** generic for cannot tell that from one nil (pinned in test/cases/53_ipairs.lua).
+*/
 LJLIB_NOREGUV LJLIB_ASM(ipairs_aux)	LJLIB_REC(.)
 {
-  lj_lib_checktab(L, 1);
-  lj_lib_checkint(L, 2);
-  return FFH_UNREACHABLE;
+  GCtab *t = lj_lib_checktab(L, 1);
+  int32_t i = lj_lib_checkint(L, 2) + 1;
+  cTValue *v = lj_tab_getint(t, i);
+  if (v == NULL || tvisnil(v)) {
+    if (!lj_meta_fast(L, tabref(t->metatable), MM_index))
+      return FFH_RES(0);  /* No __index: same answer as the fast path. */
+    setintV(L->top, i);
+    L->top++;
+    lua_gettable(L, 1);  /* Resolves __index; may call it and move the stack. */
+    v = L->top-1;
+    if (tvisnil(v))
+      return FFH_RES(0);
+  }
+  setintV(L->base-1-LJ_FR2, i);  /* First result: the index. */
+  copyTV(L, L->base-LJ_FR2, v);
+  return FFH_RES(2);
 }
 
 LJLIB_PUSH(lastcl)
@@ -134,6 +159,9 @@ LJLIB_ASM(setmetatable)		LJLIB_REC(.)
   GCtab *mt = lj_lib_checktabornil(L, 2);
   if (!tvisnil(lj_meta_lookup(L, L->base, MM_metatable)))
     lj_err_caller(L, LJ_ERR_PROTMT);
+#if LJ_TABGC
+  lj_gc_checkfin(L, t, mt);
+#endif
   setgcref(t->metatable, obj2gco(mt));
   if (mt) { lj_gc_objbarriert(L, t, mt); }
   settabV(L, L->base-1-LJ_FR2, t);
@@ -210,7 +238,7 @@ LJLIB_CF(rawequal)		LJLIB_REC(.)
   return 1;
 }
 
-#if LJ_52
+#if LJ_52LIB
 LJLIB_CF(rawlen)		LJLIB_REC(.)
 {
   cTValue *o = L->base;
@@ -363,18 +391,35 @@ LJLIB_ASM_(xpcall)		LJLIB_REC(.)
 
 /* -- Base library: load Lua code ----------------------------------------- */
 
-static int load_aux(lua_State *L, int status, int envarg)
+static int load_envmode(GCstr *mode)
+{
+  MSize i;
+  if (!mode) return 0;
+  for (i = 0; i < mode->len; i++)
+    if (strdata(mode)[i] == 'E') return 1;
+  return 0;
+}
+
+static int load_aux(lua_State *L, int status, int envarg, int envgiven,
+		    int envmode)
 {
   if (status == LUA_OK) {
     /*
     ** Set environment table for top-level function.
     ** Don't do this for non-native bytecode, which returns a prototype.
     */
-    if (tvistab(L->base+envarg-1) && tvisfunc(L->top-1)) {
+    if (tvisfunc(L->top-1)) {
       GCfunc *fn = funcV(L->top-1);
-      GCtab *t = tabV(L->base+envarg-1);
-      setgcref(fn->c.env, obj2gco(t));
-      lj_gc_objbarrier(L, fn, t);
+      if (tvistab(L->base+envarg-1)) {
+	GCtab *t = tabV(L->base+envarg-1);
+	setgcref(fn->c.env, obj2gco(t));
+	lj_gc_objbarrier(L, fn, t);
+      }
+      if (envmode && envgiven && isluafunc(fn) && funcproto(fn)->sizeuv) {
+	/* E distinguishes an omitted environment from an explicit nil. */
+	lua_pushvalue(L, envarg);
+	lua_setupvalue(L, -2, 1);
+      }
     }
     return 1;
   } else {
@@ -388,10 +433,12 @@ LJLIB_CF(loadfile)
   GCstr *fname = lj_lib_optstr(L, 1);
   GCstr *mode = lj_lib_optstr(L, 2);
   int status;
+  int envgiven = (L->top >= L->base+3);
+  int envmode = load_envmode(mode);
   lua_settop(L, 3);  /* Ensure env arg exists. */
   status = luaL_loadfilex(L, fname ? strdata(fname) : NULL,
 			  mode ? strdata(mode) : NULL);
-  return load_aux(L, status, 3);
+  return load_aux(L, status, 3, envgiven, envmode);
 }
 
 static const char *reader_func(lua_State *L, void *ud, size_t *size)
@@ -418,6 +465,8 @@ LJLIB_CF(load)
   GCstr *name = lj_lib_optstr(L, 2);
   GCstr *mode = lj_lib_optstr(L, 3);
   int status;
+  int envgiven = (L->top >= L->base+4);
+  int envmode = load_envmode(mode);
   if (L->base < L->top &&
       (tvisstr(L->base) || tvisnumber(L->base) || tvisbuf(L->base))) {
     const char *s;
@@ -441,7 +490,7 @@ LJLIB_CF(load)
     status = lua_loadx(L, reader_func, NULL, name ? strdata(name) : "=(load)",
 		       mode ? strdata(mode) : NULL);
   }
-  return load_aux(L, status, 4);
+  return load_aux(L, status, 4, envgiven, envmode);
 }
 
 LJLIB_CF(loadstring)
@@ -468,11 +517,44 @@ LJLIB_CF(gcinfo)
   return 1;
 }
 
+/* Failure mode names accepted by Lua 5.4's collectgarbage() but not selectable
+** here: LuaJIT has one incremental collector and no generational mode. The
+** options are accepted (so 5.4 code does not crash) and the answer is always
+** the mode actually in use, "incremental" (ADR-019).
+**
+** Inputs:  the option string as written by the caller.
+** Output:  1 when the string is one of the two mode names, so the caller only
+**          has to push the current mode; 0 to fall through to lua_gc().
+*/
+#if LJ_54LIB
+static int compat_gc_mode_option(lua_State *L)
+{
+  if (L->top > L->base && tvisstr(L->base)) {
+    GCstr *opt = strV(L->base);
+    if ((opt->len == 11 && strncmp(strdata(opt), "incremental", 11) == 0) ||
+        (opt->len == 12 && strncmp(strdata(opt), "generational", 12) == 0))
+      return 1;
+  }
+  return 0;
+}
+#endif
+
 LJLIB_CF(collectgarbage)
 {
-  int opt = lj_lib_checkopt(L, 1, LUA_GCCOLLECT,  /* ORDER LUA_GC* */
+  int opt;
+  int32_t data;
+#if LJ_54LIB
+  /* The two Lua 5.4 mode names are answered here, before lua_gc(), because
+  ** LuaJIT has no generational collector to switch to. */
+  if (compat_gc_mode_option(L)) {
+    setstrV(L, L->top, lj_str_newlit(L, "incremental"));
+    L->top++;
+    return 1;
+  }
+#endif
+  opt = lj_lib_checkopt(L, 1, LUA_GCCOLLECT,  /* ORDER LUA_GC* */
     "\4stop\7restart\7collect\5count\1\377\4step\10setpause\12setstepmul\1\377\11isrunning");
-  int32_t data = lj_lib_optint(L, 2, 0);
+  data = lj_lib_optint(L, 2, 0);
   if (opt == LUA_GCCOUNT) {
     setnumV(L->top, (lua_Number)G(L)->gc.total/1024.0);
   } else {
@@ -485,6 +567,63 @@ LJLIB_CF(collectgarbage)
   L->top++;
   return 1;
 }
+
+/* Lua 5.4 warn(): write a diagnostic line to stderr.
+**
+** Control messages are strings that start with '@': "@on" enables warnings,
+** "@off" disables them, and any other control message is swallowed (printed as
+** nothing, not as text) so a future control word never leaks into the output.
+** Warnings start disabled, which is what the reference interpreter does: the
+** standalone lua only prints them after "@on" or with -W (verified against
+** lua5.4.9, see test/cases/54_lib.lua).
+**
+** Inputs:  zero or more strings and numbers, concatenated without separator.
+** Outputs: no results, ever.
+** Effects: writes "Lua warning: " + the arguments + newline to stderr when the
+**          switch is on; raises "bad argument #n (string expected, got X)" for
+**          any argument that is neither a string nor a number, like 5.4 does.
+**
+** The switch is process-wide rather than per lua_State: LuaJIT's global_state
+** has no warning slot and this fork does not change the ABI for one flag. For
+** an embedder with several states that is a deviation, recorded in ADR-019.
+*/
+static int compat_warn_enabled = 0;
+
+#if LJ_54LIB
+LJLIB_CF(warn)
+{
+  int32_t nargs = (int32_t)(L->top - L->base);
+  int32_t i;
+  if (nargs > 0 && tvisstr(L->base)) {
+    GCstr *msg = strV(L->base);
+    if (msg->len > 0 && strdata(msg)[0] == '@') {  /* Control message. */
+      if (msg->len == 3 && strncmp(strdata(msg), "@on", 3) == 0)
+        compat_warn_enabled = 1;
+      else if (msg->len == 4 && strncmp(strdata(msg), "@off", 4) == 0)
+        compat_warn_enabled = 0;
+      return 0;
+    }
+  }
+  /* Arguments are validated even while warnings are off: the reference raises
+  ** for a bad argument regardless of the switch, and a silent type error would
+  ** only show up when someone turns warnings on. */
+  for (i = 0; i < nargs; i++) {
+    cTValue *arg = &L->base[i];
+    if (!tvisstr(arg) && !tvisnumber(arg))
+      lj_err_argt(L, (int)(i + 1), LUA_TSTRING);  /* Never returns. */
+  }
+  if (!compat_warn_enabled)
+    return 0;
+  fputs("Lua warning: ", stderr);
+  for (i = 0; i < nargs; i++) {
+    cTValue *arg = &L->base[i];
+    GCstr *text = tvisstr(arg) ? strV(arg) : lj_strfmt_number(L, arg);
+    fwrite(strdata(text), 1, text->len, stderr);
+  }
+  fputc('\n', stderr);
+  return 0;
+}
+#endif
 
 /* -- Base library: miscellaneous functions ------------------------------- */
 
@@ -583,7 +722,11 @@ LJLIB_CF(coroutine_status)
 
 LJLIB_CF(coroutine_running)
 {
-#if LJ_52
+#if LJ_52LIB
+  /* Lua 5.2+: return the running coroutine and whether it is the main one.
+  ** The main thread is reported as itself instead of nil; code that only
+  ** tests the first result keeps working.
+  */
   int ismain = lua_pushthread(L);
   setboolV(L->top++, ismain);
   return 2;
@@ -609,6 +752,40 @@ LJLIB_CF(coroutine_create)
   setfuncV(L, L1->top++, funcV(L->base));
   return 1;
 }
+
+#if LJ_54LIB
+/* Lua 5.4 coroutine.close(co): release what a stopped coroutine still holds.
+**
+** Results, matching the reference exactly:
+**   * dead after an error   -> false, the error object (once; a second close
+**                              returns true, because the error was consumed);
+**   * dead or suspended     -> true, and the coroutine is no longer resumable;
+**   * the running coroutine -> error "cannot close a running coroutine";
+**   * a coroutine that is waiting inside another resume ("normal")
+**                           -> error "cannot close a normal coroutine";
+**   * anything else         -> "bad argument #1 (coroutine expected)".
+**
+** The reference returns nil rather than false when a coroutine is closed while
+** suspended? No: it returns true. Verified against lua5.4.9 in
+** test/cases/54_lib.lua, which runs in both interpreters.
+*/
+LJLIB_CF(coroutine_close)
+{
+  lua_State *co;
+  /* Lua 5.4 words this argument check as "thread expected", unlike the 5.1
+  ** functions above, which keep the 5.1 text "coroutine expected" (ADR-019). */
+  if (!(L->top > L->base && tvisthread(L->base)))
+    lj_err_argt(L, 1, LUA_TTHREAD);
+  co = threadV(L->base);
+  if (co == L)
+    lj_err_caller(L, LJ_ERR_CCLOSERUN);
+  /* Everything that reads the interior of the coroutine -- its status, its
+  ** base/top, its open upvalues and its stack size -- lives in lj_state.c
+  ** (lj_state_coclose): lib_base.c keeps only the argument and self checks.
+  ** DEBT-020. */
+  return lj_state_coclose(L, co);
+}
+#endif
 
 LJLIB_ASM(coroutine_yield)
 {
@@ -682,6 +859,66 @@ static void setpc_wrap_aux(lua_State *L, GCfunc *fn)
   setmref(fn->c.pc, &L2GG(L)->bcff[lj_lib_init_coroutine[1]+2]);
 }
 
+/* -- thread.exdata ------------------------------------------------------- */
+
+#if LJ_HASFFI
+/* thread.exdata([ptr]) — read or set the extra data pointer of this thread. */
+LJLIB_NOREG LJLIB_CF(thread_exdata) LJLIB_REC(.)
+{
+  ptrdiff_t nargs = L->top - L->base;
+  GCcdata *cd;
+
+  if (nargs == 0) {
+    CTState *cts = ctype_ctsG(G(L));
+    if (cts == NULL)
+      lj_err_caller(L, LJ_ERR_FFI_NOTLOAD);
+    cts->L = L;  /* Save L for errors and allocations. */
+
+    cd = lj_cdata_new(cts, CTID_P_VOID, CTSIZE_PTR);
+    cdata_setptr(cdataptr(cd), CTSIZE_PTR, L->exdata);
+    setcdataV(L, L->top++, cd);
+    return 1;
+  }
+
+  cd = lj_lib_checkcdata(L, 1);
+  L->exdata = cdata_getptr(cdataptr(cd), CTSIZE_PTR);
+  return 0;
+}
+
+/* thread.exdata2([ptr]) — read or set the second extra data pointer. */
+LJLIB_NOREG LJLIB_CF(thread_exdata2) LJLIB_REC(.)
+{
+  ptrdiff_t nargs = L->top - L->base;
+  GCcdata *cd;
+
+  if (nargs == 0) {
+    CTState *cts = ctype_ctsG(G(L));
+    if (cts == NULL)
+      lj_err_caller(L, LJ_ERR_FFI_NOTLOAD);
+    cts->L = L;  /* Save L for errors and allocations. */
+
+    cd = lj_cdata_new(cts, CTID_P_VOID, CTSIZE_PTR);
+    cdata_setptr(cdataptr(cd), CTSIZE_PTR, L->exdata2);
+    setcdataV(L, L->top++, cd);
+    return 1;
+  }
+
+  cd = lj_lib_checkcdata(L, 1);
+  L->exdata2 = cdata_getptr(cdataptr(cd), CTSIZE_PTR);
+  return 0;
+}
+
+static int luaopen_thread_exdata(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_thread_exdata, FF_thread_exdata, "exdata");
+}
+
+static int luaopen_thread_exdata2(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_thread_exdata2, FF_thread_exdata2, "exdata2");
+}
+#endif
+
 /* ------------------------------------------------------------------------ */
 
 static void newproxy_weaktable(lua_State *L)
@@ -704,6 +941,10 @@ LUALIB_API int luaopen_base(lua_State *L)
   newproxy_weaktable(L);  /* top-2. */
   LJ_LIB_REG(L, "_G", base);
   LJ_LIB_REG(L, LUA_COLIBNAME, coroutine);
+#if LJ_HASFFI
+  lj_lib_prereg(L, LUA_THRLIBNAME ".exdata", luaopen_thread_exdata, env);
+  lj_lib_prereg(L, LUA_THRLIBNAME ".exdata2", luaopen_thread_exdata2, env);
+#endif
   return 2;
 }
 

@@ -172,6 +172,13 @@ static int carith_int64(lua_State *L, CTState *cts, CDArith *ca, MMS mm)
     lj_cconv_ct_ct(cts, ct, ca->ct[0], (uint8_t *)&u0, ca->p[0], 0);
     if (mm != MM_unm)
       lj_cconv_ct_ct(cts, ct, ca->ct[1], (uint8_t *)&u1, ca->p[1], 0);
+    /* Integer division by zero raises, like the reference does for integers
+    ** (DEBT-003). Checked before the result cdata is allocated, so the error
+    ** path does not leave a half-built object behind. / and % keep the value
+    ** the upstream implementation returns; only // is specified to raise.
+    */
+    if (mm == MM_idiv && u1 == 0)
+      lj_err_msg(L, LJ_ERR_DIVZERO);
     switch (mm) {
     case MM_eq:
       setboolV(L->top-1, (u0 == u1));
@@ -210,6 +217,23 @@ static int carith_int64(lua_State *L, CTState *cts, CDArith *ca, MMS mm)
 	*up = (uint64_t)lj_carith_powi64((int64_t)u0, (int64_t)u1);
       else
 	*up = lj_carith_powu64(u0, u1);
+      break;
+    case MM_idiv:
+      if (id == CTID_INT64) {
+	int64_t i0 = (int64_t)u0, i1 = (int64_t)u1;
+	if (i1 == -1) {  /* Avoids INT64_MIN / -1, which traps on x86. */
+	  *up = (uint64_t)(0-i0);
+	} else {
+	  int64_t q = i0 / i1;
+	  /* Floor: the reference rounds towards minus infinity, so a non-zero
+	  ** remainder with negative signs still has to go one step down.
+	  */
+	  if ((i0 % i1) != 0 && ((i0 ^ i1) < 0)) q--;
+	  *up = (uint64_t)q;
+	}
+      } else {
+	*up = u0 / u1;  /* Unsigned floor division is plain division. */
+      }
       break;
     case MM_unm: *up = ~u0+1u; break;
     default:

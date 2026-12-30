@@ -522,6 +522,57 @@ static TRef conv_str_tonum(jit_State *J, TRef tr, TValue *o)
   return tr;
 }
 
+#ifdef LJ_IR_CHECK_TYPES
+/* Diagnostic for DEBT-067, off by default (compiles to nothing).
+**
+** The shape is a `num` arithmetic instruction reading an `int` instruction
+** with no `CONV` in between: the recorder believed `num` for an operand that
+** points at an integer instruction. `lj_opt_narrow_arith` is where that belief
+** is acted on (`!tref_isnum` skips the `CONV`), and it reads only `rb`/`rc`,
+** which is what makes this variant safe: the earlier attempt (a check inside
+** `lj_ir_set`) crashed the arm64 guest on signal 11.
+**
+** Nothing here allocates or prints -- this runs inside the recorder. Each site
+** is six ints in a static array and `lj_narrow_check_dump` prints them from
+** `main`, after the program ran. `slot` is the decisive field: if the operand
+** sits in a slot, the belief travelled through `J->base`; if it is -1, the
+** TRef was built during the recording of this very instruction.
+*/
+#define LJ_NARROW_CHECK_MAX 24
+typedef struct NarrowCheck {
+  int32_t op, ref, tref, ins, slot, nins;
+} NarrowCheck;
+NarrowCheck lj_narrow_check_rec[LJ_NARROW_CHECK_MAX];
+int32_t lj_narrow_check_n;
+
+void lj_narrow_check_dump(void);
+
+static void lj_narrow_check(jit_State *J, TRef tr, IROp op)
+{
+  IRRef ref;
+  IRIns *ir;
+  int32_t slot = -1;
+  uint32_t i;
+  if (lj_narrow_check_n >= LJ_NARROW_CHECK_MAX) return;
+  if (!tref_isnum(tr)) return;  /* only the `num` belief can lie here. */
+  ref = tref_ref(tr);
+  if (tref_isk(tr) || ref < REF_BIAS || ref >= J->cur.nins) return;
+  ir = &J->cur.ir[ref];
+  if (irt_isnum(ir->t)) return;  /* coherent: nothing to report. */
+  for (i = 0; i < J->maxslot; i++)
+    if (tref_ref(J->base[i]) == ref) { slot = (int32_t)i; break; }
+  {
+    NarrowCheck *r = &lj_narrow_check_rec[lj_narrow_check_n++];
+    r->op = (int32_t)op;
+    r->ref = (int32_t)(ref - REF_BIAS);
+    r->tref = (int32_t)tref_t(tr);
+    r->ins = (int32_t)irt_t(ir->t);
+    r->slot = slot;
+    r->nins = (int32_t)(J->cur.nins - REF_BIAS);
+  }
+}
+#endif
+
 /* Narrowing of arithmetic operations. */
 TRef lj_opt_narrow_arith(jit_State *J, TRef rb, TRef rc,
 			 TValue *vb, TValue *vc, IROp op)
@@ -534,6 +585,10 @@ TRef lj_opt_narrow_arith(jit_State *J, TRef rb, TRef rc,
       lj_num2int_ok(lj_vm_foldarith(numberVnum(vb), numberVnum(vc),
 				    (int)op - (int)IR_ADD)))
     return emitir(IRTGI((int)op - (int)IR_ADD + (int)IR_ADDOV), rb, rc);
+#ifdef LJ_IR_CHECK_TYPES
+  lj_narrow_check(J, rb, op);
+  lj_narrow_check(J, rc, op);
+#endif
   if (!tref_isnum(rb)) rb = emitir(IRTN(IR_CONV), rb, IRCONV_NUM_INT);
   if (!tref_isnum(rc)) rc = emitir(IRTN(IR_CONV), rc, IRCONV_NUM_INT);
   return emitir(IRTN(op), rb, rc);
@@ -611,4 +666,20 @@ IRType lj_opt_narrow_forl(jit_State *J, cTValue *tv)
 #undef emitir
 #undef emitir_raw
 
+#endif
+
+#ifdef LJ_IR_CHECK_TYPES
+#include <stdio.h>
+void lj_narrow_check_dump(void)
+{
+  int32_t i;
+  for (i = 0; i < lj_narrow_check_n; i++) {
+    NarrowCheck *r = &lj_narrow_check_rec[i];
+    printf("diag: narrow: op=%d ref=[%04d] tref=%d ins=%d slot=%d nins=%d\n",
+	   (int)r->op, (int)r->ref, (int)r->tref, (int)r->ins,
+	   (int)r->slot, (int)r->nins);
+  }
+  if (lj_narrow_check_n > 0)
+    printf("diag: narrow: %d sitio(s)\n", (int)lj_narrow_check_n);
+}
 #endif

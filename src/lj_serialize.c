@@ -7,6 +7,7 @@
 #define LUA_CORE
 
 #include "lj_obj.h"
+#include "lj_gc.h"
 
 #if LJ_HASBUFFER
 #include "lj_err.h"
@@ -394,6 +395,9 @@ static char *serialize_get(char *r, SBufExt *sbx, TValue *o)
     }
     t = lj_tab_new(sbufL(sbx), narray, hsize2hbits(nhash));
     /* NOBARRIER: The table is new (marked white). */
+#if LJ_TABGC
+    lj_gc_checkfin(sbufL(sbx), t, mt);
+#endif
     setgcref(t->metatable, obj2gco(mt));
     settabV(sbufL(sbx), o, t);
     if (narray) {

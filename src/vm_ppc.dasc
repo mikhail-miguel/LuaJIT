@@ -1251,7 +1251,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  b ->vm_call_dispatch
   |
   |->vmeta_len:
-#if LJ_52
+#if LJ_52META
   |  mr SAVE0, CARG1
 #endif
   |  mr CARG2, RD
@@ -1260,7 +1260,7 @@ static void build_subroutines(BuildCtx *ctx)
   |   stw PC, SAVE_PC
   |  bl extern lj_meta_len		// (lua_State *L, TValue *o)
   |  // Returns NULL (retry) or TValue * (metamethod base).
-#if LJ_52
+#if LJ_52META
   |  cmplwi CRET1, 0
   |  bne ->vmeta_binop			// Binop call for compatibility.
   |  mr CARG1, SAVE0
@@ -1505,18 +1505,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  b <2
   |
   |.ffunc_2 setmetatable
-  |  // Fast path: no mt for table yet and not clearing the mt.
-  |   checktab CARG3; bne ->fff_fallback
-  |  lwz TAB:TMP1, TAB:CARG1->metatable
-  |   checktab CARG4; bne ->fff_fallback
-  |  cmplwi TAB:TMP1, 0
-  |   lbz TMP3, TAB:CARG1->marked
-  |  bne ->fff_fallback
-  |   andix. TMP0, TMP3, LJ_GC_BLACK	// isblack(table)
-  |    stw TAB:CARG2, TAB:CARG1->metatable
-  |   beq ->fff_restv
-  |  barrierback TAB:CARG1, TMP3, TMP0
-  |  b ->fff_restv
+  |  b ->fff_fallback		// Register table finalizers in C.
   |
   |.ffunc rawget
   |  cmplwi NARGS8:RC, 16
@@ -1601,7 +1590,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  checktab CARG3
   |   lwz PC, FRAME_PC(BASE)
   |  bne ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |   lwz TAB:TMP2, TAB:CARG1->metatable
   |.if FPU
   |  lfd f0, CFUNC:RB->upvalue[0]
@@ -1657,6 +1646,9 @@ static void build_subroutines(BuildCtx *ctx)
   |    lfd FARG1, TMPD
   |  toint TMP2, FARG2, f0
   |.endif
+  |   lwz TMP1, TAB:CARG1->metatable
+  |   cmplwi TMP1, 0
+  |  bne ->fff_fallback
   |   lwz TMP0, TAB:CARG1->asize
   |   lwz TMP1, TAB:CARG1->array
   |.if not DUALNUM
@@ -1716,7 +1708,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  checktab CARG3
   |   lwz PC, FRAME_PC(BASE)
   |  bne ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |   lwz TAB:TMP2, TAB:CARG1->metatable
   |.if FPU
   |  lfd f0, CFUNC:RB->upvalue[0]
@@ -4040,7 +4032,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  ins_next2
     |2:
     |  checktab TMP0; bne ->vmeta_len
-#if LJ_52
+#if LJ_52META
     |  lwz TAB:TMP2, TAB:CARG1->metatable
     |  cmplwi TAB:TMP2, 0
     |  bne >9
@@ -4050,7 +4042,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  bl extern lj_tab_len		// (GCtab *t)
     |  // Returns uint32_t (but less than 2^31).
     |  b <1
-#if LJ_52
+#if LJ_52META
     |9:
     |  lbz TMP0, TAB:TMP2->nomm
     |  andix. TMP0, TMP0, 1<<MM_len
@@ -4313,6 +4305,18 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     break;
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arithfp fdiv
+    break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    // Floor division: no machine-code fast path, every case goes through
+    // lj_meta_arith(), which floors numbers and looks up __idiv.
+    ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
+    |  add RB, BASE, RB
+    ||if (vk == 1) {
+    |  add RC, KBASE, RC
+    ||} else {
+    |  add RC, BASE, RC
+    ||}
+    |  ins_arithfallback b
     break;
   case BC_MODVN:
     |  ins_arith intmod, fpmod, sfpmod
@@ -4679,16 +4683,30 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
 
   case BC_UCLO:
     |  // RA = level*8, RD = target
+    |  stw PC, SAVE_PC			// __close may raise an error.
     |  lwz TMP1, L->openupval
-    |  branch_RD			// Do this first since RD is not saved.
+    |  lwz TMP2, L->ntbc			// Pending to-be-closed variables?
     |   stp BASE, L->base
-    |  cmplwi TMP1, 0
+    |  branch_RD			// Do this first since RD is not saved.
     |   mr CARG1, L
+    |  or TMP1, TMP1, TMP2		// Close upvalues and/or TBC variables.
+    |  cmplwi TMP1, 0
     |  beq >1
     |   add CARG2, BASE, RA
-    |  bl extern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  bl extern lj_state_close	// (lua_State *L, TValue *level)
     |  lp BASE, L->base
     |1:
+    |  ins_next
+    break;
+  case BC_TBC:
+    |  // RA = TBC register*8, RD = name str const*8
+    |  stw PC, SAVE_PC			// May raise a non-closable value error.
+    |   stp BASE, L->base
+    |  srwi CARG3, RD, 3			// Plain string constant index.
+    |   mr CARG1, L
+    |  add CARG2, BASE, RA
+    |  bl extern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |  lp BASE, L->base
     |  ins_next
     break;
 

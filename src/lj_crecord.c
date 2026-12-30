@@ -1399,6 +1399,14 @@ static TRef crec_arith_int64(jit_State *J, TRef *sp, CType **s, MMS mm)
 	sp[i] = emitconv(sp[i], dt, IRT_INT,
 			 ((st - IRT_I8) & 1) ? 0 : IRCONV_SEXT);
     }
+    if (mm == MM_idiv) {
+      /* Floor division on cdata has no IR opcode and would index past the
+      ** arithmetic run through the (mm - MM_add) mapping below, so it always
+      ** runs in the interpreter: the divide-by-zero error and the floor
+      ** adjustment are cheap relative to the FFI call anyway.
+      */
+      return 0;
+    }
     if (mm < MM_add) {
     comp:
       /* Assume true comparison. Fixup and emit pending guard later. */

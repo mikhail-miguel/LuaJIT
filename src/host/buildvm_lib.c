@@ -344,6 +344,53 @@ static const LibDefHandler libdef_handlers[] = {
   { NULL,	NULL,		(LibDefFunc)0,		0 }
 };
 
+/* Macros of the simplistic pre-processor below, with the value this build has.
+** This table is the only place that knows the names: the generator no longer
+** compares the text of an `#if` against a specific macro, so adding a
+** conditional library feature is one line here, and a name in the namespace of
+** this fork's flags that is *not* here fails the build instead of producing a
+** libdef that disagrees with what the C compiler kept (DEBT-017).
+*/
+typedef struct LibDefMacro {
+  const char *name;
+  int value;
+} LibDefMacro;
+
+static const LibDefMacro libdef_macros[] = {
+  { "LJ_52",		LJ_52 },
+  { "LJ_52LIB",		LJ_52LIB },
+  { "LJ_52META",	LJ_52META },
+  { "LJ_54LIB",		LJ_54LIB },
+  { "LJ_HASJIT",	LJ_HASJIT },
+  { "LJ_HASFFI",	LJ_HASFFI },
+  { "LJ_HASBUFFER",	LJ_HASBUFFER },
+  { NULL,		0 }
+};
+
+/* Value of an `#if` line: the first token after `#if` is a name in the table.
+** An unknown name is not evaluated here (the C compiler decides), except for
+** names that look like one of this fork's library flags: those exist to be
+** registered, and a misspelled one would otherwise only show up at link time.
+*/
+static int libdef_cond(const char *line, const char *fname)
+{
+  const char *p = line + 3;  /* Skip "#if". */
+  const LibDefMacro *m;
+  size_t n;
+  while (*p == ' ' || *p == '\t') p++;
+  n = strcspn(p, " \t\r\n");  /* First token only: `LJ_52` in `#if LJ_52 && x`. */
+  for (m = libdef_macros; m->name; m++) {
+    if (strlen(m->name) == n && !strncmp(m->name, p, n))
+      return m->value;
+  }
+  if (n > 4 && !strncmp(p, "LJ_5", 4)) {
+    fprintf(stderr, "Error: %s: unknown library flag '%.*s'. Register it in "
+	    "libdef_macros[] (src/host/buildvm_lib.c).\n", fname, (int)n, p);
+    exit(1);
+  }
+  return 1;  /* Not a library flag: not evaluated, as before. */
+}
+
 /* Emit C source code for library function definitions. */
 void emit_lib(BuildCtx *ctx)
 {
@@ -378,22 +425,7 @@ void emit_lib(BuildCtx *ctx)
       char *p;
       /* Simplistic pre-processor. Only handles top-level #if/#endif. */
       if (buf[0] == '#' && buf[1] == 'i' && buf[2] == 'f') {
-	int ok = 1;
-	size_t len = strlen(buf);
-	if (buf[len-1] == '\n') {
-	  buf[len-1] = 0;
-	  if (buf[len-2] == '\r') {
-	    buf[len-2] = 0;
-	  }
-	}
-	if (!strcmp(buf, "#if LJ_52"))
-	  ok = LJ_52;
-	else if (!strcmp(buf, "#if LJ_HASJIT"))
-	  ok = LJ_HASJIT;
-	else if (!strcmp(buf, "#if LJ_HASFFI"))
-	  ok = LJ_HASFFI;
-	else if (!strcmp(buf, "#if LJ_HASBUFFER"))
-	  ok = LJ_HASBUFFER;
+	int ok = libdef_cond(buf, fname);
 	if (!ok) {
 	  int lvl = 1;
 	  while (fgets(buf, sizeof(buf), fp) != NULL) {

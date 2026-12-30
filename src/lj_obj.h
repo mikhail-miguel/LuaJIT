@@ -327,6 +327,7 @@ typedef struct GCudata {
   GCRef env;		/* Should be at same offset in GCfunc. */
   MSize len;		/* Size of payload. */
   GCRef metatable;	/* Must be at same offset in GCtab. */
+  TValue uv;		/* 5.2 user value: any Lua value, nil until set. */
   uint32_t align1;	/* To force 8 byte alignment of the payload. */
 } GCudata;
 
@@ -341,6 +342,12 @@ enum {
 
 #define uddata(u)	((void *)((u)+1))
 #define sizeudata(u)	(sizeof(struct GCudata)+(u)->len)
+
+/* The payload must stay 8 byte aligned: FFI cdata and doubles live there.
+** TValue above already forces the alignment of the struct; this keeps the
+** invariant explicit, on every architecture, instead of implied by a field.
+*/
+LJ_STATIC_ASSERT(sizeof(GCudata) % 8 == 0);
 
 /* -- C data object ------------------------------------------------------- */
 
@@ -546,7 +553,7 @@ enum {
 #define MMDEF_FFI(_)
 #endif
 
-#if LJ_52 || LJ_HASFFI
+#if LJ_52META || LJ_HASFFI
 #define MMDEF_PAIRS(_) _(pairs) _(ipairs)
 #else
 #define MMDEF_PAIRS(_)
@@ -561,7 +568,15 @@ enum {
   /* The following must be in ORDER ARITH. */ \
   _(add) _(sub) _(mul) _(div) _(mod) _(pow) _(unm) \
   /* The following are used in the standard libraries. */ \
-  _(metatable) _(tostring) MMDEF_FFI(_) MMDEF_PAIRS(_)
+  _(metatable) _(tostring) MMDEF_FFI(_) MMDEF_PAIRS(_) \
+  /* Lua 5.3 floor division. Deliberately kept out of the ORDER ARITH run
+  ** above, so that (MM - MM_add) still maps 1:1 onto the IR arithmetic
+  ** opcodes; lj_meta_arith() handles this one explicitly.
+  */ \
+  _(idiv) \
+  /* Lua 5.4 to-be-closed variables. Appended last for the same reason as */ \
+  /* idiv: the fast metamethods above must keep their negative-cache slots. */ \
+  _(close)
 
 typedef enum {
 #define MMENUM(name)	MM_##name,
@@ -571,6 +586,25 @@ MMDEF(MMENUM)
   MM____ = MM__MAX,
   MM_FAST = MM_len
 } MMS;
+
+/* The two metamethod groups above are load-bearing and their spacing is not
+** obvious from the list, so the invariants are checked by the compiler
+** (DEBT-019):
+**
+**  - MM_add..MM_unm is the ORDER ARITH run: lj_vm_foldarith() is indexed with
+**    (mm - MM_add) and the recorder emits one IR opcode per entry, so the run
+**    must stay contiguous and dense. A new metamethod inserted in the middle
+**    would silently shift every arithmetic IR.
+**  - MM_idiv and MM_close are appended *after* the run on purpose; they are
+**    handled explicitly (lj_meta_arith(), the close path) and must never move
+**    into it.
+**  - The negative-cached metamethods are the first eight.
+*/
+LJ_STATIC_ASSERT((int)MM_sub == (int)MM_add + 1);
+LJ_STATIC_ASSERT((int)MM_unm == (int)MM_add + 6);
+LJ_STATIC_ASSERT((int)MM_idiv > (int)MM_unm);
+LJ_STATIC_ASSERT((int)MM_close == (int)MM__MAX - 1);
+LJ_STATIC_ASSERT((int)MM_len < 8);
 
 /* GC root IDs. */
 typedef enum {
@@ -615,6 +649,11 @@ typedef struct GCState {
   MSize pause;		/* Pause between successive GC cycles. */
 #if LJ_64
   MRef lightudseg;	/* Upper bits of lightuserdata segments. */
+#endif
+#if LJ_TABGC
+  GCRef *tabfin;	/* Weak registrations at front, strong pending stack at end. */
+  MSize nreg, npend, fincap;
+  uint8_t closing;
 #endif
 } GCState;
 
@@ -703,6 +742,16 @@ struct lua_State {
   GCRef env;		/* Thread environment (table of globals). */
   void *cframe;		/* End of C stack frame chain. */
   MSize stacksize;	/* True stack size (incl. LJ_STACK_EXTRA). */
+  /* Pending to-be-closed variables (<close>, Lua 5.4). The array holds stack
+  ** slot offsets, not pointers: lj_state_growstack() reallocates the stack,
+  ** so a pointer into it would dangle, while an offset stays valid. Entries
+  ** are kept in declaration order, which is also stack order.
+  */
+  uint32_t *tbcvec;	/* Stack offsets of pending to-be-closed variables. */
+  uint32_t ntbc;		/* Number of pending entries. */
+  uint32_t sizetbc;	/* Allocated capacity of tbcvec. */
+  void *exdata;		/* User extra data pointer (OpenResty thread.exdata). */
+  void *exdata2;		/* Second user data pointer (thread.exdata2). */
 };
 
 #define G(L)			(mref(L->glref, global_State))

@@ -29,8 +29,15 @@
 
 /* Lua lexer token names. */
 static const char *const tokennames[] = {
+/* Token spellings for the error messages. Most entries are their own text, but
+** a few cannot be written literally in C source: "//" would start a comment.
+** Those use a string macro expanded twice (LJ_STR -> LJ_XSTR).
+*/
+#define LJ_STR(x)		#x
+#define LJ_XSTR(x)		LJ_STR(x)
+#define IDIV_TOKEN_TEXT		"//"
 #define TKSTR1(name)		#name,
-#define TKSTR2(name, sym)	#sym,
+#define TKSTR2(name, sym)	LJ_XSTR(sym),
 TKDEF(TKSTR1, TKSTR2)
 #undef TKSTR1
 #undef TKSTR2
@@ -412,6 +419,12 @@ static LexToken lex_scan(LexState *ls, TValue *tv)
     case '=':
       lex_next(ls);
       if (ls->c != '=') return '='; else { lex_next(ls); return TK_eq; }
+    case '/':
+      lex_next(ls);
+      /* "//" is the floor-division operator of Lua 5.3+. A single '/' keeps
+      ** being the ordinary division operator of every version.
+      */
+      if (ls->c != '/') return '/'; else { lex_next(ls); return TK_idiv; }
     case '<':
       lex_next(ls);
       if (ls->c == '=') { lex_next(ls); return TK_le; }
@@ -489,6 +502,7 @@ int lj_lex_setup(lua_State *L, LexState *ls)
   int header = 0;
   ls->L = L;
   ls->fs = NULL;
+  ls->envname = NULL;
   ls->pe = ls->p = NULL;
   ls->vstack = NULL;
   ls->sizevstack = 0;

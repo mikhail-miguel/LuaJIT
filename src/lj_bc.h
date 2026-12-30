@@ -103,18 +103,21 @@
   _(SUBVN,	dst,	var,	num,	sub) \
   _(MULVN,	dst,	var,	num,	mul) \
   _(DIVVN,	dst,	var,	num,	div) \
+  _(IDIVVN,	dst,	var,	num,	idiv) \
   _(MODVN,	dst,	var,	num,	mod) \
   \
   _(ADDNV,	dst,	var,	num,	add) \
   _(SUBNV,	dst,	var,	num,	sub) \
   _(MULNV,	dst,	var,	num,	mul) \
   _(DIVNV,	dst,	var,	num,	div) \
+  _(IDIVNV,	dst,	var,	num,	idiv) \
   _(MODNV,	dst,	var,	num,	mod) \
   \
   _(ADDVV,	dst,	var,	var,	add) \
   _(SUBVV,	dst,	var,	var,	sub) \
   _(MULVV,	dst,	var,	var,	mul) \
   _(DIVVV,	dst,	var,	var,	div) \
+  _(IDIVVV,	dst,	var,	var,	idiv) \
   _(MODVV,	dst,	var,	var,	mod) \
   \
   _(POW,	dst,	var,	var,	pow) \
@@ -195,6 +198,15 @@
   _(BSHR,	dst,	var,	var,	___) \
   _(BSAR,	dst,	var,	var,	___) \
   \
+  /* Lua 5.4 to-be-closed variables. This opcode must stay *below* the */ \
+  /* function headers: the dispatcher treats every opcode from BC_FUNCF on */ \
+  /* as a call entry (GG_LEN_SDISP == BC_FUNCF), so an instruction opcode */ \
+  /* above that boundary has no static dispatch slot and is dispatched as a */ \
+  /* call instead -- which clobbers L->top while a trace is recording */ \
+  /* (DEBT-053). A = register of the variable, D = string constant with its */ \
+  /* name (only used to report a non-closable value). */ \
+  _(TBC,	base,	___,	str,	___) \
+  \
   /* Function headers. I/J = interp/JIT, F/V/C = fixarg/vararg/C func. */ \
   _(FUNCF,	rbase,	___,	___,	___) \
   _(IFUNCF,	rbase,	___,	___,	___) \
@@ -235,6 +247,15 @@ LJ_STATIC_ASSERT((int)BC_FUNCF + 1 == (int)BC_IFUNCF);
 LJ_STATIC_ASSERT((int)BC_FUNCF + 2 == (int)BC_JFUNCF);
 LJ_STATIC_ASSERT((int)BC_FUNCV + 1 == (int)BC_IFUNCV);
 LJ_STATIC_ASSERT((int)BC_FUNCV + 2 == (int)BC_JFUNCV);
+
+/* The dispatcher treats every opcode from BC_FUNCF on as a call entry
+** (GG_LEN_SDISP == BC_FUNCF, src/lj_dispatch.h): those have no static dispatch
+** slot of their own and are re-dispatched as calls while a trace is recording.
+** An instruction opcode placed above this boundary is therefore dispatched as
+** a call, which clobbers L->top and corrupts the frame of the running function
+** (DEBT-053: `<close>` in a hot loop). Keep every instruction opcode below it.
+*/
+LJ_STATIC_ASSERT((int)BC_TBC < (int)BC_FUNCF);
 
 /* This solves a circular dependency problem, change as needed. */
 #define FF_next_N	4

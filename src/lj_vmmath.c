@@ -52,6 +52,20 @@ LJ_NOINLINE static double lj_vm_floormul(double x, double y)
   return lj_vm_floor(x / y) * y;
 }
 
+/* Floor division ("//") of two numbers, as defined by Lua 5.3 for the float
+** case. This runtime has no integer subtype (ADR-002), so the reference
+** semantics reduce to floor(x / y) — which is what the reference does for
+** floats too, so the operator is faithful except for the integer-only
+** "attempt to perform 'n//0'" error, impossible to trigger here.
+**
+** Inputs: x, y — the operands, already coerced to numbers by the caller.
+** Returns: floor(x / y); inf for a zero divisor and NaN for 0/0, as in 5.3.
+*/
+double lj_vm_idiv(double x, double y)
+{
+  return lj_vm_floor(x / y);
+}
+
 double lj_vm_foldarith(double x, double y, int op)
 {
   switch (op) {
@@ -74,7 +88,8 @@ double lj_vm_foldarith(double x, double y, int op)
 
 /* -- Helper functions for generated machine code ------------------------- */
 
-#if (LJ_HASJIT && !(LJ_TARGET_ARM || LJ_TARGET_ARM64 || LJ_TARGET_PPC)) || LJ_TARGET_MIPS
+#if (LJ_HASJIT && !(LJ_TARGET_ARM || LJ_TARGET_ARM64 || LJ_TARGET_PPC)) || LJ_TARGET_MIPS \
+  || LJ_TARGET_RISCV64 || LJ_TARGET_LOONGARCH64
 int32_t LJ_FASTCALL lj_vm_modi(int32_t a, int32_t b)
 {
   uint32_t y, ua, ub;

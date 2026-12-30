@@ -581,7 +581,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  b >2
   |
   |->vmeta_tgets:
-  |  sub CARG2, DISPATCH, #-DISPATCH_GL(tmptv)
+  |  // Split the 12-bit immediate: GG_State grew with LJ_TABGC (DEBT-033).
+  |  sub CARG2, DISPATCH, #(-DISPATCH_GL(tmptv)) & ~0xff
+  |  sub CARG2, CARG2, #(-DISPATCH_GL(tmptv)) & 0xff
   |   mvn CARG4, #~LJ_TTAB
   |  str TAB:RB, [CARG2]
   |   str CARG4, [CARG2, #4]
@@ -646,7 +648,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  b >2
   |
   |->vmeta_tsets:
-  |  sub CARG2, DISPATCH, #-DISPATCH_GL(tmptv)
+  |  // Split the 12-bit immediate: GG_State grew with LJ_TABGC (DEBT-033).
+  |  sub CARG2, DISPATCH, #(-DISPATCH_GL(tmptv)) & ~0xff
+  |  sub CARG2, CARG2, #(-DISPATCH_GL(tmptv)) & 0xff
   |   mvn CARG4, #~LJ_TTAB
   |  str TAB:RB, [CARG2]
   |   str CARG4, [CARG2, #4]
@@ -840,7 +844,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  bl extern lj_meta_len		// (lua_State *L, TValue *o)
   |  // Returns NULL (retry) or TValue * (metamethod base).
   |  .IOS ldr BASE, L->base
-#if LJ_52
+#if LJ_52META
   |  cmp CRET1, #0
   |  bne ->vmeta_binop			// Binop call for compatibility.
   |  ldr TAB:CARG1, [BASE, RC]
@@ -1064,18 +1068,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  b <2
   |
   |.ffunc_2 setmetatable
-  |  // Fast path: no mt for table yet and not clearing the mt.
-  |  checktp CARG2, LJ_TTAB
-  |   ldreq TAB:RB, TAB:CARG1->metatable
-  |  checktpeq CARG4, LJ_TTAB
-  |    ldrbeq CARG4, TAB:CARG1->marked
-  |   cmpeq TAB:RB, #0
-  |  bne ->fff_fallback
-  |    tst CARG4, #LJ_GC_BLACK		// isblack(table)
-  |     str TAB:CARG3, TAB:CARG1->metatable
-  |    beq ->fff_restv
-  |  barrierback TAB:CARG1, CARG4, CARG3
-  |  b ->fff_restv
+  |  b ->fff_fallback		// Register table finalizers in C.
   |
   |.ffunc rawget
   |  ldrd CARG34, [BASE]
@@ -1146,12 +1139,12 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |.ffunc_1 pairs
   |  checktab CARG2, ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |  ldr TAB:RB, TAB:CARG1->metatable
 #endif
   |   ldrd CFUNC:CARG34, CFUNC:CARG3->upvalue[0]
   |    ldr PC, [BASE, FRAME_PC]
-#if LJ_52
+#if LJ_52META
   |  cmp TAB:RB, #0
   |  bne ->fff_fallback
 #endif
@@ -1164,6 +1157,9 @@ static void build_subroutines(BuildCtx *ctx)
   |.ffunc_2 ipairs_aux
   |  checktp CARG2, LJ_TTAB
   |  checktpeq CARG4, LJ_TISNUM
+  |  bne ->fff_fallback
+  |  ldr RB, TAB:CARG1->metatable
+  |  cmp RB, #0
   |  bne ->fff_fallback
   |  ldr RB, TAB:CARG1->asize
   |   ldr RC, TAB:CARG1->array
@@ -1196,12 +1192,12 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |.ffunc_1 ipairs
   |  checktab CARG2, ->fff_fallback
-#if LJ_52
+#if LJ_52META
   |  ldr TAB:RB, TAB:CARG1->metatable
 #endif
   |   ldrd CFUNC:CARG34, CFUNC:CARG3->upvalue[0]
   |    ldr PC, [BASE, FRAME_PC]
-#if LJ_52
+#if LJ_52META
   |  cmp TAB:RB, #0
   |  bne ->fff_fallback
 #endif
@@ -1814,7 +1810,10 @@ static void build_subroutines(BuildCtx *ctx)
   |   add CARG3, CARG3, #1		// len += 1
   |  bge ->fff_newstr
   |->fff_emptystr:
-  |  sub STR:CARG1, DISPATCH, #-DISPATCH_GL(strempty)
+  |  // Split the 12-bit immediate: GG_State grew with LJ_TABGC, so the
+  |  // DISPATCH-relative offset is no longer guaranteed K12-encodable (DEBT-033).
+  |  sub STR:CARG1, DISPATCH, #(-DISPATCH_GL(strempty)) & ~0xff
+  |  sub STR:CARG1, STR:CARG1, #(-DISPATCH_GL(strempty)) & 0xff
   |  mvn CARG2, #~LJ_TSTR
   |  b ->fff_restv
   |
@@ -1825,7 +1824,8 @@ static void build_subroutines(BuildCtx *ctx)
   |   cmp NARGS8:RC, #8
   |  ldr STR:CARG2, [BASE]
   |   blo ->fff_fallback
-  |  sub SBUF:CARG1, DISPATCH, #-DISPATCH_GL(tmpbuf)
+  |  sub SBUF:CARG1, DISPATCH, #(-DISPATCH_GL(tmpbuf)) & ~0xff
+  |  sub SBUF:CARG1, SBUF:CARG1, #(-DISPATCH_GL(tmpbuf)) & 0xff
   |  checkstr CARG3, ->fff_fallback
   |  ldr CARG4, SBUF:CARG1->b
   |   str BASE, L->base
@@ -3172,7 +3172,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |   ins_next3
     |2:
     |  checktab CARG2, ->vmeta_len
-#if LJ_52
+#if LJ_52META
     |  ldr TAB:CARG3, TAB:CARG1->metatable
     |  cmp TAB:CARG3, #0
     |  bne >9
@@ -3184,7 +3184,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  // Returns uint32_t (but less than 2^31).
     |  .IOS mov BASE, RC
     |  b <1
-#if LJ_52
+#if LJ_52META
     |9:
     |  ldrb CARG4, TAB:CARG3->nomm
     |  tst CARG4, #1<<MM_len
@@ -3363,6 +3363,10 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     break;
   case BC_DIVVN: case BC_DIVNV: case BC_DIVVV:
     |  ins_arithfp vdiv.f64, extern __aeabi_ddiv
+    break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
+    |  ins_arithfallback b   // floor division: always the metamethod path
     break;
   case BC_MODVN: case BC_MODNV: case BC_MODVV:
     |  ins_arithdn vm_modi, vm_mod, ->vm_mod
@@ -3632,17 +3636,31 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
 
   case BC_UCLO:
     |  // RA = level*8, RC = target
+    |  str PC, SAVE_PC			// __close may raise an error.
     |  ldr CARG3, L->openupval
     |   add RC, PC, RC, lsl #2
     |   str BASE, L->base
-    |  cmp CARG3, #0
+    |  ldr CARG4, L->ntbc			// Pending to-be-closed variables?
     |   sub PC, RC, #0x20000
+    |  orr CARG3, CARG3, CARG4		// Close upvalues and/or TBC variables.
+    |  cmp CARG3, #0
     |  beq >1
     |   mov CARG1, L
-    |   add CARG2, BASE, RA
-    |  bl extern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |   add CARG2, BASE, RA		// Caveat: CARG2 == RA
+    |  bl extern lj_state_close	// (lua_State *L, TValue *level)
     |  ldr BASE, L->base
     |1:
+    |  ins_next
+    break;
+  case BC_TBC:
+    |  // RA = TBC register*8, RC = name str const index
+    |  str PC, SAVE_PC			// May raise a non-closable value error.
+    |   str BASE, L->base
+    |  mov CARG3, RC
+    |   mov CARG1, L
+    |  add CARG2, BASE, RA			// Caveat: CARG2 == RA
+    |  bl extern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |  ldr BASE, L->base
     |  ins_next
     break;
 

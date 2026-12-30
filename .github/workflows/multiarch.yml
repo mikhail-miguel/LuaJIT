@@ -1,0 +1,1072 @@
+# Builds and runs the compatibility suite on the architectures whose VM
+# assembly cannot be checked on the x86-64 machine that runs the other
+# workflows: arm64 on a native ARM runner, arm, ppc and RISC-V 64 under
+# qemu-user. The RISC-V 64 port itself was imported in release 0.0.24
+# (docs/compat/09-riscv64-port.md); this workflow is where it is proven.
+#
+# The interpreter itself is assembly generated from src/vm_<arch>.dasc by
+# DynASM, so a handler that is never assembled for an architecture is a handler
+# nobody has compiled — MIK-82 was exactly that, three architectures with a
+# DynASM input line broken since the release that introduced the closure
+# handlers, unnoticed because nothing built them.
+#
+# The arm and ppc builds need a 32-bit host `buildvm` (the generator refuses to
+# run when its pointer size differs from the target's), hence gcc-i686-linux-gnu
+# with HOST_CC="i686-linux-gnu-gcc -static" for those entries. gcc-multilib is
+# not an option: it conflicts with every hard-float arm cross compiler. RISC-V 64
+# and arm64 are 64-bit targets, so their host `buildvm` is the runner's own.
+#
+# Both long steps repeat the tail of their output as `::error::` lines: the job
+# log of a failed run is otherwise the only place that says what went wrong,
+# and the check summary is what a reviewer sees first.
+#
+# The x86 row (stage 34) was the first execution of the 32-bit backend ever, and
+# it gates: with the right target compiler the build works and the suite closes
+# with the same score as the native one, which is what DEBT-036 and DEBT-037
+# were about.
+#
+# The ppc suite step is the only non-gating one, because the guest dies inside
+# the emulator before the interpreter starts (DEBT-037). It is not silent: the
+# step result, the composition of the run and the tail of the output go to the
+# job summary, the output is kept as an artifact, and the ppc row carries the
+# words "pending and unresolved" until the suite actually finishes there
+# (DEBT-040).
+name: multiarch
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: multiarch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm64-native:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Smoke the target
+        run: |
+          status=0
+          ./src/luajit test/tools/smoke.lua > smoke.out 2>&1 || status=$?
+          cat smoke.out
+          if [ "$status" -ne 0 ]; then
+            last=$(tail -n 4 smoke.out | sed 's/%/%25/g; s/\r//g' \
+              | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::arm64: a sonda de fumaca parou em: %s\n' "$last"
+          fi
+          exit "$status"
+
+      - name: Run the suite (JIT on and off)
+        id: suite
+        run: |
+          status=0
+          make test > suite.out 2>&1 || status=$?
+          cat suite.out
+          if [ "$status" -ne 0 ]; then
+            # The annotation carries the first failure with the lines under it:
+            # one line was not enough to tell a wrong value from a crash.
+            # A crash leaves no `not ok` behind: when the list is empty, the
+            # tail is what says which case was running when the guest died.
+            first=$(grep -m 1 -A5 '^not ok' suite.out || tail -n 15 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::arm64: the suite failed; the whole log is the artifact multiarch-arm64-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      # arm64 is one of the two ABIs where a struct bigger than 16 bytes goes
+      # by reference and where the integer and the floating-point register files
+      # are counted separately, so the calling convention is checked here too,
+      # with the native compiler (no cross tooling needed).
+      - name: Check the FFI calling convention of this architecture
+        run: |
+          status=0
+          make ffiabi > ffiabi.out 2>&1 || status=$?
+          cat ffiabi.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 'verdict: FAIL' ffiabi.out || tail -n 3 ffiabi.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::arm64: a convencao de chamada do FFI falhou. Primeira: %s\n' "$first"
+          fi
+          {
+            echo "### arm64 — convencao de chamada do FFI"
+            echo '```'
+            cat ffiabi.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # Three of the eight open upstream issues triaged in
+      # docs/compat/08-upstream-triage.md were reported against this
+      # architecture (a SIGILL from a bad register in a loop trace, wrong integer
+      # arithmetic in a loop, and a struct passed by reference that the GC can
+      # collect). The probes reproduce them or prove they are gone. This step is
+      # non-blocking and only publishes: 1562 and 1565 are still inherited
+      # defects. The probe whose defect is fixed here (1564, ADR-057) is in the
+      # next step, which does gate.
+      - name: Probe the upstream issues reported for this architecture
+        continue-on-error: true
+        run: |
+          make upstream > upstream.out 2>&1 || true
+          cat upstream.out
+          # One annotation per verdict: the run summary is not reachable from
+          # where these releases are published, and the log lives on the blob
+          # store, but the annotations travel with the check.
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +verdict:' upstream.out | while read -r line; do
+            printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+          done
+          {
+            echo "### arm64 — sondas das issues do upstream"
+            echo '```'
+            cat upstream.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A sonda 1564 reprovava com os mesmos números do relato e passou a passar
+      # quando o alocador de registradores do arm64 deixou de derivar uma
+      # constante do registrador que a própria instrução escreve (ADR-057,
+      # DEBT-062 fechado). Daqui em diante ela é gate: se voltar, o job reprova.
+      - name: Gate the upstream probes already fixed here
+        run: |
+          status=0
+          make upstream-gate > gate.out 2>&1 || status=$?
+          cat gate.out
+          if [ "$status" -ne 0 ]; then
+            # One line, because this environment cannot read the job log: the
+            # verdict that failed (or the make error) travels in the annotation.
+            first=$(grep -m 1 -E 'verdict: FAIL|^make|Error [0-9]' gate.out || head -n 3 gate.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g')
+            printf '::error::sonda de gate reprovando (exit %s): %s\n' "$status" "$first"
+          fi
+          {
+            echo "### arm64 — sondas já corrigidas (gate)"
+            echo '```'
+            cat gate.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
+      # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas
+      # já ocupam oito). Este passo publica o bloco em pedaços: é o único caminho
+      # de volta deste runner para o ambiente que itera as sondas -- o log do job
+      # e o artefato ficam num armazenamento fora de alcance.
+      - name: Publish the IR and the disassembly of the failing probes
+        if: always()
+        run: |
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
+          if [ ! -s block.txt ]; then
+            echo "sem bloco de IR para publicar"
+            exit 0
+          fi
+          rm -f chunk.*
+          split -b 3600 -d -a 2 block.txt chunk.
+          total=$(ls chunk.* | wc -l)
+          n=0
+          for f in chunk.*; do
+            n=$((n + 1))
+            body=$(sed 's/%/%25/g; s/\r//g' "$f" | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::notice::bloco %s/%s %s\n' "$n" "$total" "$body"
+          done
+
+      - name: Publish the state of this architecture in the run summary
+        if: always()
+        run: |
+          {
+            echo "### arm64 — ${{ steps.suite.outcome }}"
+            echo
+            tail -n 3 suite.out 2>/dev/null
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The log travels with the run (DEBT-045): the annotation is one line and
+      # the job log is unreachable from the environment that publishes.
+      - name: Keep the logs of this job
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-logs
+          path: |
+            suite.out
+            ffiabi.out
+            upstream.out
+          if-no-files-found: warn
+          retention-days: 30
+
+
+      # DEBT-033/DEBT-078: second architecture (beyond x86-64) exercising the
+      # default-on __gc on tables and the JIT recorder call
+      # IRCALL_lj_gc_checkfin on arm64 too.
+      - name: Probe default __gc on tables (DEBT-033/DEBT-078)
+        run: |
+          make clean
+          make -j"$(nproc)"
+          make tabgcprobe
+
+  qemu:
+    # Debian ships the 32-bit powerpc cross compiler, which Ubuntu dropped, and
+    # the i686 cross compiler gives the 32-bit host `buildvm` that the ppc and
+    # arm targets need without asking for gcc-multilib: that package conflicts
+    # with every hard-float arm cross compiler in the archive.
+    runs-on: ubuntu-22.04
+    # A imagem vem da matriz porque o toolchain de cada arquitetura mora numa
+    # distribuição diferente: bookworm para as que já estavam aqui, trixie para
+    # o loongarch64, cujo cross compiler só existe no archive depois do bookworm.
+    container: ${{ matrix.container }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm
+            packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+            cc: arm-linux-gnueabihf-gcc
+            container: debian:bookworm
+            sysroot: /usr/arm-linux-gnueabihf
+            emulator: qemu-arm-static
+            # 32-bit target: the generator needs a 32-bit host buildvm.
+            host32: true
+          # O backend de 32 bits x86, o unico dos sete que nunca foi executado
+          # por este projeto (DEBT-037). O comando que o catalogo trazia como
+          # prova de que ele "nao compila" (`TARGET_LJARCH=x86` num host x64)
+          # esta' errado por construcao: o `TARGET_TESTARCH`, que gera os `-D`
+          # do DynASM, sai do compilador do host, entao `X64` fica definido e o
+          # ramo x64 de `vm_x86.dasc` e' emitido dentro da VM de 32 bits
+          # (`RDd` indefinido, e o `-Warray-bounds` de `FPRArg[1]`). Com
+          # compilador de alvo de 32 bits o backend monta; e' o que esta linha
+          # passa a provar. Alvo de 32 bits: o gerador precisa de `buildvm` de
+          # 32 bits, como arm e ppc.
+          - arch: x86
+            packages: ''
+            cc: i686-linux-gnu-gcc
+            container: debian:bookworm
+            sysroot: /usr/i686-linux-gnu
+            emulator: qemu-i386-static
+            host32: true
+          - arch: ppc
+            packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
+            cc: powerpc-linux-gnu-gcc
+            container: debian:bookworm
+            sysroot: /usr/powerpc-linux-gnu
+            emulator: qemu-ppc-static
+            host32: true
+          # mips and mips64 are the last two back-ends nobody has ever run here
+          # (DEBT-037). Same recipe as the x86 row: the target compiler decides
+          # the architecture, and the 32-bit target needs a 32-bit host buildvm.
+          # Both run on bookworm: the first attempt put mips on bullseye and the
+          # container's apt could not even fetch (run 52624519149).
+          - arch: mips
+            packages: gcc-mips-linux-gnu libc6-dev-mips-cross
+            cc: mips-linux-gnu-gcc
+            container: debian:bookworm
+            sysroot: /usr/mips-linux-gnu
+            emulator: qemu-mips-static
+            host32: true
+          - arch: mips64
+            packages: gcc-mips64-linux-gnuabi64 libc6-dev-mips64-cross
+            cc: mips64-linux-gnuabi64-gcc
+            container: debian:bookworm
+            sysroot: /usr/mips64-linux-gnuabi64
+            emulator: qemu-mips64-static
+            host32: false
+          # The RISC-V 64 port imported in release 0.0.24
+          # (docs/compat/09-riscv64-port.md). 64-bit target, so the host
+          # buildvm stays the runner's own compiler: no i686 trick.
+          - arch: riscv64
+            packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
+            cc: riscv64-linux-gnu-gcc
+            container: debian:bookworm
+            sysroot: /usr/riscv64-linux-gnu
+            emulator: qemu-riscv64-static
+            host32: false
+          # The s390x port imported in release 0.0.25
+          # (docs/compat/10-s390x-port.md). 64-bit, big-endian, and
+          # interpreter-only: the architecture has no compiler backend, so the
+          # suite runs one mode and says so. 64-bit target, so the host buildvm
+          # stays the runner's own compiler.
+          - arch: s390x
+            packages: gcc-s390x-linux-gnu libc6-dev-s390x-cross
+            cc: s390x-linux-gnu-gcc
+            container: debian:bookworm
+            sysroot: /usr/s390x-linux-gnu
+            emulator: qemu-s390x-static
+            host32: false
+          # The LoongArch64 port imported in release 0.0.28
+          # (docs/compat/11-loongarch64-port.md), from the 20 commits of the
+          # upstream pull request #875 rebased onto this tree. The cross
+          # compiler entered the Debian archive after bookworm, so this entry
+          # is the only one that runs on trixie.
+          - arch: loongarch64
+            packages: gcc-loongarch64-linux-gnu libc6-dev-loong64-cross
+            cc: loongarch64-linux-gnu-gcc
+            container: debian:trixie
+            sysroot: /usr/loongarch64-linux-gnu
+            emulator: qemu-loongarch64-static
+            host32: false
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install the cross compiler and the emulator
+        run: |
+          status=0
+          {
+            apt-get update
+            apt-get install --yes --no-install-recommends \
+              build-essential ca-certificates git qemu-user-static \
+              gcc-i686-linux-gnu libc6-dev-i386-cross ${{ matrix.packages }}
+          } > apt.out 2>&1 || status=$?
+          cat apt.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E '^E:|^Err' apt.out || head -n 1 apt.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::apt failed; the whole log is the artifact ${{ matrix.arch }}-logs. First error: %s\n' "$first"
+          fi
+          exit "$status"
+
+      - name: Build
+        run: |
+          status=0
+          if [ "${{ matrix.host32 }}" = "true" ]; then
+            make -j"$(nproc)" \
+              CC="${{ matrix.cc }}" \
+              HOST_CC="i686-linux-gnu-gcc -static" \
+              TARGET_SYS=Linux \
+              TARGET_STRIP=: > build.out 2>&1 || status=$?
+          else
+            # HOST_CC matters even when the target is 64-bit: left unset it
+            # defaults to CC, which here is the cross compiler -- and then the
+            # host tools (minilua, buildvm) come out as guest binaries and the
+            # shell that runs them reports a syntax error in an ELF file.
+            # `XCFLAGS=-DLUAJIT_PARSE_TRACE` liga o trace do parser e da
+            # insercao de tabela (ver src/lj_parse.c e src/lj_tab.c). Foi o
+            # que localizou o DEBT-069 no loongarch64; desligado, o trace nao
+            # custa nada e nao contamina a saida da suite.
+            #
+            # O loongarch64 voltou ao unwind externo (o caminho padrao dos
+            # alvos com libgcc) no DEBT-070: o .eh_frame da VM saia sem
+            # DW_CFA_def_cfa_offset e o desenrolador lia os registradores
+            # salvos CFRAME_SIZE abaixo do lugar certo, o que transformava
+            # erro levantado de dentro de funcao Lua chamada de C (table.unpack
+            # com __index que erra, ipairs, <close>) em PANIC em vez de ser
+            # apanhado pelo pcall. Se o job voltar a falhar com PANIC, o
+            # contorno e' -DLUAJIT_NO_UNWIND em XCFLAGS -- mas so com o
+            # diagnostico medido, porque o numero de falhas muda de causa.
+            # `XCFLAGS=-g`: sem informacao de depuracao o `addr2line` devolve
+            # "?? ??:0" e o traco do emulador so nomeia simbolos. E' o que
+            # permite nomear a linha do defeito que estiver sendo cacado.
+            make -j"$(nproc)" \
+              CC="${{ matrix.cc }}" \
+              HOST_CC="gcc" \
+              TARGET_SYS=Linux \
+              XCFLAGS=-g \
+              TARGET_STRIP=: > build.out 2>&1 || status=$?
+          fi
+          cat build.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'error:|Error' build.out || head -n 1 build.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the cross build failed; the whole log is the artifact ${{ matrix.arch }}-logs. First error: %s\n' "$first"
+          fi
+          exit "$status"
+
+      # The minimal probe of DEBT-075, and it runs *before* the suite on
+      # purpose: the case `53_cdata_idiv` dies with signal 11 on mips and
+      # mips64, and the probe prints one `check:` per operation with the stdout
+      # flushed, so the last line before the death names the operation. It is
+      # non-blocking while the entry is open, and it publishes the tail as the
+      # annotation -- the artifact is not reachable from where this runs.
+      - name: Probe the cdata division of this architecture
+        continue-on-error: true
+        run: |
+          status=0
+          # The guest binary cannot run on the host: the emulator and the sysroot
+          # go in LUAJIT_TEST, which is what the target expands. Both engines:
+          # dying in both says the VM path, dying only with the JIT on says the
+          # trace.
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > idivprobe_jit.out 2>&1 || status=$?
+          IDIV_NOJIT=1 make idivprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > idivprobe_nojit.out 2>&1 || status=$?
+          tail -n 6 idivprobe_jit.out
+          tail -n 6 idivprobe_nojit.out
+          # A fonte que este job compilou: sem isso, "o mesmo defeito em dois
+          # alvos do mesmo arquivo" nao distingue codigo velho de codigo novo.
+          printf '::notice::${{ matrix.arch }} fonte | %s | vm_mips %s | lj_vm.S %s\n' \
+            "$(git rev-parse --short=12 HEAD)" \
+            "$(sha256sum src/vm_mips.dasc | cut -c1-16)" \
+            "$(sha256sum src/lj_vm.S 2>/dev/null | cut -c1-16 || echo 'sem lj_vm.S')"
+          # One notice per engine, with the last three lines of the probe on a
+          # single line: the job log and the artifacts are not reachable from
+          # the outside, and this job already publishes more annotations than
+          # the API keeps.
+          for modo in jit nojit; do
+            linha=$(grep -E '^(check|par|feito|arch|verdict)' "idivprobe_$modo.out" |
+                    tail -n 3 | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')
+            [ -n "$linha" ] || linha="(sem saida) $(tail -n 1 "idivprobe_$modo.out" 2>/dev/null)"
+            printf '::notice::${{ matrix.arch }} %s | %s\n' "$modo" "$linha"
+          done
+          {
+            echo "### ${{ matrix.arch }} — sonda da divisao de cdata (DEBT-075)"
+            echo '```'
+            tail -n 40 idivprobe_jit.out
+            echo '--- sem jit'
+            tail -n 40 idivprobe_nojit.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      # The other front of DEBT-075: `<close>` dies on mips and mips64 in the
+      # first test of `54_tbc` and of `regression/11_close_jit`, with the JIT on
+      # and with it off, so the probe walks the scope exit one step at a time
+      # and the last line published is the step that died.
+      - name: Probe the to-be-closed variables of this architecture
+        continue-on-error: true
+        run: |-
+          status=0
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > tbcprobe_jit.out 2>&1 || status=$?
+          IDIV_NOJIT=1 make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > tbcprobe_nojit.out 2>&1 || status=$?
+          # Com o coletor parado: se o passo 1 passa assim, o que morre e' um
+          # ciclo do coletor e nao o fechamento de escopo.
+          TBC_NOGC=1 make tbcprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" \
+            > tbcprobe_nogc.out 2>&1 || status=$?
+          tail -n 6 tbcprobe_jit.out
+          tail -n 6 tbcprobe_nojit.out
+          tail -n 6 tbcprobe_nogc.out
+          for modo in jit nojit nogc; do
+            # As ultimas linhas cruas, sem filtro: as marcas de dentro de um
+            # passo nao tem prefixo e sao justamente elas que dizem onde parou.
+            linha=$(tail -n 4 "tbcprobe_$modo.out" 2>/dev/null |
+                    awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')
+            printf '::notice::${{ matrix.arch }} close %s | %s\n' "$modo" "${linha:-vazio}"
+          done
+          {
+            echo "### ${{ matrix.arch }} — sonda do <close> (DEBT-075)"
+            echo '```'
+            tail -n 40 tbcprobe_jit.out
+            echo '--- sem jit'
+            tail -n 40 tbcprobe_nojit.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      # The probe says which step dies; this says *what instruction* died. The
+      # guest is a static ELF, so the EPC of the last exception the emulator
+      # logged is an address in `src/luajit`, and the cross binutils that came
+      # with the compiler translate it back to the symbol.
+      - name: Check that the emulator runs the sysroot
+        run: |
+          cat > hello.c <<'EOF'
+          #include <math.h>
+          #include <stdio.h>
+          int main(void) { printf("%f %f\n", floor(1.5), fmod(7.0, 2.0)); return 0; }
+          EOF
+          ${{ matrix.cc }} -o hello hello.c
+          ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./hello
+
+      # When even the smoke probe dies with no output, the question is whether
+      # the guest dies *parsing* a file, *running* it, or in the VM itself. Each
+      # line below runs in its own process, so one crash does not hide the rest,
+      # and the answer travels in the annotation.
+      # The smallest sequence that says *where* a new target dies: every step
+      # prints `step: <name>` with the buffer flushed before it runs, so a crash
+      # leaves the last line as the answer. The LoongArch64 died between `arg`
+      # and `require "harness"`, which no log could show.
+      - name: Smoke the target
+        run: |
+          status=0
+          ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit test/tools/smoke.lua > smoke.out 2>&1 || status=$?
+          cat smoke.out
+          if [ "$status" -ne 0 ]; then
+            last=$(tail -n 4 smoke.out | sed 's/%/%25/g; s/\r//g' \
+              | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.arch }}: a sonda de fumaca parou em: %s\n' "$last"
+          fi
+          exit "$status"
+
+      - name: Diagnose the guest (only after a failure)
+        if: failure()
+        # POSIX sh, no bash arrays: this step exists to explain a crash, and it
+        # was itself dying with `exit 2` (a bash-only construct under `sh`)
+        # before printing a single line. Since then the findings are gathered
+        # into one string and published as a single annotation: GitHub keeps at
+        # most ten annotations per level per step, and the loose pieces below
+        # were the eleventh notice of the run -- silently dropped, two runs in
+        # a row, which is how a diagnostic lies by omission.
+        run: |
+          set +e
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          diag=""
+          # `diag` is a `|`-separated list, not a newline-separated one: a
+          # command substitution drops the trailing newline, which glued every
+          # line into one and reported "0 linhas".
+          note() { diag="$diag$1|"; }
+          # Orcamento: sob o qemu o parser nao so cai -- alguns prefixos
+          # entram em laco e so param no `timeout`. Com 20 s por execucao e
+          # ~100 execucoes o passo passou de 25 min e o run 52576242840 teve
+          # de ser cancelado; 5 s por execucao e um teto de 7 min para o
+          # passo inteiro mantem o diagnostico barato.
+          t0=$(date +%s)
+          restam() { echo $(( 420 - ( $(date +%s) - t0 ) )); }
+          ev=$(timeout 5 $emu --version 2>&1 | head -n 1)
+          pk=$(dpkg-query -W -f='${Package} ${Version}' qemu-user-static 2>/dev/null | head -n 1)
+          note "emulador: ${ev:-?} (pacote: ${pk:-?})"
+          # "name|code", one per line: each runs in its own process, so one crash
+          # does not hide the rest. The answer is whether the guest dies
+          # *parsing* a file, *running* it, or in the VM before either.
+          while IFS='|' read -r name code; do
+            case "$name" in ''|'#'*) continue ;; esac
+            out=$(timeout 5 $emu src/luajit -e "$code" 2>&1)
+            rc=$?
+            case "$rc" in
+              0)   verdict="ok: $(printf '%s' "$out" | tail -n 1)" ;;
+              139) verdict="CRASH (signal 11)" ;;
+              124) verdict="TIMEOUT (o comando nao voltou no limite)" ;;
+              *)   verdict="exit $rc: $(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')" ;;
+            esac
+            note "diagnostico: $name -> $verdict"
+          done <<'CASES'
+          hello|print("hello")
+          versao|print(jit.version, jit.arch)
+          parse smoke|local f,e=loadfile("test/tools/smoke.lua") print(f and "ok" or e)
+          parse run|local f,e=loadfile("test/run.lua") print(f and "ok" or e)
+          parse abi|local f,e=loadfile("test/tools/ffi/abi.lua") print(f and "ok" or e)
+          parse harness|local f,e=loadfile("test/harness.lua") print(f and "ok" or e)
+          parse smoke gc off|collectgarbage("stop") local f,e=loadfile("test/tools/smoke.lua") print(f and "ok" or e)
+          parse harness gc off|collectgarbage("stop") local f,e=loadfile("test/harness.lua") print(f and "ok" or e)
+          parse smoke co|local co=coroutine.create(function() return loadfile("test/tools/smoke.lua") end) print(coroutine.resume(co))
+          string longa|print(#string.rep("x", 20000))
+          require ffi|print(pcall(require, "ffi"))
+          io.open puro|local f,e=io.open("test/tools/smoke.lua","r") print(f and "F" or "nil", e)
+          io.open|local f=assert(io.open("test/tools/smoke.lua","r")) print(#f:read("*l"))
+          file read|local f=io.open("test/tools/smoke.lua","r") if f then local ok,s=pcall(f.read, f, "*l") print(ok, type(s)=="string" and #s or s) end
+          loadfile longo|local f=assert(io.open("test/harness.lua")) local t=f:read("*a") print(#t)
+          erro|error("boom")
+          pcall erro|print(pcall(function() error("boom") end))
+          erro sintaxe|local f,e=loadstring("x = (") print(f and "L" or "S", e)
+          erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))
+          erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))
+          num frac|local x = 1.5
+          num frac usa|local x = 1.5 print(x)
+          num int|local x = 1
+          num print|print(1.5)
+          num tab|local t = {1.5} print(#t)
+          num 1.0|local x = 1.0
+          loc frac so|local f,e = loadstring("local x = 1.5") print(f and "ok" or e)
+          loc frac ret|local f,e = loadstring("local x = 1.5 return x") print(f and "ok" or e)
+          loc frac bloco|local f,e = loadstring("do local x = 1.5 end") print(f and "ok" or e)
+          loc frac if|local f,e = loadstring("if true then local x = 1.5 end") print(f and "ok" or e)
+          loc frac dois|local f,e = loadstring("local x = 1.5 local y = 2") print(f and "ok" or e)
+          loc str|local f,e = loadstring("local x = 'abc'") print(f and "ok" or e)
+          loc pri|local f,e = loadstring("local x = true") print(f and "ok" or e)
+          loc tbl|local f,e = loadstring("local x = {}") print(f and "ok" or e)
+          loc int|local f,e = loadstring("local x = 1") print(f and "ok" or e)
+          rep paren|local s = ("abc"):rep(3) print(s)
+          rep solto|local s = ("abc") print(s)
+          metodo paren|local s = ("abc"):upper() print(s)
+          longstr 1|local s = [[abc]] print(#s)
+          longstr nl|local s = [[\nabc\n]] print(#s)
+          longstr sep|local s = [==[abc]==] print(#s)
+          longcomment|--[[ c ]] print(1)
+          longstr 100|local s = [[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]] print(#s)
+          CASES
+          # Bissecção: quando um arquivo não parseia, qual prefixo já derruba o
+          # parser? Duas medidas, a grossa e a fina, e o par (último que passou,
+          # primeiro que derrubou) é o que a próxima rodada precisa para olhar a
+          # linha certa.
+          # Bissecção com o intervalo já conhecido (60 ok, 70 derruba): a
+          # grossa de dez em dez custava 22 execuções por rodada para
+          # reencontrar o mesmo par. Agora são seis, e a grossa só volta se o
+          # par mudar.
+          for bad in test/tools/smoke.lua; do
+            firstbad=0
+            n=60
+            while [ "$n" -le 70 ] && [ "$(restam)" -gt 20 ]; do
+              head -n "$n" "$bad" > /tmp/prefixo.lua
+              timeout 5 $emu src/luajit -e 'local f = loadfile("/tmp/prefixo.lua"); print(f and "L" or "S")' >/dev/null 2>&1
+              rc=$?
+              if [ "$rc" -ge 124 ] && [ "$firstbad" -eq 0 ]; then firstbad=$n; fi
+              n=$((n + 1))
+            done
+            note "bisseccao fina $bad: primeiro prefixo que derrubou a partir de 60 = $firstbad"
+          done
+          # Peças soltas das linhas vizinhas: diz qual constructo o parser não aceita.
+          for src in 'local x = 1.5' \
+                     'local s = string.format("%.2f", 1.5)' \
+                     'local s = ("abc"):rep(3)' \
+                     'local s = ("abc"):upper()' \
+                     'local s = ("abc")' \
+                     'local t = {} for i = 1, 10 do t[i] = i * 2 end' \
+                     'local s = "a" .. tostring(1)'; do
+            out=$(timeout 5 $emu src/luajit -e "local f,e = loadstring([==[$src]==]) print(f and 'ok' or e)" 2>&1 | tail -n 1)
+            note "peca: $src -> ${out:-CRASH/vazio}"
+          done
+          # Determinismo: a peca `local x = 1.5` derrubou sozinha no run
+          # 52575813352, mas o prefixo de 64 linhas de smoke.lua, que tambem
+          # tem 1.5, passou -- ou o caso minimo e outro, ou a queda nao e
+          # deterministica, e a taxa e o dado que separa as duas leituras.
+          for caso in 'local x = 1.5' 'local x = 1' 'print(1.5)'; do
+            c=0
+            i=0
+            while [ "$i" -lt 5 ]; do
+              timeout 5 $emu src/luajit -e "$caso" >/dev/null 2>&1
+              rc=$?
+              [ "$rc" -ge 124 ] && c=$((c+1))
+              i=$((i+1))
+            done
+            note "repeticao: $caso -> $c queda(s) em 5"
+          done
+          # Onde o convidado morre: o qemu registra o bloco de entrada de cada
+          # traducao em `-d in_asm`, e o ultimo `IN:` e o PC do convidado. Sem
+          # isso o relatorio e "signal 11" e nada mais; com isso a proxima
+          # rodada olha a funcao certa. O simbolo vem de `nm -n` por perl, que
+          # esta no perl-base de qualquer Debian (o awk do runner nao converte
+          # hexadecimal com seguranca).
+          rm -f /tmp/qemu-asm.log
+          timeout 5 $emu -d in_asm -D /tmp/qemu-asm.log src/luajit -e 'local x = 1.5' >/dev/null 2>&1
+          pc=$(grep -o 'IN: 0x[0-9a-f]*' /tmp/qemu-asm.log 2>/dev/null | tail -n 1 | cut -d' ' -f2)
+          if [ -n "$pc" ]; then
+            sym=$(perl -e 'my $pc=hex(shift); my $best="?"; my $ba=0; open(my $fh,"-|","nm","-n","src/luajit"); while(<$fh>){ my @p=split; next unless @p==3; my $a=hex($p[0]); next if $a>$pc; if($a>=$ba){$ba=$a;$best=$p[2];} } printf "%s +0x%x", $best, $pc-$ba;' "$pc" 2>/dev/null)
+            note "queda em $pc -> ${sym:-?}"
+          else
+            note "queda: sem bloco em -d in_asm (o binario nao chegou a traduzir)"
+          fi
+          rm -f /tmp/qemu-asm.log
+          # O que sobra depois do DEBT-069: as falhas por caso, com a mensagem
+          # e nao so o nome, e o denominador comum que elas parecem ter --
+          # erro levantado dentro de funcao Lua chamada de C.
+          for caso in 52_table 53_ipairs 54_tbc; do
+            out=$(timeout 8 $emu src/luajit -e "package.path='test/?.lua;'..package.path; dofile('test/cases/$caso.lua')" 2>&1 | grep -E 'not ok|PANIC|Error' | head -n 2 | tr '\n' ' ')
+            note "caso $caso -> ${out:-sem falha}"
+          done
+          # Rastro do parser: cada marca vai direto no fd 2, entao sobrevive ao
+          # SIGKILL e a ultima marca escrita e o ponto da queda.
+          timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5' >/dev/null 2>/tmp/trace-cai.txt
+          note "trace cai inicio: $(head -c 1200 /tmp/trace-cai.txt | tr '\n|' ' /')"
+          note "trace cai fim: $(tail -c 400 /tmp/trace-cai.txt | tr '\n|' ' /')"
+          timeout -s KILL 5 $emu src/luajit -e 'local x = 1.5 print(x)' >/dev/null 2>/tmp/trace-ok.txt
+          note "trace ok: $(tail -c 500 /tmp/trace-ok.txt | tr '\n|' ' /')"
+          rm -f /tmp/trace-cai.txt /tmp/trace-ok.txt
+          esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
+          n=$(printf '%s' "$diag" | tr '|' '\n' | wc -l)
+          printf '::error::%s diagnostico (%s linhas):%%0A%s\n' \
+            "${{ matrix.arch }}" "$n" "$esc"
+          if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+            {
+              printf '### diagnostico %s\n\n```\n' "${{ matrix.arch }}"
+              printf '%s' "$diag" | tr '|' '\n'
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: Run the suite (JIT on and off)
+        id: suite
+        # The runner executes every case file in its own process (DEBT-026), and
+        # under an emulator the binary it would spawn is the guest binary, which
+        # the host cannot execute. The whole invocation -- emulator, sysroot and
+        # binary -- is handed over here instead.
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+        # The ppc run aborts inside the emulator on an instruction it cannot
+        # decode, with and without the JIT engine, in code of the sysroot
+        # itself; the build and the isolation step above stay gating, the state
+        # below is published in the summary, and MIK-86 tracks the replacement
+        # of the emulator.
+        # mips64 fechou a suíte no DEBT-075 e agora e' gate. mips tambem fechou
+        # a suíte, mas o `make ffiabi` ainda falha em struct de dois dobros por
+        # valor (DEBT-077), e por isso segue nao bloqueante no passo proprio;
+        # ppc ainda nao executa sob o emulador (MIK-86).
+        continue-on-error: ${{ matrix.arch == 'ppc' }}
+        run: |
+          emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          status=0
+          $emulator src/luajit test/run.lua > suite.out 2>&1 || status=$?
+          cat suite.out
+          # The count itself, green or red: the notes of a release cite it, and
+          # the log it comes from is on a host this environment cannot reach.
+          summary=$(grep -E '^[0-9]+ tests, ' suite.out | tail -n 1)
+          if [ -n "$summary" ]; then
+            printf '::notice::${{ matrix.arch }}: %s\n' "$summary"
+          fi
+          # Why a test did not count travels with the run: the log is an
+          # artifact on a host this environment cannot reach, and a skip whose
+          # reason nobody can read is indistinguishable from a test that was
+          # quietly dropped. One line per distinct reason, with the count.
+          grep ' # SKIP ' suite.out \
+            | sed 's/.* # SKIP //' | sort | uniq -c | sort -rn \
+            | while read -r count reason; do
+                reason=$(printf '%s' "$reason" | sed 's/%/%25/g')
+                printf '::notice::${{ matrix.arch }}: %s skipped because %s\n' \
+                  "$count" "$reason"
+              done
+          if [ "$status" -ne 0 ]; then
+            # The whole list travels in one annotation, not just the first
+            # failure: the log is an artifact on the blob store, and the
+            # environment that publishes these releases cannot reach it, so a
+            # one-line annotation would mean one run per failure found.
+            # A crash leaves no `not ok` behind: when the list is empty, the
+            # tail is what says which case was running when the guest died.
+            first=$(grep -m 1 -A5 '^not ok' suite.out || tail -n 15 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.arch }}: the suite failed; the whole log is the artifact ${{ matrix.arch }}-logs. First failure: %s\n' "$first"
+            all=$(grep '^not ok' suite.out | head -n 40 \
+              | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            total=$(grep -c '^not ok' suite.out)
+            if [ -n "$all" ]; then
+              printf '::error::${{ matrix.arch }}: %s failures. %s\n' "$total" "$all"
+            fi
+          fi
+          # A signal, not a failing assertion: the guest died inside the VM and
+          # the only evidence is the last block the emulator translated, so the
+          # suite is replayed once under the emulator's instruction log.
+          # A skip names the flag that removed a surface, and these builds
+          # pass no flag: a surface skipped here is a surface the port does
+          # not implement, hidden behind the same reason (DEBT-072 -- the
+          # loongarch64 VM kept upstream's `#if LJ_52`, which this tree keeps
+          # at 0, and 54 tests of the 5.2 metatable surface were reported as
+          # skipped for two rounds).
+          if grep -q ' # SKIP .*LUAJIT_DISABLE_' suite.out; then
+            printf '::error::${{ matrix.arch }}: the suite skipped a surface naming a LUAJIT_DISABLE_* flag, but this build passes no flag (DEBT-072):\n'
+            grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' suite.out
+            status=1
+          fi
+          if grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out; then
+            $emulator -d in_asm -D trace.txt src/luajit test/run.lua > /dev/null 2>&1 || true
+            last=$(grep -m 1 -E 'Illegal instruction|Segmentation fault|core dumped' suite.out | sed 's/%/%25/g')
+            printf '::error::%s: the guest died inside the emulator (%s); the instruction trace is the file trace.txt of the artifact ${{ matrix.arch }}-logs\n' "${{ matrix.arch }}" "$last"
+          fi
+          exit "$status"
+
+      # When the guest dies mid-suite the log is an artifact on the blob store
+      # and this environment cannot read it, so the run would be blind: the
+      # annotation would say "signal 11" and nothing else, one case file per run
+      # to find out which one. This step replays the suite with `--verbose` and
+      # publishes the last cases that *did* finish, which is the name the next
+      # run needs. It only runs after a failure and never fails the job by
+      # itself (the failure is already reported above).
+      - name: Diagnose the failing cases (only after a failure)
+        # `failure()` is not enough for mips and mips64 (DEBT-075): their suite
+        # step is non-gating, so its failure does not make `failure()` true and
+        # the step was being skipped exactly on the targets it exists for. The
+        # step outcome is what says the suite did not close.
+        if: failure() || steps.suite.outcome == 'failure'
+        # O passo de diagnostico anterior so roda quando o smoke falha. Com o
+        # DEBT-069 corrigido o smoke passa e a falha vem da suite, entao o
+        # nome da falha nao basta: a mensagem tem de viajar junto.
+        run: |
+          set +e
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          diag=""
+          note() { diag="$diag$1|"; }
+          # O caso roda pelo runner, como na suite: `dofile` do arquivo so
+          # registra os testes no harness e nao executa nenhum, entao a sonda
+          # anterior respondia "sem falha" para tudo -- um diagnostico que
+          # mente e pior que nenhum. O runner spawna o binario do convidado e
+          # o procura em LUAJIT_TEST_INTERPRETER.
+          export LUAJIT_TEST_INTERPRETER="$emu src/luajit"
+          for caso in 53_ipairs 54_tbc 55_table_create; do
+            out=$(timeout 30 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose 2>&1 | grep -E '^not ok' | head -n 2 | tr '\n' ' ')
+            note "caso $caso -> ${out:-sem falha}"
+          done
+          # DEBT-075: os casos que *matam* o convidado nao tem `not ok`, entao o
+          # que localiza a morte e' a ultima linha que o runner imprimiu antes
+          # dela -- o nome do ultimo teste que passou. `--verbose` imprime isso.
+          # One notice per case: a single notice carrying several lines is
+          # rendered as only the first of them, and a case file that dies has no
+          # `not ok` at all, so what locates it is the last line the runner
+          # printed plus the harness detail of the failures before it.
+          for caso in 53_cdata_idiv 53_idiv 54_tbc regression/11_close_jit regression/13_math_round_sign; do
+            base=$(printf '%s' "$caso" | tr '/' '_')
+            # `54_tbc` and `11_close_jit` die with the JIT on and may be fine
+            # with it off: replaying both modes is what tells "the JIT path" from
+            # "the interpreter path", instead of one run to find out.
+            case "$caso" in
+              54_tbc|regression/*) modos="--jit-only --no-jit" ;;
+              *) modos="" ;;
+            esac
+            for modo in $modos; do
+              rotulo=$(printf '%s' "$caso$modo" | tr '/' '_')
+              timeout 60 $emu src/luajit test/run.lua "test/cases/$caso.lua" --verbose $modo > "caso_$rotulo.out" 2>&1
+              # O caso que morre nao tem `not ok` da falha: o que o localiza e'
+              # o ultimo `ok` impresso antes da morte.
+              passou=$(grep -E '^ok' "caso_$rotulo.out" | tail -n 1)
+              falhas=$(grep -E '^not ok' "caso_$rotulo.out" | head -n 2 | tr '\n' ' ')
+              printf '::notice::${{ matrix.arch }} %s%s | ultimo_ok[%s] falhas[%s]\n' \
+                "$caso" "$modo" "${passou:-nenhum}" "${falhas:-nenhuma}"
+            done
+          done
+          for sonda in 'erro em pcall C|local t=setmetatable({},{__index=function() error("boom") end}) local ok,e=pcall(table.unpack,t,1,1) print(ok, tostring(e))' \
+                        'erro em meta|local ok,e=pcall(function() local t=setmetatable({},{__index=function() error("x") end}) return t[1] end) print(ok, tostring(e))'; do
+            name=${sonda%%|*}
+            code=${sonda#*|}
+            out=$(timeout 5 $emu src/luajit -e "$code" 2>&1 | tail -n 2 | tr '\n' ' ')
+            note "sonda $name -> ${out:-vazio}"
+          done
+          esc=$(printf '%s' "$diag" | tr '|' '\n' | sed 's/%/%25/g' | awk 'NF||1{printf "%s%%0A", $0}')
+          printf '::error::${{ matrix.arch }} casos com falha:%%0A%s\n' "$esc"
+          exit 0
+
+      - name: Locate the case file that died (only after a failure)
+        if: failure()
+        run: |
+          set +e
+          test -f suite.out || exit 0
+          grep -q 'Illegal instruction\|Segmentation fault\|core dumped' suite.out || exit 0
+          # `$emulator` is a shell variable of the build step, and shell
+          # variables do not survive from one step to the next: the first two
+          # versions of this step replayed the guest binary on the host and
+          # published "0 reported cases" with an empty tail. The matrix value is
+          # the only correct source here.
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
+          # The parent spawns the guest binary for every case file, and it looks
+          # for that invocation in LUAJIT_TEST_INTERPRETER: without it the child
+          # is `src/luajit`, a guest ELF the host cannot execute.
+          export LUAJIT_TEST_INTERPRETER="$emu src/luajit"
+          died=
+          finished=
+          for f in test/cases/*.lua test/cases/*/*.lua; do
+            [ -f "$f" ] || continue
+            $emu src/luajit test/run.lua "$f" --jit-only --verbose > one.out 2>&1
+            if grep -q 'Illegal instruction\|Segmentation fault\|core dumped' one.out; then
+              died="$f"
+              break
+            fi
+            finished="$f"
+          done
+          # The failing call itself is only visible in the guest's own words, so
+          # the last lines of the replay travel with the name.
+          tail_txt=$(tail -n 12 one.out | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+          printf '::error::${{ matrix.arch }}: the guest crashed while running %s (the last case that finished was %s). Replay tail: %s\n' \
+            "${died:-<unknown>}" "${finished:-<none>}" "$tail_txt"
+          exit 0
+
+      # Issue #1560 says the compiled shift operators do not mask the count on
+      # 32-bit ARM and PPC, so this is where the arm probe means something. The
+      # probe is handed the emulator, like the suite. This step only publishes:
+      # the probes whose defect is fixed here are in the gate step below.
+      - name: Probe the upstream issues reported for this architecture
+        continue-on-error: true
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+        run: |
+          make upstream > upstream.out 2>&1 || true
+          cat upstream.out
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +verdict:' upstream.out | while read -r line; do
+            printf '::notice::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+          done
+          {
+            echo "### ${{ matrix.arch }} — sondas das issues do upstream"
+            echo '```'
+            cat upstream.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # As sondas corrigidas nesta árvore (1551, 1560, 1563, 1564) não são mais
+      # informativas sob o emulador: `make upstream-gate` reprova o job se uma
+      # delas voltar. O resto segue no passo acima, que só publica.
+      - name: Gate the upstream probes already fixed here
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+        run: |
+          status=0
+          make upstream-gate > gate.out 2>&1 || status=$?
+          cat gate.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'verdict: FAIL|^make|Error [0-9]' gate.out || head -n 3 gate.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g')
+            printf '::error::${{ matrix.arch }}: sonda de gate reprovando (exit %s): %s\n' "$status" "$first"
+          fi
+          {
+            echo "### ${{ matrix.arch }} — sondas já corrigidas (gate)"
+            echo '```'
+            cat gate.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # O IR de um traço mais a desmontagem dele não cabem numa linha, e uma
+      # anotação é limitada a 4096 caracteres e a dez por passo (as oito sondas
+      # já ocupam oito). Este passo publica o bloco em pedaços: é o único caminho
+      # de volta deste runner para o ambiente que itera as sondas -- o log do job
+      # e o artefato ficam num armazenamento fora de alcance.
+      # The calling convention is the part of a port that compiles without
+      # complaining and still gets every argument wrong: a struct passed by
+      # value, an integer past the register file, an integer and a double
+      # interleaved. The suite case (test/cases/regression/19_ffi_call_abi.lua)
+      # covers the scalar half in every architecture; this step adds the half
+      # that needs a C compiler and a struct by value, built for the target with
+      # the same cross compiler as the tree and run through the same emulator.
+      #
+      # Order matters when a port is new: the suite runs first because it is
+      # the bigger gate (it says whether the VM and the JIT run at all), and a
+      # crash inside a call shows up here as the last `check:` line printed
+      # before the emulator died.
+      # mips e mips64 passam o ffiabi inteiro desde o DEBT-077.
+      - name: Check the FFI calling convention of this architecture
+        run: |
+          status=0
+          make ffiabi CC="${{ matrix.cc }}" > ffiabi.out 2>&1 || status=$?
+          cat ffiabi.out
+          if [ "$status" -ne 0 ]; then
+            # The whole tail travels in the annotation: this environment cannot
+            # read the job log, and one line is not enough to tell a wrong ABI
+            # from a probe that could not be built (the two are different
+            # problems with different fixes).
+            first=$(grep -m 1 -A6 'verdict: FAIL' ffiabi.out || tail -n 12 ffiabi.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.arch }}: a convencao de chamada do FFI falhou (exit %s). %s\n' "$status" "$first"
+          fi
+          {
+            echo "### ${{ matrix.arch }} — convencao de chamada do FFI"
+            echo '```'
+            cat ffiabi.out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        env:
+          LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
+
+      - name: Publish the IR and the disassembly of the failing probes
+        if: always()
+        run: |
+          grep -E '^[0-9][0-9][0-9][0-9][a-z]* +(diag:|pack:)' upstream.out > block.txt 2>/dev/null || true
+          if [ ! -s block.txt ]; then
+            echo "sem bloco de IR para publicar"
+            exit 0
+          fi
+          rm -f chunk.*
+          split -b 3600 -d -a 2 block.txt chunk.
+          total=$(ls chunk.* | wc -l)
+          n=0
+          for f in chunk.*; do
+            n=$((n + 1))
+            body=$(sed 's/%/%25/g; s/\r//g' "$f" | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::notice::bloco %s/%s %s\n' "$n" "$total" "$body"
+          done
+
+      - name: Publish the state of this architecture in the run summary
+        if: always()
+        run: |
+          pending=""
+          if [ "${{ matrix.arch }}" = "ppc" ]; then
+            pending=" — **pending and unresolved**: the suite does not finish on ppc, the guest dies inside the emulator before the interpreter starts (DEBT-037, MIK-86)"
+            if [ "${{ steps.suite.outcome }}" != "success" ]; then
+              printf '::warning::ppc: the suite did not finish, the architecture stays pending and unresolved (DEBT-037)\n'
+            fi
+          fi
+          {
+            echo "### ${{ matrix.arch }} — ${{ steps.suite.outcome }}$pending"
+            echo
+            if [ -s suite.out ]; then
+              echo '```'
+              tail -n 20 suite.out
+              echo '```'
+            else
+              echo 'no suite output: the step failed before it ran'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # One artifact per job with everything the job wrote (DEBT-045): the
+      # package install, the build, the suite and, when the guest died, the
+      # instruction trace. The annotations above point here instead of carrying
+      # an escaped copy of the log.
+      # Instrumentacao permanente do `<close>` (DEBT-075): a sonda minima roda
+      # sob `-singlestep -d in_asm,cpu`, e o endereco do PC/at/ra e' deslocado
+      # pela base PIE antes de ir ao `addr2line` e ao `nm` cruzados. Os treze
+      # passos isolados, um processo cada, dizem qual declaracao volta a falhar.
+      # Instrumentacao permanente do DEBT-077: struct de dois dobros devolvida
+      # por valor. A metade C e' compilada pelo compilador cruzado do alvo e o
+      # FFI e' comparado com o oraculo C; a sonda e' gate nos dois alvos mips.
+      - name: Probe the two-double struct return of this architecture (DEBT-077)
+        if: matrix.arch == 'mips' || matrix.arch == 'mips64'
+        run: |-
+          set +e
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          extra=""
+          if [ "${{ matrix.arch }}" = "mips" ]; then extra="PAIRPROBE_CFLAGS=-DABI_PAIR_DIAG"; fi
+          make pairprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" $extra > pairprobe.out 2>&1
+          rc=$?
+          cat pairprobe.out
+          printf '::notice::${{ matrix.arch }} pair | rc=%s saida[%s]\n' \
+            "$rc" "$(tail -n 8 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
+          exit "$rc"
+
+      - name: Trace the fault of the to-be-closed probe
+        continue-on-error: true
+        run: |-
+          set +e
+          emu="${{ matrix.emulator }}"
+          prefix="${{ matrix.cc }}"; prefix="${prefix%-gcc}"
+          timeout 120 "$emu" -L "${{ matrix.sysroot }}" -singlestep \
+            -d in_asm,cpu -D traco.log \
+            src/luajit test/tools/mips/tbcprobe.lua > tbc_fault.out 2>&1
+          # O ELF e' PIE (vaddr 0) e o qemu carrega o convidado em 0x40000000
+          # (mips32) ou 0x4000000000 (mips64); sem descontar a base, os
+          # enderecos do dump nao batem na tabela de simbolos do ELF.
+          if readelf -h src/luajit 2>/dev/null | grep -q 'Class:.*ELF64'; then
+            base=4000000000
+            linha=vm_mips64.dasc:4402-4407
+          else
+            base=40000000
+            linha=vm_mips.dasc:4183-4188
+          fi
+          conta=$(printf 'tbcopen=%s tbc=%s' \
+            "$(grep -c 'IN: lj_state_tbcopen' traco.log)" \
+            "$(grep -c 'IN: lj_BC_TBC' traco.log)")
+          at=$(grep -oE ' at [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
+          ra=$(grep -oE ' ra [0-9a-f]{6,}' traco.log | tail -n 1 | awk '{print $2}')
+          # Validar a forma antes da conta: `$((16#...))` com lixo derruba o
+          # shell mesmo sob `set +e`.
+          case "$at" in ''|*[!0-9a-f]*) at=0;; esac
+          case "$ra" in ''|*[!0-9a-f]*) ra=0;; esac
+          at_rel=$(printf '%x' "$((0x$at - 0x$base))")
+          ra_rel=$(printf '%x' "$((0x$ra - 0x$base))")
+          fonte=$("${prefix}-addr2line" -e src/luajit -f -i -C \
+            "$at_rel" "$ra_rel" 2>/dev/null | tr '\n' ' ')
+          sim=$(NM="${prefix}-nm" perl -e 'my @a=@ARGV; open(my $fh,"-|",$ENV{NM},"-n","src/luajit"); my @s; while(<$fh>){my @p=split; push @s,[$p[0],$p[2]] if @p==3 && $p[0]=~/^[0-9a-f]+$/i;} for my $x (@a){ my $v=hex($x); my $b="?"; my $ba=0; for my $e (@s){my $ea=hex($e->[0]); last if $ea>$v; if($ea>=$ba){$ba=$ea;$b=$e->[1];}} printf "%s=%s+0x%x ", $x, $b, $v-$ba; }' "$at_rel" "$ra_rel" 2>/dev/null)
+          # Cada declaracao no proprio processo: `ulimit -c 0` e um subshell
+          # por passo impedem que a morte do convidado leve os outros.
+          ulimit -c 0
+          passos=""
+          for i in $(seq 1 13); do
+            (
+              TBC_ONLY=$i "$emu" -L "${{ matrix.sysroot }}" src/luajit \
+                test/tools/mips/tbcprobe.lua > "tbc_step_$i.out" 2>&1
+            ) >/dev/null 2>&1
+            passos="$passos [$i:$?]"
+          done
+          # Duas anotacoes curtas: o GitHub descarta as demais depois de dez.
+          printf '::notice::${{ matrix.arch }} traco | %s at=%s ra=%s | addr2line[%s] | sim[%s] | linha[%s]\n' \
+            "$conta" "${at:-?}" "${ra:-?}" "${fonte:-?}" "${sim:-?}" "$linha"
+          printf '::notice::${{ matrix.arch }} passos |%s\n' "$passos"
+          rm -f traco.log
+
+      # Separates the two things a red suite can mean: the emulator and the
+      # sysroot it runs against do work, and what fails afterwards is this
+      # repository.
+      - name: Keep the logs of this job
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}-logs
+          path: |
+            apt.out
+            build.out
+            ffiabi.out
+            suite.out
+            trace.txt
+            upstream.out
+          if-no-files-found: ignore
+          retention-days: 30

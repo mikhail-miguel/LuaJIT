@@ -1,0 +1,422 @@
+# The gate every push runs on the architecture releases are built on and most
+# development happens on: build, the suite with the JIT engine on and off, and
+# the compatibility matrix regenerated and compared with the committed copy.
+#
+# `multiarch.yml` covers the architectures whose VM assembly cannot be checked
+# here, but until stage 6d no workflow ran the suite on x86-64 outside a release
+# (DEBT-039), and nothing recomputed the matrix outside a release either
+# (DEBT-044) — every number quoted in docs/ comes from `make inventory`, and a
+# number nobody recomputes is a number that goes stale unnoticed.
+#
+# The second job is the check of the documentation itself (DEBT-048): it clones
+# the commit into an empty directory and runs the commands of
+# docs/operations.md §7 verbatim. If any of them needs knowledge that is not
+# written in docs/, the job fails or leaves a dirty tree, and that is the defect
+# to fix — not the job.
+#
+# The `flags` job builds the three LUAJIT_DISABLE_* configurations and asserts
+# the contract of ADR-026: zero failures, and exactly the documented number of
+# skipped tests, each with the flag named in the output. The count is pinned on
+# purpose: a suite that goes green because it stopped testing would pass the
+# failure check and fail here. The fourth entry is the opposite kind of switch:
+# LUAJIT_ENABLE_LUA55COMPAT *adds* a restriction (the read-only for control
+# variable, ADR-029), so the only test it removes is the one that assigns to
+# that variable -- two executions, JIT on and off. Everything else must still
+# run, which is what the pinned count of 2 proves.
+#
+# The `asan` job is `make asan`, the recipe of docs/build.md §5 as a target
+# (DEBT-025).
+#
+# The `gdb` job is the proof of src/luajit-gdb.py (item 10 of the fork
+# inventory, ADR-050). The extension is a debugger script: it reads lua_State,
+# global_State and TValue out of DWARF, so the only honest test is a real gdb
+# session over a tree built with debug information, followed by a
+# contraproof -- swap the two exdata fields in the script and the golden output
+# must stop matching. The second build in the same job has no -g and proves the
+# guard: the script refuses to load with a named message instead of inventing
+# values from structures it cannot see. Both are gating.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  x86-64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Run the suite and regenerate the matrix
+        run: |
+          status=0
+          make compat > compat.out 2>&1 || status=$?
+          cat compat.out
+          if [ "$status" -ne 0 ]; then
+            # One line, no manual escaping of the whole log (DEBT-045): the
+            # annotation says what failed, the artifact says why.
+            # Two lines, not one: `not ok` names the file, and the `#` line
+            # under it says *why* it did not finish (timeout, signal, bail).
+            # Without the second line a crashed case and a slow case look the
+            # same in the annotation, and the artifact is not always readable.
+            first=$(grep -m 1 -A1 '^not ok' compat.out || head -n 1 compat.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::make compat failed; the whole log is the artifact x86-64-logs. First failure: %s\n' "$first"
+          fi
+          # Same gate as the multiarch jobs: this build passes no flag, so a
+          # skip that names one is a surface the tree lost (DEBT-072).
+          if [ "$status" -eq 0 ] && grep -q ' # SKIP .*LUAJIT_DISABLE_' compat.out; then
+            printf '::error::the suite skipped a surface naming a LUAJIT_DISABLE_* flag, but this build passes no flag (DEBT-072):\n'
+            grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' compat.out
+            exit 1
+          fi
+          exit "$status"
+
+      # A case file that "refused to run" is a parse error from the guest, and
+      # the message alone does not say whether the tree is wrong or the file the
+      # runner read is. This replay answers that in the run itself: size, hash,
+      # what `loadfile` says on its own, and whether the case reproduces alone.
+      - name: Diagnose a case file that refused to load (only after a failure)
+        if: failure()
+        run: |
+          set +e
+          rel=$(sed -n 's/.*cannot load \([^:]*\.lua\):.*/\1/p' suite.out 2>/dev/null | head -n 1)
+          [ -n "$rel" ] && [ -f "$rel" ] || exit 0
+          sha=$(sha1sum "$rel" | cut -d' ' -f1)
+          lines=$(wc -l < "$rel")
+          load=$(./src/luajit -e "print(select(#'', loadfile('$rel')))" 2>&1 | head -n 2)
+          isolated=$(./src/luajit test/run.lua --filter="$(basename "$rel" .lua)" 2>&1 | tail -n 3)
+          msg=$(printf '%s | loadfile: %s | isolated: %s' "$rel ($lines lines, sha1 $sha)" "$load" "$isolated" \
+            | sed 's/%/%25/g')
+          printf '::error::${{ matrix.flag }}: the case file refused to load. %s\n' "$msg"
+
+      - name: Probe the user value chain in the marker (DEBT-076)
+        run: |
+          # `gc_mark` marca a cadeia `ud->uv` de forma iterativa (DEBT-076):
+          # 250 mil elos passavam pela recursao, 300 mil morriam por SIGSEGV com
+          # 8 MB de pilha. O gate cobre o ponto de ruptura e 3 milhoes de elos.
+          for n in 250000 3000000; do
+            codigo=0
+            saida=$(GCUV_CHAIN=$n ./src/luajit test/tools/gcuvprobe.lua 2>&1) || codigo=$?
+            linha=$(printf '%s' "$saida" | tail -n 1)
+            printf '::notice::gcuv %s elos: exit %s %s\n' "$n" "$codigo" "$linha"
+            printf 'gcuv %s elos: exit %s %s\n' "$n" "$codigo" "$linha" >> "$GITHUB_STEP_SUMMARY"
+            [ "$codigo" -eq 0 ] || exit "$codigo"
+            case "$linha" in *"verdict: PASS $n"*) ;; *) exit 1;; esac
+          done
+      - name: Compare the regenerated matrix with the committed one
+        run: |
+          if ! git diff --exit-code -- docs/compat/matrix.md docs/compat/baseline.txt; then
+            printf '::error::docs/compat/matrix.md or docs/compat/baseline.txt does not match this code: run make inventory and commit the result\n'
+            exit 1
+          fi
+
+      # The front page carries the counts of the matrix and the degree of the
+      # latest release. Both are outputs: this step re-parses docs/compat/
+      # matrix.md three ways and compares the result with README.md, so the
+      # number a visitor reads cannot drift from the number the probes produce.
+      - name: Check the README against the matrix and the release title
+        run: make docscheck
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### x86-64 — ${{ job.status }}"
+            echo
+            grep -E 'tests?, [0-9]+ passed|checks:' compat.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The job log is not reachable from the environment that publishes these
+      # releases, and the annotation is one line by necessity. The full output
+      # of the failed step goes out as an artifact instead (DEBT-045): it is the
+      # only copy of the log that survives the run.
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: x86-64-logs
+          path: compat.out
+          if-no-files-found: warn
+          retention-days: 30
+
+  flags:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flag: LUAJIT_DISABLE_LUA52LIB
+            skipped: 66
+          - flag: LUAJIT_DISABLE_LUA52META
+            skipped: 64
+          - flag: LUAJIT_DISABLE_LUA54LIB
+            skipped: 44
+          - flag: LUAJIT_ENABLE_LUA55COMPAT
+            skipped: 12
+          - flag: LUAJIT_DISABLE_TABGC
+            skipped: 10
+            skip_reason: "__gc on tables is disabled in this build"
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # XCFLAGS reaches both halves of the build (it is part of CCOPTIONS, so
+      # the host tools that generate the library tables and the target objects
+      # see the same macro) — that is what the tree needs. TARGET_CFLAGS alone
+      # is the broken form: buildvm keeps the full surface while the target
+      # drops it, and the build dies at lj_err.c:502 "Broken build system".
+      # `make clean` is not optional: make does not track flag changes, so a
+      # tree already built without the flag silently keeps the old objects and
+      # the run reports 0 skips (measured: 450/450, 0 skipped).
+      - name: Build with the flag
+        run: |
+          make clean
+          make -j"$(nproc)" XCFLAGS=-D${{ matrix.flag }}
+
+      - name: Run the suite and check what was skipped
+        run: |
+          status=0
+          ./src/luajit test/run.lua > suite.out 2>&1 || status=$?
+          tail -n 3 suite.out
+          failed=$(sed -n 's/.*, \([0-9]*\) failed,.*/\1/p' suite.out | tail -n 1)
+          skipped=$(sed -n 's/.*, \([0-9]*\) skipped .*/\1/p' suite.out | tail -n 1)
+          if [ "$status" -ne 0 ] || [ "$failed" != "0" ]; then
+            # One line here too (DEBT-045): the log travels as an artifact.
+            first=$(grep -m 1 -A1 '^not ok' suite.out || head -n 1 suite.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g' | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}')
+            printf '::error::${{ matrix.flag }}: the suite failed; the whole log is the artifact flags-${{ matrix.flag }}-logs. First failure: %s\n' "$first"
+            exit 1
+          fi
+          if [ "$skipped" != "${{ matrix.skipped }}" ]; then
+            printf '::error::${{ matrix.flag }}: expected ${{ matrix.skipped }} skipped tests, got %s; a gate was added or removed without updating docs/build.md\n' "$skipped"
+            exit 1
+          fi
+          if ! grep -q "# SKIP .*${{ matrix.skip_reason || matrix.flag }}" suite.out; then
+            printf '::error::${{ matrix.flag }}: skipped tests do not name the flag that removed them\n'
+            exit 1
+          fi
+      # Prova extra de uma configuracao de flag (DEBT-033/078: o build sem
+      # __gc em tabelas e' o unico que precisava de prova extra; o build padrao
+      # ja' e' coberto pela suite, make compat e o job asan).
+      - name: Run the extra probe of this flag
+        if: ${{ matrix.probe != '' }}
+        run: ${{ matrix.probe }}
+
+      # A sonda do DEBT-068 roda em todos os jobs de flag: sem a flag ela mede
+      # que o caminho nao existe (2000 cargas passam), e com
+      # `LUAJIT_ENABLE_LUA55COMPAT` e a unica configuracao em que o defeito
+      # existia -- foi este job que o viu, de forma intermitente, antes da
+      # correcao (388 de 2000 cargas falhavam).
+      - name: Probe the parser vstack (DEBT-068)
+        run: make vstackro
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.flag }} — ${{ job.status }}"
+            echo
+            tail -n 3 suite.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The suite output of this flag, kept when the job goes red (DEBT-045).
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flags-${{ matrix.flag }}-logs
+          path: suite.out
+          if-no-files-found: warn
+          retention-days: 30
+
+  asan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build with AddressSanitizer and run the suite
+        run: |
+          status=0
+          make asan > asan.out 2>&1 || status=$?
+          tail -n 6 asan.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'ERROR: AddressSanitizer|^not ok|Error' asan.out || head -n 1 asan.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::make asan failed; the whole log is the artifact asan-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### AddressSanitizer — ${{ job.status }}"
+            echo
+            tail -n 3 asan.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # AddressSanitizer output is long and repetitive; the artifact is the copy
+      # that survives (DEBT-045).
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asan-logs
+          path: asan.out
+          if-no-files-found: warn
+          retention-days: 30
+
+  clean-clone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the commit under test
+        uses: actions/checkout@v4
+
+      - name: Clone the commit into an empty directory
+        run: |
+          git clone --quiet --no-hardlinks "$GITHUB_WORKSPACE" "$RUNNER_TEMP/clean"
+          git -C "$RUNNER_TEMP/clean" checkout --quiet --detach "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/clean" log --oneline -1
+          git -C "$RUNNER_TEMP/clean" status --porcelain
+
+      # The commands of docs/operations.md §7, in its order, with no extra flag.
+      # The log lives outside the clone: a file written inside it would make the
+      # cleanliness check below fail on its own output.
+      - name: Build, test, inventory and README check following only docs/operations.md
+        working-directory: ${{ runner.temp }}/clean
+        run: |
+          status=0
+          {
+            make -j"$(nproc)"
+            make test
+            make inventory
+            make docscheck
+          } > "$RUNNER_TEMP/clean.out" 2>&1 || status=$?
+          tail -n 6 "$RUNNER_TEMP/clean.out"
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E '^not ok|Error|error:' "$RUNNER_TEMP/clean.out" || head -n 1 "$RUNNER_TEMP/clean.out")
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the clean clone failed the documented commands; the whole log is the artifact clean-clone-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      - name: Fail if the clean clone does not reproduce the committed tree
+        working-directory: ${{ runner.temp }}/clean
+        run: |
+          dirty="$(git status --porcelain)"
+          if [ -n "$dirty" ]; then
+            printf '::error::the clean clone does not reproduce the committed tree: %s\n' "$(echo "$dirty" | tr '\n' ' ')"
+            exit 1
+          fi
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### clean clone — ${{ job.status }}"
+            echo
+            grep -E 'tests?, [0-9]+ passed|checks:' "$RUNNER_TEMP/clean.out" 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # $RUNNER_TEMP is wiped with the runner, so the artifact is the only way
+      # this log outlives the run (DEBT-045).
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-clone-logs
+          path: ${{ runner.temp }}/clean.out
+          if-no-files-found: warn
+          retention-days: 30
+
+  gdb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The runner image ships gdb, but not with a guarantee: install it and
+      # print the version, so a job that starts failing after an image update
+      # says which gdb produced the diff.
+      - name: Install gdb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gdb
+          gdb --version | head -n 1
+
+      # Debug information is the input of the probe: without it the script has
+      # no structure to read. `make clean` first, because make does not track a
+      # change of CCDEBUG and a tree built without -g would silently stay that
+      # way -- and then the probe would report the guard instead of the values.
+      - name: Build with debug information and probe the extension
+        run: |
+          make clean
+          make -j"$(nproc)" CCDEBUG=-g
+          status=0
+          make gdbtest > gdb.out 2>&1 || status=$?
+          cat gdb.out
+          if [ "$status" -ne 0 ]; then
+            # Up to five differing lines, joined: a golden mismatch is a diff,
+            # and one line of it is rarely enough to tell which side moved.
+            first=$(grep -m 5 -E 'FALHA|^[-+][^-+]' gdb.out | tr '\n' ' ')
+            if [ -z "$first" ]; then first=$(head -n 1 gdb.out); fi
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the debugger probe failed against this tree; the whole log is the artifact gdb-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      # The same target on a build without -g. It must print the guard message
+      # and nothing else: a script that half-loads would answer questions with
+      # garbage, which is worse than not answering.
+      - name: Build without debug information and check the guard
+        run: |
+          make clean
+          make -j"$(nproc)"
+          status=0
+          make gdbtest > guard.out 2>&1 || status=$?
+          cat guard.out
+          if [ "$status" -ne 0 ]; then
+            first=$(grep -m 1 -E 'FALHA|^[-+][^-+]' guard.out || head -n 1 guard.out)
+            first=$(printf '%s' "$first" | sed 's/%/%25/g')
+            printf '::error::the debugger extension did not refuse a build without debug information; the whole log is the artifact gdb-logs. First failure: %s\n' "$first"
+          fi
+          exit "$status"
+
+      - name: Record the result in the run summary
+        if: always()
+        run: |
+          {
+            echo "### gdb — ${{ job.status }}"
+            echo
+            grep -E '^(ok|==)' gdb.out guard.out 2>/dev/null | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The probe output is a diff of two texts; the annotation is one line
+      # (DEBT-045), so the two logs go out as the artifact that carries the
+      # difference.
+      - name: Upload the log of this job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gdb-logs
+          path: |
+            gdb.out
+            guard.out
+          if-no-files-found: warn
+          retention-days: 30

@@ -12,6 +12,7 @@
 #include "lj_err.h"
 #include "lj_buf.h"
 #include "lj_str.h"
+#include "lj_tab.h"  /* lj_tab_getstr(), used for the __name lookup. */
 #include "lj_meta.h"
 #include "lj_state.h"
 #include "lj_char.h"
@@ -426,6 +427,7 @@ int lj_strfmt_putarg(lua_State *L, SBuf *sb, int arg, int retry)
 	MSize len;
 	const char *s;
 	cTValue *mo;
+	int quoted_literal = 0;  /* Non-finite %q numbers are emitted verbatim. */
 	if (LJ_UNLIKELY(!tvisstr(o) && !tvisbuf(o)) && retry >= 0 &&
 	    !tvisnil(mo = lj_meta_lookup(L, o, MM_tostring))) {
 	  /* Call __tostring metamethod once. */
@@ -451,14 +453,38 @@ int lj_strfmt_putarg(lua_State *L, SBuf *sb, int arg, int retry)
 	  s = sbx->r;
 #endif
 	} else {
-	  GCstr *str = lj_strfmt_obj(L, o);
-	  len = str->len;
-	  s = strdata(str);
+	  if ((sf & STRFMT_T_QUOTED) && tvisnumber(o)) {
+	    /* Lua 5.2+: %q of a number must produce a *number* literal, not the
+	    ** quoted strings that tostring() would give ("inf", "3", ...), so
+	    ** that string.format("%q", x) always loads back as the same value.
+	    ** Non-finite values need explicit literals; tostring() would print
+	    ** "inf"/"nan", which are not valid Lua.
+	    */
+	    double n = tvisint(o) ? (double)intV(o) : numV(o);
+	    if (n != n) {  /* NaN. */
+	      s = "(0/0)"; len = 5;
+	    } else if (n != 0 && n == n * 2) {  /* IEEE infinity. */
+	      if (n > 0) { s = "1e9999"; len = 6; } else { s = "-1e9999"; len = 7; }
+	    } else {
+	      GCstr *str = lj_strfmt_obj(L, o);
+	      len = str->len;
+	      s = strdata(str);
+	    }
+	    quoted_literal = 1;
+	  } else {
+	    GCstr *str = lj_strfmt_obj(L, o);
+	    len = str->len;
+	    s = strdata(str);
+	  }
 	}
-	if ((sf & STRFMT_T_QUOTED))
-	  strfmt_putquotedlen(sb, s, len);  /* No formatting. */
-	else
+	if ((sf & STRFMT_T_QUOTED)) {
+	  if (quoted_literal)
+	    lj_buf_putmem(sb, s, len);  /* Emit the numeric literal verbatim. */
+	  else
+	    strfmt_putquotedlen(sb, s, len);  /* No formatting. */
+	} else {
 	  strfmt_putfstrlen(sb, sf, s, len);
+	}
 	break;
 	}
       case STRFMT_CHAR:
@@ -502,6 +528,34 @@ GCstr * LJ_FASTCALL lj_strfmt_char(lua_State *L, int c)
 }
 #endif
 
+#if LJ_54LIB
+/* Look up a string __name in the metatable of a table or userdata, which is how
+** Lua 5.2+ lets a type print as something better than "table: 0x...".
+**
+** Inputs:  L for the string table, o the value being printed.
+** Output:  the interned __name string, or NULL when there is no metatable, no
+**          __name field, or the field is not a string (the reference ignores a
+**          non-string __name instead of raising).
+** Effects: interns "__name" and reuses the existing string afterwards, so the
+**          cost is a hash lookup, not an allocation, on the common path.
+*/
+static GCstr *strfmt_objname(lua_State *L, cTValue *o)
+{
+  GCtab *mt;
+  cTValue *tv;
+  if (tvisudata(o))
+    mt = tabref(udataV(o)->metatable);
+  else if (tvistab(o))
+    mt = tabref(tabV(o)->metatable);
+  else
+    return NULL;  /* Only tables and userdata can carry a metatable here. */
+  if (mt == NULL)
+    return NULL;
+  tv = lj_tab_getstr(mt, lj_str_new(L, "__name", 6));
+  return (tv != NULL && tvisstr(tv)) ? strV(tv) : NULL;
+}
+#endif
+
 /* Raw conversion of object to string. */
 GCstr * LJ_FASTCALL lj_strfmt_obj(lua_State *L, cTValue *o)
 {
@@ -517,6 +571,25 @@ GCstr * LJ_FASTCALL lj_strfmt_obj(lua_State *L, cTValue *o)
     return lj_str_newlit(L, "true");
   } else {
     char buf[8+2+2+16], *p = buf;
+#if LJ_54LIB
+    GCstr *customname = strfmt_objname(L, o);
+    if (customname != NULL) {
+      /* A __name of any length: build the result in a buffer owned here, not
+      ** in the temporary one, because this function is also called from
+      ** lj_strfmt_pushvf(), which is already holding that buffer. */
+      SBuf sb;
+      char ptrbuf[2+2+16], *q = ptrbuf;
+      GCstr *result;
+      lj_buf_init(L, &sb);
+      lj_buf_putmem(&sb, strdata(customname), customname->len);
+      lj_buf_putmem(&sb, ": ", 2);
+      q = lj_strfmt_wptr(q, lj_obj_ptr(G(L), o));
+      lj_buf_putmem(&sb, ptrbuf, (MSize)(q - ptrbuf));
+      result = lj_str_new(L, sb.b, sbuflen(&sb));
+      lj_buf_free(G(L), &sb);
+      return result;
+    }
+#endif
     p = lj_buf_wmem(p, lj_typename(o), (MSize)strlen(lj_typename(o)));
     *p++ = ':'; *p++ = ' ';
     if (tvisfunc(o) && isffunc(funcV(o))) {

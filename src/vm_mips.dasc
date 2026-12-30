@@ -963,7 +963,7 @@ static void build_subroutines(BuildCtx *ctx)
   |
   |->vmeta_len:
   |  // CARG2 already set by BC_LEN.
-#if LJ_52
+#if LJ_52META
   |  move MULTRES, CARG1
 #endif
   |  load_got lj_meta_len
@@ -972,7 +972,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  call_intern lj_meta_len		// (lua_State *L, TValue *o)
   |.  move CARG1, L
   |  // Returns NULL (retry) or TValue * (metamethod base).
-#if LJ_52
+#if LJ_52META
   |  bnez CRET1, ->vmeta_binop		// Binop call for compatibility.
   |.  nop
   |  b ->BC_LEN_Z
@@ -1215,18 +1215,8 @@ static void build_subroutines(BuildCtx *ctx)
   |.  lw TAB:SFARG1LO, DISPATCH_GL(gcroot[GCROOT_BASEMT])(TMP1)
   |
   |.ffunc_2 setmetatable
-  |  // Fast path: no mt for table yet and not clearing the mt.
-  |  li AT, LJ_TTAB
-  |  bne SFARG1HI, AT, ->fff_fallback
-  |.  addiu SFARG2HI, SFARG2HI, -LJ_TTAB
-  |  lw TAB:TMP1, TAB:SFARG1LO->metatable
-  |   lbu TMP3, TAB:SFARG1LO->marked
-  |  or AT, SFARG2HI, TAB:TMP1
-  |  bnez AT, ->fff_fallback
-  |.  andi AT, TMP3, LJ_GC_BLACK	// isblack(table)
-  |  beqz AT, ->fff_restv
-  |.  sw TAB:SFARG2LO, TAB:SFARG1LO->metatable
-  |  barrierback TAB:SFARG1LO, TMP3, TMP0, ->fff_restv
+  |  b ->fff_fallback		// Register table finalizers in C.
+  |.  nop
   |
   |.ffunc rawget
   |  lw CARG4, HI(BASE)
@@ -1308,7 +1298,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  li AT, LJ_TTAB
   |  bne SFARG1HI, AT, ->fff_fallback
   |.  lw PC, FRAME_PC(BASE)
-#if LJ_52
+#if LJ_52META
   |  lw TAB:TMP2, TAB:SFARG1LO->metatable
   |  lw TMP0, CFUNC:RB->upvalue[0].u32.hi
   |   lw TMP1, CFUNC:RB->upvalue[0].u32.lo
@@ -1335,6 +1325,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  and AT, CARG3, CARG4
   |  bnez AT, ->fff_fallback
   |.  lw PC, FRAME_PC(BASE)
+  |  lw TMP3, TAB:CARG1->metatable
+  |  bnez TMP3, ->fff_fallback
+  |.  nop
   |  lw TMP2, 8+LO(BASE)
   |   lw TMP0, TAB:CARG1->asize
   |   lw TMP1, TAB:CARG1->array
@@ -1374,7 +1367,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  li AT, LJ_TTAB
   |  bne SFARG1HI, AT, ->fff_fallback
   |.  lw PC, FRAME_PC(BASE)
-#if LJ_52
+#if LJ_52META
   |  lw TAB:TMP2, TAB:SFARG1LO->metatable
   |  lw TMP0, CFUNC:RB->upvalue[0].u32.hi
   |   lw TMP1, CFUNC:RB->upvalue[0].u32.lo
@@ -3622,7 +3615,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |2:
     |  bne TMP0, AT, ->vmeta_len
     |.  nop
-#if LJ_52
+#if LJ_52META
     |  lw TAB:TMP2, TAB:CARG1->metatable
     |  bnez TAB:TMP2, >9
     |.  nop
@@ -3635,7 +3628,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  // Returns uint32_t (but less than 2^31).
     |  b <1
     |.  nop
-#if LJ_52
+#if LJ_52META
     |9:
     |  lbu TMP0, TAB:TMP2->nomm
     |  andi TMP0, TMP0, 1<<MM_len
@@ -3838,6 +3831,16 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     break;
   case BC_DIVVN:
     |  ins_arith div, div.d, __divdf3, ->BC_DIVVN_Z
+    break;
+  case BC_IDIVVN: case BC_IDIVNV: case BC_IDIVVV:
+    |  // Floor division has no machine-code fast path: every case goes through
+    |  // lj_meta_arith(). ins_arithpre hands the operands over as pointers, but
+    |  // it leaves RA as a register number, and vmeta_arith takes RA as a
+    |  // TValue *; the arithmetic handlers rebase RA in the delay slot of their
+    |  // own branch, and this one has no branch of its own inside the macro.
+    |  ins_arithpre none
+    |  b ->vmeta_arith
+    |.  addu RA, BASE, RA
     break;
   case BC_DIVNV: case BC_DIVVV:
     |  ins_arithpre ->BC_DIVVN_Z
@@ -4148,16 +4151,31 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
 
   case BC_UCLO:
     |  // RA = level*8, RD = target
+    |  sw PC, SAVE_PC			// __close may raise an error.
     |  lw TMP2, L->openupval
-    |  branch_RD			// Do this first since RD is not saved.
-    |  load_got lj_func_closeuv
+    |  lw TMP1, L->ntbc			// Pending to-be-closed variables?
     |   sw BASE, L->base
+    |  branch_RD			// Do this first since RD is not saved.
+    |  load_got lj_state_close
+    |  or TMP2, TMP2, TMP1		// Close upvalues and/or TBC variables.
     |  beqz TMP2, >1
     |.  move CARG1, L
-    |  call_intern lj_func_closeuv	// (lua_State *L, TValue *level)
+    |  call_intern lj_state_close	// (lua_State *L, TValue *level)
     |.  addu CARG2, BASE, RA
     |  lw BASE, L->base
     |1:
+    |  ins_next
+    break;
+  case BC_TBC:
+    |  // RA = TBC register*8, RD = name str const*8
+    |  sw PC, SAVE_PC			// May raise a non-closable value error.
+    |  srl CARG3, RD, 3			// Plain string constant index.
+    |   sw BASE, L->base
+    |  load_got lj_state_tbcopen
+    |  move CARG1, L
+    |  call_intern lj_state_tbcopen	// (lua_State *L, TValue *o, BCReg kidx)
+    |.  addu CARG2, BASE, RA
+    |  lw BASE, L->base
     |  ins_next
     break;
 

@@ -1,0 +1,331 @@
+-- Lua 5.2 compatibility: additive base-library surface.
+--
+-- Everything here is purely additive: a valid Lua 5.1 program cannot observe
+-- these features unless it asks for them. That is why they are enabled by
+-- default (see LJ_52LIB in src/lj_arch.h and ADR-001).
+
+local H = require "harness"
+
+-- ---------------------------------------------------------------- rawlen
+
+H.needs("rawlen")
+
+H.test("52: rawlen on strings and tables", function()
+  H.eq("function", type(rawlen))
+  H.eq(0, rawlen(""))
+  H.eq(3, rawlen("abc"))
+  H.eq(3, rawlen({1, 2, 3}))
+  H.eq(0, rawlen({}))
+  H.eq(5, rawlen("\0\0\0\0\0"))
+end)
+
+H.test("52: rawlen ignores __len and __index", function()
+  local t = setmetatable({1, 2}, {__len = function() return 42 end})
+  H.eq(2, rawlen(t), "rawlen must bypass the metamethod")
+  local p = setmetatable({}, {__index = function() return 1 end})
+  H.eq(0, rawlen(p))
+end)
+
+H.test("52: rawlen rejects other types", function()
+  H.err(function() return rawlen(1) end)
+  H.err(function() return rawlen(nil) end)
+  H.err(function() return rawlen(true) end)
+  H.err(function() return rawlen() end)
+end)
+
+H.needs()
+
+-- ------------------------------------------------- coroutine.running
+
+H.needs("running_extra")
+
+H.test("52: coroutine.running reports the main thread", function()
+  local co, ismain = coroutine.running()
+  H.eq("thread", type(co))
+  H.eq(true, ismain)
+  H.eq(co, coroutine.running(), "same thread every time")
+end)
+
+H.test("52: coroutine.running inside a coroutine", function()
+  local inside
+  local co = coroutine.create(function()
+    inside = {coroutine.running()}
+  end)
+  coroutine.resume(co)
+  H.eq(co, inside[1])
+  H.eq(false, inside[2])
+end)
+
+H.needs()
+
+H.test("52: one-argument uses of coroutine.running keep working", function()
+  local co = coroutine.create(function()
+    local running = coroutine.running()
+    return running ~= nil
+  end)
+  local ok, v = coroutine.resume(co)
+  H.eq(true, ok)
+  H.eq(true, v)
+end)
+
+-- ------------------------------------------------------ package.searchers
+
+H.needs("searchers")
+
+H.test("52: package.searchers is an alias of package.loaders", function()
+  H.eq("table", type(package.searchers))
+  H.eq(package.loaders, package.searchers, "must be the same table, not a copy")
+  H.eq(4, #package.searchers)
+end)
+
+H.test("52: patching package.searchers affects require", function()
+  package.loaded["luajit_searcher_probe"] = nil
+  local saved = package.searchers[1]
+  local called = false
+  package.searchers[1] = function(name)
+    called = true
+    return saved(name)
+  end
+  package.preload["luajit_searcher_probe"] = function() return "ok" end
+  H.eq("ok", require "luajit_searcher_probe")
+  package.searchers[1] = saved
+  H.eq(true, called)
+end)
+
+H.needs()
+
+-- --------------------------------------------- debug uservalue accessors
+
+H.needs("debug_uservalue")
+
+H.test("52: debug.getuservalue/setuservalue round-trip", function()
+  local u = io.tmpfile()   -- a real full userdata
+  local env = {tag = "x"}
+  H.eq(u, debug.setuservalue(u, env), "5.2 returns the userdata")
+  H.eq(env, debug.getuservalue(u))
+end)
+
+-- The user value is a full value slot, so any value is accepted (Lua 5.2/5.3
+-- rule, DEBT-029, ADR-038). Reference output for the same probe:
+-- test/tools/refprobe/uservalue.lua under Lua 5.3.6.
+H.test("52: the user value holds any value", function()
+  local u = io.tmpfile()
+  H.eq(nil, debug.getuservalue(u), "unset user value reads as nil")
+  for _, v in ipairs({42, -0.5, "", "str", true, false}) do
+    H.eq(u, debug.setuservalue(u, v))
+    H.eq(v, debug.getuservalue(u), "round-trip of " .. tostring(v))
+  end
+  debug.setuservalue(u, 42)
+  H.eq(42, debug.getuservalue(u))
+  debug.setuservalue(u, nil)                 -- nil is a value, not "unset"
+  H.eq(nil, debug.getuservalue(u))
+end)
+
+H.test("52: the user value keeps object identity", function()
+  local u, other = io.tmpfile(), io.tmpfile()
+  local t, f = {tag = "t"}, function() end
+  local co = coroutine.create(function() end)
+  for _, v in ipairs({t, f, co, other}) do
+    debug.setuservalue(u, v)
+    H.ok(rawequal(v, debug.getuservalue(u)), "same object back")
+  end
+  -- One value per userdata: the slots do not alias.
+  debug.setuservalue(u, 1)
+  debug.setuservalue(other, 2)
+  H.eq(1, debug.getuservalue(u))
+  H.eq(2, debug.getuservalue(other))
+end)
+
+H.test("52: the user value is separate from the 5.1 environment", function()
+  local u = io.tmpfile()
+  local env = {fenv = true}
+  debug.setfenv(u, env)
+  H.eq(env, debug.getfenv(u), "debug.getfenv sees the environment")
+  H.eq(nil, debug.getuservalue(u), "setting the environment sets no user value")
+  debug.setuservalue(u, 7)
+  H.eq(env, debug.getfenv(u), "a user value does not replace the environment")
+  H.eq(7, debug.getuservalue(u))
+end)
+
+-- The user value is a traced slot, so the collector has to see it: values must
+-- survive while the userdata does (including through the write barrier, when a
+-- fresh value lands in an already-black userdata), and must be released when
+-- the userdata dies.
+H.test("52: the user value is traced by the collector", function()
+  local keep = {}
+  for i = 1, 200 do
+    local u = newproxy()
+    debug.setuservalue(u, {i = i, pad = string.rep("x", 40) .. i})
+    keep[i] = u
+  end
+  collectgarbage() collectgarbage()
+  for i = 1, #keep do
+    local v = debug.getuservalue(keep[i])
+    H.ok(type(v) == "table" and v.i == i and v.pad == string.rep("x", 40) .. i,
+         "table user value survived a full cycle")
+  end
+  -- Write barrier: old userdata, fresh value, incremental steps in between.
+  local ok = true
+  for round = 1, 5 do
+    for i = 1, #keep do
+      debug.setuservalue(keep[i], {round = round, pad = string.rep("y", 100)})
+    end
+    collectgarbage("step", 1)
+  end
+  collectgarbage()
+  for i = 1, #keep do
+    local v = debug.getuservalue(keep[i])
+    if type(v) ~= "table" or v.round ~= 5 then ok = false end
+  end
+  H.ok(ok, "write barrier kept the fresh values alive")
+  -- Dead userdata releases its value.
+  local weak = setmetatable({}, {__mode = "kv"})
+  do
+    local u = newproxy()
+    debug.setuservalue(u, {payload = string.rep("z", 64)})
+    weak[u] = debug.getuservalue(u)
+  end
+  collectgarbage() collectgarbage()
+  local n = 0
+  for _ in pairs(weak) do n = n + 1 end
+  H.eq(0, n, "a collected userdata does not keep its user value alive")
+end)
+
+H.test("52: debug.getuservalue tolerates non-userdata", function()
+  H.eq(nil, debug.getuservalue({}))
+  H.eq(nil, debug.getuservalue("str"))
+  H.eq(nil, debug.getuservalue(nil))
+  H.err(function() debug.setuservalue({}, {}) end)
+  H.err(function() debug.setuservalue(io.tmpfile()) end, "value expected",
+        "missing value is an argument error")
+end)
+
+H.needs()
+
+-- ---------------------------------------------------- 5.2 base semantics
+
+H.test("52: load accepts string chunks with mode and env", function()
+  local f = load("return 1 + 1")
+  H.eq(2, f())
+  f = load("return x", "chunk", "t", {x = 7})
+  H.eq(7, f())
+  f = load("return ...", "chunk", "t")
+  H.eq("a", f("a"))
+  local bad, err = load("syntax error here")
+  H.eq(nil, bad, "5.2 returns nil plus the message instead of raising")
+  H.eq("string", type(err))
+  -- The mode argument is enforced: a text chunk cannot be loaded in binary
+  -- mode, and a binary chunk cannot be loaded in text mode.
+  H.eq(nil, load("return 1", "c", "b"))
+  H.eq(nil, load(string.dump(function() return 1 end), "c", "t"))
+end)
+
+H.test("52: xpcall passes extra arguments", function()
+  local seen
+  local ok, v = xpcall(function(a, b) seen = a + b return "fine" end,
+                       function(e) return "handler" end, 2, 3)
+  H.eq(true, ok)
+  H.eq("fine", v)
+  H.eq(5, seen)
+end)
+
+H.test("52: assert returns every argument", function()
+  H.eq(3, select("#", assert(1, 2, 3)))
+  local ok, msg = pcall(assert, false, "custom")
+  H.eq(false, ok)
+  H.eq("custom", msg)
+end)
+
+H.test("52: collectgarbage exposes query options", function()
+  local ok, v = pcall(collectgarbage, "isrunning")
+  H.eq(true, ok)
+  H.eq("boolean", type(v))
+  H.ok(collectgarbage("count") > 0)
+end)
+
+-- DEBT-030: a negative index in debug.getlocal names a vararg instead of a
+-- local slot. The numbering starts at the FIRST vararg, which is where the
+-- catalogue's original evidence got it wrong (it read `-1` as "the last one"
+-- and concluded the feature was missing). Measured on lua5.3.6:
+--
+--   local function f(...) print(debug.getlocal(1,-1), debug.getlocal(1,-2),
+--                               debug.getlocal(1,-3)) end f("x","y")
+--   (*vararg)  x     (*vararg)  y     nil   nil
+--
+-- The slots before the varargs keep working (`-1` on a non-vararg function is
+-- nil, and the fixed parameters are still reachable by their positive index).
+H.test("52: debug.getlocal with a negative index names the varargs", function()
+  local function f(...)
+    local n1, v1 = debug.getlocal(1, -1)
+    local n2, v2 = debug.getlocal(1, -2)
+    local n3, v3 = debug.getlocal(1, -3)
+    return n1, v1, n2, v2, n3, v3, select("#", ...)
+  end
+  local n1, v1, n2, v2, n3, v3, count = f("x", "y")
+  H.eq("(*vararg)", n1)
+  H.eq("x", v1, "-1 is the first vararg")
+  H.eq("(*vararg)", n2)
+  H.eq("y", v2)
+  H.eq(nil, n3, "past the last vararg")
+  H.eq(nil, v3)
+  H.eq(2, count)
+  local empty_name = f()
+  H.eq(nil, empty_name, "no varargs, no name")
+end)
+
+H.test("52: debug.getlocal negative index needs a vararg function", function()
+  local function fixed(a, b)
+    local n, v = debug.getlocal(1, -1)
+    return n, v, debug.getlocal(1, 1), debug.getlocal(1, 2)
+  end
+  local n, v, pa, pb = fixed("A", "B")
+  H.eq(nil, n)
+  H.eq(nil, v)
+  H.eq("a", pa, "positive slots are unaffected")
+  H.eq("b", pb)
+end)
+
+H.test("52: debug.getlocal negative index works through a thread", function()
+  -- Run inside a coroutine so that coroutine.running() is a thread in every
+  -- build: without the 5.2 library it returns nothing for the main thread.
+  local res = {}
+  local co = coroutine.create(function(...)
+    local th = coroutine.running()
+    res[1], res[2] = debug.getlocal(th, 1, -1)
+    res[3], res[4] = debug.getlocal(th, 1, -2)
+  end)
+  local ok = coroutine.resume(co, "p", "q")
+  H.eq(true, ok)
+  H.eq("(*vararg)", res[1])
+  H.eq("p", res[2])
+  H.eq("(*vararg)", res[3])
+  H.eq("q", res[4])
+end)
+
+H.test("52: debug.getlocal negative index inside a hot loop", function()
+  local function f(...)
+    local n, v = debug.getlocal(1, -1)
+    return n, v
+  end
+  local name, value
+  for i = 1, 300 do name, value = f(i, i + 1) end
+  H.eq("(*vararg)", name)
+  H.eq(300, value)
+end)
+
+-- BEHAVIOUR-PIN(5.2): inherited from the LuaJIT frame layout, measured equal on
+-- the base commit b82d612 (upstream), so this item does not change it: when the
+-- vararg function is reached by a tail call and also has fixed parameters, the
+-- vararg pseudo-frame is not the one debug_localname() expects and the lookup
+-- gives nil. lua5.3.6 answers "(*vararg)" in both cases below.
+H.test("52: debug.getlocal negative index in a tail-called frame (pinned)", function()
+  local function tail2(a, ...) return debug.getlocal(1, -1) end
+  local function caller2(...) return tail2(0, ...) end
+  H.eq(nil, caller2(7), "upstream answers nil here; the reference, (*vararg)")
+  -- Forwarding the varargs untouched does work, here and upstream.
+  local function tail(...) return debug.getlocal(1, -1), tostring((select(1, ...))) end
+  local function caller(...) return tail(...) end
+  local name, first = caller(7)
+  H.eq("(*vararg)", name)
+  H.eq("7", first)
+end)

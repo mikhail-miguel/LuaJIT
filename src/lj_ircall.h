@@ -149,8 +149,16 @@ typedef struct CCallInfo {
 #define XA2_64		0
 #endif
 
+#if LJ_TABGC
+#define IRCALLDEF_TABGC(_) \
+  _(ANY,	lj_gc_checkfin,		3,   S, NIL, CCI_L|CCI_T)
+#else
+#define IRCALLDEF_TABGC(_)
+#endif
+
 /* Function definitions for CALL* instructions. */
 #define IRCALLDEF(_) \
+  IRCALLDEF_TABGC(_) \
   _(ANY,	lj_str_cmp,		2,  FN, INT, CCI_NOFPRCLOBBER) \
   _(ANY,	lj_str_find,		4,   N, PGC, 0) \
   _(ANY,	lj_str_new,		3,   S, STR, CCI_L|CCI_T) \
@@ -186,6 +194,10 @@ typedef struct CCallInfo {
   _(ANY,	lj_tab_new1,		2,  FA, TAB, CCI_L|CCI_T) \
   _(ANY,	lj_tab_dup,		2,  FA, TAB, CCI_L|CCI_T) \
   _(ANY,	lj_tab_clear,		1,  FS, NIL, 0) \
+  _(ANY,	lj_tab_clone,		2,  FS, TAB, CCI_L) \
+  _(ANY,	lj_tab_nkeys,		1,  FL, INT, 0) \
+  _(ANY,	lj_tab_isempty,	1,  FL, INT, 0) \
+  _(ANY,	lj_tab_isarray,	1,  FL, INT, 0) \
   _(ANY,	lj_tab_newkey,		3,   S, PGC, CCI_L|CCI_T) \
   _(ANY,	lj_tab_keyindex,	2,  FL, INT, 0) \
   _(ANY,	lj_vm_next,		2,  FL, PTR, 0) \

@@ -158,6 +158,28 @@ LJLIB_CF(debug_getinfo)
   return 1;  /* Return result table. */
 }
 
+#if LJ_54LIB
+/* debug.setcstacklimit(n): Lua 5.4.0-5.4.2 let a program change the C stack
+** limit; 5.4.3 kept the function but stopped honouring it, because a smaller
+** limit turns a deep C recursion into a crash the program can trigger. The
+** reference (5.4.9) therefore always answers 200 and ignores the number, which
+** is exactly what this stub does: it validates the argument, so a wrong type
+** still raises, and reports the limit the VM really uses (LUAI_MAXCCALLS).
+**
+** Inputs:  one number, validated for its type only.
+** Outputs: always 200 inside 5.4's own limit.
+** Effects: none; LuaJIT has its own fixed C stack accounting and does not let
+**          Lua code change it (declared stub, docs/compat/05-pending.md).
+*/
+LJLIB_CF(debug_setcstacklimit)
+{
+  (void)lj_lib_checkint(L, 1);
+  setintV(L->top, 200);
+  L->top++;
+  return 1;
+}
+#endif
+
 LJLIB_CF(debug_getlocal)
 {
   int arg;
@@ -256,12 +278,17 @@ LJLIB_CF(debug_upvaluejoin)
   return 0;
 }
 
-#if LJ_52
+#if LJ_52LIB
+/* The 5.2 user value is a full value slot in the userdata (ud->uv), separate
+** from the 5.1 environment (ud->env): Lua 5.2 has no environment for userdata,
+** and keeping them apart is what lets any value be stored here while
+** debug.getfenv/setfenv keep working on the same object (ADR-038).
+*/
 LJLIB_CF(debug_getuservalue)
 {
   TValue *o = L->base;
   if (o < L->top && tvisudata(o))
-    settabV(L, o, tabref(udataV(o)->env));
+    copyTV(L, o, &udataV(o)->uv);
   else
     setnilV(o);
   L->top = o+1;
@@ -271,12 +298,15 @@ LJLIB_CF(debug_getuservalue)
 LJLIB_CF(debug_setuservalue)
 {
   TValue *o = L->base;
+  GCudata *ud;
   if (!(o < L->top && tvisudata(o)))
     lj_err_argt(L, 1, LUA_TUSERDATA);
-  if (!(o+1 < L->top && tvistab(o+1)))
-    lj_err_argt(L, 2, LUA_TTABLE);
-  L->top = o+2;
-  lua_setfenv(L, 1);
+  if (!(o+1 < L->top))
+    lj_err_arg(L, 2, LJ_ERR_NOVAL);
+  ud = udataV(o);
+  copyTV(L, &ud->uv, o+1);
+  lj_gc_barrier(L, ud, &ud->uv);
+  L->top = o+1;  /* Returns the userdata, like 5.2/5.3. */
   return 1;
 }
 #endif

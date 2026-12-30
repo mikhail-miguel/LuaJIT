@@ -148,6 +148,96 @@ LJLIB_CF(jit_attach)
   return 0;
 }
 
+/* True if the state word in o is a 32-bit value the PRNG can take: an integer,
+** or a number that is exactly a uint32. The cast alone cannot answer this --
+** converting a double outside the uint32 range is undefined behaviour, and the
+** architectures disagree there: x86-64 produces a pattern that fails the round
+** trip, loongarch64 one that may pass it, which is how 2^32 was accepted as a
+** PRNG state on loongarch64. The range check has to come first; NaN fails it.
+*/
+static int prngword_ok(cTValue *o)
+{
+  double d;
+  if (tvisint(o)) return 1;
+  if (!tvisnum(o)) return 0;
+  d = numV(o);
+  if (!(d >= 0.0 && d <= 4294967295.0)) return 0;
+  return (double)(uint32_t)d == d;
+}
+
+/* The word itself: the low 32 bits of an integer, or the exact uint32 a number
+** stands for. */
+static int32_t prngword(cTValue *o)
+{
+  if (tvisint(o)) return intV(o);
+  return (int32_t)(uint32_t)numV(o);
+}
+
+/* jit.prngstate([state]) — read or set the PRNG state of the JIT compiler. */
+LJLIB_CF(jit_prngstate)
+{
+  GCtab *cur = lj_tab_new(L, 8, 0);
+
+#if LJ_HASJIT
+  int i;
+  jit_State *J = L2J(L);
+
+  /* The old state. */
+  for (i = 1; i <= 4; i++) {
+    setintV(lj_tab_setint(L, cur, i*2-1), (int32_t)(J->prng.u[i-1] & 0xffffffff));
+    setintV(lj_tab_setint(L, cur, i*2), (int32_t)(J->prng.u[i-1] >> 32));
+  }
+
+  /* We need to set new state using the input array. */
+  if (L->base < L->top && !tvisnil(L->base)) {
+    PRNGState prng;
+    if (tvisnumber(L->base)) {
+      TValue *o = L->base;
+
+      if (!prngword_ok(o))
+	lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
+
+      prng.u[0] = prngword(o);
+      for (i = 1; i < 4; i++)
+	prng.u[i] = 0;
+    } else {
+      GCtab *t = lj_lib_checktab(L, 1);
+      int len = (int)lj_tab_len(t);
+
+      /* The input array must have at most 8 elements. */
+      if (len > 8)
+	lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
+
+      for (i = 1; i <= len; i++) {
+	cTValue *v = lj_tab_getint(t, i);
+
+	if (!prngword_ok(v))
+	  lj_err_arg(L, 1, LJ_ERR_PRNGSTATE);
+
+	if (i & 1)
+	  prng.u[(i-1)/2] = prngword(v);
+	else
+	  prng.u[(i-1)/2] = prng.u[(i-1)/2] |
+			    ((uint64_t)prngword(v) << 32);
+      }
+      for (i /= 2; i < 4; i++)
+	prng.u[i] = 0;
+    }
+
+    /* Re-initialize the JIT prng. */
+    J->prng = prng;
+  }
+#else
+  {
+    int i;
+    for (i = 1; i <= 8; i++)
+      setintV(lj_tab_setint(L, cur, i), 0);
+  }
+#endif
+  settabV(L, L->top++, cur);
+  return 1;
+}
+
 LJLIB_PUSH(top-5) LJLIB_SET(os)
 LJLIB_PUSH(top-4) LJLIB_SET(arch)
 LJLIB_PUSH(top-3) LJLIB_SET(version_num)
@@ -208,11 +298,12 @@ LJLIB_CF(jit_util_funcinfo)
   return 1;
 }
 
-/* local ins, m = jit.util.funcbc(func, pc) */
+/* local ins, m [, line] = jit.util.funcbc(func, pc [, lineinfo]) */
 LJLIB_CF(jit_util_funcbc)
 {
   GCproto *pt = lj_lib_checkLproto(L, 1, 0);
   BCPos pc = (BCPos)lj_lib_checkint(L, 2);
+  int lineinfo = lj_lib_optint(L, 3, 0);
   if (pc < pt->sizebc) {
     BCIns ins = proto_bc(pt)[pc];
     BCOp op = bc_op(ins);
@@ -220,6 +311,11 @@ LJLIB_CF(jit_util_funcbc)
     setintV(L->top, ins);
     setintV(L->top+1, lj_bc_mode[op]);
     L->top += 2;
+    if (lineinfo) {
+      setintV(L->top, lj_debug_line(pt, pc));
+      L->top += 1;
+      return 3;
+    }
     return 2;
   }
   return 0;
@@ -647,6 +743,104 @@ JIT_PARAMDEF(JIT_PARAMINIT)
 #include <sys/utsname.h>
 #endif
 
+#if LJ_TARGET_RISCV64 && LJ_TARGET_POSIX
+
+#if LJ_TARGET_LINUX
+#include <unistd.h>
+
+struct riscv_hwprobe hwprobe_requests[] = {
+	{RISCV_HWPROBE_KEY_IMA_EXT_0}
+};
+
+const uint64_t *hwprobe_ext = &hwprobe_requests[0].value;
+
+int hwprobe_ret = 0;
+#endif
+
+static int riscv_compressed()
+{
+#if defined(__riscv_c) || defined(__riscv_compressed)
+  /* Don't bother checking for RVC -- would crash before getting here. */
+  return 1;
+#elif LJ_TARGET_LINUX
+  return (hwprobe_ret == 0 && ((*hwprobe_ext) & RISCV_HWPROBE_IMA_C)) ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
+static int riscv_zba()
+{
+#if defined(__riscv_b) || defined(__riscv_zba)
+  /* Don't bother checking for Zba -- would crash before getting here. */
+  return 1;
+#elif LJ_TARGET_LINUX
+  return (hwprobe_ret == 0 && ((*hwprobe_ext) & RISCV_HWPROBE_EXT_ZBA)) ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
+static int riscv_zbb()
+{
+#if defined(__riscv_b) || defined(__riscv_zbb)
+  /* Don't bother checking for Zbb -- would crash before getting here. */
+  return 1;
+#elif LJ_TARGET_LINUX
+  return (hwprobe_ret == 0 && ((*hwprobe_ext) & RISCV_HWPROBE_EXT_ZBB)) ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
+static int riscv_zicond()
+{
+#if defined(__riscv_zicond)
+  /* Don't bother checking for Zicond -- would crash before getting here. */
+  return 1;
+#elif LJ_TARGET_LINUX
+  return (hwprobe_ret == 0 && ((*hwprobe_ext) & RISCV_HWPROBE_EXT_ZICOND)) ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
+static int riscv_zfa()
+{
+#if defined(__riscv_zfa)
+  /* Don't bother checking for Zfa -- would crash before getting here. */
+  return 1;
+#elif LJ_TARGET_LINUX
+  return (hwprobe_ret == 0 && ((*hwprobe_ext) & RISCV_HWPROBE_EXT_ZFA)) ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
+static int riscv_xthead()
+{
+#if (defined(__riscv_xtheadba) \
+  && defined(__riscv_xtheadbb) \
+  && defined(__riscv_xtheadcondmov) \
+  && defined(__riscv_xtheadmac))
+  /* Don't bother checking for XThead -- would crash before getting here. */
+  return 1;
+#else
+/*
+** Hardcoded as there's no easy way of detection:
+** - SIGILL have some trouble with libluajit as we speak
+** - Checking mvendorid looks good, but might not be reliable.
+*/
+  return 0;
+#endif
+}
+
+static uint32_t riscv_probe(int (*func)(void), uint32_t flag)
+{
+    return func() ? flag : 0;
+}
+#endif
+
 /* Arch-dependent CPU feature detection. */
 static uint32_t jit_cpudetect(void)
 {
@@ -724,6 +918,31 @@ static uint32_t jit_cpudetect(void)
   }
 #endif
 
+#elif LJ_TARGET_RISCV64
+#if LJ_HASJIT
+
+#if LJ_TARGET_LINUX
+  /* HWPROBE-based detection of RVC, Zba, Zbb and Zicond. */
+  hwprobe_ret = syscall(__NR_riscv_hwprobe, &hwprobe_requests,
+                sizeof(hwprobe_requests) / sizeof(struct riscv_hwprobe), 0,
+			          NULL, 0);
+
+  flags |= riscv_probe(riscv_compressed, JIT_F_RVC);
+  flags |= riscv_probe(riscv_zba, JIT_F_RVZba);
+  flags |= riscv_probe(riscv_zbb, JIT_F_RVZbb);
+  flags |= riscv_probe(riscv_zicond, JIT_F_RVZicond);
+  flags |= riscv_probe(riscv_zfa, JIT_F_RVZfa);
+  flags |= riscv_probe(riscv_xthead, JIT_F_RVXThead);
+
+#endif
+
+  /* Detect V/P? */
+  /* V have no hardware available, P not ratified yet. */
+#elif LJ_TARGET_S390X
+  /* No optional CPU features to detect (for now). */
+#endif
+#elif LJ_TARGET_LOONGARCH64
+  /* No optional CPU features to detect (for now). */
 #else
 #error "Missing CPU detection for this architecture"
 #endif

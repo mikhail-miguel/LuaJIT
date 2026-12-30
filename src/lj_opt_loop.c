@@ -327,7 +327,22 @@ static void loop_unroll(LoopState *lps)
     } else {
       /* Re-emit substituted instruction to the FOLD/CSE/etc. pipeline. */
       IRType1 t = ir->t;  /* Get this first, since emitir may invalidate ir. */
-      IRRef ref = tref_ref(emitir(ir->ot & ~IRT_ISPHI, op1, op2));
+      IROpT ot = ir->ot;
+      /* A substituted operand can come back with a different type: `subst[]`
+      ** carries the `CONV` this loop puts on a loop-carried dependency, and the
+      ** instruction is re-emitted with its original type. An `int` operand
+      ** under a `num` instruction is never legal (`IR_CONV` is the only op that
+      ** takes an int and yields a num, and it is excluded), so convert it here
+      ** instead of emitting a pair that lies about itself. That pair is what
+      ** sent an `int` ALOAD to an FP register on arm64 (#1562, DEBT-067).
+      */
+      if (irt_isnum(t) && ir->o != IR_CONV) {
+	if (!irref_isk(op1) && irt_isint(IR(op1)->t))
+	  op1 = tref_ref(emitir(IRTN(IR_CONV), op1, IRCONV_NUM_INT));
+	if (!irref_isk(op2) && irt_isint(IR(op2)->t))
+	  op2 = tref_ref(emitir(IRTN(IR_CONV), op2, IRCONV_NUM_INT));
+      }
+      IRRef ref = tref_ref(emitir(ot & ~IRT_ISPHI, op1, op2));
       subst[ins] = (IRRef1)ref;
       if (ref != ins) {
 	IRIns *irr = IR(ref);

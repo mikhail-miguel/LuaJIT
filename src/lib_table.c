@@ -20,6 +20,7 @@
 #include "lj_tab.h"
 #include "lj_ff.h"
 #include "lj_lib.h"
+#include "lj_strscan.h"
 
 /* ------------------------------------------------------------------------ */
 
@@ -267,7 +268,7 @@ LJLIB_CF(table_sort)
   return 0;
 }
 
-#if LJ_52
+#if LJ_52LIB
 LJLIB_PUSH("n")
 LJLIB_CF(table_pack)
 {
@@ -283,7 +284,98 @@ LJLIB_CF(table_pack)
   lj_gc_check(L);
   return 1;
 }
+/* table.unpack(t [, i [, j]]) -- Lua 5.2+ semantics (DEBT-028).
+**
+** The 5.1 unpack() is still exported under its old name (ADR-012) and reads the
+** array part directly. This one is specified on top of lua_geti in the
+** reference, so a hole or an index past the array part asks __index first: the
+** table is walked through the C API whenever a metatable provides __index, and
+** with a plain array read otherwise, which keeps the common case identical to
+** the 5.1 loop and recordable (see recff_table_unpack).
+**
+** Inputs: table, optional first index (default 1) and last index (default #t).
+** Outputs: t[i]..t[j]; nothing when i > j. Effects: may call __index and grow
+** the Lua stack.
+**
+** Known deviation, pinned by the test suite: the default last index is the raw
+** length (lj_tab_len), not the result of __len as in the reference. The
+** reference computes it with luaL_len; honouring __len here would need a second
+** metamethod call per unpack, and growing to a length the table does not have
+** is a different (larger) decision than honouring __index.
+*/
+LJLIB_CF(table_unpack)		LJLIB_REC(.)
+{
+  GCtab *t = lj_lib_checktab(L, 1);
+  int32_t i = lj_lib_optint(L, 2, 1);
+  int32_t e = (L->top > L->base+2 && !tvisnil(L->base+2)) ?
+	      lj_lib_checkint(L, 3) : (int32_t)lj_tab_len(t);
+  GCtab *mt = tabref(t->metatable);
+  /* lj_tab_getstr() returns a pointer to the value or NULL for a missing key;
+  ** it is not a TValue sitting at nil (that mistake is what crashed the first
+  ** version of this function on any table with a metatable).
+  */
+  int useindex = mt != NULL &&
+	  lj_tab_getstr(mt, mmname_str(G(L), MM_index)) != NULL;
+  uint32_t nu;
+  if (i > e) return 0;
+  nu = (uint32_t)e - (uint32_t)i;
+  /* +1 slot for the key that the __index path pushes before each read. */
+  if (nu >= LUAI_MAXCSTACK || !lua_checkstack(L, (int32_t)nu+2))
+    lj_err_caller(L, LJ_ERR_UNPACK);
+  for (;;) {
+    if (useindex) {
+      setintV(L->top++, i);
+      lua_gettable(L, 1);	/* Pops the key, pushes t[i] (calls __index). */
+    } else {
+      cTValue *tv = lj_tab_getint(t, i);
+      if (tv) copyTV(L, L->top, tv); else setnilV(L->top);
+      L->top++;
+    }
+    if (i >= e) break;
+    i++;
+  }
+  return (int32_t)(nu+1);
+}
 #endif
+
+/* Integer argument of table.create(), with the checks and messages of the
+** reference (ltablib.c: tcreate): the value has to have a 64-bit integer
+** representation and then to fit the unsigned range checked against INT_MAX,
+** so negatives report "out of range" and not a range of their own. Numeric
+** strings are accepted, like the rest of the C library in this tree.
+*/
+static int32_t table_create_checkint(lua_State *L, int narg)
+{
+  TValue *o = L->base + narg-1;
+  lua_Number d;
+  int32_t i;
+  if (!(o < L->top && lj_strscan_numberobj(o)))
+    lj_err_argt(L, narg, LUA_TNUMBER);
+  d = tvisint(o) ? (lua_Number)intV(o) : numV(o);
+  /* NaN and values outside the 64-bit integer range have no representation. */
+  if (d != d || !(d > -9223372036854775808.0 && d < 9223372036854775808.0))
+    lj_err_arg(L, narg, LJ_ERR_NOINT);
+  if (d < 0 || d > 2147483647.0)  /* Reference checks the unsigned value. */
+    lj_err_arg(L, narg, LJ_ERR_AOUTRANGE);
+  i = (int32_t)d;
+  if ((lua_Number)i != d)  /* Fractional part, e.g. 2.5. */
+    lj_err_arg(L, narg, LJ_ERR_NOINT);
+  return i;
+}
+
+/* table.create(n [, m]) -- Lua 5.5: an empty table preallocated for n array
+** slots and m hash slots. Returns exactly one value and fills nothing, so
+** `#table.create(3)` is 0 (measured on the reference).
+*/
+LJLIB_CF(table_create)
+{
+  int32_t n = table_create_checkint(L, 1);
+  int32_t m = 0;
+  if (L->top > L->base+1 && !tvisnil(L->base+1))
+    m = table_create_checkint(L, 2);
+  lua_createtable(L, n, m);
+  return 1;
+}
 
 LJLIB_NOREG LJLIB_CF(table_new)		LJLIB_REC(.)
 {
@@ -299,6 +391,21 @@ LJLIB_NOREG LJLIB_CF(table_clear)	LJLIB_REC(.)
   return 0;
 }
 
+/* table.clone(t) -- an OpenResty extension, not a Lua function: a shallow copy
+** of a table. The array and node parts are copied by value, so nested tables
+** and strings are shared; the metatable is **not** copied, and the copy comes
+** back as a plain table (measured on the fork it comes from, see
+** test/tools/refprobe/table_clone.lua). The result is a new table: writing to
+** it never touches the original.
+*/
+LJLIB_NOREG LJLIB_CF(table_clone)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  settabV(L, L->base, lj_tab_clone(L, src));
+  L->top = L->base+1;
+  return 1;
+}
+
 static int luaopen_table_new(lua_State *L)
 {
   return lj_lib_postreg(L, lj_cf_table_new, FF_table_new, "new");
@@ -309,19 +416,93 @@ static int luaopen_table_clear(lua_State *L)
   return lj_lib_postreg(L, lj_cf_table_clear, FF_table_clear, "clear");
 }
 
+/* table.isarray(t) -- OpenResty extension: true when the table is "pure
+** array-like", which by the rule of the origin means every key in the node part
+** is an integral number. Holes, zero and negative integral keys are fine; a
+** fractional, string, boolean or table key is not. Empty tables are arrays.
+*/
+LJLIB_NOREG LJLIB_CF(table_isarray)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  setboolV(L->base, lj_tab_isarray(src));
+  L->top = L->base+1;
+  return 1;
+}
+
+/* table.nkeys(t) -- OpenResty extension: the number of keys, counting the
+** array part and the node part. It is not `#`: `#` is a border, nkeys counts
+** keys, so {1, 2, nil, 4} has three keys and a border of four.
+*/
+LJLIB_NOREG LJLIB_CF(table_nkeys)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  setintV(L->base, (int32_t)lj_tab_nkeys(src));
+  L->top = L->base+1;
+  return 1;
+}
+
+/* table.isempty(t) -- OpenResty extension: true when the table has no keys at
+** all, which is the same question as nkeys(t) == 0.
+*/
+LJLIB_NOREG LJLIB_CF(table_isempty)	LJLIB_REC(.)
+{
+  GCtab *src = lj_lib_checktab(L, 1);
+  setboolV(L->base, lj_tab_isempty(src));
+  L->top = L->base+1;
+  return 1;
+}
+
+static int luaopen_table_clone(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_clone, FF_table_clone, "clone");
+}
+
+static int luaopen_table_nkeys(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_nkeys, FF_table_nkeys, "nkeys");
+}
+
+static int luaopen_table_isempty(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_isempty, FF_table_isempty, "isempty");
+}
+
+static int luaopen_table_isarray(lua_State *L)
+{
+  return lj_lib_postreg(L, lj_cf_table_isarray, FF_table_isarray, "isarray");
+}
+
 /* ------------------------------------------------------------------------ */
+
+/* table.setn(t, n) -- the Lua 5.1 stub that only reports the name as obsolete.
+**
+** Lua 5.1 kept this function so that code written for 5.0 failed loudly
+** instead of silently doing nothing; 5.2 deleted it. Preserved here (ADR-012)
+** because a program that probes `if table.setn then ...` or that calls it to
+** provoke the 5.1 error keeps seeing 5.1 behaviour. It never resizes a table.
+**
+** Inputs: ignored. Output: none, always raises. Effect: raises the 5.1 error.
+*/
+LJLIB_CF(table_setn)
+{
+  lj_err_callermsg(L, "'setn' is obsolete");
+  return 0;  /* not reached: lj_err_callermsg never returns */
+}
 
 #include "lj_libdef.h"
 
 LUALIB_API int luaopen_table(lua_State *L)
 {
   LJ_LIB_REG(L, LUA_TABLIBNAME, table);
-#if LJ_52
-  lua_getglobal(L, "unpack");
-  lua_setfield(L, -2, "unpack");
-#endif
+  /* table.unpack is registered by the module itself, as a function of its own
+  ** (DEBT-028): aliasing the 5.1 unpack would inherit its raw array reads.
+  */
   lj_lib_prereg(L, LUA_TABLIBNAME ".new", luaopen_table_new, tabV(L->top-1));
   lj_lib_prereg(L, LUA_TABLIBNAME ".clear", luaopen_table_clear, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".clone", luaopen_table_clone, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".nkeys", luaopen_table_nkeys, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".isempty", luaopen_table_isempty, tabV(L->top-1));
+  lj_lib_prereg(L, LUA_TABLIBNAME ".isarray", luaopen_table_isarray, tabV(L->top-1));
   return 1;
 }
 

@@ -101,6 +101,8 @@ FILES_JITLIB= bc.lua bcsave.lua dump.lua p.lua v.lua zone.lua \
 	      dis_arm64be.lua dis_ppc.lua dis_mips.lua dis_mipsel.lua \
 	      dis_mips64.lua dis_mips64el.lua \
 	      dis_mips64r6.lua dis_mips64r6el.lua \
+	      dis_riscv.lua dis_riscv64.lua \
+	      dis_loongarch64.lua \
 	      vmdef.lua
 
 ifeq (,$(findstring Windows,$(OS)))
@@ -167,9 +169,194 @@ amalg:
 	$(MAKE) -C src amalg
 	@echo "==== Successfully built LuaJIT $(MMVERSION) (amalgamation) ===="
 
+##############################################################################
+# Compatibility suite and tooling.
+
+LUAJIT_TEST= src/luajit
+
+test: $(INSTALL_DEP)
+	@echo "==== Running the compatibility test suite ===="
+	$(LUAJIT_TEST) test/run.lua
+
+bench: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/bench.lua
+
+inventory: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/inventory.lua
+
+# The front page states the counts of the matrix and the degree of the latest
+# release; both are outputs. tools/docs/readme.lua parses docs/compat/matrix.md
+# three ways (section headers, status column, totals line) and refuses to
+# render a README it cannot reconcile, so a stage that changes the matrix and
+# forgets the README fails here instead of advertising a stale number.
+docscheck: $(INSTALL_DEP)
+	$(LUAJIT_TEST) tools/docs/readme.lua
+	$(LUAJIT_TEST) tools/docs/releases.lua
+
+# The debt catalogue counts itself: every open item must carry its stage-9
+# triage line, and the number quoted in docs/compat/03-state.md must match the
+# catalogue (tools/docs/debt.lua).
+debtcheck: $(INSTALL_DEP)
+	$(LUAJIT_TEST) tools/docs/debt.lua
+
+# The runner is part of the gate (DEBT-026, ADR-041): every case file runs in
+# its own process, so a file that aborts costs one line of output instead of the
+# whole run. This generates a crash, a hung loop, an os.exit and a plain failing
+# assertion in a temporary directory and checks that each is named in the report
+# and that the run goes on to the healthy file after them.
+runnertest: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/runner-selftest.lua
+
+# The debugger extension, src/luajit-gdb.py (item 10 of the fork inventory):
+# needs a tree built **with debug information** and a gdb that has Python
+# (`make clean && make CCDEBUG=-g`, then `make gdbtest`). The target also runs
+# the swap contraproof and, on a build without -g, the guard that refuses to
+# load with a named message -- which is why the same target serves both builds
+# and the `gdb` job of ci.yml calls it twice, once per build. Not in `compat`:
+# that gate runs on every push, in a tree built without -g and on machines that
+# may have no gdb.
+GDB ?= gdb
+gdbtest:
+	sh test/tools/gdb/check.sh src/luajit "$(GDB)"
+
+# The probes of the open upstream issues triaged in docs/compat/08-upstream-triage.md
+# (test/tools/upstream/). Each probe prints `verdict: PASS|FAIL|SKIP` and only the
+# ones for the architecture at hand do anything: on x86-64 the arm64 and arm/ppc
+# probes skip. In `compat`, so the three fixes of stage 23 cannot regress; the
+# arm64 and qemu jobs run it too, non-blocking, while the inherited defects they
+# reproduce are still open.
+upstream: $(INSTALL_DEP)
+	sh test/tools/upstream/run.sh src/luajit
+
+# As sondas cujo defeito já foi corrigido nesta árvore (`GATE`, em
+# test/tools/upstream/run.sh): 1551, 1560, 1563 e 1564. Para elas uma reprovação
+# é regressão de correção feita, não dívida herdada, então este alvo não leva
+# `|| true` em lugar nenhum -- é o que o CI chama como gate. As demais (1562,
+# 1565, 1567 onde o alvo não tem FFI, 1561 na 55) seguem no alvo `upstream`, que
+# só publica.
+upstream-gate: $(INSTALL_DEP)
+	sh test/tools/upstream/run.sh --gate src/luajit
+
+# The FFI calling convention, including the half that needs a C compiler and a
+# struct by value (test/tools/ffi/). The suite case 19 covers the scalar half in
+# every architecture it is built for; this probe is the ABI proof of a port and
+# takes the same compiler as the build, so a cross build checks the target ABI.
+ffiabi: $(INSTALL_DEP)
+	sh test/tools/ffi/run.sh "$(CC)" src/luajit
+
+# The RISC-V 64 VM assembled on the host: DynASM for the target plus a host
+# buildvm that encodes for it (test/tools/riscv64/vmcheck.sh). Catches an
+# instruction with no encoding, a macro arity mistake and a relative branch out
+# of range without needing a cross compiler; what it does not catch is whether
+# the code is right, and that only the suite under qemu-riscv64 says.
+rv64vm: $(INSTALL_DEP)
+	sh test/tools/riscv64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
+
+# The same for the s390x VM: no cross compiler on this machine either, and the
+# target is interpreter-only, so what it proves is that all 108 handlers of
+# vm_s390x.dasc assemble for the target and that buildvm emits lj_vm.S.
+s390xvm: $(INSTALL_DEP)
+	sh test/tools/s390x/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
+
+# E o mesmo para a VM do LoongArch64. Aqui o alvo tem JIT, então além de provar
+# que os handlers montam, é o único lugar em que o dasc é exercitado sem o
+# cross compiler do container trixie: o erro de encoding aparece na máquina de
+# trabalho, não no CI.
+la64vm: $(INSTALL_DEP)
+	sh test/tools/loongarch64/vmcheck.sh "$(CURDIR)/src/host/minilua" "$(CC)"
+
+# A sonda de fumaca de um alvo (test/tools/smoke.lua): a menor sequencia que
+# diz onde um binario recem-portado morre, com uma linha `step:` antes de cada
+# etapa. Nasceu do LoongArch64, que morria entre o `arg` e o `require` do
+# harness: sem isso, cada rodada de CI respondia uma pergunta.
+smoke: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/smoke.lua
+
+# A sonda do DEBT-068: o parse nao pode corromper o vstack quando ele cresce.
+# O defeito so aparece com `LUAJIT_ENABLE_LUA55COMPAT` (a marcacao VSTACK_RO do
+# `for` generico), mas a sonda roda em qualquer build: sem a flag ela mede que
+# as 2000 cargas passam, com a flag mede que a correcao vale (antes dela, 388 de
+# 2000 falhavam com "undefined label").
+vstackro: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/parse/vstack_ro.lua
+
+# A sonda mínima do DEBT-075: cada operação de `//` em cdata imprime um `check:`
+# e descarrega o stdout, então o último impresso num alvo que morre diz qual
+# operação derrubou o convidado. Cabe em qualquer alvo; nos de mips e mips64 é
+# onde ela responde (o caso `53_cdata_idiv` da suíte morre com `signal 11` lá).
+idivprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/mips/idivprobe.lua
+
+# A sonda do `<close>` (a outra frente do DEBT-075): um passo por linha, para o
+# último impresso nomear o que morreu.
+tbcprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/mips/tbcprobe.lua
+
+# DEBT-077: struct de dois dobros devolvida por valor (mips O32). Compila a
+# metade C com o compilador cruzado e roda a metade Lua no mesmo convidado.
+pairprobe: $(INSTALL_DEP)
+	@tmp=$$(mktemp -d); 	trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; 	$(CC) $(PAIRPROBE_CFLAGS) -O2 -shared -fPIC -o "$$tmp/pairprobe.so" test/tools/mips/pairprobe.c && 	$(LUAJIT_TEST) test/tools/mips/pairprobe.lua "$$tmp/pairprobe.so"
+
+# DEBT-076: a cadeia de userdata pelo user value (`ud->uv`) e' marcada por
+# recursao em gc_mark, um quadro de pilha C por elo. GCUV_CHAIN escolhe o
+# tamanho da cadeia; acima do limite da pilha o processo morre por SIGSEGV.
+gcuvprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/gcuvprobe.lua
+
+# DEBT-078: prova integral do __gc em tabelas (padrao; pulada quando
+# LUAJIT_DISABLE_TABGC) e oraculo C de lua_close finalizando alcancaveis.
+tabgcprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/run.lua test/tabgc/tabgc.lua
+	$(CC) -I src -O2 -o tabgc-close test/tabgc/tabgc-close.c src/libluajit.a $(TABGC_ORACLE_LDFLAGS) -lm -ldl
+	$(TABGC_ORACLE_TEST) ./tabgc-close
+	$(CC) -I src -O2 -o tabgc-close-ud test/tabgc/tabgc-close-ud.c src/libluajit.a $(TABGC_ORACLE_LDFLAGS) -lm -ldl
+	$(TABGC_ORACLE_TEST) ./tabgc-close-ud
+
+# A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
+# nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
+# `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo
+# que devolva os 32 bits baixos zerados faz 1.5 virar o indice 0 dentro de
+# `countint()`, e o rehash da tabela de constantes gira para sempre: foi assim
+# que `local x = 1.5` travou o parser no loongarch64.
+num2int: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/tools/tab/num2int.lua
+
+# C line coverage of the suite (DEBT-027). Rebuilds with --coverage, runs the
+# suite, writes docs/audit/coverage.md and leaves a clean, uninstrumented tree.
+# Not part of `compat`: the numbers move with the compiler, so it is a report,
+# not a gate.
+coverage:
+	sh tools/docs/coverage.sh
+
+# Debian package for a validated release. The version, the file layout and the
+# self-check of the resulting archive live in tools/packaging/make-deb.sh; here
+# only the tag is passed through (`make deb TAG=compat-5`), defaulting to the
+# most recent compat-* tag.
+deb: $(INSTALL_DEP)
+	tools/packaging/make-deb.sh $(TAG)
+
+# AddressSanitizer build plus the suite. The flags have to reach the files that
+# are compiled for the target, not only the host tools: `XCFLAGS` builds
+# buildvm, `TARGET_CFLAGS` builds the interpreter and the libraries. The
+# sanitizer flags break the Makefile's unwind-table probe, so
+# LUAJIT_UNWIND_EXTERNAL is forced by hand -- without it lj_err.c stops with
+# "Broken build system" (docs/build.md section 5). Leak detection stays off: the
+# suite runs a script and exits, and the leaks it would report belong to the
+# process teardown, not to a test.
+asan:
+	$(MAKE) clean
+	$(MAKE) TARGET_CFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
+		TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
+	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
+	ASAN_OPTIONS=detect_leaks=0 $(MAKE) tabgcprobe TABGC_ORACLE_LDFLAGS="-fsanitize=address"
+
+# Full gate: behaviour must be correct, the matrix must be up to date *and* the
+# front page must still agree with it.
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe
+
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe coverage bench compat deb asan
 
 ##############################################################################

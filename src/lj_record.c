@@ -1201,14 +1201,14 @@ static TRef rec_mm_len(jit_State *J, TRef tr, TValue *tv)
     base += LJ_FR2;
     basev += LJ_FR2;
     base[1] = tr; copyTV(J->L, basev+1, tv);
-#if LJ_52
+#if LJ_52META
     base[2] = tr; copyTV(J->L, basev+2, tv);
 #else
     base[2] = TREF_NIL; setnilV(basev+2);
 #endif
     lj_record_call(J, func, 2);
   } else {
-    if (LJ_52 && tref_istab(tr))
+    if (LJ_52META && tref_istab(tr))
       return emitir(IRTI(IR_ALEN), tr, TREF_NIL);
     lj_trace_err(J, LJ_TRERR_NOMM);
   }
@@ -2449,7 +2449,7 @@ void lj_record_ins(jit_State *J)
   case BC_LEN:
     if (tref_isstr(rc))
       rc = emitir(IRTI(IR_FLOAD), rc, IRFL_STR_LEN);
-    else if (!LJ_52 && tref_istab(rc))
+    else if (!LJ_52META && tref_istab(rc))
       rc = emitir(IRTI(IR_ALEN), rc, TREF_NIL);
     else
       rc = rec_mm_len(J, rc, rcv);
@@ -2484,6 +2484,28 @@ void lj_record_ins(jit_State *J)
 			       (int)mm - (int)MM_add + (int)IR_ADD);
     else
       rc = rec_mm_arith(J, &ix, mm);
+    break;
+    }
+
+  case BC_IDIVNV:
+    /* Same operand swap as the other NV forms. */
+    ix.tab = rc; ix.key = rc = rb; rb = ix.tab;
+    copyTV(J->L, rav, rbv);
+    copyTV(J->L, rbv, rcv);
+    copyTV(J->L, rcv, rav);
+    /* fallthrough */
+  case BC_IDIVVN: case BC_IDIVVV: {
+    /* Floor division is floor(a/b) here (no integer subtype, ADR-002), which
+    ** is precisely the Lua 5.3 float semantics. Recording it as DIV followed
+    ** by FLOOR keeps the existing IR and fold rules: no new IR opcode, no
+    ** second implementation of the arithmetic in the compiler.
+    */
+    if (tref_isnumber_str(rb) && tref_isnumber_str(rc)) {
+      rc = lj_opt_narrow_arith(J, rb, rc, rbv, rcv, IR_DIV);
+      rc = emitir(IRTN(IR_FPMATH), rc, IRFPM_FLOOR);
+    } else {
+      rc = rec_mm_arith(J, &ix, MM_idiv);
+    }
     break;
     }
 
@@ -2539,7 +2561,20 @@ void lj_record_ins(jit_State *J)
       rc = xrc;  /* Shift amount may have been converted. */
     }
 #endif
-    goto recbit;
+    rb = lj_opt_narrow_tobit(J, rb);
+    rc = lj_opt_narrow_tobit(J, rc);
+    /* The VM masks the shift count where the hardware does not -- see
+    ** LJ_TARGET_MASKSHIFT, 0 on 32 bit ARM and PPC, where the interpreter does
+    ** `and cnt, cnt, #31` before the shift. The recorder went straight to the
+    ** IR shift, so a trace shifted the value out for counts of 32 and more and
+    ** disagreed with the interpreter (upstream issue #1560). The BAND is the
+    ** same one bit.lshift()/bit.rshift() add in recff_bit_shift(), and the
+    ** folder removes it again on the targets that mask in hardware.
+    */
+    if (!LJ_TARGET_MASKSHIFT)
+      rc = emitir(IRTI(IR_BAND), rc, lj_ir_kint(J, 31));
+    rc = emitir(IRTI((int)op - (int)BC_BAND + (int)IR_BAND), rb, rc);
+    break;
 
   /* -- Miscellaneous ops ------------------------------------------------- */
 
@@ -2762,6 +2797,7 @@ void lj_record_ins(jit_State *J)
     /* fallthrough */
   case BC_UCLO:
   case BC_FNEW:
+  case BC_TBC:
     setintV(&J->errinfo, (int32_t)op);
     lj_trace_err_info(J, LJ_TRERR_NYIBC);
     break;

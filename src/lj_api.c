@@ -509,6 +509,14 @@ LUA_API const char *lua_tolstring(lua_State *L, int idx, size_t *len)
   return strdata(s);
 }
 
+/* Return the hash this tree uses for the string at idx. */
+LUA_API uint32_t lua_hashstring(lua_State *L, int idx)
+{
+  TValue *o = index2adr(L, idx);
+  lj_checkapi(tvisstr(o), "stack slot %d is not a string", idx);
+  return (uint32_t)strV(o)->hash;
+}
+
 LUALIB_API const char *luaL_checklstring(lua_State *L, int idx, size_t *len)
 {
   TValue *o = index2adr(L, idx);
@@ -1025,6 +1033,9 @@ LUA_API int lua_setmetatable(lua_State *L, int idx)
   }
   g = G(L);
   if (tvistab(o)) {
+#if LJ_TABGC
+    lj_gc_checkfin(L, tabV(o), mt);
+#endif
     setgcref(tabV(o)->metatable, obj2gco(mt));
     if (mt)
       lj_gc_objbarriert(L, tabV(o), mt);
@@ -1238,6 +1249,56 @@ LUA_API int lua_resume(lua_State *L, int nargs)
   return LUA_ERRRUN;
 }
 
+/* Lua 5.4 lua_resetthread(): close the pending to-be-closed variables of a
+** thread, put it back in the state a fresh thread has, and report the outcome
+** as a status code. It is the reference's lua_closethread(L, NULL): the object
+** that survives is the one a __close raised, else the error the thread died
+** with, and it is left on top of the stack of L.
+**
+** Two deliberate differences from the reference, both documented:
+**   * the __close metamethods run on the thread that calls, like
+**     coroutine.close() (DEBT-007), instead of on the thread being reset;
+**   * resetting the thread that is calling is refused with LUA_ERRRUN, where
+**     the reference unwinds the frames of its own caller.
+*/
+LUA_API int lua_resetthread(lua_State *L)
+{
+  global_State *g = G(L);
+  /* Who runs the close methods: the thread that is executing right now, if any
+  ** (g->cur_L survives a yield, so a live C frame is the test -- exactly what
+  ** lua_resume() checks to decide whether a thread can run), else the host is
+  ** calling and the main thread is the only candidate. */
+  lua_State *running = gcref(g->cur_L) ? gco2th(gcref(g->cur_L)) : NULL;
+  lua_State *from = (running && running->cframe != NULL) ? running : mainthread(g);
+  int status = L->status > LUA_YIELD ? (int)L->status : LUA_OK;
+  int parked = 0, raised;
+  if (from == L) {  /* Nothing to run the close methods on. */
+    L->top = L->base;
+    setstrV(L, L->top, lj_err_str(L, LJ_ERR_TRESETRUN));
+    incr_top(L);
+    return LUA_ERRRUN;
+  }
+  if (status != LUA_OK && L->top > tvref(L->stack) + 1 + LJ_FR2) {
+    /* The thread died with an error: park its object until the stack is gone. */
+    lua_xmove(L, from, 1);
+    parked = 1;
+  }
+  raised = lj_state_closetbcthread(from, L);
+  if (raised) {
+    status = LUA_ERRRUN;  /* The error a __close raised wins over the old one. */
+    if (parked) {  /* Drop the parked object, keep the newer error. */
+      TValue *top = from->top;
+      copyTV(from, top-2, top-1);
+      from->top = top-1;
+      parked = 0;
+    }
+  }
+  lj_state_coreset(L);
+  if (status != LUA_OK)
+    lua_xmove(from, L, 1);  /* The surviving error, on top of the reset thread. */
+  return status;
+}
+
 /* -- GC and memory management -------------------------------------------- */
 
 LUA_API int lua_gc(lua_State *L, int what, int data)
@@ -1294,10 +1355,71 @@ LUA_API lua_Alloc lua_getallocf(lua_State *L, void **ud)
   return g->allocf;
 }
 
+LUA_API void lua_setexdata(lua_State *L, void *exdata)
+{
+  L->exdata = exdata;
+}
+
+LUA_API void *lua_getexdata(lua_State *L)
+{
+  return L->exdata;
+}
+
+LUA_API void lua_setexdata2(lua_State *L, void *exdata2)
+{
+  L->exdata2 = exdata2;
+}
+
+LUA_API void *lua_getexdata2(lua_State *L)
+{
+  return L->exdata2;
+}
+
 LUA_API void lua_setallocf(lua_State *L, lua_Alloc f, void *ud)
 {
   global_State *g = G(L);
   g->allocd = ud;
   g->allocf = f;
+}
+
+/* Hash a byte string with the seed-free lookup3 variant of the origin. Note
+** that this is NOT the hash this tree uses for its string table: that one is
+** keyed (LUAJIT_SECURITY_STRHASH/PRNG), and lua_hashstring() is the way to get
+** it. See ADR-048.
+*/
+/* Load a 32-bit word in little-endian order whatever the host is. lj_getu32()
+** loads in native order, which gives a big-endian build a different answer for
+** the same bytes; the values of lua_hash() are compared against the origin's on
+** every architecture (test/cases/ext_lua_hashstring.lua, ADR-048), so the order
+** has to be part of the algorithm and not of the machine.
+*/
+static LJ_AINLINE uint32_t lua_hash_getu32(const char *p)
+{
+  const uint8_t *b = (const uint8_t *)p;
+  return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) |
+         ((uint32_t)b[3] << 24);
+}
+
+LUA_API uint32_t lua_hash(const char *str, uint32_t len)
+{
+  uint32_t h = len, a, b;
+  if (len >= 4) {
+    a = lua_hash_getu32(str);
+    h ^= lua_hash_getu32(str+len-4);
+    b = lua_hash_getu32(str+(len>>1)-2);
+    h ^= b; h -= lj_rol(b, 14);
+    b += lua_hash_getu32(str+(len>>2)-1);
+  } else if (len > 0) {
+    a = *(const uint8_t *)str;
+    h ^= *(const uint8_t *)(str+len-1);
+    b = *(const uint8_t *)(str+(len>>1));
+    h ^= b; h -= lj_rol(b, 14);
+  } else {
+    return 0;
+  }
+  a ^= h; a -= lj_rol(h, 11);
+  b ^= a; b -= lj_rol(a, 25);
+  h ^= b; h -= lj_rol(b, 16);
+  return h;
 }
 

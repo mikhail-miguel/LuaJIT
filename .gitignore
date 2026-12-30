@@ -1,12 +1,29 @@
-*.[oa]
+# Prebuilt release artifacts (see docs/releases/README.md). They are produced by
+# .github/workflows/release.yml and by the packaging step, never committed.
+dist/
+
+# Prebuilt tarballs kept next to the tree for download, never committed.
+release-artifacts/
+
+# Object files and generated build output (never committed).
+*.o
+*.a
+src/luajit
+src/host/*.o
+src/lj_vm.S
+src/lj_ffdef.h
+src/lj_folddef.h
+src/lj_bcdef.h
+src/lj_recdef.h
+src/lj_libdef.h
+src/buildvm
+src/minilua
+src/jit/*.lua.gen
 *.so
-*.obj
-*.lib
-*.exp
-*.pdb
-*.dll
-*.exe
-*.manifest
-*.dmp
-*.swp
-.tags
+*.gcda
+*.gcno
+*.gcov
+
+# Cópia local da biblioteca de toolchains (Dropbox): binários e catálogo que não
+# fazem parte da árvore. Ver tools/toolchain/README.md para o que é versionado.
+/dropbox/

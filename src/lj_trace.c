@@ -19,6 +19,10 @@
 #include "lj_bc.h"
 #include "lj_ir.h"
 #include "lj_jit.h"
+#ifdef LJ_IR_CHECK_TYPES
+int32_t lj_ir_stage_scan(jit_State *J, int32_t stage);  /* 0 rec .. 5 asm */
+void lj_ir_stage_dump(void);
+#endif
 #include "lj_iropt.h"
 #include "lj_mcode.h"
 #include "lj_trace.h"
@@ -308,6 +312,8 @@ void lj_trace_initstate(global_State *g)
   jit_State *J = G2J(g);
   TValue *tv;
 
+  J->prng = g->prng;
+
   /* Initialize aligned SIMD constants. */
   tv = LJ_KSIMD(J, LJ_KSIMD_ABS);
   tv[0].u64 = U64x(7fffffff,ffffffff);
@@ -317,31 +323,31 @@ void lj_trace_initstate(global_State *g)
   tv[1].u64 = U64x(80000000,00000000);
 
   /* Initialize 32/64 bit constants. */
-#if LJ_TARGET_X64 || LJ_TARGET_MIPS64
+#if LJ_TARGET_X64 || LJ_TARGET_MIPS64 || LJ_TARGET_LOONGARCH64
   J->k64[LJ_K64_M2P64].u64 = U64x(c3f00000,00000000);
 #endif
 #if LJ_TARGET_X86ORX64
   J->k64[LJ_K64_TOBIT].u64 = U64x(43380000,00000000);
   J->k64[LJ_K64_2P64].u64 = U64x(43f00000,00000000);
 #endif
-#if LJ_TARGET_MIPS64
+#if LJ_TARGET_MIPS64 || LJ_TARGET_LOONGARCH64
   J->k64[LJ_K64_2P63].u64 = U64x(43e00000,00000000);
 #endif
-#if LJ_TARGET_MIPS
+#if LJ_TARGET_MIPS || LJ_TARGET_LOONGARCH64
   J->k64[LJ_K64_2P31].u64 = U64x(41e00000,00000000);
 #endif
 
-#if LJ_TARGET_X86ORX64 || LJ_TARGET_MIPS64
+#if LJ_TARGET_X86ORX64 || LJ_TARGET_MIPS64 || LJ_TARGET_LOONGARCH64
   J->k32[LJ_K32_M2P64] = 0xdf800000;
 #endif
-#if LJ_TARGET_MIPS64
+#if LJ_TARGET_MIPS64 || LJ_TARGET_LOONGARCH64
   J->k32[LJ_K32_2P63] = 0x5f000000;
 #endif
 #if LJ_TARGET_PPC
   J->k32[LJ_K32_2P52_2P31] = 0x59800004;
   J->k32[LJ_K32_2P52] = 0x59800000;
 #endif
-#if LJ_TARGET_PPC
+#if LJ_TARGET_PPC || LJ_TARGET_LOONGARCH64
   J->k32[LJ_K32_2P31] = 0x4f000000;
 #endif
 
@@ -349,7 +355,7 @@ void lj_trace_initstate(global_State *g)
   J->k32[LJ_K32_VM_EXIT_HANDLER] = (uintptr_t)(void *)lj_vm_exit_handler;
   J->k32[LJ_K32_VM_EXIT_INTERP] = (uintptr_t)(void *)lj_vm_exit_interp;
 #endif
-#if LJ_TARGET_ARM64 || LJ_TARGET_MIPS64
+#if LJ_TARGET_ARM64 || LJ_TARGET_MIPS64 || LJ_TARGET_RISCV64
   J->k64[LJ_K64_VM_EXIT_HANDLER].u64 = (uintptr_t)lj_ptr_sign((void *)lj_vm_exit_handler, 0);
   J->k64[LJ_K64_VM_EXIT_INTERP].u64 = (uintptr_t)lj_ptr_sign((void *)lj_vm_exit_interp, 0);
 #endif
@@ -401,7 +407,7 @@ static void penalty_pc(jit_State *J, GCproto *pt, BCIns *pc, TraceError e)
     if (mref(J->penalty[i].pc, const BCIns) == pc) {  /* Cache slot found? */
       /* First try to bump its hotcount several times. */
       val = ((uint32_t)J->penalty[i].val << 1) +
-	    (lj_prng_u64(&J2G(J)->prng) & ((1u<<PENALTY_RNDBITS)-1));
+	    (lj_prng_u64(&J->prng) & ((1u<<PENALTY_RNDBITS)-1));
       if (val > PENALTY_MAX) {
 	blacklist_pc(pt, pc);  /* Blacklist it, if that didn't help. */
 	return;
@@ -725,10 +731,16 @@ static TValue *trace_state(lua_State *L, lua_CFunction dummy, void *ud)
     case LJ_TRACE_END:
       trace_pendpatch(J, 1);
       J->loopref = 0;
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 0);
+#endif
       if ((J->flags & JIT_F_OPT_LOOP) &&
 	  J->cur.link == J->cur.traceno && J->framedepth + J->retdepth == 0) {
 	setvmstate(J2G(J), OPT);
 	lj_opt_dce(J);
+#ifdef LJ_IR_CHECK_TYPES
+	lj_ir_stage_scan(J, 1);
+#endif
 	if (lj_opt_loop(J)) {  /* Loop optimization failed? */
 	  J->cur.link = 0;
 	  J->cur.linktype = LJ_TRLINK_NONE;
@@ -738,14 +750,26 @@ static TValue *trace_state(lua_State *L, lua_CFunction dummy, void *ud)
 	}
 	J->loopref = J->chain[IR_LOOP];  /* Needed by assembler. */
       }
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 2);
+#endif
       lj_opt_split(J);
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 3);
+#endif
       lj_opt_sink(J);
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 4);
+#endif
       if (!J->loopref) J->cur.snap[J->cur.nsnap-1].count = SNAPCOUNT_DONE;
       J->state = LJ_TRACE_ASM;
       break;
 
     case LJ_TRACE_ASM:
       setvmstate(J2G(J), ASM);
+#ifdef LJ_IR_CHECK_TYPES
+      lj_ir_stage_scan(J, 5);
+#endif
       lj_asm_trace(J, &J->cur);
       trace_stop(J);
       setvmstate(J2G(J), INTERP);

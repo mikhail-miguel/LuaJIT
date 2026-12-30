@@ -19,6 +19,7 @@
 #include "lj_func.h"
 #include "lj_state.h"
 #include "lj_bc.h"
+#include "lj_ir.h"
 #if LJ_HASFFI
 #include "lj_ctype.h"
 #endif
@@ -27,6 +28,19 @@
 #include "lj_parse.h"
 #include "lj_vm.h"
 #include "lj_vmevent.h"
+
+/* Trace do parser para alvos novos (build com -DLUAJIT_PARSE_TRACE).
+** Escreve direto no descritor 2, sem buffer: um trace buferizado nao
+** sobrevive ao SIGKILL que o emulador recebe quando o convidado trava, e e
+** exatamente o rastro imediatamente anterior a queda que diz onde olhar.
+** Fora desse build nao existe codigo nenhum.
+*/
+#ifdef LUAJIT_PARSE_TRACE
+#include <unistd.h>
+#define PTRACE(s)	((void)write(2, (s), sizeof(s)-1))
+#else
+#define PTRACE(s)	((void)0)
+#endif
 
 /* -- Parser structures and definitions ----------------------------------- */
 
@@ -66,6 +80,7 @@ typedef struct ExpDesc {
   ExpKind k;
   BCPos t;		/* True condition jump list. */
   BCPos f;		/* False condition jump list. */
+  GCstr *envglobal;	/* Free global name when VINDEXED uses lexical _ENV. */
 } ExpDesc;
 
 /* Macros for expressions. */
@@ -98,6 +113,7 @@ static LJ_AINLINE void expr_init(ExpDesc *e, ExpKind k, uint32_t info)
   e->k = k;
   e->u.s.info = info;
   e->f = e->t = NO_JMP;
+  e->envglobal = NULL;
 }
 
 /* Check number constant for +-0. */
@@ -121,6 +137,11 @@ typedef struct FuncScope {
 #define FSCOPE_UPVAL		0x08	/* Upvalue in scope. */
 #define FSCOPE_NOCLOSE		0x10	/* Do not close upvalues. */
 #define FSCOPE_CONT		0x20	/* Continue used in scope. */
+#define FSCOPE_TBC		0x40	/* To-be-closed variable in scope. */
+
+/* A scope needs a close instruction if it holds an upvalue or a
+** to-be-closed variable: both must be closed when the scope ends. */
+#define FSCOPE_CLOSE		(FSCOPE_UPVAL|FSCOPE_TBC)
 
 #define NAME_BREAK		((GCstr *)(uintptr_t)1)
 #define NAME_CONT		((GCstr *)(uintptr_t)2)
@@ -135,7 +156,15 @@ typedef struct FuncScope {
 #define VSTACK_VAR_RW		0x01	/* R/W variable. */
 #define VSTACK_GOTO		0x02	/* Pending goto. */
 #define VSTACK_LABEL		0x04	/* Label. */
-#define VSTACK_CONST		0x08	/* Constant variable. */
+#define VSTACK_CONST		0x08	/* Constant variable ("const" keyword). */
+#define VSTACK_TOCLOSE		0x10	/* To-be-closed variable (<close>). */
+/* Read-only variable declared with a Lua 5.4 attribute (<const>/<close>).
+** Kept apart from VSTACK_CONST because the reference implementation allows
+** shadowing such a variable, while "const" is this fork's own keyword with
+** stricter re-declaration rules pinned by the test suite.
+*/
+#define VSTACK_RO		0x20
+#define VSTACK_ENV		0x40	/* Implicit lexical _ENV, not a local. */
 
 /* Per-function state. */
 typedef struct FuncState {
@@ -158,6 +187,11 @@ typedef struct FuncState {
   uint8_t numparams;		/* Number of parameters. */
   uint8_t framesize;		/* Fixed frame size. */
   uint8_t nuv;			/* Number of upvalues */
+  uint8_t gall;			/* `global *` was declared in this function. */
+  GCstr **gdecl;		/* Globals declared with `global` (Lua 5.5). */
+  uint8_t *gdeclc;		/* 1 = the declared global is <const>. */
+  MSize ngdecl;			/* Number of declared globals in this function. */
+  MSize sizegdecl;		/* Allocated size of gdecl/gdeclc. */
   VarIndex varmap[LJ_MAX_LOCVAR];  /* Map from register to variable idx. */
   VarIndex uvmap[LJ_MAX_UPVAL];	/* Map from upvalue to variable idx. */
   VarIndex uvtmp[LJ_MAX_UPVAL];	/* Temporary upvalue map. */
@@ -165,7 +199,7 @@ typedef struct FuncState {
 
 /* Binary and unary operators. ORDER OPR */
 typedef enum BinOpr {
-  OPR_ADD, OPR_SUB, OPR_MUL, OPR_DIV, OPR_MOD, OPR_POW,  /* ORDER ARITH */
+  OPR_ADD, OPR_SUB, OPR_MUL, OPR_DIV, OPR_IDIV, OPR_MOD, OPR_POW, /* ARITH */
   OPR_BAND, OPR_BOR, OPR_BXOR, OPR_BSHL, OPR_BSHR, OPR_BSAR, /* ORDER BIT */
   OPR_CONCAT,
   OPR_NE, OPR_EQ,
@@ -226,10 +260,12 @@ static BCReg const_num(FuncState *fs, ExpDesc *e)
   lua_State *L = fs->L;
   TValue *o;
   lj_assertFS(expr_isnumk(e), "bad usage");
+  PTRACE("CN:set\n");
   o = lj_tab_set(L, fs->kt, &e->u.nval);
   if (tvhaskslot(o))
     return tvkslot(o);
   o->u64 = fs->nkn;
+  PTRACE("CN:new\n");
   return fs->nkn++;
 }
 
@@ -473,8 +509,10 @@ static void expr_discharge(FuncState *fs, ExpDesc *e)
     ins = BCINS_AD(BC_UGET, 0, e->u.s.info);
   } else if (e->k == VGLOBAL) {
     ins = BCINS_AD(BC_GGET, 0, const_str(fs, e));
+    e->envglobal = NULL;
   } else if (e->k == VINDEXED) {
     BCReg rc = e->u.s.aux;
+    e->envglobal = NULL;  /* A read is no longer a direct global store. */
     if ((int32_t)rc < 0) {
       ins = BCINS_ABC(BC_TGETS, 0, e->u.s.info, ~rc);
     } else if (rc > BCMAX_C) {
@@ -539,6 +577,7 @@ static void expr_toreg_nobranch(FuncState *fs, ExpDesc *e, BCReg reg)
 {
   BCIns ins;
   expr_discharge(fs, e);
+  PTRACE("ET:in\n");
   if (e->k == VKSTR) {
     ins = BCINS_AD(BC_KSTR, reg, const_str(fs, e));
   } else if (e->k == VKNUM) {
@@ -554,7 +593,10 @@ static void expr_toreg_nobranch(FuncState *fs, ExpDesc *e, BCReg reg)
       ins = BCINS_AD(BC_KSHORT, reg, (BCReg)(uint16_t)k);
     else
 #endif
+    {
+      PTRACE("ET:knum\n");
       ins = BCINS_AD(BC_KNUM, reg, const_num(fs, e));
+    }
 #if LJ_HASFFI
   } else if (e->k == VKCDATA) {
     fs->flags |= PROTO_FFI;
@@ -578,6 +620,7 @@ static void expr_toreg_nobranch(FuncState *fs, ExpDesc *e, BCReg reg)
     return;
   }
   bcemit_INS(fs, ins);
+  PTRACE("ET:ins\n");
 noins:
   e->u.s.info = reg;
   e->k = VNONRELOC;
@@ -649,13 +692,15 @@ static void bcemit_store(FuncState *fs, ExpDesc *var, ExpDesc *e)
 {
   BCIns ins;
   if (var->k == VLOCAL) {
-    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & VSTACK_CONST), "unchecked const assignment");
+    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & (VSTACK_CONST|VSTACK_RO)),
+		"unchecked const assignment");
     fs->ls->vstack[var->u.s.aux].info |= VSTACK_VAR_RW;
     expr_free(fs, e);
     expr_toreg(fs, e, var->u.s.info);
     return;
   } else if (var->k == VUPVAL) {
-    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & VSTACK_CONST), "unchecked const assignment");
+    lj_assertFS(!(fs->ls->vstack[var->u.s.aux].info & (VSTACK_CONST|VSTACK_RO)),
+		"unchecked const assignment");
     fs->ls->vstack[var->u.s.aux].info |= VSTACK_VAR_RW;
     expr_toval(fs, e);
     if (e->k <= VKTRUE)
@@ -800,13 +845,40 @@ static void bcemit_branch_f(FuncState *fs, ExpDesc *e)
 
 /* -- Bytecode emitter for operators -------------------------------------- */
 
+/* Map a parser operator onto the index lj_vm_foldarith() expects.
+**
+** That helper is indexed by the IR arithmetic opcodes (IR_ADD..IR_POW, in
+** order), which stopped matching the parser's OPR order when OPR_IDIV was
+** inserted between DIV and MOD to keep the OPR -> BC arithmetic mapping
+** linear. The mapping is therefore explicit; OPR_IDIV has its own helper and
+** never reaches this function.
+*/
+static int foldarith_index(BinOpr opr)
+{
+  switch (opr) {
+  case OPR_ADD: return IR_ADD - IR_ADD;
+  case OPR_SUB: return IR_SUB - IR_ADD;
+  case OPR_MUL: return IR_MUL - IR_ADD;
+  case OPR_DIV: return IR_DIV - IR_ADD;
+  case OPR_MOD: return IR_MOD - IR_ADD;
+  case OPR_POW: return IR_POW - IR_ADD;
+  default: break;  /* Unreachable: callers only pass OPR_ADD..OPR_POW. */
+  }
+  return 0;
+}
+
 /* Try constant-folding of arithmetic operators. */
 static int foldarith(BinOpr opr, ExpDesc *e1, ExpDesc *e2)
 {
   TValue o;
   lua_Number n;
   if (!expr_isnumk_nojump(e1) || !expr_isnumk_nojump(e2)) return 0;
-  n = lj_vm_foldarith(expr_numberV(e1), expr_numberV(e2), (int)opr-OPR_ADD);
+  if (opr == OPR_IDIV) {
+    n = lj_vm_idiv(expr_numberV(e1), expr_numberV(e2));
+  } else {
+    n = lj_vm_foldarith(expr_numberV(e1), expr_numberV(e2),
+			foldarith_index(opr));
+  }
   setnumV(&o, n);
   if (tvisnan(&o) || tvismzero(&o)) return 0;  /* Avoid NaN and -0 as consts. */
   if (LJ_DUALNUM) {
@@ -1211,15 +1283,116 @@ static void var_remove(LexState *ls, BCReg tolevel)
 /* Forward declaration. */
 static void fscope_uvmark(FuncState *fs, BCReg level);
 
+/* -- Lua 5.5 `global` declarations ---------------------------------------- */
+
+/* Find a declared global in this function or an enclosing one:
+** -1 = not declared, 0 = declared, 1 = declared <const>.
+** Only the functions currently being compiled are searched, so a declaration
+** never outlives its chunk and never reaches a chunk loaded later.
+*/
+static int gdecl_find(LexState *ls, GCstr *name)
+{
+  FuncState *fs = ls->fs;
+  for (; fs; fs = fs->prev) {
+    MSize i;
+    for (i = 0; i < fs->ngdecl; i++) {
+      if (fs->gdecl[i] == name)
+	return fs->gdeclc[i] ? 1 : 0;
+    }
+  }
+  return -1;
+}
+
+/* True if strict-globals mode is on, i.e. some declaration is in scope. */
+static int gdecl_strict(LexState *ls)
+{
+  FuncState *fs = ls->fs;
+  for (; fs; fs = fs->prev) {
+    if (fs->ngdecl != 0 || fs->gall)
+      return 1;
+  }
+  return 0;
+}
+
+/* True if `global *` is in scope: every global name may then be used. */
+static int gdecl_all(LexState *ls)
+{
+  FuncState *fs = ls->fs;
+  for (; fs; fs = fs->prev) {
+    if (fs->gall)
+      return 1;
+  }
+  return 0;
+}
+
+/* Check a use of a global name against the declarations in scope. */
+static LJ_AINLINE void gdecl_check_decl(LexState *ls, GCstr *name)
+{
+  if (!gdecl_all(ls) && gdecl_find(ls, name) < 0 && gdecl_strict(ls))
+    lj_lex_error(ls, 0, LJ_ERR_XNOTDECL, strdata(name));
+}
+
+/* Add a declared global to the current function. */
+static void gdecl_add(LexState *ls, GCstr *name, int isconst)
+{
+  FuncState *fs = ls->fs;
+  lua_State *L = ls->L;
+  if (gdecl_find(ls, name) >= 0)  /* 5.5: cannot declare the same name twice. */
+    lj_lex_error(ls, 0, LJ_ERR_XGDECL, strdata(name));
+  if (fs->ngdecl >= fs->sizegdecl) {
+    MSize nsize = fs->sizegdecl ? fs->sizegdecl * 2 : 8;
+    if (nsize > 0xffff) nsize = 0xffff;
+    fs->gdecl = (GCstr **)lj_mem_realloc(L, fs->gdecl,
+					 fs->sizegdecl * (MSize)sizeof(GCstr *),
+					 nsize * (MSize)sizeof(GCstr *));
+    fs->gdeclc = (uint8_t *)lj_mem_realloc(L, fs->gdeclc,
+					   fs->sizegdecl * (MSize)sizeof(uint8_t),
+					   nsize * (MSize)sizeof(uint8_t));
+    fs->sizegdecl = nsize;
+  }
+  fs->gdeclc[fs->ngdecl] = (uint8_t)isconst;
+  fs->gdecl[fs->ngdecl++] = name;
+}
+
+/* Forward declarations for the lexical environment transformation. */
+static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl);
+static void expr_index(FuncState *fs, ExpDesc *t, ExpDesc *e);
+
+/* Turn a free global into an index through the lexical _ENV variable. */
+static void var_env_index(LexState *ls, ExpDesc *e, GCstr *name)
+{
+  FuncState *fs = ls->fs;
+  ExpDesc env, key;
+  var_lookup_(ls, &env, ls->envname, 0);
+  expr_toanyreg(fs, &env);
+  expr_init(&key, VKSTR, 0);
+  key.u.sval = name;
+  expr_init(e, VINDEXED, env.u.s.info);
+  expr_index(fs, e, &key);
+  e->envglobal = name;  /* Retain the origin for `global <const>`. */
+}
+
 /* Lookup variable name. */
-static MSize var_lookup(LexState *ls, ExpDesc *e, GCstr *name)
+static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl)
 {
   MSize vidx = ls->vhash[var_hash(name)];
   while (vidx != VINDEX_NONE) {
     VarInfo *v = &ls->vstack[vidx];
     if (strref(v->name) == name) {
       FuncState *fs = ls->fs;
-      if (vidx >= fs->vbase) {
+      if ((v->info & VSTACK_ENV) && fs->prev == NULL) {
+	/* The implicit environment is an upvalue of the main chunk. */
+	MSize uvidx;
+	for (uvidx = 0; uvidx < fs->nuv; uvidx++) {
+	  if (fs->uvmap[uvidx] == vidx) {
+	    expr_init(e, VUPVAL, uvidx);
+	    e->u.s.aux = vidx;
+	    return vidx;
+	  }
+	}
+	lj_assertLS(0, "missing lexical _ENV upvalue");
+      }
+      if (vidx >= fs->vbase && !(v->info & VSTACK_ENV)) {
 	expr_init(e, VLOCAL, v->slot);
 	e->u.s.aux = vidx;
       } else {
@@ -1241,7 +1414,8 @@ static MSize var_lookup(LexState *ls, ExpDesc *e, GCstr *name)
 	  puvtmp = &fs->uvtmp[nuv];  /* Set below. */
 	  fs = fs->prev;  /* Continue in parent. */
 	  lj_assertLS(fs != NULL, "variable hash chain broken");
-	  if (vidx >= fs->vbase) {  /* Local in that function. */
+	  if (vidx >= fs->vbase && !(v->info & VSTACK_ENV)) {
+	    /* Local in that function. */
 	    *puvtmp = vidx;
 	    fscope_uvmark(fs, v->slot);
 	    return vidx;
@@ -1262,17 +1436,34 @@ static MSize var_lookup(LexState *ls, ExpDesc *e, GCstr *name)
     }
     vidx = v->prev;
   }
+  if (checkdecl)
+    gdecl_check_decl(ls, name);  /* Strict-globals mode: must be declared. */
+  if (ls->envname && name != ls->envname) {
+    var_env_index(ls, e, name);
+    return vidx;
+  }
   expr_init(e, VGLOBAL, 0);
   e->u.sval = name;
   return vidx;
 }
 
+static MSize var_lookup(LexState *ls, ExpDesc *e, GCstr *name)
+{
+  return var_lookup_(ls, e, name, 1);
+}
+
 /* Check for const variable assignment. */
 static void var_assign(LexState *ls, ExpDesc *e)
 {
-  if (e->k == VLOCAL || e->k == VUPVAL) {
+  if (e->k == VGLOBAL) {
+    if (gdecl_find(ls, e->u.sval) == 1)
+      lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(e->u.sval));
+  } else if (e->k == VINDEXED && e->envglobal) {
+    if (gdecl_find(ls, e->envglobal) == 1)
+      lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(e->envglobal));
+  } else if (e->k == VLOCAL || e->k == VUPVAL) {
     VarInfo *v = &ls->vstack[e->u.s.aux];
-    if ((v->info & VSTACK_CONST))
+    if ((v->info & (VSTACK_CONST|VSTACK_RO)))
       lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(strref(v->name)));
   }
 }
@@ -1369,7 +1560,7 @@ static void gola_fixup(LexState *ls, FuncScope *bl)
 	setgcrefnull(v->name);  /* Invalidate label that goes out of scope. */
 	for (vg = v+1; vg < ve; vg++)  /* Resolve pending backward gotos. */
 	  if (strref(vg->name) == name && gola_isgoto(vg)) {
-	    if ((bl->flags&FSCOPE_UPVAL) && vg->slot > v->slot)
+	    if ((bl->flags & FSCOPE_CLOSE) && vg->slot > v->slot)
 	      gola_close(ls, vg);
 	    gola_patch(ls, vg, v);
 	  }
@@ -1379,7 +1570,7 @@ static void gola_fixup(LexState *ls, FuncScope *bl)
 			     name == NAME_CONT ? FSCOPE_CONT :
 			     FSCOPE_GOLA;
 	  v->slot = bl->nactvar;
-	  if ((bl->flags & FSCOPE_UPVAL))
+	  if ((bl->flags & FSCOPE_CLOSE))
 	    gola_close(ls, v);
 	} else {  /* No outer scope: undefined goto label or no loop. */
 	  ls->linenumber = ls->fs->bcbase[v->startpc].line;
@@ -1428,7 +1619,7 @@ static void fscope_end(FuncState *fs)
   var_remove(ls, bl->nactvar);
   fs->freereg = fs->nactvar;
   lj_assertFS(bl->nactvar == fs->nactvar, "bad regalloc");
-  if ((bl->flags & (FSCOPE_UPVAL|FSCOPE_NOCLOSE)) == FSCOPE_UPVAL)
+  if ((bl->flags & FSCOPE_CLOSE) && !(bl->flags & FSCOPE_NOCLOSE))
     bcemit_AJ(fs, BC_UCLO, bl->nactvar, 0);
   lj_assertFS((bl->flags & (FSCOPE_LOOP|FSCOPE_CONT)) != (FSCOPE_LOOP|FSCOPE_CONT), "dangling continue");
   if ((bl->flags & (FSCOPE_LOOP|FSCOPE_BREAK)) == (FSCOPE_LOOP|FSCOPE_BREAK)) {
@@ -1455,6 +1646,19 @@ static void fscope_continue(FuncState *fs, BCPos cont)
     ls->vtop = idx;  /* Drop continue label immediately. */
     gola_resolve(ls, bl, idx);
   }
+}
+
+/* Check whether an enclosing scope of the current function holds a
+** to-be-closed variable. A 'return' from inside such a scope must close the
+** pending variables, so the parser emits an explicit close instruction.
+*/
+static int fs_hastbc(FuncState *fs)
+{
+  FuncScope *bl;
+  for (bl = fs->bl; bl; bl = bl->prev)
+    if (bl->flags & FSCOPE_TBC)
+      return 1;
+  return 0;
 }
 
 /* Mark scope as having an upvalue. */
@@ -1623,7 +1827,7 @@ static size_t fs_prep_var(LexState *ls, FuncState *fs, size_t *ofsvar)
   lastpc = 0;
   /* Store local variable names and compressed ranges. */
   for (ve = vs + ls->vtop, vs += fs->vbase; vs < ve; vs++) {
-    if (!gola_isgotolabel(vs)) {
+    if (!gola_isgotolabel(vs) && !(vs->info & VSTACK_ENV)) {
       GCstr *s = strref(vs->name);
       BCPos startpc;
       char *p;
@@ -1670,7 +1874,7 @@ static void fs_fixup_ret(FuncState *fs)
 {
   BCPos lastpc = fs->pc;
   if (lastpc <= fs->lasttarget || !bc_isret_or_tail(bc_op(fs->bcbase[lastpc-1].ins))) {
-    if ((fs->bl->flags & FSCOPE_UPVAL))
+    if ((fs->bl->flags & FSCOPE_CLOSE))
       bcemit_AJ(fs, BC_UCLO, 0, 0);
     bcemit_AD(fs, BC_RET0, 0, 1);  /* Need final return. */
   }
@@ -1729,6 +1933,7 @@ static GCproto *fs_finish(LexState *ls)
   pt->sizept = (MSize)sizept;
   pt->trace = 0;
   pt->flags = (uint8_t)(fs->flags & ~(PROTO_HAS_RETURN|PROTO_FIXUP_RETURN));
+  if (ls->envmode) proto_setenv(pt);
   pt->numparams = fs->numparams;
   pt->framesize = fs->framesize;
   setgcref(pt->chunkname, obj2gco(ls->chunkname));
@@ -1746,6 +1951,10 @@ static GCproto *fs_finish(LexState *ls)
   );
 
   L->top--;  /* Pop table of constants. */
+  if (fs->gdecl)
+    lj_mem_freevec(G(L), fs->gdecl, fs->sizegdecl, GCstr *);
+  if (fs->gdeclc)
+    lj_mem_freevec(G(L), fs->gdeclc, fs->sizegdecl, uint8_t);
   ls->vtop = fs->vbase;  /* Reset variable stack. */
   ls->fs = fs->prev;
   lj_assertL(ls->fs != NULL || ls->tok == TK_eof, "bad parser state");
@@ -1771,10 +1980,19 @@ static void fs_init(LexState *ls, FuncState *fs)
   fs->bl = NULL;
   fs->flags = 0;
   fs->framesize = 1;  /* Minimum frame size. */
+  fs->gall = fs->prev ? fs->prev->gall : 0;  /* `global *` is inherited. */
+  fs->gdecl = NULL;
+  fs->gdeclc = NULL;
+  fs->ngdecl = 0;
+  fs->sizegdecl = 0;
   fs->kt = lj_tab_new(L, 0, 0);
   /* Anchor table of constants in stack to avoid being collected. */
   settabV(L, L->top, fs->kt);
   incr_top(L);
+  if (ls->envname) {  /* Keep the implicit name available in child protos. */
+    TValue *tv = lj_tab_setstr(L, fs->kt, ls->envname);
+    if (tvisnil(tv)) setboolV(tv, 1);
+  }
 }
 
 /* -- Expressions --------------------------------------------------------- */
@@ -1793,6 +2011,7 @@ static void expr_str(LexState *ls, ExpDesc *e)
 static void expr_index(FuncState *fs, ExpDesc *t, ExpDesc *e)
 {
   /* Already called: expr_toval(fs, e). */
+  t->envglobal = NULL;  /* Only a bare free global keeps its origin. */
   t->k = VINDEXED;
   if (expr_isnumk(e)) {
 #if LJ_DUALNUM
@@ -2287,6 +2506,7 @@ static BinOpr token2binop(LexToken tok)
   case '-':	return OPR_SUB;
   case '*':	return OPR_MUL;
   case '/':	return OPR_DIV;
+  case TK_idiv:	return OPR_IDIV;
   case '%':	return OPR_MOD;
   case '^':	return OPR_POW;
   case '&':	return OPR_BAND;
@@ -2314,7 +2534,7 @@ static const struct {
   uint8_t left;		/* Left priority. */
   uint8_t right;	/* Right priority. */
 } priority[] = {
-  {10,10}, {10,10}, {11,11}, {11,11}, {11,11},	/* ADD SUB MUL DIV MOD */
+  {10,10}, {10,10}, {11,11}, {11,11}, {11,11}, {11,11},	/* ADD SUB MUL DIV IDIV MOD */
   {14,13},				/* POW (right associative) */
   {6,6}, {4,4}, {5,5},			/* BAND BOR BXOR */
   {7,7}, {7,7}, {7,7},			/* BSHL BSHR BSAR */
@@ -2520,6 +2740,31 @@ static void assign_adjust(LexState *ls, BCReg nvars, BCReg nexps, ExpDesc *e)
     ls->fs->freereg -= nexps - nvars;  /* Drop leftover regs. */
 }
 
+/* Parse the RHS of an assignment. Returns the number of expressions. */
+static BCReg assign_parse_rhs(LexState *ls, BCReg nvars, ExpDesc *e)
+{
+  BCReg nexps;
+  lex_check(ls, '=');
+  nexps = expr_list(ls, e);
+  if (nexps == nvars) {
+      if (e->k == VCALL) {
+	if (bc_op(*bcptr(ls->fs, e)) == BC_VARG) {  /* Vararg assignment. */
+	  ls->fs->freereg--;
+	  e->k = VRELOCABLE;
+	} else {  /* Multiple call results. */
+	  lj_assertLS(bc_op(*bcptr(ls->fs, e)) == BC_CALL ||
+		      bc_op(*bcptr(ls->fs, e)) == BC_CALLM ||
+		      bc_op(*bcptr(ls->fs, e)) == BC_KPRI,
+		      "unexpected call expression bytecode %d in assignment",
+		      bc_op(*bcptr(ls->fs, e)));
+	  e->u.s.info = e->u.s.aux;  /* Base of call is not relocatable. */
+	  e->k = VNONRELOC;
+	}
+      }
+    }
+  return nexps;
+}
+
 /* Recursively parse assignment statement. */
 static void parse_assignment(LexState *ls, LHSVarList *lh, BCReg nvars)
 {
@@ -2535,24 +2780,8 @@ static void parse_assignment(LexState *ls, LHSVarList *lh, BCReg nvars)
     checklimit(ls->fs, ls->level + nvars, LJ_MAX_XLEVEL, "variable names");
     parse_assignment(ls, &vl, nvars+1);
   } else {  /* Parse RHS. */
-    BCReg nexps;
-    lex_check(ls, '=');
-    nexps = expr_list(ls, &e);
+    BCReg nexps = assign_parse_rhs(ls, nvars, &e);
     if (nexps == nvars) {
-      if (e.k == VCALL) {
-	if (bc_op(*bcptr(ls->fs, &e)) == BC_VARG) {  /* Vararg assignment. */
-	  ls->fs->freereg--;
-	  e.k = VRELOCABLE;
-	} else {  /* Multiple call results. */
-	  lj_assertLS(bc_op(*bcptr(ls->fs, &e)) == BC_CALL ||
-		      bc_op(*bcptr(ls->fs, &e)) == BC_CALLM ||
-		      bc_op(*bcptr(ls->fs, &e)) == BC_KPRI,
-		      "unexpected call expression bytecode %d in assignment",
-		      bc_op(*bcptr(ls->fs, &e)));
-	  e.u.s.info = e.u.s.aux;  /* Base of call is not relocatable. */
-	  e.k = VNONRELOC;
-	}
-      }
       bcemit_store(ls->fs, &lh->v, &e);
       return;
     }
@@ -2561,6 +2790,34 @@ static void parse_assignment(LexState *ls, LHSVarList *lh, BCReg nvars)
   /* Assign RHS to LHS and recurse downwards. */
   expr_init(&e, VNONRELOC, ls->fs->freereg-1);
   bcemit_store(ls->fs, &lh->v, &e);
+}
+
+/* Store the RHS of a `global` declaration into the declared globals.
+** Mirrors parse_assignment: the recursion goes from the last name up, which is
+** what keeps the multiple-assignment semantics (and the register order) of
+** `global a, b = b_value, a_value` identical to a plain assignment.
+*/
+static void gdecl_assign(LexState *ls, GCstr **names, BCReg nvars, BCReg i)
+{
+  ExpDesc e, var;
+  if (ls->envname)
+    var_env_index(ls, &var, names[i]);
+  else {
+    expr_init(&var, VGLOBAL, 0);
+    var.u.sval = names[i];
+  }
+  if (i + 1 < nvars) {
+    gdecl_assign(ls, names, nvars, i+1);
+  } else {
+    BCReg nexps = assign_parse_rhs(ls, nvars, &e);
+    if (nexps == nvars) {
+      bcemit_store(ls->fs, &var, &e);
+      return;
+    }
+    assign_adjust(ls, nvars, nexps, &e);
+  }
+  expr_init(&e, VNONRELOC, ls->fs->freereg-1);
+  bcemit_store(ls->fs, &var, &e);
 }
 
 /* Parse call statement or assignment. */
@@ -2581,6 +2838,52 @@ static void parse_call_assign(LexState *ls)
     }
   }
   if (xpc != NO_JMP) jmp_tohere(fs, xpc);
+}
+
+/* Parse an optional attribute after a local variable name (Lua 5.4).
+** Defined attributes: <const> for a read-only variable and <close> for one
+** that is closed when its scope ends; the latter is read-only as well, like
+** in the reference implementation. Anything else is a syntax error there too.
+** Returns 1 if the variable must be registered as to-be-closed.
+*/
+static int parse_local_attrib(LexState *ls, VarInfo *v)
+{
+  GCstr *attrib;
+  if (ls->tok != '<')
+    return 0;
+  lj_lex_next(ls);  /* Skip '<'. */
+  attrib = lex_str(ls);  /* Attribute name (interned). */
+  lex_check(ls, '>');
+  if (attrib->len == 5 && !memcmp(strdata(attrib), "close", 5)) {
+    v->info |= VSTACK_RO|VSTACK_TOCLOSE;
+    return 1;
+  } else if (attrib->len == 5 && !memcmp(strdata(attrib), "const", 5)) {
+    v->info |= VSTACK_RO;
+    return 0;
+  }
+  lj_lex_error(ls, 0, LJ_ERR_XATTR, strdata(attrib));
+  return 0;  /* Not reached: lj_lex_error does not return. */
+}
+
+/* Register the to-be-closed variables of a just-declared local list. Runs
+** after all initializers have been stored: __close must never see a
+** half-initialized list. Each instruction carries the variable name, which
+** is only needed to report a non-closable value at runtime.
+*/
+static void parse_local_tbc(LexState *ls, BCReg nvars)
+{
+  FuncState *fs = ls->fs;
+  BCReg slot = fs->nactvar - nvars;
+  for (; nvars > 0; nvars--, slot++) {
+    VarInfo *v = &var_get(ls, fs, slot);
+    if (v->info & VSTACK_TOCLOSE) {
+      ExpDesc name;
+      expr_init(&name, VKSTR, 0);
+      name.u.sval = strref(v->name);
+      bcemit_AD(fs, BC_TBC, slot, const_str(fs, &name));
+      fs->bl->flags |= FSCOPE_TBC;  /* Close it when this scope ends. */
+    }
+  }
 }
 
 /* Parse 'local' or 'const' statement. */
@@ -2605,6 +2908,7 @@ static void parse_local(LexState *ls, int vinfo)
   } else {  /* Local variable declaration. */
     ExpDesc e;
     BCReg nexps, nvars = 0;
+    BCReg ntoclose = 0;  /* Number of <close> variables in this list. */
     if (vinfo) {  /* Multiple consts need to be checked against each other. */
       VarIndex vhsave[LJ_VINDEX_HSIZE];
       memcpy(vhsave, ls->vhash, sizeof(vhsave));
@@ -2615,21 +2919,31 @@ static void parse_local(LexState *ls, int vinfo)
 	v->prev = ls->vhash[hash];  /* Temporarily add to hash. */
 	ls->vhash[hash] = vidx;
 	v->info = (uint8_t)vinfo;
+	ntoclose += (BCReg)parse_local_attrib(ls, v);
       } while (lex_opt(ls, ','));
       memcpy(ls->vhash, vhsave, sizeof(vhsave));  /* Restore hash anchors. */
     } else {
       do {  /* Collect LHS. */
-	var_new(ls, nvars++, lex_str(ls));
+	MSize vidx = var_new(ls, nvars++, lex_str(ls));
+	ntoclose += (BCReg)parse_local_attrib(ls, &ls->vstack[vidx]);
       } while (lex_opt(ls, ','));
     }
+    if (ntoclose > 1)  /* Same limit as the reference implementation. */
+      lj_lex_error(ls, 0, LJ_ERR_XTBCLIST);
+    PTRACE("PL:lhs\n");
     if (lex_opt(ls, '=')) {  /* Optional RHS. */
       nexps = expr_list(ls, &e);
     } else {  /* Or implicitly set to nil. */
       e.k = VVOID;
       nexps = 0;
     }
+    PTRACE("PL:expr\n");
     assign_adjust(ls, nvars, nexps, &e);
+    PTRACE("PL:adj\n");
     var_add(ls, nvars);
+    PTRACE("PL:add\n");
+    if (ntoclose)
+      parse_local_tbc(ls, nvars);
   }
 }
 
@@ -2694,6 +3008,12 @@ static void parse_return(LexState *ls, int eflags)
 	BCIns *ip = bcptr(fs, &e);
 	/* It doesn't pay off to add BC_VARGT just for 'return ...'. */
 	if (bc_op(*ip) == BC_VARG) goto notailcall;
+	/* A tail call discards the current frame, which would force the
+	** pending to-be-closed variables to be closed before the callee
+	** runs. The reference closes them when the call returns, in reverse
+	** declaration order, so this cannot be a tail call either.
+	*/
+	if (fs_hastbc(fs)) goto notailcall;
 	fs->pc--;
 	ins = BCINS_AD(bc_op(*ip)-BC_CALL+BC_CALLT, bc_a(*ip), bc_c(*ip));
 #endif
@@ -2712,8 +3032,8 @@ static void parse_return(LexState *ls, int eflags)
       }
     }
   }
-  if (fs->flags & PROTO_CHILD)
-    bcemit_AJ(fs, BC_UCLO, 0, 0);  /* May need to close upvalues first. */
+  if ((fs->flags & PROTO_CHILD) || fs_hastbc(fs))
+    bcemit_AJ(fs, BC_UCLO, 0, 0);  /* May need to close upvalues/TBC vars. */
   bcemit_INS(fs, ins);
 }
 
@@ -2823,7 +3143,11 @@ static void parse_repeat(LexState *ls, BCLine line)
   lex_match(ls, TK_until, TK_repeat, line);
   fscope_continue(fs, fs->pc);
   condexit = expr_cond(ls);  /* Parse condition (still inside inner scope). */
-  if (!(bl2.flags & FSCOPE_UPVAL)) {  /* No upvalues? Just end inner scope. */
+  /* A scope with upvalues or with to-be-closed variables needs the close on
+  ** both exits (leaving the loop and looping back), so it takes the branchy
+  ** path below even without upvalues.
+  */
+  if (!(bl2.flags & FSCOPE_CLOSE)) {  /* No upvalues? Just end inner scope. */
     fscope_end(fs);
   } else {  /* Otherwise generate: cond: UCLO+JMP out, !cond: UCLO+JMP loop. */
     parse_break(ls);  /* Break from loop and close upvalues. */
@@ -2848,7 +3172,23 @@ static void parse_for_num(LexState *ls, GCstr *varname, BCLine line)
   var_new_fixed(ls, FORL_STOP, VARNAME_FOR_STOP);
   var_new_fixed(ls, FORL_STEP, VARNAME_FOR_STEP);
   /* Visible copy of index variable. */
+#if LJ_55COMPAT
+  /* Lua 5.5: the control variable is read-only (ADR-029). Marked before the
+  ** body is parsed, so every assignment path -- local or upvalue -- is caught
+  ** by var_assign() and reports the message of the reference.
+  */
+  {
+    /* The index has to be read *before* the access to ls->vstack: var_new()
+    ** may grow the vector with lj_mem_growvec(), and C does not specify the
+    ** order between the array operand and the index expression. GCC evaluates
+    ** the operand first, so the |= landed on the freed, previous vector.
+    */
+    MSize vidx = var_new(ls, FORL_EXT, varname);
+    ls->vstack[vidx].info |= VSTACK_RO;
+  }
+#else
   var_new(ls, FORL_EXT, varname);
+#endif
   lex_check(ls, '=');
   expr_next(ls);
   lex_check(ls, ',');
@@ -2925,7 +3265,17 @@ static void parse_for_iter(LexState *ls, GCstr *indexname)
   var_new_fixed(ls, nvars++, VARNAME_FOR_STATE);
   var_new_fixed(ls, nvars++, VARNAME_FOR_CTL);
   /* Visible variables returned from iterator. */
+#if LJ_55COMPAT
+  /* Lua 5.5: only the first variable of a generic for is read-only (ADR-029);
+  ** the others keep the 5.1 behaviour.
+  */
+  {
+    MSize vidx = var_new(ls, nvars++, indexname);
+    ls->vstack[vidx].info |= VSTACK_RO;
+  }
+#else
   var_new(ls, nvars++, indexname);
+#endif
   while (lex_opt(ls, ','))
     var_new(ls, nvars++, lex_str(ls));
   lex_check(ls, TK_in);
@@ -3010,9 +3360,102 @@ static void parse_if(LexState *ls, BCLine line)
 /* -- Parse statements ---------------------------------------------------- */
 
 /* Parse a statement. Returns 1 if it must be the last one in a chunk. */
+/* Parse an attribute of a `global` declaration: 0 = none, 1 = <const>,
+** 2 = <close>. 5.5 rejects <close> on globals, and so do we.
+*/
+static int parse_gdecl_attrib(LexState *ls)
+{
+  GCstr *attrib;
+  lj_lex_next(ls);  /* Skip '<'. */
+  attrib = lex_str(ls);  /* Attribute name (interned). */
+  lex_check(ls, '>');
+  if (attrib->len == 5 && !memcmp(strdata(attrib), "const", 5))
+    return 1;
+  if (attrib->len == 5 && !memcmp(strdata(attrib), "close", 5))
+    return 2;
+  lj_lex_error(ls, 0, LJ_ERR_XATTR, strdata(attrib));
+  return 0;  /* Not reached: lj_lex_error does not return. */
+}
+
+/* Parse a `global` declaration (Lua 5.5, contextual keyword).
+**
+**   global *                      -- every global may be used
+**   global a[, b...] [<const>] [= exprlist]
+**
+** The declaration takes effect *after* the whole statement: the initialiser is
+** compiled while the names are still undeclared, which is what 5.5 does
+** (`global a, b = 1, a` leaves b nil) and also means a declaration never
+** complains about its own store.
+*/
+static void parse_gdecl(LexState *ls)
+{
+  FuncState *fs = ls->fs;
+  lua_State *L = ls->L;
+  MSize n = 0, size = 0, i;
+  GCstr **names = NULL;
+  uint8_t *attrs = NULL;
+  lj_lex_next(ls);  /* Skip 'global'. */
+  if (lex_opt(ls, '*')) {  /* global *: strict-globals mode off from here on. */
+    fs->gall = 1;
+    return;
+  }
+  for (;;) {  /* Collect the declared names. */
+    GCstr *name;
+    int attrib = 0;
+    if (!lex_isname(ls->tok))
+      err_syntax(ls, LJ_ERR_XSYMBOL);
+    name = lex_str(ls);  /* Consumes the name. */
+    if (ls->tok == '<') {
+      attrib = parse_gdecl_attrib(ls);
+      if (attrib == 2)  /* Same message as the reference implementation. */
+	lj_lex_error(ls, 0, LJ_ERR_XGTBC);
+    }
+    if (n >= size) {  /* Keep the names anchored in the constant table. */
+      MSize nsize = size ? size*2 : 8;
+      if (nsize > 0xffff) nsize = 0xffff;
+      names = (GCstr **)lj_mem_realloc(L, names, size*(MSize)sizeof(GCstr *),
+				       nsize*(MSize)sizeof(GCstr *));
+      attrs = (uint8_t *)lj_mem_realloc(L, attrs, size*(MSize)sizeof(uint8_t),
+					nsize*(MSize)sizeof(uint8_t));
+      size = nsize;
+    }
+    {  /* Anchor the name in the constant table, without clobbering a real
+	** constant: `global x = 1` may refer to a name that is already a KSTR
+	** constant of this prototype, and overwriting that slot would leave the
+	** prototype's constant array with an unfilled entry.
+	*/
+      TValue *slot = lj_tab_setstr(L, fs->kt, name);
+      if (!tvhaskslot(slot)) setboolV(slot, 1);
+    }
+    attrs[n] = (uint8_t)attrib;
+    names[n++] = name;
+    if (!lex_opt(ls, ','))
+      break;
+  }
+  if (ls->tok == '=') {  /* Optional initialiser; gdecl_assign eats the '='. */
+    gdecl_assign(ls, names, (BCReg)n, 0);
+  }
+  for (i = 0; i < n; i++)  /* Now the names become declared globals. */
+    gdecl_add(ls, names[i], attrs[i] == 1);
+  if (names)
+    lj_mem_freevec(G(L), names, size, GCstr *);
+  if (attrs)
+    lj_mem_freevec(G(L), attrs, size, uint8_t);
+}
+
 static int parse_stmt(LexState *ls)
 {
   BCLine line = ls->linenumber;
+  if (ls->tok == TK_name) {  /* `global` is a contextual keyword. */
+    GCstr *kw = strV(&ls->tokval);
+    if (kw->len == 6 && !memcmp(strdata(kw), "global", 6)) {
+      LexToken tokx = lj_lex_lookahead(ls);
+      if (lex_isname(tokx) || tokx == '*') {  /* A declaration, not a use. */
+	parse_gdecl(ls);
+	return 0;
+      }
+    }
+  }
   switch (ls->tok) {
   case TK_if:
     parse_if(ls, line);
@@ -3115,6 +3558,26 @@ GCproto *lj_parse(LexState *ls)
   ls->level = 0;
   memset(ls->vhash, 0xff, sizeof(ls->vhash));
   fs_init(ls, &fs);
+  if (ls->envmode) {
+    /* A main chunk has no parent local to capture. Keep _ENV as its one
+    ** external upvalue; child protos inherit it through the normal uvmap.
+    */
+    MSize vidx;
+    VarInfo *v;
+    VarHash hash;
+    ls->envname = lj_parse_keepstr(ls, "_ENV", 4);
+    vidx = var_new(ls, 0, ls->envname);
+    v = &ls->vstack[vidx];
+    v->info = VSTACK_ENV | VSTACK_VAR_RW;
+    v->slot = 0;
+    v->startpc = v->endpc = 0;
+    hash = var_hash(ls->envname);
+    v->prev = ls->vhash[hash];
+    ls->vhash[hash] = vidx;
+    fs.uvmap[0] = (uint16_t)vidx;
+    fs.uvtmp[0] = 0;  /* External upvalue, not a local slot. */
+    fs.nuv = 1;
+  }
   fs.maxline = fs.minline = 0;
   fs.numparams = 0;
   fs.bcbase = NULL;
@@ -3123,14 +3586,19 @@ GCproto *lj_parse(LexState *ls)
   fscope_begin(&fs, &bl, 0);
   bcemit_AD(&fs, BC_FUNCV, 0, 0);  /* Placeholder. */
   lj_lex_next(ls);  /* Read-ahead first token. */
+  PTRACE("PA:chunk\n");
   parse_chunk(ls);
+  PTRACE("PA:chunked\n");
   if (ls->tok != TK_eof)
     err_token(ls, TK_eof);
   bcemit_update_line(&fs, ls->linenumber);
+  PTRACE("PA:finish\n");
   pt = fs_finish(ls);
+  PTRACE("PA:done\n");
   L->top--;  /* Drop chunkname. */
   lj_assertL(fs.prev == NULL && ls->fs == NULL, "mismatched frame nesting");
-  lj_assertL(pt->sizeuv == 0, "toplevel proto has upvalues");
+  lj_assertL(pt->sizeuv == (ls->envmode ? 1 : 0),
+	     "toplevel proto has wrong upvalue count");
   return pt;
 }
 

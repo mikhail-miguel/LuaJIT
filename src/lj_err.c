@@ -97,6 +97,16 @@ LJ_DATADEF const char *lj_err_allmsg =
 /* Unwind Lua stack and move error message to new top. */
 LJ_NOINLINE static void unwindstack(lua_State *L, TValue *top)
 {
+  /* Close the to-be-closed variables of the discarded frames first. Their
+  ** __close metamethods run with the pending error object (kept at L->top-1
+  ** by the caller) and may replace it, so both stack positions are restaged
+  ** as offsets: a __close may reallocate the stack.
+  */
+  ptrdiff_t ofsbase = savestack(L, L->base);
+  ptrdiff_t ofstop = savestack(L, top);
+  lj_state_closetbc_protected(L, top);
+  L->base = restorestack(L, ofsbase);
+  top = restorestack(L, ofstop);
   lj_func_closeuv(L, top);
   if (top < L->top-1) {
     copyTV(L, top, L->top-1);
@@ -442,6 +452,9 @@ LJ_FUNCA int lj_err_unwind_dwarf(int version, int actions,
   if (version != 1)
     return _URC_FATAL_PHASE1_ERROR;
   cf = (void *)_Unwind_GetCFA(ctx);
+#ifdef LJ_TARGET_S390X
+  cf -= 160; /* CFA points 160 bytes above r15. */
+#endif
   L = cframe_L(cf);
   if ((actions & _UA_SEARCH_PHASE)) {
 #if LJ_UNWIND_EXT

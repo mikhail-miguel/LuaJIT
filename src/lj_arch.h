@@ -31,6 +31,12 @@
 #define LUAJIT_ARCH_mips32	6
 #define LUAJIT_ARCH_MIPS64	7
 #define LUAJIT_ARCH_mips64	7
+#define LUAJIT_ARCH_RISCV64	8
+#define LUAJIT_ARCH_riscv64	8
+#define LUAJIT_ARCH_S390X	9
+#define LUAJIT_ARCH_s390x	9
+#define LUAJIT_ARCH_LOONGARCH64	10
+#define LUAJIT_ARCH_loongarch64	10
 
 /* Target OS. */
 #define LUAJIT_OS_OTHER		0
@@ -59,12 +65,18 @@
 #define LUAJIT_TARGET	LUAJIT_ARCH_ARM
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #define LUAJIT_TARGET	LUAJIT_ARCH_ARM64
+#elif defined(__s390x__) || defined(__s390x)
+#define LUAJIT_TARGET	LUAJIT_ARCH_S390X
 #elif defined(__ppc__) || defined(__ppc) || defined(__PPC__) || defined(__PPC) || defined(__powerpc__) || defined(__powerpc) || defined(__POWERPC__) || defined(__POWERPC) || defined(_M_PPC)
 #define LUAJIT_TARGET	LUAJIT_ARCH_PPC
 #elif defined(__mips64__) || defined(__mips64) || defined(__MIPS64__) || defined(__MIPS64)
 #define LUAJIT_TARGET	LUAJIT_ARCH_MIPS64
 #elif defined(__mips__) || defined(__mips) || defined(__MIPS__) || defined(__MIPS)
 #define LUAJIT_TARGET	LUAJIT_ARCH_MIPS32
+#elif (defined(__riscv) || defined(__riscv__)) && __riscv_xlen == 64
+#define LUAJIT_TARGET LUAJIT_ARCH_RISCV64
+#elif defined(__loongarch64)
+#define LUAJIT_TARGET	LUAJIT_ARCH_LOONGARCH64
 #else
 #error "Architecture not supported (in this version), see: https://luajit.org/status.html#architectures"
 #endif
@@ -475,6 +487,53 @@
 #define LJ_ARCH_VERSION		10
 #endif
 
+#elif LUAJIT_TARGET == LUAJIT_ARCH_RISCV64
+
+#define LJ_ARCH_NAME		"riscv64"
+#define LJ_ARCH_BITS		64
+#define LJ_ARCH_ENDIAN		LUAJIT_LE	/* Forget about BE for now */
+#define LJ_TARGET_RISCV64	1
+#define LJ_TARGET_GC64		1
+#define LJ_TARGET_EHRETREG	10
+#define LJ_TARGET_EHRAREG	1
+#define LJ_TARGET_JUMPRANGE	30	/* JAL +-2^20 = +-1MB,\
+        AUIPC+JALR +-2^31 = +-2GB, leave 1 bit to avoid AUIPC corner case */
+#define LJ_TARGET_MASKSHIFT	1
+#define LJ_TARGET_MASKROT	1
+#define LJ_ARCH_NUMMODE		LJ_NUMMODE_DUAL
+
+#elif LUAJIT_TARGET == LUAJIT_ARCH_S390X
+
+#define LJ_ARCH_NAME		"s390x"
+#define LJ_ARCH_BITS		64
+#define LJ_ARCH_ENDIAN		LUAJIT_BE
+#define LJ_TARGET_S390X		1
+/* On s390x, _Unwind_SetGR can only be used with call-saved registers.
+   Use %r7 as EH return register; value will be moved into %r2 by the handler.  */
+#define LJ_TARGET_EHRETREG	7
+#define LJ_TARGET_JUMPRANGE	32	/* +-2^32 = +-4GB (32-bit, halfword aligned) */
+#define LJ_TARGET_MASKSHIFT	1
+#define LJ_TARGET_MASKROT	1
+#define LJ_TARGET_UNALIGNED	1
+#define LJ_ARCH_NUMMODE		LJ_NUMMODE_DUAL
+#define LJ_TARGET_GC64		1
+#define LJ_ARCH_NOJIT		1	/* NYI: no compiler backend */
+
+#elif LUAJIT_TARGET == LUAJIT_ARCH_LOONGARCH64
+
+#define LJ_ARCH_NAME		"loongarch64"
+#define LJ_ARCH_BITS		64
+#define LJ_ARCH_ENDIAN		LUAJIT_LE
+#define LJ_TARGET_LOONGARCH64	1
+#define LJ_TARGET_GC64		1
+#define LJ_TARGET_EHRETREG	4
+#define LJ_TARGET_EHRAREG	1
+#define LJ_TARGET_JUMPRANGE	27	/* +-2^27 = +-128MB */
+#define LJ_TARGET_MASKSHIFT	1
+#define LJ_TARGET_MASKROT	1
+#define LJ_TARGET_UNIFYROT	2	/* Want only IR_BROR. */
+#define LJ_ARCH_NUMMODE		LJ_NUMMODE_DUAL
+
 #else
 #error "No target architecture defined"
 #endif
@@ -503,6 +562,16 @@
 #else
 #if (__GNUC__ < 4) || ((__GNUC__ == 4) && __GNUC_MINOR__ < 8)
 #error "Need at least GCC 4.8 or newer"
+#endif
+#endif
+#elif LJ_TARGET_LOONGARCH64
+#if __clang__
+#if ((__clang_major__ < 8) || ((__clang_major__ == 8) && __clang_minor__ < 0)) && !defined(__NX_TOOLCHAIN_MAJOR__)
+#error "Need at least Clang 8.0 or newer"
+#endif
+#else
+#if (__GNUC__ < 8) || ((__GNUC__ == 8) && __GNUC_MINOR__ < 3)
+#error "Need at least GCC 8.3 or newer"
 #endif
 #endif
 #elif !LJ_TARGET_PS3
@@ -567,6 +636,20 @@
 #error "Only n64 ABI supported for MIPS64"
 #undef LJ_TARGET_MIPS
 #endif
+#elif LJ_TARGET_RISCV64
+#if !defined(__riscv_float_abi_double)
+#error "Only RISC-V 64 double float supported for now"
+#endif
+#elif LJ_TARGET_LOONGARCH64
+/* Only the lp64d ABI is supported. GCC/GLIBC name it _LOONGARCH_SIM (from the
+** kernel headers); LLVM/clang name it __loongarch_lp64 + __loongarch_double_float
+** in the predefined macros. Reject what the toolchain says is different,
+** without demanding that it defines any one of them.
+*/
+#if (defined(_LOONGARCH_SIM) && _LOONGARCH_SIM != _ABILP64) || \
+    (defined(__loongarch_lp64) && !defined(__loongarch_double_float))
+#error "Only LOONGARCH lp64d ABI is supported"
+#endif
 #endif
 #endif
 
@@ -583,6 +666,24 @@
 #define LJ_DUALNUM		1
 #else
 #define LJ_DUALNUM		0
+#endif
+
+/* Whether the VM fast function of math.floor()/math.ceil() narrows an integral
+** result to an integer when it fits. x86 and x64 in dual-number mode, ppc and
+** s390x do it (they jump to `->fff_resi`), and arm builds the integer and
+** returns the int tag. arm64, riscv64, loongarch64, mips and mips64 do not:
+** their `math_round` macros end in `b ->fff_resn` and hand back a number, so
+** the recorder has to hand back a number too, or the trace turns floor(-0.0)
+** into the int 0 while the interpreter keeps -0.0 (regression/13). The
+** recorder has to follow the VM: narrowing where it does not, or not narrowing
+** where the VM hands back a number, would make a trace disagree with the
+** interpreter for the same expression (DEBT-054). A new target starts here:
+** read its `math_round` macro before deciding which side it is on. */
+#if LJ_TARGET_ARM64 || LJ_TARGET_RISCV64 || LJ_TARGET_LOONGARCH64 || \
+    LJ_TARGET_MIPS
+#define LJ_FPRND_NARROW		0
+#else
+#define LJ_FPRND_NARROW		1
 #endif
 
 #if LJ_TARGET_IOS || LJ_TARGET_CONSOLE
@@ -726,11 +827,81 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_UNWIND_JIT		0
 #endif
 
-/* Compatibility with Lua 5.1 vs. 5.2. */
+/* Compatibility with Lua 5.1 vs. newer Lua versions.
+**
+** The historical LUAJIT_ENABLE_LUA52COMPAT switch is all-or-nothing: it
+** bundles purely additive library surface together with behaviour changes
+** (os.execute() results, __len on tables, ...). This fork splits it so that
+** additive features can be on by default without ever changing the meaning of
+** a valid Lua 5.1 program.
+**
+**   LJ_52LIB    additive library surface: rawlen, table.pack/unpack,
+**               package.searchers, coroutine.running's second result,
+**               debug.get/setuservalue. Cannot break Lua 5.1 code.
+**   LJ_52META   metatable semantics for tables: __len and __pairs/__ipairs
+**               are honoured, as Lua 5.2 does. Changes the meaning of a 5.1
+**               program only if that program attaches such a metamethod to a
+**               table and relies on it being ignored (ADR-009).
+**   LJ_52       the remaining behaviour changes (relaxed __lt/__le lookup,
+**               os.execute() results, ...). Still opt-in.
+*/
 #ifdef LUAJIT_ENABLE_LUA52COMPAT
 #define LJ_52			1
 #else
 #define LJ_52			0
+#endif
+
+#if LJ_52 || !defined(LUAJIT_DISABLE_LUA52LIB)
+#define LJ_52LIB		1
+#else
+#define LJ_52LIB		0
+#endif
+
+#if LJ_52 || !defined(LUAJIT_DISABLE_LUA52META)
+#define LJ_52META		1
+#else
+#define LJ_52META		0
+#endif
+
+/* LJ_54LIB    library surface of Lua 5.4 that is additive in practice:
+**             warn(), coroutine.close(), debug.setcstacklimit(),
+**             collectgarbage("generational"/"incremental") as accepted
+**             aliases, and __name being honoured by tostring().
+**             The only way this can change a valid Lua 5.1 program is a table
+**             or userdata that carries a __name field and is printed: 5.1
+**             printed "table: 0x...", 5.4 prints "<__name>: 0x...", which is
+**             what the reference does and what this fork wants (ADR-019).
+*/
+#if LJ_52 || !defined(LUAJIT_DISABLE_LUA54LIB)
+#define LJ_54LIB		1
+#else
+#define LJ_54LIB		0
+#endif
+
+/* LJ_55COMPAT  the Lua 5.5 language restriction that *breaks* valid Lua 5.1
+**             code: the control variable of a for statement is read-only, so
+**             the classic hand-rolled step (`i = i + 2` inside the loop body)
+**             stops compiling. Opt-in via LUAJIT_ENABLE_LUA55COMPAT, off by
+**             default; the conflict is pinned by
+**             test/cases/regression/09_ident_global.lua (ADR-029). It changes
+**             no bytecode: it only rejects a program that used to compile.
+*/
+#ifdef LUAJIT_ENABLE_LUA55COMPAT
+#define LJ_55COMPAT		1
+#else
+#define LJ_55COMPAT		0
+#endif
+
+/* LJ_TABGC  __gc on tables, with one allocation holding weak registrations
+** and a reverse-order pending stack. Enabled by default (owner decision,
+** DEBT-033/DEBT-078); compile with LUAJIT_DISABLE_TABGC to restore the
+** Lua 5.1-compatible behaviour where __gc runs only for userdata and cdata.
+** LUAJIT_ENABLE_TABGC is still accepted as an explicit opt-in synonym.
+*/
+#if defined(LUAJIT_DISABLE_TABGC)
+#define LJ_TABGC		0
+#else
+#define LJ_TABGC		1
 #endif
 
 /* -- VM security --------------------------------------------------------- */

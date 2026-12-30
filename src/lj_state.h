@@ -27,6 +27,18 @@ static LJ_AINLINE void lj_state_checkstack(lua_State *L, MSize need)
     lj_state_growstack(L, need);
 }
 
+/* To-be-closed variables (Lua 5.4 <close>). */
+LJ_FUNCA void lj_state_tbcopen(lua_State *L, TValue *o, BCReg kidx);
+LJ_FUNC void LJ_FASTCALL lj_state_closetbc(lua_State *L, TValue *level);
+LJ_FUNCA void LJ_FASTCALL lj_state_close(lua_State *L, TValue *level);
+LJ_FUNC void lj_state_closetbc_protected(lua_State *L, TValue *level);
+LJ_FUNC int lj_state_closetbcthread(lua_State *L, lua_State *co);
+#if LJ_54LIB
+LJ_FUNC int lj_state_coclose(lua_State *L, lua_State *co);
+#endif
+LJ_FUNC void lj_state_tbcfree(lua_State *L);
+LJ_FUNC void lj_state_coreset(lua_State *co);
+
 LJ_FUNC lua_State *lj_state_new(lua_State *L);
 LJ_FUNC void LJ_FASTCALL lj_state_free(global_State *g, lua_State *L);
 #if LJ_64 && !LJ_GC64 && !(defined(LUAJIT_USE_VALGRIND) && defined(LUAJIT_USE_SYSMALLOC))

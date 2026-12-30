@@ -128,6 +128,81 @@ TRef LJ_FASTCALL lj_ir_emit(jit_State *J)
   return TREF(ref, irt_t((ir->t = fins->t)));
 }
 
+#ifdef LJ_IR_CHECK_TYPES
+/* Stage scan for DEBT-067: at which compiler stage does a `num` instruction
+** start reading an `int` ALOAD? Recording is done, so nothing here is on the
+** recorder's hot path -- unlike the emit-site check that crashed the arm64
+** guest. Counts the shape the external probe reports (a `num` instruction whose
+** operand is an `int` ALOAD, `CONV` excluded because that one is legal), and
+** keeps the first site of each stage that has one.
+*/
+#define LJ_STAGE_MAX 24
+#define LJ_STAGE_REC 0
+#define LJ_STAGE_DCE 1
+#define LJ_STAGE_LOOP 2
+#define LJ_STAGE_SPLIT 3
+#define LJ_STAGE_SINK 4
+#define LJ_STAGE_ASM 5
+
+typedef struct StageRec {
+  int32_t stage, n, first, firstop, operand, operandop, nins;
+} StageRec;
+static StageRec stage_rec[LJ_STAGE_MAX];
+static int32_t stage_nrec, stage_nscan, stage_nhit;
+
+int32_t lj_ir_stage_scan(jit_State *J, int32_t stage)
+{
+  IRRef1 i;
+  int32_t n = 0, first = 0, firstop = 0, operand = 0, operandop = 0;
+  stage_nscan++;
+  for (i = REF_BIAS; i < J->cur.nins; i++) {
+    IRIns *ir = &J->cur.ir[i];
+    IRRef1 ops[2];
+    int k;
+    if (!irt_isnum(ir->t) || ir->o == IR_CONV) continue;
+    ops[0] = ir->op1; ops[1] = ir->op2;
+    for (k = 0; k < 2; k++) {
+      IRRef1 r = ops[k];
+      if (r < REF_BIAS || r >= i) continue;  /* constants or forward refs. */
+      if (J->cur.ir[r].o == IR_ALOAD && irt_isint(J->cur.ir[r].t)) {
+	n++;
+	if (!first) {
+	  first = (int32_t)(i - REF_BIAS);
+	  firstop = (int32_t)ir->o;
+	  operand = (int32_t)(r - REF_BIAS);
+	  operandop = (int32_t)J->cur.ir[r].o;
+	}
+      }
+    }
+  }
+  if (n > 0) {
+    stage_nhit++;
+    if (stage_nrec < LJ_STAGE_MAX) {
+      StageRec *sr = &stage_rec[stage_nrec++];
+      sr->stage = stage; sr->n = n;
+      sr->first = first; sr->firstop = firstop;
+      sr->operand = operand; sr->operandop = operandop;
+      sr->nins = (int32_t)(J->cur.nins - REF_BIAS);
+    }
+  }
+  return n;
+}
+
+void lj_ir_stage_dump(void)
+{
+  static const char *name[] = { "rec", "dce", "loop", "split", "sink", "asm" };
+  int32_t i;
+  for (i = 0; i < stage_nrec; i++) {
+    StageRec *sr = &stage_rec[i];
+    printf("diag: stage: %s n=%d uso=[%04d] op=%d carga=[%04d] op=%d nins=%d\n",
+	   name[sr->stage], (int)sr->n, (int)sr->first, (int)sr->firstop,
+	   (int)sr->operand, (int)sr->operandop, (int)sr->nins);
+  }
+  printf("diag: stage: %d varredura(s), %d com sitio\n",
+	 (int)stage_nscan, (int)stage_nhit);
+}
+#endif
+
 /* Emit call to a C function. */
 TRef lj_ir_call(jit_State *J, IRCallID id, ...)
 {

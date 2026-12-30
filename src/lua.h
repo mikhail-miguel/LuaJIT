@@ -11,6 +11,7 @@
 
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdint.h>
 
 
 #include "luaconf.h"
@@ -148,6 +149,7 @@ LUA_API lua_Number      (lua_tonumber) (lua_State *L, int idx);
 LUA_API lua_Integer     (lua_tointeger) (lua_State *L, int idx);
 LUA_API int             (lua_toboolean) (lua_State *L, int idx);
 LUA_API const char     *(lua_tolstring) (lua_State *L, int idx, size_t *len);
+LUA_API uint32_t        (lua_hashstring) (lua_State *L, int idx);
 LUA_API size_t          (lua_objlen) (lua_State *L, int idx);
 LUA_API lua_CFunction   (lua_tocfunction) (lua_State *L, int idx);
 LUA_API void	       *(lua_touserdata) (lua_State *L, int idx);
@@ -244,6 +246,14 @@ LUA_API void  (lua_concat) (lua_State *L, int n);
 
 LUA_API lua_Alloc (lua_getallocf) (lua_State *L, void **ud);
 LUA_API void lua_setallocf (lua_State *L, lua_Alloc f, void *ud);
+
+LUA_API void lua_setexdata (lua_State *L, void *exdata);
+LUA_API void *lua_getexdata (lua_State *L);
+
+LUA_API void lua_setexdata2 (lua_State *L, void *exdata2);
+LUA_API void *lua_getexdata2 (lua_State *L);
+
+LUA_API uint32_t lua_hash (const char *str, uint32_t len);
 
 
 
@@ -355,6 +365,10 @@ LUA_API lua_Integer lua_tointegerx (lua_State *L, int idx, int *isnum);
 
 /* From Lua 5.3. */
 LUA_API int lua_isyieldable (lua_State *L);
+/* Lua 5.4 C API: close the pending to-be-closed variables of a thread and
+** reset it. Returns LUA_OK or an error status, with the error object on top
+** of the stack of L. */
+LUA_API int lua_resetthread (lua_State *L);
 
 
 struct lua_Debug {

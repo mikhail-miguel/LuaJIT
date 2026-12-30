@@ -18,6 +18,7 @@
   _(repeat) _(return) _(then) _(true) _(until) _(while) \
   __(concat, ..) __(dots, ...) __(eq, ==) __(ge, >=) __(le, <=) __(ne, ~=) \
   __(nav, ?.) __(coal, \?\?) __(shl, <<) __(shr, >>)  __(sar, ~>>) \
+  __(idiv, IDIV_TOKEN_TEXT) \
   __(and_, &&) __(or_, ||) __(ne_, !=) __(arrow, ->) \
   __(label, ::) __(number, <number>) __(name, <name>) __(string, <string>) \
   __(eof, <eof>)
@@ -77,6 +78,8 @@ typedef struct LexState {
   ptrdiff_t chunkslot;	/* Stack slot anchoring the chunk name. */
   const char *chunkarg;	/* Chunk name argument. */
   const char *mode;	/* Allow loading bytecode (b) and/or source text (t). */
+  int envmode;		/* Lexical _ENV mode requested with the E modifier. */
+  GCstr *envname;	/* Interned _ENV name when lexical mode E is enabled. */
   VarInfo *vstack;	/* Stack for names and extents of local variables. */
   MSize sizevstack;	/* Size of variable stack. */
   MSize vtop;		/* Top of variable stack. */

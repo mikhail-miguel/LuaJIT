@@ -6,6 +6,11 @@
 #define lj_ffrecord_c
 #define LUA_CORE
 
+/* lj_vm.h maps lj_vm_floor to the C library floor() on some targets (PPC,
+** ARM64, soft-float MIPS), so the prototype has to be visible here too.
+*/
+#include <math.h>
+
 #include "lj_obj.h"
 
 #if LJ_HASJIT
@@ -14,6 +19,7 @@
 #include "lj_buf.h"
 #include "lj_str.h"
 #include "lj_tab.h"
+#include "lj_meta.h"
 #include "lj_frame.h"
 #include "lj_bc.h"
 #include "lj_ff.h"
@@ -29,6 +35,7 @@
 #include "lj_vm.h"
 #include "lj_strscan.h"
 #include "lj_strfmt.h"
+#include "lj_cdata.h"
 #include "lj_serialize.h"
 
 /* Some local macros to save typing. Undef'd at the end. */
@@ -255,6 +262,16 @@ static void LJ_FASTCALL recff_setmetatable(jit_State *J, RecordFFData *rd)
     ix.tab = tr;
     copyTV(J->L, &ix.tabv, &rd->argv[0]);
     lj_record_mm_lookup(J, &ix, MM_metatable); /* Guard for no __metatable. */
+#if LJ_TABGC
+    /* Registration is observable even when the table never escapes Lua, so
+    ** emit the C call before storing the metatable. It is unconditional for
+    ** every non-nil metatable: one without __gc may acquire one halfway
+    ** through a trace. A nil metatable needs no registration (and would pass
+    ** a zero IR ref to the assembler).
+    */
+    if (!tref_isnil(mt))
+      lj_ir_call(J, IRCALL_lj_gc_checkfin, tr, mt);
+#endif
     fref = emitir(IRT(IR_FREF, IRT_PGC), tr, IRFL_TAB_META);
     mtref = tref_isnil(mt) ? lj_ir_knull(J, IRT_TAB) : mt;
     emitir(IRT(IR_FSTORE, IRT_TAB), fref, mtref);
@@ -301,7 +318,7 @@ static void LJ_FASTCALL recff_rawequal(jit_State *J, RecordFFData *rd)
   }  /* else: Interpreter will throw. */
 }
 
-#if LJ_52
+#if LJ_52LIB
 static void LJ_FASTCALL recff_rawlen(jit_State *J, RecordFFData *rd)
 {
   TRef tr = J->base[0];
@@ -365,6 +382,25 @@ static void LJ_FASTCALL recff_unpack(jit_State *J, RecordFFData *rd)
     rd->nres = 0;
   }
 }
+
+#if LJ_52LIB
+/* table.unpack() -- recorded with the same fast path as unpack(), and only
+** when there is no __index to honour (DEBT-028). A table with __index is read
+** one index at a time by the interpreter, which is where the metamethod call
+** can happen; recording it here would emit a raw load and diverge between the
+** two engines.
+*/
+static void LJ_FASTCALL recff_table_unpack(jit_State *J, RecordFFData *rd)
+{
+  if (tref_istab(J->base[0])) {
+    GCtab *t = tabV(&rd->argv[0]);
+    GCtab *mt = tabref(t->metatable);
+    if (mt && lj_tab_getstr(mt, mmname_str(J2G(J), MM_index)) != NULL)
+      lj_trace_err(J, LJ_TRERR_BADTYPE);
+  }
+  recff_unpack(J, rd);
+}
+#endif
 
 /* Determine mode of select() call. */
 int32_t lj_ffrecord_select_mode(jit_State *J, TRef tr, TValue *tv)
@@ -499,11 +535,26 @@ static void LJ_FASTCALL recff_ipairs_aux(jit_State *J, RecordFFData *rd)
   RecordIndex ix;
   ix.tab = J->base[0];
   if (tref_istab(ix.tab)) {
+    GCtab *t = tabV(&rd->argv[0]);
+    int32_t i;
     if (!tvisnumber(&rd->argv[1]))  /* No support for string coercion. */
       lj_trace_err(J, LJ_TRERR_BADTYPE);
-    setintV(&ix.keyv, numberVint(&rd->argv[1])+1);
-    settabV(J->L, &ix.tabv, tabV(&rd->argv[0]));
-    ix.val = 0; ix.idxchain = 0;
+    i = numberVint(&rd->argv[1])+1;
+    setintV(&ix.keyv, i);
+    settabV(J->L, &ix.tabv, t);
+    /* Since DEBT-005 the iterator resolves a missing index through __index,
+    ** and an FF recorder cannot post-process a metamethod call: that loop stays
+    ** in the interpreter. A missing index *without* __index still records, with
+    ** a guard that the metatable stays absent (idxchain), so a later
+    ** setmetatable() ends the trace instead of being ignored.
+    */
+    {
+      cTValue *v = lj_tab_getint(t, i);  /* NULL outside the array part. */
+      if ((v == NULL || tvisnil(v)) &&
+	  lj_meta_fast(J->L, tabref(t->metatable), MM_index))
+	lj_trace_err(J, LJ_TRERR_NOMM);
+    }
+    ix.val = 0; ix.idxchain = LJ_MAX_IDXCHAIN;
     ix.key = lj_opt_narrow_toint(J, J->base[1]);
     J->base[0] = ix.key = emitir(IRTI(IR_ADD), ix.key, lj_ir_kint(J, 1));
     J->base[1] = lj_record_idx(J, &ix);
@@ -514,7 +565,7 @@ static void LJ_FASTCALL recff_ipairs_aux(jit_State *J, RecordFFData *rd)
 static void LJ_FASTCALL recff_xpairs(jit_State *J, RecordFFData *rd)
 {
   TRef tr = J->base[0];
-  if (!((LJ_52 || (LJ_HASFFI && tref_iscdata(tr))) &&
+  if (!((LJ_52META || (LJ_HASFFI && tref_iscdata(tr))) &&
 	recff_metacall(J, rd, MM_pairs + rd->data))) {
     if (tref_istab(tr)) {
       J->base[0] = lj_ir_kfunc(J, funcV(&J->fn->c.upvalue[0]));
@@ -639,7 +690,10 @@ static void LJ_FASTCALL recff_math_round(jit_State *J, RecordFFData *rd)
   if (!tref_isinteger(tr)) {  /* Pass through integers unmodified. */
     tr = emitir(IRTN(IR_FPMATH), lj_ir_tonum(J, tr), rd->data);
     /* Result is integral (or NaN/Inf), but may not fit an int32_t. */
-    if (LJ_DUALNUM) {  /* Try to narrow using a guarded conversion to int. */
+    /* Narrow where the VM itself narrows (LJ_FPRND_NARROW): on the targets
+    ** whose fast function returns a number, narrowing turned -0.0 into 0 and
+    ** the trace disagreed with the interpreter (DEBT-054). */
+    if (LJ_DUALNUM && LJ_FPRND_NARROW) {  /* Guarded conversion to int. */
       lua_Number n = lj_vm_foldfpm(numberVnum(&rd->argv[0]), rd->data);
       if (lj_num2int_ok(n))
 	tr = emitir(IRTGI(IR_CONV), tr, IRCONV_INT_NUM|IRCONV_CHECK);
@@ -729,6 +783,71 @@ static void LJ_FASTCALL recff_math_minmax(jit_State *J, RecordFFData *rd)
   J->base[0] = tr;
 }
 
+/* Read the numeric value of an IR reference when it is a constant.
+**
+** Returns 0 for anything that is not a numeric constant, in which case the
+** caller has to emit a runtime guard instead. Constants have to be handled at
+** record time because a guard whose operands are both constant folds away,
+** and a statically false guard has no meaning in a trace.
+*/
+static int recff_math_randomconst(jit_State *J, TRef tr, lua_Number *value)
+{
+  IRIns *ir;
+  if (!tref_isk(tr) || !tref_isnumber(tr)) return 0;
+  ir = IR(tref_ref(tr));
+  if (ir->o == IR_KNUM) {
+    *value = numV(ir_knum(ir));
+    return 1;
+  }
+  if (ir->o == IR_KINT) {
+    *value = (lua_Number)ir->i;
+    return 1;
+  }
+  return 0;
+}
+
+/* Guard that "tr" holds a whole number.
+**
+** Lua 5.3 refuses a fractional bound of math.random, and the interpreter
+** raises. Without this guard a trace would compute a value instead, so the
+** two engines would disagree. The comparison used is "m <= floor(m)", which
+** is true exactly for whole numbers and false for NaN, so a failed guard
+** leaves the value to the interpreter.
+*/
+static void recff_math_randomwhole(jit_State *J, RecordFFData *rd, TRef tr)
+{
+  lua_Number constant;
+  if (recff_math_randomconst(J, tr, &constant)) {
+    if (constant != lj_vm_floor(constant)) recff_nyi(J, rd);
+    return;
+  }
+  emitir(IRTG(IR_LE, IRT_NUM), tr, emitir(IRTN(IR_FPMATH), tr, IRFPM_FLOOR));
+}
+
+/* Guard a numeric relation, or reject the recording when both sides are
+** constant and the relation does not hold: the interpreter raises in that
+** case, so the trace must not exist at all.
+*/
+static void recff_math_randomorder(jit_State *J, RecordFFData *rd, IROp op,
+                                   TRef first, TRef second)
+{
+  lua_Number firstvalue, secondvalue;
+  if (recff_math_randomconst(J, first, &firstvalue) &&
+      recff_math_randomconst(J, second, &secondvalue)) {
+    if (!lj_ir_numcmp(firstvalue, secondvalue, op)) recff_nyi(J, rd);
+    return;
+  }
+  emitir(IRTG(op, IRT_NUM), first, second);
+}
+
+/* Record math.random.
+**
+** The formulas follow the interpreter: d in [0,1) becomes floor(d*r1)+1 for
+** the one-argument form and floor(d*(r2-r1+1))+r1 for the two-argument form.
+** The Lua 5.3 preconditions (whole numbers, non-empty interval, and "0 means
+** all bits random") are guarded first, so a trace either computes the same
+** value as the interpreter or exits and lets it raise the reference error.
+*/
 static void LJ_FASTCALL recff_math_random(jit_State *J, RecordFFData *rd)
 {
   GCudata *ud = udataV(&J->fn->c.upvalue[0]);
@@ -741,19 +860,23 @@ static void LJ_FASTCALL recff_math_random(jit_State *J, RecordFFData *rd)
     TRef tr1 = lj_ir_tonum(J, J->base[0]);
     if (J->base[1]) {  /* d = floor(d*(r2-r1+1.0)) + r1 */
       TRef tr2 = lj_ir_tonum(J, J->base[1]);
+      recff_math_randomwhole(J, rd, tr1);
+      recff_math_randomwhole(J, rd, tr2);
+      recff_math_randomorder(J, rd, IR_LE, tr1, tr2);
       tr2 = emitir(IRTN(IR_SUB), tr2, tr1);
       tr2 = emitir(IRTN(IR_ADD), tr2, one);
       tr = emitir(IRTN(IR_MUL), tr, tr2);
       tr = emitir(IRTN(IR_FPMATH), tr, IRFPM_FLOOR);
       tr = emitir(IRTN(IR_ADD), tr, tr1);
-    } else {  /* d = floor(d*r1) + 1.0 */
+    } else {  /* d = floor(d*r1) + 1.0, and m == 0 is a different operation */
+      recff_math_randomwhole(J, rd, tr1);
+      recff_math_randomorder(J, rd, IR_GE, tr1, one);
       tr = emitir(IRTN(IR_MUL), tr, tr1);
       tr = emitir(IRTN(IR_FPMATH), tr, IRFPM_FLOOR);
       tr = emitir(IRTN(IR_ADD), tr, one);
     }
   }
   J->base[0] = tr;
-  UNUSED(rd);
 }
 
 /* -- Bit library fast functions ------------------------------------------ */
@@ -1554,6 +1677,96 @@ static void LJ_FASTCALL recff_table_clear(jit_State *J, RecordFFData *rd)
     J->needsnap = 1;
   }  /* else: Interpreter will throw. */
 }
+
+/* table.nkeys(t): a C call inside the trace, with the state passed along
+** (CCI_L) is not needed here -- counting does not allocate -- so the call is
+** plain and the result is an int.
+*/
+static void LJ_FASTCALL recff_table_nkeys(jit_State *J, RecordFFData *rd)
+{
+  TRef src = J->base[0];
+  if (LJ_LIKELY(tref_istab(src))) {
+    J->base[0] = lj_ir_call(J, IRCALL_lj_tab_nkeys, src);
+  }  /* else: Interpreter will throw. */
+  UNUSED(rd);
+}
+
+/* table.isempty(t): the answer is computed at record time and the runtime call
+** is kept as a guard against it, so a trace that observed an empty table only
+** stays on the trace while the table really is empty; otherwise it exits and
+** the value is computed again.
+*/
+static void LJ_FASTCALL recff_table_isempty(jit_State *J, RecordFFData *rd)
+{
+  TRef src = J->base[0];
+  if (LJ_LIKELY(tref_istab(src))) {
+    TRef trres = lj_ir_call(J, IRCALL_lj_tab_isempty, src);
+    GCtab *t = tabV(&rd->argv[0]);
+    int isempty = lj_tab_isempty(t);
+    TRef tr0 = lj_ir_kint(J, 0);
+    emitir(isempty ? IRTGI(IR_NE) : IRTGI(IR_EQ), trres, tr0);
+    J->base[0] = isempty ? TREF_TRUE : TREF_FALSE;
+  }  /* else: Interpreter will throw. */
+}
+
+/* table.isarray(t): same shape as table.isempty() -- the answer is computed at
+** record time and the runtime call stays as a guard, so a trace recorded on an
+** array leaves the trace as soon as a string key appears.
+*/
+static void LJ_FASTCALL recff_table_isarray(jit_State *J, RecordFFData *rd)
+{
+  TRef src = J->base[0];
+  if (LJ_LIKELY(tref_istab(src))) {
+    TRef trres = lj_ir_call(J, IRCALL_lj_tab_isarray, src);
+    GCtab *t = tabV(&rd->argv[0]);
+    int isarr = lj_tab_isarray(t);
+    TRef tr0 = lj_ir_kint(J, 0);
+    emitir(isarr ? IRTGI(IR_NE) : IRTGI(IR_EQ), trres, tr0);
+    J->base[0] = isarr ? TREF_TRUE : TREF_FALSE;
+  }  /* else: Interpreter will throw. */
+}
+
+/* table.clone(t): the copy is a C call inside the trace, with the state passed
+** along (CCI_L), because it allocates and can trigger the collector. The return
+** is a table, so no narrowing and no extra guard is needed. */
+static void LJ_FASTCALL recff_table_clone(jit_State *J, RecordFFData *rd)
+{
+  TRef src = J->base[0];
+  J->base[0] = lj_ir_call(J, IRCALL_lj_tab_clone, src);
+  UNUSED(rd);
+}
+
+/* -- thread library fast functions ---------------------------------------- */
+
+#if LJ_HASFFI
+/* thread.exdata(): reading is recorded, writing is not. */
+void LJ_FASTCALL recff_thread_exdata(jit_State *J, RecordFFData *rd)
+{
+  TRef tr = J->base[0];
+  if (!tr) {
+    TRef trl = emitir(IRT(IR_LREF, IRT_THREAD), 0, 0);
+    TRef trp = emitir(IRT(IR_FLOAD, IRT_PTR), trl, IRFL_THREAD_EXDATA);
+    TRef trid = lj_ir_kint(J, CTID_P_VOID);
+    J->base[0] = emitir(IRTG(IR_CNEWI, IRT_CDATA), trid, trp);
+    return;
+  }
+  recff_nyiu(J, rd);  /* Too rare to be worth recording. */
+}
+
+/* thread.exdata2(): like thread.exdata() but for the second pointer. */
+void LJ_FASTCALL recff_thread_exdata2(jit_State *J, RecordFFData *rd)
+{
+  TRef tr = J->base[0];
+  if (!tr) {
+    TRef trl = emitir(IRT(IR_LREF, IRT_THREAD), 0, 0);
+    TRef trp = emitir(IRT(IR_FLOAD, IRT_PTR), trl, IRFL_THREAD_EXDATA2);
+    TRef trid = lj_ir_kint(J, CTID_P_VOID);
+    J->base[0] = emitir(IRTG(IR_CNEWI, IRT_CDATA), trid, trp);
+    return;
+  }
+  recff_nyiu(J, rd);  /* Too rare to be worth recording. */
+}
+#endif
 
 /* -- I/O library fast functions ------------------------------------------ */
 
