@@ -62,19 +62,33 @@ static void gc_mark(global_State *g, GCobj *o)
   lj_assertG(!isdead(g, o), "mark of dead object");
   white2gray(o);
   if (LJ_UNLIKELY(gct == ~LJ_TUDATA)) {
-    GCtab *mt = tabref(gco2ud(o)->metatable);
-    gray2black(o);  /* Userdata are never gray. */
-    if (mt) gc_markobj(g, mt);
-    gc_markobj(g, tabref(gco2ud(o)->env));
-    gc_marktv(g, &gco2ud(o)->uv);
-    if (LJ_HASBUFFER && gco2ud(o)->udtype == UDTYPE_BUFFER) {
-      SBufExt *sbx = (SBufExt *)uddata(gco2ud(o));
-      if (sbufiscow(sbx) && gcref(sbx->cowref))
-	gc_markobj(g, gcref(sbx->cowref));
-      if (gcref(sbx->dict_str))
-	gc_markobj(g, gcref(sbx->dict_str));
-      if (gcref(sbx->dict_mt))
-	gc_markobj(g, gcref(sbx->dict_mt));
+    /* A chain of userdata linked by `uv` is marked tail-iteratively: one C
+    ** frame for the whole chain, instead of one per link (DEBT-076). */
+    for (;;) {
+      GCudata *ud = gco2ud(o);
+      GCtab *mt = tabref(ud->metatable);
+      TValue *uvp;
+      lj_assertG(iswhite(o), "mark of non-white object");
+      lj_assertG(!isdead(g, o), "mark of dead object");
+      white2gray(o);
+      gray2black(o);  /* Userdata are never gray. */
+      if (mt) gc_markobj(g, mt);
+      gc_markobj(g, tabref(ud->env));
+      if (LJ_HASBUFFER && ud->udtype == UDTYPE_BUFFER) {
+	SBufExt *sbx = (SBufExt *)uddata(ud);
+	if (sbufiscow(sbx) && gcref(sbx->cowref))
+	  gc_markobj(g, gcref(sbx->cowref));
+	if (gcref(sbx->dict_str))
+	  gc_markobj(g, gcref(sbx->dict_str));
+	if (gcref(sbx->dict_mt))
+	  gc_markobj(g, gcref(sbx->dict_mt));
+      }
+      uvp = &ud->uv;
+      if (!tvisudata(uvp) || !tviswhite(uvp)) {
+	gc_marktv(g, uvp);
+	break;
+      }
+      o = gcV(uvp);
     }
   } else if (LJ_UNLIKELY(gct == ~LJ_TUPVAL)) {
     GCupval *uv = gco2uv(o);

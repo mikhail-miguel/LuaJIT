@@ -101,18 +101,18 @@ jobs:
           printf '::error::${{ matrix.flag }}: the case file refused to load. %s\n' "$msg"
 
       - name: Probe the user value chain in the marker (DEBT-076)
-        continue-on-error: true
         run: |
-          # A cadeia de userdata pelo user value e' marcada por recursao: abaixo
-          # do limite da pilha C a sonda passa, acima ela morre por SIGSEGV. O
-          # passo publica os dois numeros e nao reprova o job -- o defeito e' o
-          # registro, nao a surpresa.
-          for n in 250000 1000000; do
+          # `gc_mark` marca a cadeia `ud->uv` de forma iterativa (DEBT-076):
+          # 250 mil elos passavam pela recursao, 300 mil morriam por SIGSEGV com
+          # 8 MB de pilha. O gate cobre o ponto de ruptura e 3 milhoes de elos.
+          for n in 250000 3000000; do
             codigo=0
             saida=$(GCUV_CHAIN=$n ./src/luajit test/tools/gcuvprobe.lua 2>&1) || codigo=$?
             linha=$(printf '%s' "$saida" | tail -n 1)
             printf '::notice::gcuv %s elos: exit %s %s\n' "$n" "$codigo" "$linha"
             printf 'gcuv %s elos: exit %s %s\n' "$n" "$codigo" "$linha" >> "$GITHUB_STEP_SUMMARY"
+            [ "$codigo" -eq 0 ] || exit "$codigo"
+            case "$linha" in *"verdict: PASS $n"*) ;; *) exit 1;; esac
           done
       - name: Compare the regenerated matrix with the committed one
         run: |

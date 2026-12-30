@@ -138,16 +138,16 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 76 |
-| fechados (marcador no título) | 68 |
-| **abertos** | **8** |
-| abertos: executáveis | 2 |
+| fechados (marcador no título) | 69 |
+| **abertos** | **7** |
+| abertos: executáveis | 1 |
 | abertos: bloqueados | 1 |
 | abertos: dependem de decisão | 5 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 2 |
+| alta | 1 |
 | média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -3331,7 +3331,7 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   deslocados pela base PIE, a linha do `BC_TBC` de cada alvo e os treze códigos
   de saída de `TBC_ONLY` — sem reprovar o job.
 
-## DEBT-076 — a marcação de `ud->uv` recursa e estoura a pilha C numa cadeia de userdata
+## DEBT-076 — a marcação de `ud->uv` recursa e estoura a pilha C numa cadeia de userdata [resolvido na 36]
 
 - **Origem:** encontrado pela revisão de desenho da etapa 35 (consolidação de
   ChatGPT, Claude e Grok sobre `__gc` em tabelas) · **Categoria:** coletor ·
@@ -3371,6 +3371,20 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
 - **Triagem (etapa 9):** execucao — a sonda reproduz em segundos nesta máquina,
   o protótipo do dono já passou com 3 milhões de elos e o caminho de correção
   não depende de outra arquitetura.
+- **Correção e prova (etapa 36):** `gc_mark()` em `src/lj_gc.c:59` passou a
+  percorrer a cadeia `ud->uv` **por iteração de cauda no mesmo quadro**: marca
+  `mt`, `env` e as referências de `SBufExt` do userdata corrente, e se `uv` é
+  outro userdata branco troca `o = gcV(uvp)` e repete o corpo; quando `uv` não
+  é userdata ou não é branco, chama `gc_marktv(g, uvp)` e sai. A semântica de
+  marcação é a mesma (os mesmos objetos ficam pretos na mesma ordem), mas o
+  consumo de pilha C passou a ser constante. A inicialização conferida em
+  `src/lj_udata.c:25` (`setnilV(&ud->uv)`) e a barreira em
+  `src/lib_debug.c:308` (`lj_gc_barrier(L, ud, &ud->uv)`) estavam corretas e
+  não mudaram. Com `GCUV_CHAIN=3000000 make gcuvprobe`: **`verdict: PASS
+  3000000`** (antes: `exit 139` já em 300 000); `make test` **842/834/0/8** e
+  `make asan` **842/834/0/8**. O passo “Probe the user value chain in the
+  marker” do job x86-64 deixou de ser `continue-on-error`, passou a cobrir
+  250 000 e 3 000 000 de elos e a exigir `verdict: PASS` nos dois.
 - **Relacionados:** DEBT-033 (a rodada de `__gc` em tabela mexe no mesmo
   `gc_mark`/`gc_marktv`), DEBT-037.
 
