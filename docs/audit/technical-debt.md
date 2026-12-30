@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 77 |
-| fechados (marcador no título) | 72 |
+| itens no catálogo | 78 |
+| fechados (marcador no título) | 73 |
 | **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -3506,3 +3506,80 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   metatabela dinâmica correto. Gate no job `flags` de `ci.yml` com
   `LUAJIT_DISABLE_TABGC` (844/834/0/10, os 2 skips nomeando a flag removida).
 - **Relacionados:** DEBT-033 (fechado na 37: default ligado), DEBT-076.
+
+## DEBT-079 — gc_mark exigia branco duas vezes no primeiro userdata [resolvido]
+
+- **Origem:** defeito preexistente no fork, introduzido no percurso iterativo
+  de `ud->uv` por `46ba0ada` (DEBT-076). Em `7519458e:src/lj_gc.c`, a linha
+  63 já tinha removido o branco quando a linha 71 o exigia de novo. Sem
+  asserções, limpar os mesmos bits duas vezes mascarava o erro.
+- **Anterioridade:** o [A/B do PR 3](https://github.com/mikhail-miguel/LuaJIT/blob/8422b6f1013ab655c8c960150fe375fc8dfb5271/docs/audit/env-per-chunk.md)
+  registrou `gc_mark: mark of non-white object` e saída 134 em `7519458e`,
+  `2693890d` e `8422b6f1`, em `t` e `tE`. A base e `8422b6f1` têm o mesmo
+  blob de `src/lj_gc.c` (`448e67cb`). A sonda nova reproduziu 134 nas quatro
+  combinações formadas por essas duas árvores sem correção e os dois modos.
+- **Correção:** manter a transição da entrada e mover as duas verificações
+  internas e `white2gray` para depois de `o = gcV(uvp)`. Só um sucessor
+  userdata ainda branco passa por esse ponto. A cabeça e cada sucessor
+  entram cinza no corpo do laço. O teste de branco interrompe ciclos.
+  A ordem de visita e o uso constante da pilha C permanecem iguais.
+- **Auditoria:** uma duplicação, na cabeça dessa cadeia. Em `gc_marktrace`
+  há uma transição condicionada a branco. `gc_mark_mmudata` repõe branco
+  antes de marcar. A fila de tabelas, as raízes, upvalues abertas,
+  travessias e convergência de chaves fracas usam guardas de cor.
+  `gc_propagate_gray` consome objetos cinza e `propagatemark` os torna
+  pretos. As barreiras não antecipam `white2gray`. `gc_mark_str` limpa
+  branco diretamente, sem entrar em `gc_mark`. No gerador de build,
+  `reallymarkobject` de `src/host/minilua.c` tem uma transição e
+  `marktmu` repõe branco antes da chamada. Nenhuma outra duplicação encontrada.
+
+```sh
+git log -S'chain of userdata' -- src/lj_gc.c
+git grep -nE 'white2gray|~LJ_GC_WHITES|mark of non-white|reallymarkobject|gc_mark\(' 7519458e -- 'src/*.c' 'src/*.h'
+git grep -nE 'gc_marktabs|gc_mark_mmudata|gc_converge|gc_propagate_gray|gc_marktrace|gc_mark_str\(|gc_marktv\(' 7519458e -- src/lj_gc.c
+```
+
+Prova em Linux x86-64 com `test/tools/gcmark.lua`. Para o controle lexical,
+em cópia isolada de `8422b6f1`, copiar apenas a sonda e o `src/lj_gc.c`
+corrigido e usar `GCMARK_LEXICAL=1`. Para reproduzir a falha, copiar só a
+sonda sobre cada revisão anterior e executar o estresse com asserções.
+
+```sh
+export TZ=UTC
+ulimit -c 0
+make clean
+make -j4 XCFLAGS='-DLUA_USE_ASSERT -g'
+export GCMARK_LEXICAL="${GCMARK_LEXICAL:-0}"
+export LUAJIT_TEST_INTERPRETER='src/luajit test/tools/gcmark.lua'
+for mode in t tE
+do
+  export GCMARK_MODE="$mode"
+  src/luajit test/tools/gcmark.lua test/run.lua || exit 1
+  src/luajit test/tools/gcmark.lua || exit 1
+done
+unset LUAJIT_TEST_INTERPRETER
+GCUV_CHAIN=3000000 src/luajit test/tools/gcuvprobe.lua
+make clean
+make -j4
+src/luajit test/run.lua
+make asan
+```
+
+A sonda carrega o runner pai e cada runner filho no modo pedido, valida a
+primeira upvalue e preserva os modos escolhidos pelos casos individuais.
+Na base, `tE` aceita o modificador sem criar `_ENV`. No controle do PR 3
+a sonda exige `_ENV` em `tE`. Por modo, com JIT ligado e desligado juntos:
+
+| Árvore corrigida | Execuções | Passaram | Falharam | Ignoradas |
+|---|---:|---:|---:|---:|
+| 7519458e com correção | 844 | 834 | 0 | 10 |
+| 8422b6f1 com correção isolada | 866 | 856 | 0 | 10 |
+
+Nos quatro ensaios de estresse, cada execução verificou 2.000 tabelas
+finalizadas uma vez por identidade, 256.000 userdata, ciclos e retenção
+durante coletas completas. A cadeia de 3.000.000 de elos passou com
+asserções. A suíte normal da base corrigida teve 844 execuções, 834
+aprovações, zero falhas e dez casos ignorados.
+Com ASan, a suíte repetiu esse placar. Os dois casos adicionais de
+`tabgcprobe`, ambos os oráculos C de fechamento e o estresse nos dois
+modos com `ASAN_OPTIONS=detect_leaks=0` passaram.
