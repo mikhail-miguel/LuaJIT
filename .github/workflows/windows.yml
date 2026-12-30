@@ -123,8 +123,13 @@ jobs:
             echo "::error::MinGW build failed (rc=$rc) :: $msg"
             exit $rc
           }
+          make -C src -j2 libluajit.a >> windows-mingw-build.log 2>&1 || {
+            rc=$?
+            tail -n 80 windows-mingw-build.log
+            exit $rc
+          }
           tail -n 20 windows-mingw-build.log
-          ls -l src/luajit.exe src/lua51.dll
+          ls -l src/luajit.exe src/lua51.dll src/libluajit.a src/libluajit-5.1.dll.a
       - name: Identify the Windows binary
         shell: pwsh
         run: |

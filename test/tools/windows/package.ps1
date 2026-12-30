@@ -72,7 +72,7 @@ try {
     $relative = $_.FullName.Substring($packageRoot.Length).TrimStart('\', '/')
     $entryName = "$package/$relative".Replace('\', '/')
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-      $zip, $_.FullName, $entryName, $true) | Out-Null
+      $zip, $_.FullName, $entryName) | Out-Null
   }
 } finally {
   $zip.Dispose()
