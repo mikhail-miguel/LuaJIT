@@ -34,6 +34,23 @@ local interpreter = arg and arg[-1]
 local function capture_stderr(code)
   if not interpreter then return nil end
   local tmp = os.tmpname()
+  if jit and jit.os == "Windows" then
+    -- Do not put Lua source in a cmd.exe command line: %q uses C-style
+    -- escaping, which cmd.exe does not understand. A temporary script has
+    -- exactly the same warning side effect and leaves only paths to quote.
+    local source = tmp .. ".lua"
+    local input = assert(io.open(source, "wb"))
+    input:write(code); input:close()
+    local cmd = string.format('"%s" "%s" 2>"%s"', interpreter, source, tmp)
+    local ok = os.execute(cmd)
+    os.remove(source)
+    if ok ~= true and ok ~= 0 then return nil end
+    local file = io.open(tmp, "r")
+    if not file then return nil end
+    local text = file:read("*a")
+    file:close(); os.remove(tmp)
+    return text
+  end
   -- A child that cannot even start — a cross-built or emulated interpreter,
   -- for instance — exits non-zero: that is "no interpreter to spawn" too.
   local ok = os.execute(string.format("%s -e %q 2>%s", interpreter, code, tmp))

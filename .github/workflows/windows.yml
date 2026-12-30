@@ -51,26 +51,21 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path .\src\luajit.exe)) { exit 1 }
           & .\src\luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Run the suite as shipped
-        if: always()
+      - name: Run every case in both JIT modes
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
-          & .\src\luajit.exe test/run.lua --verbose > windows-suite.log 2>&1
-          $rc = $LASTEXITCODE
-          Get-Content windows-suite.log -Tail 80
-          Write-Host "::notice::Windows suite rc=$rc :: $( (Get-Content windows-suite.log -Tail 8) -join ' | ')"
-          if ($rc -ne 0) { exit $rc }
+          pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000
       - name: Keep the Windows logs
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64-logs
           path: |
             windows-build.log
-            windows-suite.log
+            windows-driver.log
           if-no-files-found: warn
           retention-days: 30
 
@@ -84,7 +79,9 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
-          update: true
+          release: false
+          update: false
+          cache: false
           install: >-
             make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
             coreutils diffutils grep sed findutils
@@ -99,25 +96,21 @@ jobs:
           tail -n 20 windows-mingw-build.log
           ls -l src/luajit.exe src/lua51.dll
       - name: Identify the Windows binary
-        shell: msys2 {0}
+        shell: pwsh
         run: |
-          ./src/luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
-      - name: Run the suite as shipped
-        shell: msys2 {0}
+          & .\src\luajit.exe -e 'print(_VERSION, jit.os, jit.arch, jit.version)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run every case in both JIT modes
+        shell: pwsh
         run: |
-          set +e
-          ./src/luajit.exe test/run.lua --verbose > windows-mingw-suite.log 2>&1
-          rc=$?
-          tail -n 80 windows-mingw-suite.log
-          echo "::notice::MinGW suite rc=$rc"
-          exit $rc
+          pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000
       - name: Keep the MinGW logs
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64-mingw-logs
           path: |
             windows-mingw-build.log
-            windows-mingw-suite.log
+            windows-driver.log
           if-no-files-found: warn
           retention-days: 30
