@@ -138,16 +138,16 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 76 |
-| fechados (marcador no título) | 69 |
-| **abertos** | **7** |
-| abertos: executáveis | 1 |
+| fechados (marcador no título) | 70 |
+| **abertos** | **6** |
+| abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
 | abertos: dependem de decisão | 5 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 1 |
+| alta | 0 |
 | média | 4 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -3388,7 +3388,7 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
 - **Relacionados:** DEBT-033 (a rodada de `__gc` em tabela mexe no mesmo
   `gc_mark`/`gc_marktv`), DEBT-037.
 
-## DEBT-077 — mips devolve struct de dois dobros por valor com bytes errados no `make ffiabi`
+## DEBT-077 — mips devolve struct de dois dobros por valor com bytes errados no `make ffiabi` [resolvido na 36]
 
 - **Origem:** separado do DEBT-075 quando o `<close>` fechou nos dois alvos
   (etapa 36) · **Categoria:** FFI / ABI · **Criticidade:** alta · **Prioridade:** P2
@@ -3407,6 +3407,37 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
 - **Triagem (etapa 9):** execucao — a sonda reproduz no CI a cada push, sem
   dependência de hardware ou emulador novo; a causa (registradores de retorno
   `v0`/`v1` e o slot de atraso do `jalr` na chamada C) ainda não foi isolada.
-- **Condição de encerramento:** `make ffiabi` verde no mips sob qemu e o passo
-  da matriz deixar de ser `continue-on-error` para mips.
+- **Sonda mínima antes da correção (etapa 36):** `test/tools/mips/pairprobe.c`
+  e `pairprobe.lua` (`make pairprobe`), com o oráculo C compilado pelo mesmo
+  compilador cruzado, os argumentos `double` isolados e os **bytes crus** do
+  resultado. Antes da correção (run `52653363897`): `p.x = 0`,
+  `p.y = 1.0869923417994547e-311`, `bytes: 0000000000000000000002003fffef38`,
+  `ffi.abi: fpu=true softfp=false`; o diagnóstico inline asm capturou
+  `$a1=$a2=$a3=00000000`, `16sp=00000200 20sp=3fffef38` e `$f12=$f14=0`.
+  A desmontagem `-S` do próprio GCC (`__mips_fpr 0`, `__mips_hard_float 1`,
+  o32 FPXX) mostrou que `abi_pair_return` lê o primeiro `double` de
+  `$a2/$a3` e o segundo de `16($sp)` quando há ponteiro oculto de retorno em
+  `$a0`, ao passo que `abi_args(double,double)` sem retorno de struct usa
+  `$f12`/`$f14`. Seis assinaturas adicionais (`abi_pdi`, `abi_pid`, `abi_pdd`,
+  `abi_id`, `abi_di`, `abi_ddi`) fixaram a regra geral.
+- **Mecanismo e correção:** no o32, o slot de FPR `nfpr` corresponde ao par de
+  GPR `2*nfpr` (`$f12` ↔ `$a0/$a1`, `$f14` ↔ `$a2/$a3`). Quando um inteiro ou
+  o ponteiro oculto de retorno de struct ocupa um desses GPRs, o GCC FPXX
+  passa os `double` seguintes em GPRs/pilha, não em FPRs. `CCALL_HANDLE_REGARG`
+  de mips hard-float em `src/lj_ccall.c:488` passou a exigir
+  `ngpr == 2*nfpr` para usar a via de FPR, caindo em `CCALL_HANDLE_GPR`
+  (com alinhamento de par de registradores) quando há deslocamento. O caminho
+  de retorno em si (`CCALL_HANDLE_STRUCTRET` → `cc->retref = 1`, ponteiro em
+  `gpr[0]`) estava correto e não mudou.
+- **Prova e placar por alvo** (antes: run `52646417351`; depois: run
+  `52656494737`):
+
+  | alvo | antes | depois |
+  |------|-------|--------|
+  | mips | suíte 842/834/0/8; `make ffiabi` **FAIL** (`1.0869923418311e-311` contra `1497.75`); `make pairprobe` **FAIL** | **suíte 842/834/0/8, `make ffiabi` verde e `make pairprobe` PASS** (`bytes: 3ff8000000000000c002000000000000`, `verdict: PASS`) |
+  | mips64 | suíte 842/834/0/8, `make ffiabi` e `make pairprobe` PASS | inalterado: **842/834/0/8, `ffiabi` e `pairprobe` PASS** |
+
+  Os passos “Check the FFI calling convention” e “Probe the two-double struct
+  return” deixaram de ser não bloqueantes, e a suíte de mips entrou no gate;
+  o único `continue-on-error` da matriz que resta é o do ppc (MIK-86).
 - **Relacionados:** DEBT-075 (de onde foi separado), DEBT-037.
