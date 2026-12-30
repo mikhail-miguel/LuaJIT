@@ -243,7 +243,8 @@ local function probe_features()
   f.for_readonly = (loadstring or load)("for i = 1, 2 do i = 1 end") == nil
   probe("lua52_env")
   f.lua52_env = (function()
-    local chunk = load("return _ENV", "=env-probe", "tE")
+    local loader = load or loadstring
+    local chunk = loader and loader("return _ENV", "=env-probe", "tE")
     if not chunk then return false end
     local name = debug.getupvalue(chunk, 1)
     return name == "_ENV"

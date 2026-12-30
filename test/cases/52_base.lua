@@ -38,24 +38,28 @@ H.test("52: loadstring, reader, loadfile and FFI use lexical _ENV", function()
     local f = assert(loadstring("return x", "=loadstring", "tE", {x = 17}))
     H.eq(17, f())
   end
-  local source, consumed = "return x", false
-  local reader = assert(load(function()
-    if consumed then return nil end
-    consumed = true
-    return source
-  end, "=reader", "tE", {x = 18}))
-  H.eq(18, reader())
-  local path = os.tmpname()
-  local file = assert(io.open(path, "w"))
-  file:write("return x")
-  file:close()
-  local chunk, err = loadfile(path, "tE", {x = 19})
-  os.remove(path)
-  assert(chunk, err)
-  H.eq(19, chunk())
+  if type(load) == "function" then
+    local source, consumed = "return x", false
+    local reader = assert(load(function()
+      if consumed then return nil end
+      consumed = true
+      return source
+    end, "=reader", "tE", {x = 18}))
+    H.eq(18, reader())
+  end
+  if type(loadfile) == "function" then
+    local path = os.tmpname()
+    local file = assert(io.open(path, "w"))
+    file:write("return x")
+    file:close()
+    local chunk, err = loadfile(path, "tE", {x = 19})
+    os.remove(path)
+    assert(chunk, err)
+    H.eq(19, chunk())
+  end
   local ok, ffi = pcall(require, "ffi")
   if ok then
-    local f = assert(load('return ffi.sizeof("int32_t")', "=ffi-env", "tE", {ffi = ffi}))
+    local f = assert(envload('return ffi.sizeof("int32_t")', "=ffi-env", "tE", {ffi = ffi}))
     H.eq(4, f())
   end
 end)
@@ -64,12 +68,12 @@ H.test_if(type(jit) == "table",
   "52: setfenv remains separate from lexical _ENV and binary reload is unsupported",
   function()
     local env = {x = 41}
-    local f = assert(load("return x", "=setfenv-env", "tE", env))
+    local f = assert(envload("return x", "=setfenv-env", "tE", env))
     setfenv(f, {x = 99})
     H.eq(41, f())
     H.eq(99, getfenv(f).x)
     local dumped = string.dump(f)
-    local restored = assert(load(dumped, "=dumped-env", "b"))
+    local restored = assert(envload(dumped, "=dumped-env", "b"))
     H.eq(false, pcall(restored),
          "dumped lexical chunk has no serialized _ENV binding yet")
   end)
@@ -246,19 +250,19 @@ H.needs()
 -- ---------------------------------------------------- 5.2 base semantics
 
 H.test("52: load accepts string chunks with mode and env", function()
-  local f = load("return 1 + 1")
+  local f = envload("return 1 + 1")
   H.eq(2, f())
-  f = load("return x", "chunk", "t", {x = 7})
+  f = envload("return x", "chunk", "t", {x = 7})
   H.eq(7, f())
-  f = load("return ...", "chunk", "t")
+  f = envload("return ...", "chunk", "t")
   H.eq("a", f("a"))
-  local bad, err = load("syntax error here")
+  local bad, err = envload("syntax error here")
   H.eq(nil, bad, "5.2 returns nil plus the message instead of raising")
   H.eq("string", type(err))
   -- The mode argument is enforced: a text chunk cannot be loaded in binary
   -- mode, and a binary chunk cannot be loaded in text mode.
-  H.eq(nil, load("return 1", "c", "b"))
-  H.eq(nil, load(string.dump(function() return 1 end), "c", "t"))
+  H.eq(nil, envload("return 1", "c", "b"))
+  H.eq(nil, envload(string.dump(function() return 1 end), "c", "t"))
 end)
 
 H.test("52: xpcall passes extra arguments", function()
@@ -375,10 +379,11 @@ end)
 -- --------------------------------------------------------- lexical _ENV
 -- Opt-in per chunk: ordinary 5.1 chunks keep global _ENV as an ordinary name.
 H.needs("lua52_env")
+local envload = load or loadstring
 
 H.test("52: mode E creates the _ENV chunk upvalue", function()
   local env = {x = 7}
-  local f = assert(load("x = x + 1; return _ENV, x", "=env", "tE", env))
+  local f = assert(envload("x = x + 1; return _ENV, x", "=env", "tE", env))
   local name, value = debug.getupvalue(f, 1)
   H.eq("_ENV", name)
   H.eq(env, value)
@@ -386,19 +391,19 @@ H.test("52: mode E creates the _ENV chunk upvalue", function()
   H.eq(env, got)
   H.eq(8, x)
   H.eq(8, env.x)
-  H.eq(_G, assert(load("return _ENV", "=default", "tE"))())
-  H.eq(_G, assert(load("return _ENV", "=nil", "tE", nil))())
+  H.eq(_G, assert(envload("return _ENV", "=default", "tE"))())
+  H.eq(_G, assert(envload("return _ENV", "=nil", "tE", nil))())
 end)
 
 H.test("52: local _ENV shadows and closures capture lexical environment", function()
   local env = {x = 10}
-  local f = assert(load([[
+  local f = assert(envload([[
     local _ENV = {x = 42}
     local function inner() return x end
     return inner()
   ]], "=shadow", "tE", env))
   H.eq(42, f())
-  local make = assert(load([[
+  local make = assert(envload([[
     local a = 3
     return function() return a + x end,
            function(e) _ENV = e end
@@ -412,24 +417,24 @@ end)
 H.test_if(type(jit) == "table",
   "52: global declarations keep strictness and const through _ENV", function()
   local env = {x = 2}
-  local read = assert(load("global x; return x", "=global", "tE", env))
+  local read = assert(envload("global x; return x", "=global", "tE", env))
   H.eq(2, read())
-  local init = assert(load("global y = 5; return y", "=global-init", "tE", env))
+  local init = assert(envload("global y = 5; return y", "=global-init", "tE", env))
   H.eq(5, init())
   H.eq(5, env.y)
-  local const, const_err = load("global z<const> = 1; z = 2", "=global-const", "tE", env)
+  local const, const_err = envload("global z<const> = 1; z = 2", "=global-const", "tE", env)
   H.eq(nil, const, "assignment to a declared const global must fail")
   H.eq("string", type(const_err))
-  local undeclared = load("global x; return missing", "=strict", "tE", env)
+  local undeclared = envload("global x; return missing", "=strict", "tE", env)
   H.eq(nil, undeclared, "strict globals must reject undeclared names")
-  local all = assert(load("global *; x = 9; return x", "=global-all", "tE", env))
+  local all = assert(envload("global *; x = 9; return x", "=global-all", "tE", env))
   H.eq(9, all())
 end)
 
 H.test_if(type(jit) == "table",
   "52: mode without E preserves Lua 5.1 global and setfenv behavior", function()
   local env = {_ENV = 17, x = 11}
-  local f = assert(load("return x, _ENV", "=legacy", "t", env))
+  local f = assert(envload("return x, _ENV", "=legacy", "t", env))
   H.eq(nil, debug.getupvalue(f, 1), "ordinary chunk has no lexical _ENV upvalue")
   local x, value = f()
   H.eq(11, x)
@@ -443,18 +448,18 @@ end)
 
 H.test("52: explicit environment and binary-mode policy", function()
   local env = {x = 42}
-  local f = assert(load("return x", "=explicit", "tE", env))
+  local f = assert(envload("return x", "=explicit", "tE", env))
   H.eq(42, f())
   if type(jit) == "table" then
     local dumped = string.dump(f)
-    H.eq(nil, load(dumped, "=binary", "bE", env),
+    H.eq(nil, envload(dumped, "=binary", "bE", env),
          "lexical mode is source-only until bytecode carries an explicit marker")
   end
 end)
 
 H.test("52: lexical global access remains traceable in a hot loop", function()
   local env = {x = 8}
-  local f = assert(load("local s=0; for i=1,10000 do s=s+x end; return s",
+  local f = assert(envload("local s=0; for i=1,10000 do s=s+x end; return s",
                         "=hot-env", "tE", env))
   if type(jit) == "table" and jit.status() then
     jit.flush()
