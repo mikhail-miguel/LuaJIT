@@ -987,14 +987,17 @@ jobs:
         if: matrix.arch == 'mips' || matrix.arch == 'mips64'
         continue-on-error: true
         run: |-
+          set +e
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
           make pairprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" > pairprobe.out 2>&1
+          rc=$?
           cat pairprobe.out
-          printf '::notice::${{ matrix.arch }} pairprobe | %s\n' \
-            "$(tail -n 6 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
           "${{ matrix.cc }}" -O2 -S -o pairprobe.s test/tools/mips/pairprobe.c
-          asm=$(sed -n '/^abi_pair:/,/^\s*\.size\s*abi_pair/p' pairprobe.s | head -n 18 | tr '\n' ' ')
-          printf '::notice::${{ matrix.arch }} pairasm | %s\n' "${asm:0:900}"
+          asm=$(grep -A16 '^abi_pair:' pairprobe.s 2>/dev/null | tr '\n' ' ' | cut -c1-700)
+          printf '::notice::${{ matrix.arch }} pair | rc=%s saida[%s] | asm[%s]\n' \
+            "$rc" "$(tail -n 6 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')" \
+            "${asm:-sem-asm}"
+          exit 0
 
       - name: Trace the fault of the to-be-closed probe
         continue-on-error: true
