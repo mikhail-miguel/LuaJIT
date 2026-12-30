@@ -34,7 +34,6 @@ local hex = (bytes:gsub(".", function(c)
   return string.format("%02x", c:byte())
 end))
 
-print(("ffi.abi: fpu=%s softfp=%s"):format(tostring(ffi.abi("fpu")), tostring(ffi.abi("softfp"))))
 print(("args: %.17g (esperado 1497.75)"):format(args))
 print(("oracle: %.17g"):format(want))
 print(("p.x = %.17g  p.y = %.17g"):format(p.x, p.y))
@@ -44,12 +43,13 @@ if have_diag then
   lib.abi_seen_get(seen)
   print(("C viu: $a1=%08x $a2=%08x $a3=%08x 16sp=%08x 20sp=%08x 24sp=%08x 28sp=%08x")
     :format(seen[0], seen[1], seen[2], seen[3], seen[4], seen[5], seen[6]))
-  local f = ffi.cast("double *", seen)
-  print(("C viu FPR: $f12=%.17g $f14=%.17g"):format(f[7], f[9]))
+  print(("C viu FPR: $f12=%08x%08x $f14=%08x%08x")
+    :format(seen[8], seen[7], seen[10], seen[9]))
   print("esperado C: $a2=00000000 $a3=3ff80000 16sp=00000000 20sp=c0020000")
 end
 print(("soma: %.17g (esperado %.17g)"):format(got, want))
 
+print(("ffi.abi: fpu=%s softfp=%s"):format(tostring(ffi.abi("fpu")), tostring(ffi.abi("softfp"))))
 if math.abs(args - 1497.75) > 1e-9 then
   print("verdict: FAIL argumentos double nao chegaram")
   os.exit(1)
