@@ -59,7 +59,7 @@ jobs:
         run: |
           $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 2>&1)
           $output | ForEach-Object { Write-Host $_ }
-          [IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
+          [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
           if ($LASTEXITCODE -ne 0) {
             $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
@@ -74,6 +74,7 @@ jobs:
             windows-build.log
             windows-driver.log
             windows-driver-console.log
+            windows-driver-summary.txt
           if-no-files-found: warn
           retention-days: 30
 
@@ -119,7 +120,7 @@ jobs:
         run: |
           $output = @(pwsh -NoProfile -File test/tools/windows/run.ps1 -TimeoutMs 120000 2>&1)
           $output | ForEach-Object { Write-Host $_ }
-          [IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
+          [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
           if ($LASTEXITCODE -ne 0) {
             $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
@@ -134,5 +135,6 @@ jobs:
             windows-mingw-build.log
             windows-driver.log
             windows-driver-console.log
+            windows-driver-summary.txt
           if-no-files-found: warn
           retention-days: 30

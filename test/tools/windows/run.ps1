@@ -5,7 +5,7 @@ param([int]$TimeoutMs = 120000)
 # are not available. This driver enumerates the same files with PowerShell and
 # invokes each file through run.lua --child, whose default is JIT on + off.
 $ErrorActionPreference = 'Stop'
-$Root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
+$Root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $Interpreter = Join-Path $Root 'src/luajit.exe'
 $Runner = Join-Path $Root 'test/run.lua'
 $Cases = Join-Path $Root 'test/cases'
@@ -20,7 +20,7 @@ function Quote-Argument([string]$Value) {
 
 $files = @(Get-ChildItem -LiteralPath $Cases -Recurse -File -Filter '*.lua' | Sort-Object FullName)
 $total = 0; $passed = 0; $failed = 0; $skipped = 0
-[IO.File]::WriteAllText($LogPath, "Windows x86-64 suite; root=$Root; files=$($files.Count)`n")
+[System.IO.File]::WriteAllText($LogPath, "Windows x86-64 suite; root=$Root; files=$($files.Count)`n")
 
 if ($files.Count -eq 0) { Write-Host '::error::no case files found'; exit 1 }
 
@@ -34,7 +34,7 @@ foreach ($file in $files) {
   $psi.RedirectStandardError = $true
   $psi.CreateNoWindow = $true
   $psi.Arguments = (Quote-Argument $Runner) + ' --child ' + (Quote-Argument $relative) + ' --verbose'
-  $p = [Diagnostics.Process]::Start($psi)
+  $p = [System.Diagnostics.Process]::Start($psi)
   $outTask = $p.StandardOutput.ReadToEndAsync()
   $errTask = $p.StandardError.ReadToEndAsync()
   $finished = $p.WaitForExit($TimeoutMs)
@@ -42,7 +42,7 @@ foreach ($file in $files) {
   $out = $outTask.Result
   $err = $errTask.Result
   $text = $out + $err
-  [IO.File]::AppendAllText($LogPath, "`n=== $relative ===`n$text`n")
+  [System.IO.File]::AppendAllText($LogPath, "`n=== $relative ===`n$text`n")
 
   $fileTests = 0; $fileFailures = 0
   foreach ($line in ($text -split '\r?\n')) {
@@ -79,6 +79,9 @@ foreach ($file in $files) {
   Write-Host ("CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
 }
 
-Write-Host ("WINDOWS_SUITE files={0} total={1} passed={2} failed={3} skipped={4}" -f $files.Count, $total, $passed, $failed, $skipped)
+$summary = "WINDOWS_SUITE files={0} total={1} passed={2} failed={3} skipped={4}" -f $files.Count, $total, $passed, $failed, $skipped
+Write-Host $summary
+[System.IO.File]::WriteAllText('windows-driver-summary.txt', $summary + "`n")
+Write-Host ("::notice::{0}" -f $summary)
 if ($failed -ne 0) { exit 1 }
 exit 0
