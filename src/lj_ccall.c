@@ -486,7 +486,13 @@
 
 #if !LJ_ABI_SOFTFP	/* MIPS32 hard-float */
 #define CCALL_HANDLE_REGARG \
-  if (isfp && nfpr < CCALL_NARG_FPR && !(ct->info & CTF_VARARG)) { \
+  /* O32 maps FPR slot nfpr to the GPR word pair 2*nfpr ($f12 -> $a0/$a1, \
+  ** $f14 -> $a2/$a3). If an earlier word took one of those slots (an integer \
+  ** argument or the hidden struct-return pointer in $a0), GCC FPXX passes \
+  ** floating-point arguments in GPRs/stack instead of FPRs (DEBT-077). \
+  */ \
+  if (isfp && nfpr < CCALL_NARG_FPR && ngpr == 2*nfpr && \
+      !(ct->info & CTF_VARARG)) { \
     /* Try to pass argument in FPRs. */ \
     dp = n == 1 ? (void *)&cc->fpr[nfpr].f : (void *)&cc->fpr[nfpr].d; \
     nfpr++; ngpr += n; \
