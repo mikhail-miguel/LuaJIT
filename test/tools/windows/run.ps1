@@ -20,6 +20,7 @@ function Quote-Argument([string]$Value) {
 
 $files = @(Get-ChildItem -LiteralPath $Cases -Recurse -File -Filter '*.lua' | Sort-Object FullName)
 $total = 0; $passed = 0; $failed = 0; $skipped = 0
+$failureDetails = @()
 [System.IO.File]::WriteAllText($LogPath, "Windows x86-64 suite; root=$Root; files=$($files.Count)`n")
 
 if ($files.Count -eq 0) { Write-Host '::error::no case files found'; exit 1 }
@@ -43,6 +44,7 @@ foreach ($file in $files) {
   $err = $errTask.Result
   $text = $out + $err
   [System.IO.File]::AppendAllText($LogPath, "`n=== $relative ===`n$text`n")
+  $failureDetails += @($text -split '\r?\n' | Where-Object { $_ -match '^not ok' -or $_ -match '^\s+#' -or $_ -match '^Bail out!' })
 
   $fileTests = 0; $fileFailures = 0
   foreach ($line in ($text -split '\r?\n')) {
@@ -77,6 +79,11 @@ foreach ($file in $files) {
   }
   $p.Dispose()
   Write-Host ("CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
+}
+
+if ($failed -ne 0 -and $failureDetails.Count -gt 0) {
+  $detail = (@($failureDetails | Select-Object -First 40) -join ' | ').Replace('%', '%25')
+  Write-Host ("::error::Windows suite failure details :: $detail")
 }
 
 $summary = "WINDOWS_SUITE files={0} total={1} passed={2} failed={3} skipped={4}" -f $files.Count, $total, $passed, $failed, $skipped
