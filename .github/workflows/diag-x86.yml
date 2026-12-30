@@ -13,52 +13,16 @@ jobs:
           make clean
           make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: XCFLAGS=-g > build.out 2>&1 || { tail -n 40 build.out | tr '\n' '|'; exit 1; }
           echo "::notice::BUILD 32-bit -g OK"
-      - name: Backtrace
+      - name: Fallback entry state
         run: |
           set +e
-          timeout 120 gdb -q -batch \
-            -ex "set pagination off" -ex run -ex "bt 12" \
-            -ex "frame 2" -ex "info args" -ex "p narg" -ex "p xname" \
-            -ex "frame 3" -ex "info args" \
-            -ex "frame 4" -ex "info args" -ex "p narg" \
-            -ex "frame 0" -ex "x/6i \$pc" -ex "info registers eip esp eax ebx ecx edx" \
-            --args ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)' \
-            > gdb.out 2>&1
-          rc=$?
-          body=$(grep -E '^#|SIGSEGV|Program received|Starting program|Inferior' gdb.out | tr '\n' '|' | cut -c1-2000)
-          body=${body//%/%%25}
-          echo "::notice::GDB rc=$rc :: $body"
-          det=$(sed -n '/^#2 /,/^#5 /p' gdb.out | tr '\n' '|' | cut -c1-1800)
-          det=${det//%/%%25}
-          echo "::notice::ARGS :: $det"
-          low=$(sed -n '/^#0 /,$p' gdb.out | grep -E '^0x|^[a-z]+ +0x|Dump of|=>' | tr '\n' '|' | cut -c1-1200)
-          low=${low//%/%%25}
-          echo "::notice::LOW :: $low"
-          exit 0
-  diag-off:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build 32-bit x86 with TABGC disabled
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-multilib >/dev/null
-          make clean
-          make -j4 CC="gcc -m32" HOST_CC="gcc -m32" TARGET_LJARCH=x86 TARGET_STRIP=: XCFLAGS=-DLUAJIT_DISABLE_TABGC > build.out 2>&1 || { tail -n 40 build.out | tr '\n' '|'; exit 1; }
-          echo "::notice::BUILD OFF OK"
-      - name: Probes without TABGC
-        run: |
-          set +e
-          run_probe() {
-            name="$1"; shift
-            timeout 40 "$@" > "out-$name.txt" 2>&1
-            rc=$?
-            body=$(tr '\n' '|' < "out-$name.txt" | cut -c1-1200)
-            body=${body//%/%%25}
-            echo "::notice::PROBE $name rc=$rc :: $body"
-          }
-          run_probe setmeta ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)'
-          run_probe gcmeta ./src/luajit -e 'local t=setmetatable({},{__gc=function() end}); t=nil; collectgarbage(); print("gc ok")'
-          run_probe close4 env TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
+          for kind in plain len; do
+            if [ "$kind" = plain ]; then code='local t=setmetatable({},{}) print(#t)'; else code='local t=setmetatable({},{__len=function() return 7 end}); print(#t)'; fi
+            timeout 90 gdb -q -batch -ex "set pagination off" \
+              -ex "break lj_ffh_setmetatable" -ex run \
+              -ex "p L->base" -ex "p L->top" -ex "p L->top-L->base" \
+              -ex "p L->base[0]" -ex "p L->base[1]" -ex "bt 4" \
+              --args ./src/luajit -e "$code" > "gdb-$kind.out" 2>&1
+            echo "::notice::GDB $kind rc=$? :: $(grep -E 'Breakpoint 1,|SIGSEGV|^#|\$1 =|\$2 =|\$3 =|\$4 =|\$5 =|\$6 =' "gdb-$kind.out" | tr '\n' '|' | cut -c1-1800 | sed 's/%/%%25/g')"
+          done
           exit 0
