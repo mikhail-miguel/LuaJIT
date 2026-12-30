@@ -997,7 +997,7 @@ jobs:
           "${{ matrix.cc }}" -O2 -S -o abi_pair.s test/tools/ffi/abi.c
           asm2=$(grep -A16 '^abi_pair_return:' abi_pair.s 2>/dev/null | tr '\n' ' ' | cut -c1-700)
           printf '::notice::${{ matrix.arch }} pair | rc=%s saida[%s]\n' \
-            "$rc" "$(tail -n 6 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
+            "$rc" "$(tail -n 10 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
           printf '::notice::${{ matrix.arch }} pairasm | sonda[%s] | abi.c[%s]\n' \
             "${asm:-sem-asm}" "${asm2:-sem-asm}"
           exit 0
