@@ -189,7 +189,7 @@ static int io_file_readlen(lua_State *L, FILE *fp, MSize m)
   }
 }
 
-static int io_file_read(lua_State *L, IOFileUD *iof, int start)
+static int io_file_read(lua_State *L, IOFileUD *iof, int start, int lines)
 {
   FILE *fp = iof->fp;
   int ok, n, nargs = (int)(L->top - L->base) - start;
@@ -204,6 +204,8 @@ static int io_file_read(lua_State *L, IOFileUD *iof, int start)
     for (n = start; nargs-- && ok; n++) {
       if (tvisstr(L->base+n)) {
 	const char *p = strVdata(L->base+n);
+	if (!lines && p[0] == 'L' && strV(L->base+n)->len == 1)
+	  lj_err_arg(L, n+1, LJ_ERR_INVOPT);
 	if (p[0] == '*') p++;
 	if (p[0] == 'n')
 	  ok = io_file_readnum(L, fp);
@@ -261,7 +263,7 @@ static int io_file_iter(lua_State *L)
     memcpy(L->top, &fn->c.upvalue[1], n*sizeof(TValue));
     L->top += n;
   }
-  n = io_file_read(L, iof, 0);
+  n = io_file_read(L, iof, 0, 1);
   if (ferror(iof->fp))
     lj_err_callermsg(L, strVdata(L->top-2));
   if (tvisnil(L->base) && (iof->type & IOFILE_FLAG_CLOSE)) {
@@ -299,7 +301,7 @@ LJLIB_CF(io_method_close)
 
 LJLIB_CF(io_method_read)
 {
-  return io_file_read(L, io_tofile(L), 1);
+  return io_file_read(L, io_tofile(L), 1, 0);
 }
 
 LJLIB_CF(io_method_write)		LJLIB_REC(io_write 0)
@@ -457,7 +459,7 @@ LJLIB_CF(io_close)
 
 LJLIB_CF(io_read)
 {
-  return io_file_read(L, io_stdfile(L, GCROOT_IO_INPUT), 0);
+  return io_file_read(L, io_stdfile(L, GCROOT_IO_INPUT), 0, 0);
 }
 
 LJLIB_CF(io_write)		LJLIB_REC(io_write GCROOT_IO_OUTPUT)

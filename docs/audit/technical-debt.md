@@ -137,8 +137,8 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 79 |
-| fechados (marcador no título) | 74 |
+| itens no catálogo | 80 |
+| fechados (marcador no título) | 75 |
 | **abertos** | **5** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 1 |
@@ -1284,7 +1284,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   **Criticidade:** baixa · **Prioridade:** P3
 - **Local:** `src/lib_table.c:327-338` (alias de `unpack`).
 - **Problema:** `table.unpack` é o mesmo objeto que `unpack` (5.1, acesso
-  direto); a 5.2+ usa `lua_geti`, honrando `__index`.
+  direto); a 5.2.4 usa `lua_rawgeti`. A 5.3 usa `lua_geti`, honrando `__index`.
 - **Contexto:** honrar o metamétodo tira o laço do trace compiler; decisão
   registrada como PARTIAL.
 - **Evidência:** `table.unpack(setmetatable({1,2,3},{__index=function(_,k) return 100+k end}), 1, 5)`
@@ -1295,7 +1295,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   baixo, mas perde a gravação de traço; (b) manter alias.
 - **Recomendação:** (b), declarado.
 - **Encerramento:** ADR (existe) e linha da matriz (existe).
-- **Triagem (etapa 9):** decisao — `table.unpack` honrando `__index` é semântica da 5.2 (hoje é o `unpack` da 5.1). Decisão que falta: autorizar a mudança, que a matriz teria de refletir em `LUA52-UNPACK-INDEX`.
+- **Triagem (etapa 9):** decisao — `table.unpack` honrando `__index` é semântica da 5.3 (hoje é o `unpack` da 5.1). Decisão que falta: autorizar a mudança, que a matriz teria de refletir em `LUA52-UNPACK-INDEX`.
 - **Fechamento (etapa 10):** `table.unpack` deixou de ser o alias do `unpack` da
   5.1 e ganhou implementação própria (`LJLIB_CF(table_unpack)`), com leitura crua
   quando não há `__index` e `lua_gettable` quando há; `recff_table_unpack` no
@@ -1313,7 +1313,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   **Criticidade:** baixa · **Prioridade:** P3
 - **Local:** `src/lib_debug.c:286-303` (valida `LUA_TTABLE`, guarda em
   `lua_setfenv`).
-- **Problema:** a 5.2 guarda qualquer valor; aqui só tabela, e o valor é o
+- **Problema:** a 5.3 guarda qualquer valor. A 5.2.4 aceita tabela ou nil. Aqui só tabela, e o valor é o
   ambiente do userdata.
 - **Contexto:** o LuaJIT guarda um único `GCRef env` por userdata; guardar
   qualquer valor exigiria um slot novo (ABI de `GCudata`).
@@ -3626,3 +3626,16 @@ make gdeclprobe
   de fechamento deve ser ampliada por etapa opt-in independente, preservando
   o comportamento do runner normal até medir efeitos de finalizadores e
   das plataformas. A sonda C não depende dessa mudança.
+
+## DEBT-081 — contratos de %q e read em Lua 5.2.4 [resolvido]
+
+- **Origem:** PR #8, base `16fdef06`. A matriz premiava literais numéricos
+  para infinitos e NaN e aceitava `L` sem asterisco.
+- **Correção:** `string.format` cita os não finitos com a conversão da
+  biblioteca C. `io.read` e `file:read` rejeitam `L` antes de consumir
+  a linha. Preservados finitos, `buffer:putf`, iteradores e `*L`.
+- **Evidência:** `test/cases/52_string.lua`, `test/cases/52_base.lua` e
+  `test/tools/audit/freshness_probe.lua` com `LUA52-FMT-Q-INF` e
+  `LUA52-IO-READ-L`. O pacote oficial está identificado em
+  `docs/audit/divergence-results.json`. Para validar, extraia os arquivos
+  de `lua-5.2.4/src/` em `/tmp/lua-official/lua-5.2.4/`.

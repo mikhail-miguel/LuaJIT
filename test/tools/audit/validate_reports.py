@@ -97,10 +97,10 @@ ref = {"LUA52": "lua52", "LUA53": "lua53", "LUA54": "lua54-9", "LUA55": "lua55"}
 lua_ids = [s for s in DATA["scenarios"] if s.startswith("LUA")]
 different = [s for s in lua_ids if DATA["results"][s]["fork"]["stdout"] != DATA["results"][s][ref[s[:5]]]["stdout"]]
 check(len(lua_ids) == 66, f"LUA differential IDs={len(lua_ids)}, expected 66")
-check(len(different) == 16, f"different IDs={len(different)}, expected 16")
-check(len(lua_ids) - len(different) == 50, "identical count differs")
+check(len(different) == 14, f"different IDs={len(different)}, expected 14")
+check(len(lua_ids) - len(different) == 52, "identical count differs")
 check(set(T["differential"]["different_ids"]) == set(different), "triage differential IDs differ")
-check(len(T["differential"]["review"]) == 16, "differential review count differs")
+check(len(T["differential"]["review"]) == 14, "differential review count differs")
 check({r["id"] for r in T["differential"]["review"]} == set(different), "differential review IDs differ")
 
 # Every evidence reference must resolve to a real path or raw section.
@@ -200,4 +200,4 @@ if ERRORS:
         print("ERRO:", error, file=sys.stderr)
     print(f"validação semântica dos relatórios: FALHOU; erros={len(ERRORS)}", file=sys.stderr)
     raise SystemExit(1)
-print("validação semântica dos relatórios: OK; matriz=89 (62/7/20), triagem=65, diferenças=16, base=103x6, sondas dirigidas=", len(DATA["targeted"]["cases"]))
+print("validação semântica dos relatórios: OK; matriz=89 (62/7/20), triagem=65, diferenças=14, base=103x6, sondas dirigidas=", len(DATA["targeted"]["cases"]))

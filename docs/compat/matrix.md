@@ -37,7 +37,7 @@ Totals: **62 OK**, **7 partial**, **20 absent** (89 checks)
 | OK | `LUA52-TABLE-PACK` | table | low | table.pack() |
 | OK | `LUA52-TABLE-UNPACK` | table | low | table.unpack() |
 | OK | `LUA52-REP-SEP` | string | low | string.rep() separator argument |
-| OK | `LUA52-FMT-Q-INF` | string | low | string.format('%q') for inf/nan round-trips as a number |
+| OK | `LUA52-FMT-Q-INF` | string | low | string.format('%q') quotes infinities and NaN |
 | OK | `LUA52-FMT-S-MT` | string | low | '%s' honours __tostring |
 | OK | `LUA52-UNPACK-INDEX` | table | low | table.unpack honours __index |
 | OK | `LUA52-LOAD-MODE` | base | low | load() rejects a text chunk in mode 'b' |
@@ -50,7 +50,7 @@ Totals: **62 OK**, **7 partial**, **20 absent** (89 checks)
 | OK | `LUA52-UPVALUEID` | debug | low | debug.upvalueid/upvaluejoin |
 | OK | `LUA52-GETINFO-FIELDS` | debug | low | debug.getinfo() exposes nparams/isvararg |
 | OK | `LUA52-GETLOCAL-VARARG` | debug | low | debug.getlocal() with negative index (varargs) |
-| OK | `LUA52-IO-READ-L` | io | low | io.read('L')/file:read('L') keeps newline |
+| OK | `LUA52-IO-READ-L` | io | low | read rejects 'L' and keeps newline with '*L' |
 | OK | `LUA52-IO-LINES-FMT` | io | low | io.lines() accepts read formats |
 | OK | `LUA52-OS-EXIT-BOOL` | os | low | os.exit(true/false) exits with success/failure |
 | OK | `LUA52-COLLECTGC-OPTS` | base | med | collectgarbage('isrunning'/'generational') |

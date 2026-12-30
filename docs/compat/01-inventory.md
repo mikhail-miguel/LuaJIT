@@ -207,9 +207,7 @@ São comportamentos que **parecem** certos mas não são, e que ficaram
 registrados na suíte de regressão como `BEHAVIOUR-PIN` até a etapa que os
 resolve:
 
-1. ~~`string.format("%q", 1/0)` produz `"inf"`~~ — **corrigido na Etapa 1**:
-   agora emite `1e9999`, `-1e9999`, `(0/0)` e literais numéricos para valores
-   finitos, todos recarregáveis como número.
+1. `string.format("%q", x)` cita infinitos e NaN conforme Lua 5.2.4. A grafia depende da biblioteca C. Valores finitos continuam literais numéricos.
 2. `select(-1, "a", "b")` devolve `"b"` em vez de erro (5.1 permite, 5.2+
    rejeita). Mantido por decisão (ADR-004).
 3. `#t` ignora `__len` em tabelas; `__gc` de tabela nunca roda; `pairs` ignora

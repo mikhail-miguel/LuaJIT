@@ -41,7 +41,7 @@ H.test("52: table.unpack ranges and plain tables", function()
   H.eq("2,3", table.concat({unpack({1, 2, 3}, 2, 3)}, ","))
 end)
 
--- DEBT-028: the reference implements table.unpack on top of lua_geti, so a
+-- BEHAVIOUR-PIN: Lua 5.2.4 uses lua_rawgeti. DEBT-028 follows Lua 5.3, which implements table.unpack on top of lua_geti, so a
 -- hole or an index past the array part asks __index before giving up.
 -- Measured on lua5.3.6:
 --   table.unpack(setmetatable({1,2,3}, {__index=function(_,k) return 100+k end}), 1, 5)

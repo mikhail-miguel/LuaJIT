@@ -33,6 +33,8 @@ REFNAME = {
 # exercises, not for the whole Lua version.  The harness summary is kept in the
 # raw JSON; these paths are the specific behavior evidence used below.
 TESTED = {
+    "LUA52-IO-READ-L": ["test/cases/52_base.lua", "isolated:LUA52-IO-READ-L", "targeted:io_star_l_repro"],
+    "LUA52-COLLECTGC-OPTS": ["test/cases/52_base.lua", "isolated:LUA52-COLLECTGC-OPTS"],
     "LUA52-ENV": ["test/cases/52_base.lua", "isolated:LUA52-ENV"],
     "LUA52-GOTO": ["test/cases/regression/07_language.lua", "isolated:LUA52-GOTO"],
     "LUA52-ESC-Z": ["test/cases/regression/07_language.lua", "isolated:LUA52-ESC-Z"],
@@ -89,9 +91,7 @@ TESTED = {
 # Partial behavior is deliberately not promoted on the basis of a presence or
 # one-sample probe.  These entries retain whatever useful evidence does exist.
 PARTIAL = {
-    "LUA52-IO-READ-L": ["isolated:LUA52-IO-READ-L", "targeted:io_star_l_repro"],
     "LUA52-IO-LINES-FMT": ["isolated:LUA52-IO-LINES-FMT", "test/cases/regression/05_stdlib.lua"],
-    "LUA52-COLLECTGC-OPTS": ["test/cases/52_base.lua", "isolated:LUA52-COLLECTGC-OPTS"],
     "LUA52API-COPY": ["c_api:copy"],
     "LUA53-BITOPS": ["isolated:LUA53-BITOPS", "test/cases/regression/18_shift_mask.lua"],
     "LUA53-ESC-U": ["isolated:LUA53-ESC-U"],
@@ -113,9 +113,7 @@ PRESENCE = {
 INSUF = {
     "LUA52-SEARCHPATH": "somente a presença de package.searchpath; faltam busca, nomes retornados e erros",
     "LUA52-UPVALUEID": "a sonda verifica id não-nulo e presença de upvaluejoin; faltam join e identidade compartilhada",
-    "LUA52-IO-READ-L": "a sonda principal é uma amostra; *L coincide, mas a forma L sem asterisco difere e não há cobertura integral de I/O",
     "LUA52-IO-LINES-FMT": "há uma amostra *n e testes básicos de io.lines; faltam formatos, EOF e erros",
-    "LUA52-COLLECTGC-OPTS": "isrunning é testado; a semântica de generational não tem teste dedicado suficiente",
     "LUA52API-COPY": "três casos C são uma amostra; faltam índices inválidos, alias e bordas de stack",
     "LUA53-IDIV-CDATA": "há testes FFI no x86-64, mas Lua oficial não oferece FFI e o PPC atual falha nesses casos",
     "LUA53-BITOPS": "há uma expressão e regressões de shift; faltam &, |, ~, erros e casos-limite",
@@ -134,8 +132,8 @@ INSUF = {
 # corrections.  A pinned deviation can coexist with sufficient tests for the
 # behavior that the test actually pins.
 D_IDS = {
-    "LUA52-TABLE-UNPACK", "LUA52-FMT-Q-INF", "LUA52-UNPACK-INDEX",
-    "LUA52-USERVALUE-ANY", "LUA52-GETLOCAL-VARARG", "LUA52-IO-READ-L",
+    "LUA52-TABLE-UNPACK", "LUA52-UNPACK-INDEX",
+    "LUA52-USERVALUE-ANY", "LUA52-GETLOCAL-VARARG",
     "LUA52-COLLECTGC-OPTS", "LUA53-STRING-PACK", "LUA53-MATH-RANDOM",
     "LUA53-MATH-TYPE", "LUA53-UTF8-CHARPTN", "LUA53-IPARIS-INDEX",
     "LUA54-CLOSE", "LUA54-CORO-CLOSE", "LUA54-GC-GENERATIONAL",
@@ -151,6 +149,9 @@ I_IDS = {
 # Explicit declarations, with their scope.  "documentado" means the test records
 # a known difference but does not use the literal BEHAVIOUR-PIN tag.
 PINS = {
+    "LUA52-UNPACK-INDEX": ("fixado", ["test/cases/52_table.lua"], "DEBT-028: table.unpack segue __index como Lua 5.3.6. Lua 5.2.4 usa lua_rawgeti"),
+    "LUA52-COLLECTGC-OPTS": ("fixado", ["test/cases/52_base.lua"], "ADR-019: coletor sempre incremental. Lua 5.2.4 troca o modo e retorna zero"),
+    "LUA52-USERVALUE-ANY": ("decisão pendente", ["test/cases/52_base.lua"], "Recomenda-se manter DEBT-029/ADR-038 como extensão de Lua 5.3+. Lua 5.2.4 restringe a tabela ou nil. Sem alteração"),
     "LUA52-ENV": ("fora_do_escopo_optico", ["test/cases/regression/12_deviations.lua"], "local _ENV sem E é desvio declarado separado; não é falha do modo tE"),
     "LUA52-TABLE-UNPACK": ("fixado", ["test/cases/52_table.lua"], "BEHAVIOUR-PIN: comprimento padrão raw e rejeição de argumento não-tabela"),
     "LUA52-GETLOCAL-VARARG": ("fixado", ["test/cases/52_base.lua"], "BEHAVIOUR-PIN: tail call com parâmetros fixos devolve nil"),
@@ -175,7 +176,7 @@ EXTRA = {
     "LUA52-ENV": ("fora_do_escopo_optico", ["targeted:env_default"], "sem modo, local _ENV dá nil no fork e 42 na 5.2.4; fica fora do contrato óptico tE"),
     "LUA52-TABLE-UNPACK": ("diferente_em_sonda_auxiliar", ["isolated:unpack_default_len"], "fork=0 valores; Lua 5.2.4=2 valores nil,nil; o teste fixa o uso do comprimento raw"),
     "LUA52-GETLOCAL-VARARG": ("diferente_em_sonda_dirigida", ["targeted:getlocal_tail_repro"], "tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência; o teste fixa esse caso"),
-    "LUA52-IO-READ-L": ("escopo_confirmado", ["targeted:io_star_l_repro"], "*L preserva a quebra nos seis; a forma L sem asterisco é a diferença"),
+    "LUA52-IO-READ-L": ("escopo_confirmado", ["targeted:io_star_l_repro"], "*L preserva a quebra nos seis; L sem asterisco é rejeitado como na 5.2.4"),
     "LUA52-IO-READ-L_EXTRA": ("", [], ""),
     "LUA53-STRING-PACK": ("diferente_em_sonda_dirigida", ["targeted:pack_small_repro"], "literal 2^53+1 segue caminhos diferentes; a sonda não isola lexer de pack nem implica endian"),
     "LUA53-MATH-RANDOM": ("diferente_de_interface", ["targeted:random0_interface_repro", "targeted:random0_bits_repro"], "fork e 5.4 aceitam random(0); 5.2/5.3 rejeitam. A distribuição odd/big é não conclusiva para precisão"),
@@ -330,13 +331,13 @@ for scenario in LUA_IDS:
     ref = REF[scenario[:5]]
     (SAME_IDS if by_runtime["fork"]["stdout"] == by_runtime[ref]["stdout"] else DIFF_IDS).append(scenario)
 EXPECTED_DIFF = {
-    "LUA52-COLLECTGC-OPTS", "LUA52-FMT-Q-INF", "LUA52-IO-READ-L", "LUA52-ISYIELDABLE",
+    "LUA52-COLLECTGC-OPTS", "LUA52-ISYIELDABLE",
     "LUA52-UNPACK-INDEX", "LUA52-USERVALUE-ANY", "LUA53-IDIV-CDATA", "LUA53-MATH-TYPE",
     "LUA53-REMOVED-ALIASES", "LUA53-STRING-PACK", "LUA53-UTF8-CHARPTN",
     "LUA54-GC-GENERATIONAL", "LUA55-CALL-CHAIN", "LUA55-CALL-CHAIN-ARGS",
     "LUA55-GLOBAL-KW-EXISTING", "LUA55-UTF8-OFFSET",
 }
-assert len(LUA_IDS) == 66 and len(SAME_IDS) == 50 and set(DIFF_IDS) == EXPECTED_DIFF
+assert len(LUA_IDS) == 66 and len(SAME_IDS) == 52 and set(DIFF_IDS) == EXPECTED_DIFF
 
 AUX_LUA = {
     "LUA55-CALL-CHAIN-ARGS": (D, "fork passa dois valores no segundo nível; Lua 5.5.1 passa três, incluindo o callable intermediário"),
@@ -351,7 +352,7 @@ for scenario in sorted(DIFF_IDS):
     else:
         verdict, rationale = AUX_LUA[scenario]
         REVIEW.append({"id": scenario, "verdict": verdict, "rationale": rationale, "evidence": [f"isolated:{scenario}"]})
-assert len(REVIEW) == 16
+assert len(REVIEW) == 14
 
 # Directed probes are auxiliary and never silently become matrix rows.  The
 # oracle is named explicitly because some probes concern a different Lua version.
@@ -382,7 +383,7 @@ AUX_NOTES = {
     "pack_small_repro": "o caminho literal→pack difere em 2^53+1; não isola lexer de pack e não implica endian",
     "utf8_offset_arity_repro": "somente a referência 5.5.1 devolve dois índices; fork/5.3/5.4 devolvem um",
     "io_read_zero_eof_repro": "zero-length, leituras parciais e EOF coincidem nos seis",
-    "io_star_l_repro": "somente *L; a forma L sem asterisco continua divergente na 5.2",
+    "io_star_l_repro": "somente *L; L sem asterisco é testado separadamente",
     "table_create_name_repro": "texto do erro é ? no fork contra create na 5.5.1; DEBT-052, fora do comportamento funcional",
     "global_duplicate_repro": "duplicado é erro de compilação no fork contra erro em execução na 5.5.1",
     "getlocal_tail_repro": "tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência",
@@ -404,7 +405,7 @@ matrix_sha = hashlib.sha256(MATRIX_PATH.read_bytes()).hexdigest()
 # Publishing the audit in a later commit must not rewrite that historical fact.
 current_head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 head = DATA.get("ci", {}).get("head") or current_head
-assert matrix_blob == "b5cf812c5e682bb03f63ddf53e9a582e627390c5"
+assert matrix_blob == "22b5ebb2f406c800575abc07be7da66ed1384c4f"
 assert not subprocess.check_output(["git", "diff", "--name-only", "HEAD", "--", "docs/compat/matrix.md"], cwd=ROOT, text=True).strip()
 
 TRIAGE = {
@@ -431,7 +432,7 @@ TRIAGE = {
     "by_version": {k: dict(v) for k, v in BY_VERSION.items()},
     "excluded": {"ABSENT": 20, "legacy_5_1": 4},
     "rows": ROWS,
-    "differential": {"lua_ids": 66, "identical": 50, "different": 16, "different_ids": sorted(DIFF_IDS), "review": REVIEW},
+    "differential": {"lua_ids": 66, "identical": 52, "different": 14, "different_ids": sorted(DIFF_IDS), "review": REVIEW},
     "auxiliary": AUXILIARY,
 }
 OUT_JSON.write_text(json.dumps(TRIAGE, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -470,10 +471,12 @@ def pin_cell(r: dict) -> str:
     return f"**{p['status']}**; {md(short_evidence(p['evidence']))}; {md(p['note'])}"
 
 
+RECHECK = "Revisão de 16fdef06 em 5e394f46 (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original."
+
 # Main triage Markdown.
 lines = [
     "# Triagem da matriz de compatibilidade — auditoria dirigida", "",
-    "Auditoria somente; nenhuma correção funcional e nenhuma edição de `docs/compat/matrix.md`.", "",
+    RECHECK, "",
     "Referências por nome: Lua 5.2.4 (`lua52`), 5.3.6 (`lua53`), 5.4.9 (`lua54-9`) e 5.5.1 (`lua55`); 5.4.8 permanece no JSON como segunda referência 5.4.", "",
     "## Como ler os quatro eixos", "",
     f"- **Comportamento**: `{C}` significa comportamento diretamente testado no x86-64 atual para o escopo declarado; não significa conformidade integral da versão nem validação PPC.",
@@ -493,7 +496,7 @@ lines += ["", f"Cobertura independente: **{COVERAGE_COUNTS['suficiente_para_o_es
           "|---|---|---|---|---|---|---|---|"]
 for r in ROWS:
     lines.append(f"| `{r['id']}` | {r['matrix_status']} | {behavior_cell(r)} | {difference_cell(r)} | {coverage_cell(r)} | {pin_cell(r)} | **{r['verdict']}** | {md(r['scope'])} |")
-lines += ["", "## Revisão das 16 diferenças textuais", "",
+lines += ["", "## Revisão das 14 diferenças textuais", "",
           "A comparação é feita pelo nome do cenário e pela referência da mesma versão. `IGUAL` na tabela differential não é sinônimo de OK; cada diferença recebe uma leitura semântica.", "",
           "| ID | veredito | leitura | evidências |", "|---|---|---|---|"]
 for r in REVIEW:
@@ -524,7 +527,7 @@ def output_for(scenario: str, runtime: str) -> str:
 
 lines = [
     "# Saídas diferenciais isoladas", "",
-    "Fonte: `docs/audit/divergence-results.json`. Cada célula é a saída do processo isolado; o JSON conserva stdout/stderr brutos, return codes e timeouts.", "",
+    RECHECK, "",
     "**103 cenários × 6 interpretadores = 618 processos; todos rc=0 e stderr vazio.**", "",
     "Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; para sondas auxiliares a coluna indica apenas se as seis saídas são idênticas. `IGUAL` é textual, não um veredito de conformidade.", "",
     "| cenário | fork | lua52 | lua53 | lua54-8 | lua54-9 | lua55 | comparação |", "|---|---|---|---|---|---|---|---|",
@@ -537,7 +540,7 @@ for scenario in DATA["scenarios"]:
         relation = "IGUAL nas 6" if len(set(values)) == 1 else "auxiliar: difere"
     lines.append("| " + " | ".join([f"`{scenario}`"] + [code(v) for v in values] + [relation]) + " |")
 lines += ["", f"Comparação por nome na referência da versão: **{len(SAME_IDS)} iguais, {len(DIFF_IDS)} diferentes** entre {len(LUA_IDS)} IDs LUA.", "",
-          "Os 16 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.", "",
+          "Os 14 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.", "",
           "## Sondas de C-API", "", "| sonda | resultado |", "|---|---|",
           "| `lua_copy` | saída idêntica em top/middle/nil; apenas três casos, portanto cobertura insuficiente para o contrato integral. |",
           "| `lua_resetthread` | saída bruta difere no diagnóstico do caso 3 e no caso 6 exclusivo do fork; após normalização limitada, casos comuns são idênticos. Veredito: DESVIO. |", "",
@@ -561,7 +564,7 @@ except (OSError, KeyError, json.JSONDecodeError):
     manifest_note = "o manifesto deve ser regenerado com tools/docs/divergence_manifest.py antes da verificação"
 lines = [
     "# Pendências da auditoria de divergências e frescor", "",
-    "Nenhuma correção funcional foi aplicada. Esta lista separa decisões semânticas, cobertura ausente e validação externa; ela não altera `docs/compat/matrix.md`.", "",
+    RECHECK, "",
     "## Desvios que exigem decisão ou documentação", "",
     "| ID | comportamento | diferença | desvio fixado |","|---|---|---|---|",
 ]
