@@ -979,6 +979,23 @@ jobs:
       # sob `-singlestep -d in_asm,cpu`, e o endereco do PC/at/ra e' deslocado
       # pela base PIE antes de ir ao `addr2line` e ao `nm` cruzados. Os treze
       # passos isolados, um processo cada, dizem qual declaracao volta a falhar.
+      # DEBT-077: sonda minima do retorno de `struct { double x, y; }` por
+      # valor, com a metade C compilada pelo compilador cruzado do alvo. A
+      # desmontagem `-S` de `abi_pair_return` mostra a convencao que o GCC
+      # realmente usou (FPRs, GPRs ou ponteiro oculto), sem adivinhar.
+      - name: Probe the two-double struct return of this architecture (DEBT-077)
+        if: matrix.arch == 'mips' || matrix.arch == 'mips64'
+        continue-on-error: true
+        run: |-
+          emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
+          make pairprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" > pairprobe.out 2>&1
+          cat pairprobe.out
+          printf '::notice::${{ matrix.arch }} pairprobe | %s\n' \
+            "$(tail -n 6 pairprobe.out | awk 'BEGIN{ORS=""} NR>1{printf " || "} {print}')"
+          "${{ matrix.cc }}" -O2 -S -o pairprobe.s test/tools/mips/pairprobe.c
+          asm=$(sed -n '/^abi_pair:/,/^\s*\.size\s*abi_pair/p' pairprobe.s | head -n 18 | tr '\n' ' ')
+          printf '::notice::${{ matrix.arch }} pairasm | %s\n' "${asm:0:900}"
+
       - name: Trace the fault of the to-be-closed probe
         continue-on-error: true
         run: |-

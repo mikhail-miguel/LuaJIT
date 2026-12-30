@@ -292,6 +292,11 @@ idivprobe: $(INSTALL_DEP)
 tbcprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/mips/tbcprobe.lua
 
+# DEBT-077: struct de dois dobros devolvida por valor (mips O32). Compila a
+# metade C com o compilador cruzado e roda a metade Lua no mesmo convidado.
+pairprobe: $(INSTALL_DEP)
+	@tmp=$$(mktemp -d); 	trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; 	$(CC) -O2 -shared -fPIC -o "$$tmp/pairprobe.so" test/tools/mips/pairprobe.c && 	$(LUAJIT_TEST) test/tools/mips/pairprobe.lua "$$tmp/pairprobe.so"
+
 # DEBT-076: a cadeia de userdata pelo user value (`ud->uv`) e' marcada por
 # recursao em gc_mark, um quadro de pilha C por elo. GCUV_CHAIN escolhe o
 # tamanho da cadeia; acima do limite da pilha o processo morre por SIGSEGV.
@@ -342,6 +347,6 @@ compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vsta
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe gcuvprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm coverage bench compat deb asan
 
 ##############################################################################
