@@ -1806,7 +1806,10 @@ static void build_subroutines(BuildCtx *ctx)
   |   add CARG3, CARG3, #1		// len += 1
   |  bge ->fff_newstr
   |->fff_emptystr:
-  |  sub STR:CARG1, DISPATCH, #-DISPATCH_GL(strempty)
+  |  // Split the 12-bit immediate: GG_State grew with LJ_TABGC, so the
+  |  // DISPATCH-relative offset is no longer guaranteed K12-encodable (DEBT-033).
+  |  sub STR:CARG1, DISPATCH, #(-DISPATCH_GL(strempty)) & ~0xff
+  |  sub STR:CARG1, STR:CARG1, #(-DISPATCH_GL(strempty)) & 0xff
   |  mvn CARG2, #~LJ_TSTR
   |  b ->fff_restv
   |
@@ -1817,7 +1820,8 @@ static void build_subroutines(BuildCtx *ctx)
   |   cmp NARGS8:RC, #8
   |  ldr STR:CARG2, [BASE]
   |   blo ->fff_fallback
-  |  sub SBUF:CARG1, DISPATCH, #-DISPATCH_GL(tmpbuf)
+  |  sub SBUF:CARG1, DISPATCH, #(-DISPATCH_GL(tmpbuf)) & ~0xff
+  |  sub SBUF:CARG1, SBUF:CARG1, #(-DISPATCH_GL(tmpbuf)) & 0xff
   |  checkstr CARG3, ->fff_fallback
   |  ldr CARG4, SBUF:CARG1->b
   |   str BASE, L->base
