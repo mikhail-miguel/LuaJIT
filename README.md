@@ -120,8 +120,13 @@ linhas.
 ## Validação
 
 A suíte é executada com JIT ligado e desligado, e os números publicados são
-conferidos contra o binário compilado. A compatibilidade é parcial: consulte a
-matriz e as limitações abaixo antes de migrar seu código.
+conferidos contra o binário compilado. Na branch padrão são 892 testes, 882
+aprovados e 10 pulos, em Linux e Windows, com nove arquiteturas executadas
+sob emulação. Uma auditoria diferencial contra Lua 5.2.4, 5.3.6, 5.4.9 e
+5.5.1, com manifesto de divergências verificado contra o diff real, está em
+[`docs/audit/`](docs/audit/): cada desvio conhecido é corrigido, documentado
+ou fixado por teste, sem desvio silencioso. A compatibilidade é parcial:
+consulte a matriz e as limitações abaixo antes de migrar seu código.
 
 ## Limitações conhecidas
 
