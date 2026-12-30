@@ -209,14 +209,14 @@ RISC-V 64 quebra a rodada local — não o CI, uma rodada depois.
 
 ## 5. Sanitizadores
 
-Não existe alvo no `Makefile`. O comando que a auditoria 6c executou (e que
-funcionou) é:
+O alvo `make asan` automatiza a receita abaixo, derivada da auditoria 6c:
 
 ```sh
 make clean
 make -j"$(nproc)" \
   TARGET_XCFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
   TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
+ASAN_OPTIONS=detect_leaks=1 make gdeclprobe GDECL_ORACLE_LDFLAGS="-fsanitize=address"
 ASAN_OPTIONS=detect_leaks=0 ./src/luajit test/run.lua
 ```
 
@@ -228,8 +228,10 @@ Três detalhes que custam tempo se descobertos na marra:
   `src/Makefile:344-346`) e `-DLUAJIT_UNWIND_EXTERNAL` precisa ser forçado: com
   flags de sanitizador a detecção automática de tabelas de *unwind* não dispara,
   e `lj_err.c:502` aborta com `#error "Broken build system"`.
-* `detect_leaks=0` porque o `luajit` standalone não libera o `global_State` no
-  fim (o relatório de vazamento seria sempre ruidoso).
+* `detect_leaks=0` para o runner, que termina com `os.exit(0)` sem fechar o
+  estado. A sonda C `gdeclprobe` (DEBT-080) fecha explicitamente cada VM
+  e usa `detect_leaks=1` e, quando compatível com a arquitetura, um
+  alocador que contabiliza as alocações e liberações individuais.
 * O interpretador gerado (`.S`) não é instrumentado; o que se procura são
   estouros nas partes C. UBSan (`-fsanitize=undefined`) nunca foi rodado.
 

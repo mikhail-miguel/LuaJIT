@@ -150,6 +150,31 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  assertions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with assertions and close parser states
+        run: |
+          make -j"$(nproc)" XCFLAGS='-DLUA_USE_ASSERT -g'
+          make gdeclprobe
+      - name: Run the suite in both source modes
+        run: |
+          export TZ=UTC GCMARK_LEXICAL=1
+          export LUAJIT_TEST_INTERPRETER='src/luajit test/tools/gcmark.lua'
+          for mode in t tE; do
+            export GCMARK_MODE="$mode"
+            ./src/luajit test/tools/gcmark.lua test/run.lua > "assert-$mode.out" 2>&1 || { cat "assert-$mode.out"; exit 1; }
+            tail -n 3 "assert-$mode.out"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: assertion-logs
+          path: assert-*.out
+          if-no-files-found: warn
+
   flags:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

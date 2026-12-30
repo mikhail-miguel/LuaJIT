@@ -187,10 +187,8 @@ typedef struct FuncState {
   uint8_t framesize;		/* Fixed frame size. */
   uint8_t nuv;			/* Number of upvalues */
   uint8_t gall;			/* `global *` was declared in this function. */
-  GCstr **gdecl;		/* Globals declared with `global` (Lua 5.5). */
-  uint8_t *gdeclc;		/* 1 = the declared global is <const>. */
-  MSize ngdecl;			/* Number of declared globals in this function. */
-  MSize sizegdecl;		/* Allocated size of gdecl/gdeclc. */
+  MSize gbase;			/* First global declaration of this function. */
+  MSize ngdecl;			/* Visible prefix, excluding pending names. */
   VarIndex varmap[LJ_MAX_LOCVAR];  /* Map from register to variable idx. */
   VarIndex uvmap[LJ_MAX_UPVAL];	/* Map from upvalue to variable idx. */
   VarIndex uvtmp[LJ_MAX_UPVAL];	/* Temporary upvalue map. */
@@ -1293,8 +1291,9 @@ static int gdecl_find(LexState *ls, GCstr *name)
   for (; fs; fs = fs->prev) {
     MSize i;
     for (i = 0; i < fs->ngdecl; i++) {
-      if (fs->gdecl[i] == name)
-	return fs->gdeclc[i] ? 1 : 0;
+      const GlobalDecl *decl = &ls->gstack[fs->gbase+i];
+      if (decl->name == name)
+	return decl->isconst;
     }
   }
   return -1;
@@ -1329,26 +1328,12 @@ static LJ_AINLINE void gdecl_check_decl(LexState *ls, GCstr *name)
     lj_lex_error(ls, 0, LJ_ERR_XNOTDECL, strdata(name));
 }
 
-/* Add a declared global to the current function. */
-static void gdecl_add(LexState *ls, GCstr *name, int isconst)
+/* Extend the visible prefix one name at a time to catch duplicates. */
+static void gdecl_add(LexState *ls, GCstr *name)
 {
-  FuncState *fs = ls->fs;
-  lua_State *L = ls->L;
-  if (gdecl_find(ls, name) >= 0)  /* 5.5: cannot declare the same name twice. */
+  if (gdecl_find(ls, name) >= 0)
     lj_lex_error(ls, 0, LJ_ERR_XGDECL, strdata(name));
-  if (fs->ngdecl >= fs->sizegdecl) {
-    MSize nsize = fs->sizegdecl ? fs->sizegdecl * 2 : 8;
-    if (nsize > 0xffff) nsize = 0xffff;
-    fs->gdecl = (GCstr **)lj_mem_realloc(L, fs->gdecl,
-					 fs->sizegdecl * (MSize)sizeof(GCstr *),
-					 nsize * (MSize)sizeof(GCstr *));
-    fs->gdeclc = (uint8_t *)lj_mem_realloc(L, fs->gdeclc,
-					   fs->sizegdecl * (MSize)sizeof(uint8_t),
-					   nsize * (MSize)sizeof(uint8_t));
-    fs->sizegdecl = nsize;
-  }
-  fs->gdeclc[fs->ngdecl] = (uint8_t)isconst;
-  fs->gdecl[fs->ngdecl++] = name;
+  ls->fs->ngdecl++;
 }
 
 /* Return string index expression for a global routed through lexical _ENV. */
@@ -1920,10 +1905,7 @@ static GCproto *fs_finish(LexState *ls)
   );
 
   L->top--;  /* Pop table of constants. */
-  if (fs->gdecl)
-    lj_mem_freevec(G(L), fs->gdecl, fs->sizegdecl, GCstr *);
-  if (fs->gdeclc)
-    lj_mem_freevec(G(L), fs->gdeclc, fs->sizegdecl, uint8_t);
+  ls->gtop = fs->gbase;  /* Preserve the parent's pending initializer. */
   ls->vtop = fs->vbase;  /* Reset variable stack. */
   ls->fs = fs->prev;
   lj_assertL(ls->fs != NULL || ls->tok == TK_eof, "bad parser state");
@@ -1950,10 +1932,8 @@ static void fs_init(LexState *ls, FuncState *fs)
   fs->flags = 0;
   fs->framesize = 1;  /* Minimum frame size. */
   fs->gall = fs->prev ? fs->prev->gall : 0;  /* `global *` is inherited. */
-  fs->gdecl = NULL;
-  fs->gdeclc = NULL;
+  fs->gbase = ls->gtop;
   fs->ngdecl = 0;
-  fs->sizegdecl = 0;
   fs->kt = lj_tab_new(L, 0, 0);
   /* Anchor table of constants in stack to avoid being collected. */
   settabV(L, L->top, fs->kt);
@@ -2761,23 +2741,24 @@ static void parse_assignment(LexState *ls, LHSVarList *lh, BCReg nvars)
 ** what keeps the multiple-assignment semantics (and the register order) of
 ** `global a, b = b_value, a_value` identical to a plain assignment.
 */
-static void gdecl_assign(LexState *ls, GCstr **names, BCReg nvars, BCReg i)
+static void gdecl_assign(LexState *ls, MSize base, BCReg nvars, BCReg i)
 {
+  GCstr *name = ls->gstack[base+i].name;
   ExpDesc e, var;
   if (ls->envname) {
     ExpDesc key;
     expr_init(&key, VKSTR, 0);
-    key.u.sval = names[i];
+    key.u.sval = name;
     var_lookup(ls, &var, ls->envname);
     expr_toanyreg(ls->fs, &var);
     expr_index(ls->fs, &var, &key);
-    var.gname = names[i];
+    var.gname = name;
   } else {
     expr_init(&var, VGLOBAL, 0);
-    var.u.sval = names[i];
+    var.u.sval = name;
   }
   if (i + 1 < nvars) {
-    gdecl_assign(ls, names, nvars, i+1);
+    gdecl_assign(ls, base, nvars, i+1);
   } else {
     BCReg nexps = assign_parse_rhs(ls, nvars, &e);
     if (nexps == nvars) {
@@ -3361,9 +3342,7 @@ static void parse_gdecl(LexState *ls)
 {
   FuncState *fs = ls->fs;
   lua_State *L = ls->L;
-  MSize n = 0, size = 0, i;
-  GCstr **names = NULL;
-  uint8_t *attrs = NULL;
+  MSize base = ls->gtop, i;
   lj_lex_next(ls);  /* Skip 'global'. */
   if (lex_opt(ls, '*')) {  /* global *: strict-globals mode off from here on. */
     fs->gall = 1;
@@ -3380,14 +3359,10 @@ static void parse_gdecl(LexState *ls)
       if (attrib == 2)  /* Same message as the reference implementation. */
 	lj_lex_error(ls, 0, LJ_ERR_XGTBC);
     }
-    if (n >= size) {  /* Keep the names anchored in the constant table. */
-      MSize nsize = size ? size*2 : 8;
-      if (nsize > 0xffff) nsize = 0xffff;
-      names = (GCstr **)lj_mem_realloc(L, names, size*(MSize)sizeof(GCstr *),
-				       nsize*(MSize)sizeof(GCstr *));
-      attrs = (uint8_t *)lj_mem_realloc(L, attrs, size*(MSize)sizeof(uint8_t),
-					nsize*(MSize)sizeof(uint8_t));
-      size = nsize;
+    if (ls->gtop == ls->sizegstack) {
+      MSize limit = LJ_MAX_MEM32 / sizeof(GlobalDecl);
+      if (ls->gtop >= limit) lj_err_mem(L);
+      lj_mem_growvec(L, ls->gstack, ls->sizegstack, limit, GlobalDecl);
     }
     {  /* Anchor the name in the constant table, without clobbering a real
 	** constant: `global x = 1` may refer to a name that is already a KSTR
@@ -3397,20 +3372,16 @@ static void parse_gdecl(LexState *ls)
       TValue *slot = lj_tab_setstr(L, fs->kt, name);
       if (!tvhaskslot(slot)) setboolV(slot, 1);
     }
-    attrs[n] = (uint8_t)attrib;
-    names[n++] = name;
+    ls->gstack[ls->gtop].isconst = (uint8_t)(attrib == 1);
+    ls->gstack[ls->gtop++].name = name;
     if (!lex_opt(ls, ','))
       break;
   }
-  if (ls->tok == '=') {  /* Optional initialiser; gdecl_assign eats the '='. */
-    gdecl_assign(ls, names, (BCReg)n, 0);
-  }
-  for (i = 0; i < n; i++)  /* Now the names become declared globals. */
-    gdecl_add(ls, names[i], attrs[i] == 1);
-  if (names)
-    lj_mem_freevec(G(L), names, size, GCstr *);
-  if (attrs)
-    lj_mem_freevec(G(L), attrs, size, uint8_t);
+  /* A nested function can grow gstack. Only indices survive the RHS. */
+  if (ls->tok == '=')
+    gdecl_assign(ls, base, (BCReg)(ls->gtop-base), 0);
+  for (i = base; i < ls->gtop; i++)
+    gdecl_add(ls, ls->gstack[i].name);
 }
 
 static int parse_stmt(LexState *ls)
