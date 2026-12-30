@@ -1008,6 +1008,10 @@ jobs:
             "$defs" "$(echo "$nmout" | tr '\n' ' ')" "${asm2:-sem-asm}"
           printf '::notice::${{ matrix.arch }} pairasm2 | args[%s] | sonda[%s]\n' \
             "${asm3:-sem-asm}" "${asm:-sem-asm}"
+          for fn in abi_pdi abi_pid abi_pdd; do
+            a=$(grep -A14 "^$fn:" pairprobe.s 2>/dev/null | tr '\n' ' ' | cut -c1-550)
+            printf '::notice::${{ matrix.arch }} pairasm3 | %s[%s]\n' "$fn" "${a:-sem-asm}"
+          done
           exit 0
 
       - name: Trace the fault of the to-be-closed probe

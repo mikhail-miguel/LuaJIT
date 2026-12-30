@@ -49,3 +49,27 @@ void abi_seen_get(unsigned int out[12])
   for (i = 0; i < 12; i++) out[i] = abi_seen[i];
 }
 #endif
+
+/* Outras assinaturas com ponteiro oculto, para fixar a regra geral de
+** alocacao de argumentos de ponto flutuante no o32 com retorno de struct.
+*/
+pair abi_pdi(double x, int k)
+{
+  pair p;
+  p.x = x; p.y = (double)k;
+  return p;
+}
+
+pair abi_pid(int k, double x)
+{
+  pair p;
+  p.x = (double)k; p.y = x;
+  return p;
+}
+
+pair abi_pdd(double x, double y)
+{
+  pair p;
+  p.x = x; p.y = y;
+  return p;
+}
