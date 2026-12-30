@@ -7,6 +7,7 @@
 */
 
 #include <stdio.h>
+#include <string.h>
 
 #define lib_base_c
 #define LUA_LIB
@@ -398,7 +399,7 @@ static int load_aux(lua_State *L, int status, int envarg, int lexical)
     ** Set environment table for top-level function.
     ** Don't do this for non-native bytecode, which returns a prototype.
     */
-    if (lexical && tvisfunc(L->top-1)) {
+    if (lexical && !tvisnil(L->base+envarg-1) && tvisfunc(L->top-1)) {
       GCfunc *fn = funcV(L->top-1);
       GCupval *uv = gco2uv(gcref(fn->l.uvptr[0]));
       copyTV(L, uvval(uv), L->base+envarg-1);
