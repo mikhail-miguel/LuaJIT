@@ -86,6 +86,35 @@ caso dinâmico.
   `multiarch.yml` (arm64 nativo, qemu, LoongArch64) rodam com o comportamento
   ligado; o passo de arm64 do DEBT-078 passa a usar o build padrão sem flag.
 
+## Correções de backend desta tag
+
+Ligar `LJ_TABGC` por padrão mudou o tamanho de `GCState`/`global_State` e expôs
+dois defeitos que só aparecem nos alvos de 32 bits — a suíte de x86-64, que era
+o único alvo executado, nunca os executa:
+
+* **x86 de 32 bits — SIGSEGV no fallback C de `setmetatable`.** No fast path de
+  `src/vm_x86.dasc` a metatabela era carregada em `RC` (`eax`), que no x86 de 32
+  bits é também `RD`/NARGS, o valor que `lj_fff_fallback` usa para montar
+  `L->top`. O teste novo de `nomm` (`1<<MM_gc`) desvia para o fallback *depois*
+  desse `mov`: `L->top` recebia o ponteiro da metatabela, o primeiro
+  `lj_lib_checktab` via uma pilha corrompida e a formatação do erro
+  (`lj_strfmt_pushvf`) estourava em `setstrV(L, L->top, str)`. A metatabela passa
+  a ir em `RA` (`ecx`), como no x64, e `RC` só é tocado depois do último desvío.
+  Provas no build 32-bit nativo: `setmetatable({}, {__len = ...})` devolve `7`,
+  `__gc` + `collectgarbage` imprime `gc ok`, `tbcprobe` passo 4 devolve `1/nil`,
+ `a suíte completa `make test` termina com rc=0 e `make tbcprobe` nos modos
+  jit/nojit/nogc termina com `verdict: PASS  13 passos`. Com
+  `LUAJIT_DISABLE_TABGC` o mesmo build já passava: o defeito era do caminho
+  novo, não do backend.
+* **ARM — `DASM error` por imediatos fora de alcance.** Com `GG_State` maior,
+  `-DISPATCH_GL(strempty)`, `-DISPATCH_GL(tmpbuf)` e `-DISPATCH_GL(tmptv)` deixa-
+  ram de ser imediatos ARM modificados de 8 bits rotacionáveis. Os pontos
+  `fff_emptystr`, `ffstring_op` e os dois de `tmptv` (`vmeta_tgets` e
+  `vmeta_tsets`) passam a somar o imediato em dois `sub` (`& ~0xff` + `& 0xff`),
+  o mesmo valor, sem immediate único grande. O buildvm de 32 bits do CI deixa de
+  emitir `DASM error 11000890` e `DASM error 110001ce`, e o cross build do ARM
+  termina sem nenhuma falha de imediato.
+
 ## Branch padrão do repositório
 
 O repositório já tem `default_branch = v2.1-compat55` nas configurações do
