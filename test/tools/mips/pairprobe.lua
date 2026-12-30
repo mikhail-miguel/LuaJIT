@@ -18,11 +18,10 @@ ffi.cdef[[
 ]]
 local lib = ffi.load(path)
 
+ffi.cdef[[ void abi_seen_get(unsigned int out[7]); ]]
 local ok_diag, fn_diag = pcall(function() return lib.abi_seen_get end)
 local have_diag = ok_diag and fn_diag ~= nil
-if have_diag then
-  ffi.cdef[[ void abi_seen_get(unsigned int out[7]); ]]
-else
+if not have_diag then
   print("diag: ausente pcall=" .. tostring(ok_diag) .. " simbolo=" .. tostring(fn_diag))
 end
 
