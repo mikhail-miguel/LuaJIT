@@ -14,14 +14,11 @@ roda, e a superfície por versão está em [`semantics.md`](semantics.md) §6.
 | `//` e `math.type` | aritmética e classificação de 5.3 dentro do modelo de número documentado | `test/cases/53_*.lua` |
 | `<close>`/`<const>` | fechamento em ordem inversa, erro pendente repassado ao metamétodo | `test/cases/54_tbc.lua` |
 | mensagens de erro | texto e número de argumento da referência | asserções em `52_*`/`53_*`/`54_*` |
-| `string.dump` | chunk legado gerado por **este** build recarrega neste build; protótipos `E` são recusados | `test/cases/regression/01_core.lua`, `test/cases/52_env.lua` |
+| `string.dump` | chunk gerado por **este** build recarrega neste build | `test/cases/regression/01_core.lua` |
 
-**Não-estável (declarado):** `_ENV` léxico somente com o modificador opt-in `E`
-(ADR-034), `ipairs` com `__index`, `table.unpack` com `__index` (ver catálogo).
-Sem `E`, o modelo 5.1 de `setfenv`/`getfenv` continua sendo o contrato; a
-upvalue lexical não é sincronizada automaticamente. `__gc` em tabelas está
-ligado por padrão e a coexistência com `E` é testada; `LUAJIT_DISABLE_TABGC`
-restaura o comportamento 5.1.
+**Não-estável (declarado):** `_ENV`, `__gc` em tabela, `ipairs` com `__index`,
+`table.unpack` com `__index` (ver catálogo). Não são contrato: são lacunas
+registradas.
 
 ## 2. API C
 
@@ -88,7 +85,7 @@ não entram). Quem chama `lj_state_tbcopen` do interpretador **deve** gravar
 
 ### 3.5 Bytecode e `string.dump`
 
-* Formato: `src/lj_bcdump.h`, `BCDUMP_VERSION = 0x81`, flags
+* Formato: `src/lj_bcdump.h`, `BCDUMP_VERSION = 0x80`, flags
   `BCDUMP_F_BE|STRIP|FFI|FR2`. O carregador compara a versão e recusa o resto
   (`cannot load incompatible bytecode`).
 * **Regra:** qualquer mudança na tabela de opcodes (`src/lj_bc.h`) ou no layout
@@ -99,11 +96,6 @@ não entram). Quem chama `lj_state_tbcopen` do interpretador **deve** gravar
   dumps reais de antes do bump e exige a recusa (DEBT-001, ADR-024).
 * `BCDUMP_F_FR2`/`DUALNUM` também fazem parte do dump: um chunk de build com
   `LJ_FR2` não carrega em build sem ele.
-* Protótipos originados com o modificador `E` são recusados por `string.dump`,
-  inclusive closures filhas e dumps stripped. O marcador `LJ_GC_PROTO_ENV` é
-  metadado interno preservado pelo GC e não altera o layout serializado;
-  bytecode com `E` também é recusado pelo carregador. Dumps legados sem `E`
-  mantêm o round-trip.
 
 ## 4. Contratos de ferramenta
 

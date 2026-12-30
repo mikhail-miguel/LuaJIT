@@ -127,11 +127,11 @@ LJLIB_CF(string_dump)
   uint32_t flags = 0;
   SBuf *sb;
   TValue *o = L->base+1;
-  /* The dump format has no lexical-environment upvalue values. Refuse E
-  ** prototypes instead of silently reloading them with a nil _ENV.
-  */
-  if (pt && proto_isenv(pt))
-    lj_err_caller(L, LJ_ERR_STRDUMP);
+  if (pt && proto_isenv(pt)) {
+    lua_pushnil(L);
+    lua_pushliteral(L, "cannot dump lexical _ENV function (mode E)");
+    return 2;
+  }
   if (o < L->top) {
     if (tvisstr(o)) {
       const char *mode = strVdata(o);

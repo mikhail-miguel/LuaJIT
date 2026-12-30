@@ -83,17 +83,26 @@ local function add(ver, area, risk, id, title, check)
 end
 
 ------------------------------------------------------------------ Lua 5.2
-add("5.2", "lang", "high", "LUA52-ENV", "_ENV variable / lexical environments (opt-in E; lexical dumps refused)", function()
-  -- Assigning a free name must go through _ENV, not through the globals table.
-  -- E is an explicit opt-in; without it the 5.1 function environment remains.
-  local env = {}
-  local f = (loadstring or load)([[
-    x = 42
-    return _ENV.x
-  ]], "inventory-env", "tE", env)
-  if not f then return false end
-  if f() ~= 42 or env.x ~= 42 then return false end
-  -- The lexical upvalue is not synchronized with setfenv/getfenv.
+add("5.2", "lang", "high", "LUA52-ENV", "_ENV lexical opt-in via mode tE; lexical dumps and binary E rejected", function()
+  -- The opt-in tE mode routes free names through the lexical _ENV.
+  local loader = loadstring or load
+  if not loader then return false end
+  local f = loader([[
+    local rawget = rawget
+    local function probe()
+      local _ENV = {}
+      x = 42
+      return rawget(_ENV, "x")
+    end
+    return probe()
+  ]], "=env-probe", "tE")
+  if not f or f() ~= 42 then return false end
+  local dumped, err = string.dump(f, true)
+  if dumped ~= nil or type(err) ~= "string" or not err:find("_ENV", 1, true) then
+    return false
+  end
+  local legacy = string.dump(function() return 42 end)
+  if loader(legacy, "=env-dump", "bE") then return false end
   return "partial"
 end)
 add("5.2", "lang", "low", "LUA52-GOTO", "goto / labels", function()

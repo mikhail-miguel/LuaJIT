@@ -358,7 +358,6 @@ GCproto *lj_bcread_proto(LexState *ls)
   pt->sizept = sizept;
   pt->sizeuv = (uint8_t)sizeuv;
   pt->flags = (uint8_t)flags;
-  pt->marked &= (uint8_t)~LJ_GC_PROTO_ENV;  /* No lexical origin in dumps. */
   pt->trace = 0;
   setgcref(pt->chunkname, obj2gco(ls->chunkname));
 

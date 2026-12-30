@@ -82,11 +82,35 @@ lista é defeito de documentação. A etapa 6c conferiu os 35 não-OK um a um
 | versão | o que o fork entrega | o que falta (ver catálogo) |
 |--------|----------------------|----------------------------|
 | **5.1** | tudo — é a base, e não pode quebrar | — |
-| **5.2** | `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com dois resultados, `debug.get/setuservalue`, metatabela de tabela, `load` com ambiente, `_ENV` léxico opt-in com o modificador `E` (ADR-034); `__gc` em tabela ligado por padrão | dumps de protótipos `E` recusados, `select(-1)` (DEBT-034), C API 5.2 (etapa 8) |
+| **5.2** | `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com dois resultados, `debug.get/setuservalue`, metatabela de tabela, `load` com ambiente, `__gc` em tabelas, `_ENV` lexical opt-in por chunk (`tE`) | dump lexical e bytecode com `E` recusados, `select(-1)` (DEBT-034), C API 5.2 (etapa 8) |
 | **5.3** | `//` e `__idiv`, `math.type`/`tointeger`/`ult`, `floor`/`ceil` inteiros, `string.pack`/`unpack`, `utf8` completo, `math.random` inteiro | inteiros de 64 bits (por desenho), `ipairs` com `__index` (DEBT-005), `//` em cdata (DEBT-003), operadores bit a bit de 64 bits e seus metamétodos |
 | **5.3** `utf8.charpattern` | casa qualquer sequência UTF-8 válida | o padrão do LuaJIT é `"[\1-\127\194-\253][\128-\191]*"` e **não** casa o byte NUL (ADR-011). Alternativa sem depender do padrão: iterar com `utf8.offset`/`utf8.codepoint`, ou `gmatch("[\0-\127\194-\253][\128-\191]*")` com o intervalo começando em `\0` |
 | **5.4** | `<const>`, `<close>`/`__close`, `warn`, `coroutine.close`, `debug.setcstacklimit`, `__name`, modos de `collectgarbage`, `table.move`, `math.maxinteger` ausente por decisão; `for` com controle somente leitura atrás de `LUAJIT_ENABLE_LUA55COMPAT` | `yield` em `__close` (DEBT-006), `__close` na thread certa (DEBT-007), `istailcall` (DEBT-031), `<close>` em laço quente com JIT (DEBT-053, crítico) |
 | **5.5** | `global` (comando contextual, modo estrito por chunk, `<const>`), `table.create` | `collectgarbage("param")`, limite de cadeia `__call` de 15, C API 5.5; e, como desvio declarado, `global 'x' already defined` em execução (DEBT-051) |
+
+### Ambiente lexical por chunk
+
+```lua
+local env = {x = 41}
+local f = assert(load("return function() return x + 1 end", "=demo", "tE", env))
+local g = f()
+assert(g() == 42)
+local bytes, err = string.dump(g, true)
+assert(bytes == nil and err == "cannot dump lexical _ENV function (mode E)")
+```
+
+O modificador `E` ativa a resolução lexical em código-fonte. O ambiente omitido
+ou `nil` mantém o ambiente corrente. `setfenv` altera somente o ambiente 5.1.
+`local _ENV` sombreia a ligação no modo lexical. Sem `E`, o nome continua
+ordinário e não isola acessos globais. A validação de `global` vale nos dois modos.
+
+`string.dump` recusa qualquer função definida no texto compilado com `E`,
+mesmo sem capturas, antes de processar as opções de depuração. `lua_dump`
+retorna um código diferente de zero sem chamar o escritor. A entrada binária
+com `E` também é recusada. Sem `E`, dumps legados continuam aceitos e as
+upvalues recarregadas começam em `nil`, inclusive uma chamada `_ENV`.
+Um dump lexical antigo sem marcador não pode ser identificado. Recompile o
+fonte com `tE`. Veja [ADR-063 e provas](audit/env-per-chunk.md).
 
 ## 7. Como acrescentar compatibilidade (procedimento)
 

@@ -77,10 +77,10 @@ typedef struct ExpDesc {
     TValue nval;	/* Number value. */
     GCstr *sval;	/* String value. */
   } u;
+  GCstr *gname; /* Original name when a strict global is indexed via _ENV. */
   ExpKind k;
   BCPos t;		/* True condition jump list. */
   BCPos f;		/* False condition jump list. */
-  GCstr *envglobal;	/* Free global name when VINDEXED uses lexical _ENV. */
 } ExpDesc;
 
 /* Macros for expressions. */
@@ -112,8 +112,8 @@ static LJ_AINLINE void expr_init(ExpDesc *e, ExpKind k, uint32_t info)
 {
   e->k = k;
   e->u.s.info = info;
+  e->gname = NULL;
   e->f = e->t = NO_JMP;
-  e->envglobal = NULL;
 }
 
 /* Check number constant for +-0. */
@@ -164,7 +164,6 @@ typedef struct FuncScope {
 ** stricter re-declaration rules pinned by the test suite.
 */
 #define VSTACK_RO		0x20
-#define VSTACK_ENV		0x40	/* Implicit lexical _ENV, not a local. */
 
 /* Per-function state. */
 typedef struct FuncState {
@@ -188,10 +187,8 @@ typedef struct FuncState {
   uint8_t framesize;		/* Fixed frame size. */
   uint8_t nuv;			/* Number of upvalues */
   uint8_t gall;			/* `global *` was declared in this function. */
-  GCstr **gdecl;		/* Globals declared with `global` (Lua 5.5). */
-  uint8_t *gdeclc;		/* 1 = the declared global is <const>. */
-  MSize ngdecl;			/* Number of declared globals in this function. */
-  MSize sizegdecl;		/* Allocated size of gdecl/gdeclc. */
+  MSize gbase;			/* First global declaration of this function. */
+  MSize ngdecl;			/* Visible prefix, excluding pending names. */
   VarIndex varmap[LJ_MAX_LOCVAR];  /* Map from register to variable idx. */
   VarIndex uvmap[LJ_MAX_UPVAL];	/* Map from upvalue to variable idx. */
   VarIndex uvtmp[LJ_MAX_UPVAL];	/* Temporary upvalue map. */
@@ -509,10 +506,8 @@ static void expr_discharge(FuncState *fs, ExpDesc *e)
     ins = BCINS_AD(BC_UGET, 0, e->u.s.info);
   } else if (e->k == VGLOBAL) {
     ins = BCINS_AD(BC_GGET, 0, const_str(fs, e));
-    e->envglobal = NULL;
   } else if (e->k == VINDEXED) {
     BCReg rc = e->u.s.aux;
-    e->envglobal = NULL;  /* A read is no longer a direct global store. */
     if ((int32_t)rc < 0) {
       ins = BCINS_ABC(BC_TGETS, 0, e->u.s.info, ~rc);
     } else if (rc > BCMAX_C) {
@@ -1296,8 +1291,9 @@ static int gdecl_find(LexState *ls, GCstr *name)
   for (; fs; fs = fs->prev) {
     MSize i;
     for (i = 0; i < fs->ngdecl; i++) {
-      if (fs->gdecl[i] == name)
-	return fs->gdeclc[i] ? 1 : 0;
+      const GlobalDecl *decl = &ls->gstack[fs->gbase+i];
+      if (decl->name == name)
+	return decl->isconst;
     }
   }
   return -1;
@@ -1332,67 +1328,26 @@ static LJ_AINLINE void gdecl_check_decl(LexState *ls, GCstr *name)
     lj_lex_error(ls, 0, LJ_ERR_XNOTDECL, strdata(name));
 }
 
-/* Add a declared global to the current function. */
-static void gdecl_add(LexState *ls, GCstr *name, int isconst)
+/* Extend the visible prefix one name at a time to catch duplicates. */
+static void gdecl_add(LexState *ls, GCstr *name)
 {
-  FuncState *fs = ls->fs;
-  lua_State *L = ls->L;
-  if (gdecl_find(ls, name) >= 0)  /* 5.5: cannot declare the same name twice. */
+  if (gdecl_find(ls, name) >= 0)
     lj_lex_error(ls, 0, LJ_ERR_XGDECL, strdata(name));
-  if (fs->ngdecl >= fs->sizegdecl) {
-    MSize nsize = fs->sizegdecl ? fs->sizegdecl * 2 : 8;
-    if (nsize > 0xffff) nsize = 0xffff;
-    fs->gdecl = (GCstr **)lj_mem_realloc(L, fs->gdecl,
-					 fs->sizegdecl * (MSize)sizeof(GCstr *),
-					 nsize * (MSize)sizeof(GCstr *));
-    fs->gdeclc = (uint8_t *)lj_mem_realloc(L, fs->gdeclc,
-					   fs->sizegdecl * (MSize)sizeof(uint8_t),
-					   nsize * (MSize)sizeof(uint8_t));
-    fs->sizegdecl = nsize;
-  }
-  fs->gdeclc[fs->ngdecl] = (uint8_t)isconst;
-  fs->gdecl[fs->ngdecl++] = name;
+  ls->fs->ngdecl++;
 }
 
-/* Forward declarations for the lexical environment transformation. */
-static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl);
+/* Return string index expression for a global routed through lexical _ENV. */
 static void expr_index(FuncState *fs, ExpDesc *t, ExpDesc *e);
 
-/* Turn a free global into an index through the lexical _ENV variable. */
-static void var_env_index(LexState *ls, ExpDesc *e, GCstr *name)
-{
-  FuncState *fs = ls->fs;
-  ExpDesc env, key;
-  var_lookup_(ls, &env, ls->envname, 0);
-  expr_toanyreg(fs, &env);
-  expr_init(&key, VKSTR, 0);
-  key.u.sval = name;
-  expr_init(e, VINDEXED, env.u.s.info);
-  expr_index(fs, e, &key);
-  e->envglobal = name;  /* Retain the origin for `global <const>`. */
-}
-
 /* Lookup variable name. */
-static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl)
+static MSize var_lookup(LexState *ls, ExpDesc *e, GCstr *name)
 {
   MSize vidx = ls->vhash[var_hash(name)];
   while (vidx != VINDEX_NONE) {
     VarInfo *v = &ls->vstack[vidx];
     if (strref(v->name) == name) {
       FuncState *fs = ls->fs;
-      if ((v->info & VSTACK_ENV) && fs->prev == NULL) {
-	/* The implicit environment is an upvalue of the main chunk. */
-	MSize uvidx;
-	for (uvidx = 0; uvidx < fs->nuv; uvidx++) {
-	  if (fs->uvmap[uvidx] == vidx) {
-	    expr_init(e, VUPVAL, uvidx);
-	    e->u.s.aux = vidx;
-	    return vidx;
-	  }
-	}
-	lj_assertLS(0, "missing lexical _ENV upvalue");
-      }
-      if (vidx >= fs->vbase && !(v->info & VSTACK_ENV)) {
+      if (vidx >= fs->vbase) {
 	expr_init(e, VLOCAL, v->slot);
 	e->u.s.aux = vidx;
       } else {
@@ -1414,8 +1369,7 @@ static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl)
 	  puvtmp = &fs->uvtmp[nuv];  /* Set below. */
 	  fs = fs->prev;  /* Continue in parent. */
 	  lj_assertLS(fs != NULL, "variable hash chain broken");
-	  if (vidx >= fs->vbase && !(v->info & VSTACK_ENV)) {
-	    /* Local in that function. */
+	  if (vidx >= fs->vbase) {  /* Local in that function. */
 	    *puvtmp = vidx;
 	    fscope_uvmark(fs, v->slot);
 	    return vidx;
@@ -1436,10 +1390,15 @@ static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl)
     }
     vidx = v->prev;
   }
-  if (checkdecl)
-    gdecl_check_decl(ls, name);  /* Strict-globals mode: must be declared. */
+  gdecl_check_decl(ls, name);  /* Strict-globals mode: must be declared. */
   if (ls->envname && name != ls->envname) {
-    var_env_index(ls, e, name);
+    ExpDesc key;
+    expr_init(&key, VKSTR, 0);
+    key.u.sval = name;
+    var_lookup(ls, e, ls->envname);
+    expr_toanyreg(ls->fs, e);
+    expr_index(ls->fs, e, &key);
+    e->gname = name;
     return vidx;
   }
   expr_init(e, VGLOBAL, 0);
@@ -1447,20 +1406,14 @@ static MSize var_lookup_(LexState *ls, ExpDesc *e, GCstr *name, int checkdecl)
   return vidx;
 }
 
-static MSize var_lookup(LexState *ls, ExpDesc *e, GCstr *name)
-{
-  return var_lookup_(ls, e, name, 1);
-}
-
 /* Check for const variable assignment. */
 static void var_assign(LexState *ls, ExpDesc *e)
 {
-  if (e->k == VGLOBAL) {
+  if (e->gname && gdecl_find(ls, e->gname) == 1) {
+    lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(e->gname));
+  } else if (e->k == VGLOBAL) {
     if (gdecl_find(ls, e->u.sval) == 1)
       lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(e->u.sval));
-  } else if (e->k == VINDEXED && e->envglobal) {
-    if (gdecl_find(ls, e->envglobal) == 1)
-      lj_lex_error(ls, 0, LJ_ERR_XCONSTA, strdata(e->envglobal));
   } else if (e->k == VLOCAL || e->k == VUPVAL) {
     VarInfo *v = &ls->vstack[e->u.s.aux];
     if ((v->info & (VSTACK_CONST|VSTACK_RO)))
@@ -1827,7 +1780,7 @@ static size_t fs_prep_var(LexState *ls, FuncState *fs, size_t *ofsvar)
   lastpc = 0;
   /* Store local variable names and compressed ranges. */
   for (ve = vs + ls->vtop, vs += fs->vbase; vs < ve; vs++) {
-    if (!gola_isgotolabel(vs) && !(vs->info & VSTACK_ENV)) {
+    if (!gola_isgotolabel(vs)) {
       GCstr *s = strref(vs->name);
       BCPos startpc;
       char *p;
@@ -1930,10 +1883,11 @@ static GCproto *fs_finish(LexState *ls)
   /* Allocate prototype and initialize its fields. */
   pt = (GCproto *)lj_mem_newgco(L, (MSize)sizept);
   pt->gct = ~LJ_TPROTO;
+  /* Source provenance covers every child, even without captured names. */
+  if (ls->envname) pt->marked |= LJ_GC_PROTO_ENV;
   pt->sizept = (MSize)sizept;
   pt->trace = 0;
   pt->flags = (uint8_t)(fs->flags & ~(PROTO_HAS_RETURN|PROTO_FIXUP_RETURN));
-  if (ls->envmode) proto_setenv(pt);
   pt->numparams = fs->numparams;
   pt->framesize = fs->framesize;
   setgcref(pt->chunkname, obj2gco(ls->chunkname));
@@ -1951,10 +1905,7 @@ static GCproto *fs_finish(LexState *ls)
   );
 
   L->top--;  /* Pop table of constants. */
-  if (fs->gdecl)
-    lj_mem_freevec(G(L), fs->gdecl, fs->sizegdecl, GCstr *);
-  if (fs->gdeclc)
-    lj_mem_freevec(G(L), fs->gdeclc, fs->sizegdecl, uint8_t);
+  ls->gtop = fs->gbase;  /* Preserve the parent's pending initializer. */
   ls->vtop = fs->vbase;  /* Reset variable stack. */
   ls->fs = fs->prev;
   lj_assertL(ls->fs != NULL || ls->tok == TK_eof, "bad parser state");
@@ -1981,18 +1932,12 @@ static void fs_init(LexState *ls, FuncState *fs)
   fs->flags = 0;
   fs->framesize = 1;  /* Minimum frame size. */
   fs->gall = fs->prev ? fs->prev->gall : 0;  /* `global *` is inherited. */
-  fs->gdecl = NULL;
-  fs->gdeclc = NULL;
+  fs->gbase = ls->gtop;
   fs->ngdecl = 0;
-  fs->sizegdecl = 0;
   fs->kt = lj_tab_new(L, 0, 0);
   /* Anchor table of constants in stack to avoid being collected. */
   settabV(L, L->top, fs->kt);
   incr_top(L);
-  if (ls->envname) {  /* Keep the implicit name available in child protos. */
-    TValue *tv = lj_tab_setstr(L, fs->kt, ls->envname);
-    if (tvisnil(tv)) setboolV(tv, 1);
-  }
 }
 
 /* -- Expressions --------------------------------------------------------- */
@@ -2011,7 +1956,6 @@ static void expr_str(LexState *ls, ExpDesc *e)
 static void expr_index(FuncState *fs, ExpDesc *t, ExpDesc *e)
 {
   /* Already called: expr_toval(fs, e). */
-  t->envglobal = NULL;  /* Only a bare free global keeps its origin. */
   t->k = VINDEXED;
   if (expr_isnumk(e)) {
 #if LJ_DUALNUM
@@ -2797,17 +2741,24 @@ static void parse_assignment(LexState *ls, LHSVarList *lh, BCReg nvars)
 ** what keeps the multiple-assignment semantics (and the register order) of
 ** `global a, b = b_value, a_value` identical to a plain assignment.
 */
-static void gdecl_assign(LexState *ls, GCstr **names, BCReg nvars, BCReg i)
+static void gdecl_assign(LexState *ls, MSize base, BCReg nvars, BCReg i)
 {
+  GCstr *name = ls->gstack[base+i].name;
   ExpDesc e, var;
-  if (ls->envname)
-    var_env_index(ls, &var, names[i]);
-  else {
+  if (ls->envname) {
+    ExpDesc key;
+    expr_init(&key, VKSTR, 0);
+    key.u.sval = name;
+    var_lookup(ls, &var, ls->envname);
+    expr_toanyreg(ls->fs, &var);
+    expr_index(ls->fs, &var, &key);
+    var.gname = name;
+  } else {
     expr_init(&var, VGLOBAL, 0);
-    var.u.sval = names[i];
+    var.u.sval = name;
   }
   if (i + 1 < nvars) {
-    gdecl_assign(ls, names, nvars, i+1);
+    gdecl_assign(ls, base, nvars, i+1);
   } else {
     BCReg nexps = assign_parse_rhs(ls, nvars, &e);
     if (nexps == nvars) {
@@ -3391,9 +3342,7 @@ static void parse_gdecl(LexState *ls)
 {
   FuncState *fs = ls->fs;
   lua_State *L = ls->L;
-  MSize n = 0, size = 0, i;
-  GCstr **names = NULL;
-  uint8_t *attrs = NULL;
+  MSize base = ls->gtop, i;
   lj_lex_next(ls);  /* Skip 'global'. */
   if (lex_opt(ls, '*')) {  /* global *: strict-globals mode off from here on. */
     fs->gall = 1;
@@ -3410,14 +3359,10 @@ static void parse_gdecl(LexState *ls)
       if (attrib == 2)  /* Same message as the reference implementation. */
 	lj_lex_error(ls, 0, LJ_ERR_XGTBC);
     }
-    if (n >= size) {  /* Keep the names anchored in the constant table. */
-      MSize nsize = size ? size*2 : 8;
-      if (nsize > 0xffff) nsize = 0xffff;
-      names = (GCstr **)lj_mem_realloc(L, names, size*(MSize)sizeof(GCstr *),
-				       nsize*(MSize)sizeof(GCstr *));
-      attrs = (uint8_t *)lj_mem_realloc(L, attrs, size*(MSize)sizeof(uint8_t),
-					nsize*(MSize)sizeof(uint8_t));
-      size = nsize;
+    if (ls->gtop == ls->sizegstack) {
+      MSize limit = LJ_MAX_MEM32 / sizeof(GlobalDecl);
+      if (ls->gtop >= limit) lj_err_mem(L);
+      lj_mem_growvec(L, ls->gstack, ls->sizegstack, limit, GlobalDecl);
     }
     {  /* Anchor the name in the constant table, without clobbering a real
 	** constant: `global x = 1` may refer to a name that is already a KSTR
@@ -3427,20 +3372,16 @@ static void parse_gdecl(LexState *ls)
       TValue *slot = lj_tab_setstr(L, fs->kt, name);
       if (!tvhaskslot(slot)) setboolV(slot, 1);
     }
-    attrs[n] = (uint8_t)attrib;
-    names[n++] = name;
+    ls->gstack[ls->gtop].isconst = (uint8_t)(attrib == 1);
+    ls->gstack[ls->gtop++].name = name;
     if (!lex_opt(ls, ','))
       break;
   }
-  if (ls->tok == '=') {  /* Optional initialiser; gdecl_assign eats the '='. */
-    gdecl_assign(ls, names, (BCReg)n, 0);
-  }
-  for (i = 0; i < n; i++)  /* Now the names become declared globals. */
-    gdecl_add(ls, names[i], attrs[i] == 1);
-  if (names)
-    lj_mem_freevec(G(L), names, size, GCstr *);
-  if (attrs)
-    lj_mem_freevec(G(L), attrs, size, uint8_t);
+  /* A nested function can grow gstack. Only indices survive the RHS. */
+  if (ls->tok == '=')
+    gdecl_assign(ls, base, (BCReg)(ls->gtop-base), 0);
+  for (i = base; i < ls->gtop; i++)
+    gdecl_add(ls, ls->gstack[i].name);
 }
 
 static int parse_stmt(LexState *ls)
@@ -3558,24 +3499,16 @@ GCproto *lj_parse(LexState *ls)
   ls->level = 0;
   memset(ls->vhash, 0xff, sizeof(ls->vhash));
   fs_init(ls, &fs);
-  if (ls->envmode) {
-    /* A main chunk has no parent local to capture. Keep _ENV as its one
-    ** external upvalue; child protos inherit it through the normal uvmap.
-    */
-    MSize vidx;
-    VarInfo *v;
-    VarHash hash;
+  ls->envname = NULL;
+  if (ls->mode && strchr(ls->mode, 'E')) {
+    VarHash h;
     ls->envname = lj_parse_keepstr(ls, "_ENV", 4);
-    vidx = var_new(ls, 0, ls->envname);
-    v = &ls->vstack[vidx];
-    v->info = VSTACK_ENV | VSTACK_VAR_RW;
-    v->slot = 0;
-    v->startpc = v->endpc = 0;
-    hash = var_hash(ls->envname);
-    v->prev = ls->vhash[hash];
-    ls->vhash[hash] = vidx;
-    fs.uvmap[0] = (uint16_t)vidx;
-    fs.uvtmp[0] = 0;  /* External upvalue, not a local slot. */
+    h = var_hash(ls->envname);
+    var_new(ls, 0, ls->envname);
+    ls->vstack[0].prev = ls->vhash[h];
+    ls->vhash[h] = 0;
+    fs.vbase = ls->vtop;
+    fs.uvmap[0] = fs.uvtmp[0] = 0;
     fs.nuv = 1;
   }
   fs.maxline = fs.minline = 0;
@@ -3597,8 +3530,7 @@ GCproto *lj_parse(LexState *ls)
   PTRACE("PA:done\n");
   L->top--;  /* Drop chunkname. */
   lj_assertL(fs.prev == NULL && ls->fs == NULL, "mismatched frame nesting");
-  lj_assertL(pt->sizeuv == (ls->envmode ? 1 : 0),
-	     "toplevel proto has wrong upvalue count");
+  lj_assertL(pt->sizeuv == (ls->envname != NULL), "bad root upvalues");
   return pt;
 }
 

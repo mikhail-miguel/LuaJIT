@@ -33,6 +33,47 @@ H.test("52: rawlen rejects other types", function()
   H.err(function() return rawlen() end)
 end)
 
+H.test("52: loadstring, reader, loadfile and FFI use lexical _ENV", function()
+  if type(loadstring) == "function" then
+    local f = assert(loadstring("return x", "=loadstring", "tE", {x = 17}))
+    H.eq(17, f())
+  end
+  if type(load) == "function" then
+    local source, consumed = "return x", false
+    local reader = assert(load(function()
+      if consumed then return nil end
+      consumed = true
+      return source
+    end, "=reader", "tE", {x = 18}))
+    H.eq(18, reader())
+  end
+  if type(loadfile) == "function" then
+    local path = os.tmpname()
+    local file = assert(io.open(path, "w"))
+    file:write("return x")
+    file:close()
+    local chunk, err = loadfile(path, "tE", {x = 19})
+    os.remove(path)
+    assert(chunk, err)
+    H.eq(19, chunk())
+  end
+  local ok, ffi = pcall(require, "ffi")
+  if ok then
+    local f = assert(load('return ffi.sizeof("int32_t")', "=ffi-env", "tE", {ffi = ffi}))
+    H.eq(4, f())
+  end
+end)
+
+H.test_if(type(jit) == "table",
+  "52: setfenv remains separate from lexical _ENV",
+  function()
+    local env = {x = 41}
+    local f = assert(load("return x", "=setfenv-env", "tE", env))
+    setfenv(f, {x = 99})
+    H.eq(41, f())
+    H.eq(99, getfenv(f).x)
+  end)
+
 H.needs()
 
 -- ------------------------------------------------- coroutine.running
@@ -329,3 +370,171 @@ H.test("52: debug.getlocal negative index in a tail-called frame (pinned)", func
   H.eq("(*vararg)", name)
   H.eq("7", first)
 end)
+
+
+-- --------------------------------------------------------- lexical _ENV
+-- Opt-in per chunk: ordinary 5.1 chunks keep global _ENV as an ordinary name.
+H.needs("lua52_env")
+
+H.test("52: mode E creates the _ENV chunk upvalue", function()
+  local env = {x = 7}
+  local f = assert((load or loadstring)("x = x + 1; return _ENV, x", "=env", "tE", env))
+  local name, value = debug.getupvalue(f, 1)
+  H.eq("_ENV", name)
+  H.eq(env, value)
+  local got, x = f()
+  H.eq(env, got)
+  H.eq(8, x)
+  H.eq(8, env.x)
+  H.eq(_G, assert((load or loadstring)("return _ENV", "=default", "tE"))())
+  H.eq(_G, assert((load or loadstring)("return _ENV", "=nil", "tE", nil))())
+end)
+
+H.test("52: local _ENV shadows and closures capture lexical environment", function()
+  local env = {x = 10}
+  local f = assert((load or loadstring)([[
+    local _ENV = {x = 42}
+    local function inner() return x end
+    return inner()
+  ]], "=shadow", "tE", env))
+  H.eq(42, f())
+  local make = assert((load or loadstring)([[
+    local a = 3
+    return function() return a + x end,
+           function(e) _ENV = e end
+  ]], "=closure", "tE", env))
+  local read, replace = make()
+  H.eq(13, read())
+  replace({x = 20})
+  H.eq(23, read())
+end)
+
+H.test_if(type(jit) == "table",
+  "52: global declarations keep strictness and const through _ENV", function()
+  for _, mode in ipairs({"t", "tE"}) do
+    local env = {x = 2}
+    local function compile(source)
+      return load(source, "=global", mode, env)
+    end
+    H.eq(2, assert(compile("global x; return x"))())
+    H.eq(5, assert(compile("global y = 5; return y"))())
+    H.eq(5, env.y)
+    H.eq(7, assert(compile("local global = 7; return global"))())
+    for _, source in ipairs({
+      "global z<const> = 1; z = 2",
+      "global x; return missing",
+      "global x; missing = 1",
+    }) do
+      local f, err = compile(source)
+      H.eq(nil, f, source)
+      H.eq("string", type(err))
+    end
+    H.eq(9, assert(compile("global *; x = 9; return x"))())
+    H.eq(9, env.x)
+  end
+end)
+
+H.test_if(type(jit) == "table",
+  "52: mode without E preserves Lua 5.1 global and setfenv behavior", function()
+  local env = {_ENV = 17, x = 11}
+  local f = assert((load or loadstring)("return x, _ENV", "=legacy", "t", env))
+  H.eq(nil, debug.getupvalue(f, 1), "ordinary chunk has no lexical _ENV upvalue")
+  local x, value = f()
+  H.eq(11, x)
+  H.eq(17, value)
+  local legacy = assert(loadstring("return x, _ENV"))
+  setfenv(legacy, env)
+  local lx, le = legacy()
+  H.eq(11, lx)
+  H.eq(17, le)
+end)
+
+H.test("52: explicit environment and binary-mode policy", function()
+  local env = {x = 42}
+  local f = assert((load or loadstring)("return x", "=explicit", "tE", env))
+  H.eq(42, f())
+  if type(jit) == "table" then
+    local dumped = assert(string.dump(function() return 42 end))
+    H.eq(nil, (load or loadstring)(dumped, "=binary", "bE", env),
+         "lexical mode is source-only until bytecode carries an explicit marker")
+  end
+end)
+
+H.test_if(type(jit) == "table", "52: E provenance survives GC and stripping", function()
+  local root = assert(load([[
+    return function() return x end, function() return 1 end
+  ]], "=dump-env", "tE", {x = 42}))
+  local child, plain = root()
+  collectgarbage()
+  collectgarbage()
+  H.eq(42, child())
+  for _, f in ipairs({root, child, plain, (assert(load("return 1", "=unused", "tE")))}) do
+    for _, strip in ipairs({false, true, "sd"}) do
+      local data, err = string.dump(f, strip)
+      H.eq(nil, data)
+      H.eq("cannot dump lexical _ENV function (mode E)", err)
+    end
+  end
+end)
+
+H.test_if(type(jit) == "table", "52: legacy dumps never infer an environment", function()
+  local root = assert(load("return x", "=legacy", "t"))
+  local named = assert(load("local _ENV = {}; return function() return _ENV end",
+                            "=named", "t"))()
+  local n = 42
+  local function ordinary() return n end
+  H.eq("_ENV", debug.getupvalue(named, 1))
+  for _, strip in ipairs({false, true}) do
+    local function reload(f)
+      local bytes = assert(string.dump(f, strip))
+      return assert(load(bytes, "=reload", "b", {x = 17}))
+    end
+    H.eq(17, reload(root)())
+    for _, f in ipairs({named, ordinary}) do
+      local copy = reload(f)
+      H.eq(nil, copy())
+      H.ok(debug.setupvalue(copy, 1, 23))
+      H.eq(23, copy())
+    end
+  end
+  H.eq(42, ordinary())
+end)
+
+H.test("52: lexical finalizer follows the table GC setting", function()
+  local env = {setmetatable = setmetatable, count = 0}
+  local make = assert(load([[
+    local t = setmetatable({id = 7}, {__gc = function(o)
+      count = count + 1
+      id = o.id
+    end})
+  ]], "=gc-env", "tE", env))
+  make()
+  collectgarbage()
+  collectgarbage()
+  H.eq(H.features.tabgc and 1 or 0, env.count)
+  H.eq(H.features.tabgc and 7 or nil, env.id)
+end)
+
+H.test("52: lexical global access remains traceable in a hot loop", function()
+  local env = {x = 8}
+  local f = assert((load or loadstring)("local s=0; for i=1,10000 do s=s+x end; return s",
+                        "=hot-env", "tE", env))
+  if type(jit) == "table" and jit.status() then
+    jit.flush()
+    jit.opt.start("hotloop=1")
+    local traced = false
+    local function trace_event(what, tr, fn)
+      if what == "stop" and fn == f then traced = true end
+    end
+    jit.attach(trace_event, "trace")
+    H.eq(80000, f())
+    jit.attach(trace_event)
+    H.ok(traced, "the lexical global loop must produce a compiled trace")
+  else
+    H.eq(80000, f())
+  end
+  env.x = 9
+  H.eq(90000, f())
+end)
+
+H.needs()

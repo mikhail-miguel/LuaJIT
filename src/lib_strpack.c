@@ -27,12 +27,6 @@
 ** runtime -- round-trips exactly.
 */
 
-/* This unit is part of the Lua library, including when the whole library is
-** built as a DLL. Without LUA_LIB its API calls would be imported instead of
-** exported/resolved inside that DLL (MinGW: undefined __imp_lua_pushnumber;
-** MSVC: LNK4217). */
-#define LUA_LIB
-
 #include <limits.h>
 #include <string.h>
 

@@ -86,11 +86,7 @@ flush()
 for _, it in ipairs(items) do
   local body = table.concat(it.body, "\n")
   it.body = body
-  -- Only a final bracket is a closing marker. Titles may contain other
-  -- brackets (for example, an inline code span); those are not status markers.
-  -- The catalogue normally formats the marker as `[resolvido na N]`, so the
-  -- optional backtick is part of the match, not of the marker text.
-  local marker = it.title:match("%[([^%]]+)%]`?%s*$")
+  local marker = it.title:match("%[([^%]]+)%]")
   it.closed = marker ~= nil
   it.marker = marker
   -- The levels carry accents ("média", "crítica"), so they are matched as the

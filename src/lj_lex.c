@@ -502,11 +502,12 @@ int lj_lex_setup(lua_State *L, LexState *ls)
   int header = 0;
   ls->L = L;
   ls->fs = NULL;
-  ls->envname = NULL;
   ls->pe = ls->p = NULL;
   ls->vstack = NULL;
   ls->sizevstack = 0;
   ls->vtop = 0;
+  ls->gstack = NULL;
+  ls->sizegstack = ls->gtop = 0;
   ls->bcstack = NULL;
   ls->sizebcstack = 0;
   ls->tok = 0;
@@ -559,6 +560,7 @@ void lj_lex_cleanup(lua_State *L, LexState *ls)
   global_State *g = G(L);
   lj_mem_freevec(g, ls->bcstack, ls->sizebcstack, BCInsLine);
   lj_mem_freevec(g, ls->vstack, ls->sizevstack, VarInfo);
+  lj_mem_freevec(g, ls->gstack, ls->sizegstack, GlobalDecl);
   lj_buf_free(g, &ls->sb);
 }
 

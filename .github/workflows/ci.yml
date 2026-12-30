@@ -55,7 +55,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build
-        id: build
         run: make -j"$(nproc)"
 
       - name: Run the suite and regenerate the matrix
@@ -63,10 +62,6 @@ jobs:
           status=0
           make compat > compat.out 2>&1 || status=$?
           cat compat.out
-          summary=$(grep -E '^[0-9]+ tests, .*on[+]off' compat.out | head -n 1)
-          if [ -n "$summary" ]; then
-            printf '::notice::x86-64: %s (exit %s)\n' "$summary" "$status"
-          fi
           if [ "$status" -ne 0 ]; then
             # One line, no manual escaping of the whole log (DEBT-045): the
             # annotation says what failed, the artifact says why.
@@ -85,17 +80,6 @@ jobs:
             grep -m 3 ' # SKIP .*LUAJIT_DISABLE_' compat.out
             exit 1
           fi
-          exit "$status"
-
-      - name: Run the lexical _ENV probe
-        if: always() && steps.build.outcome == 'success'
-        run: |
-          status=0
-          ./src/luajit test/run.lua test/cases/52_env.lua --verbose > env.out 2>&1 || status=$?
-          cat env.out
-          summary=$(grep -E '^[0-9]+ tests, ' env.out 2>/dev/null | tail -n 1)
-          summary=$(printf '%s' "${summary:-sem placar}" | sed 's/%/%25/g; s/\r//g')
-          printf '::notice::x86-64 _ENV: %s (exit %s)\n' "$summary" "$status"
           exit "$status"
 
       # A case file that "refused to run" is a parse error from the guest, and
@@ -158,15 +142,38 @@ jobs:
       # of the failed step goes out as an artifact instead (DEBT-045): it is the
       # only copy of the log that survives the run.
       - name: Upload the log of this job
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: x86-64-logs
-          path: |
-            compat.out
-            env.out
+          path: compat.out
           if-no-files-found: warn
           retention-days: 30
+
+  assertions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with assertions and close parser states
+        run: |
+          make -j"$(nproc)" XCFLAGS='-DLUA_USE_ASSERT -g'
+          make gdeclprobe
+      - name: Run the suite in both source modes
+        run: |
+          export TZ=UTC GCMARK_LEXICAL=1
+          export LUAJIT_TEST_INTERPRETER='src/luajit test/tools/gcmark.lua'
+          for mode in t tE; do
+            export GCMARK_MODE="$mode"
+            ./src/luajit test/tools/gcmark.lua test/run.lua > "assert-$mode.out" 2>&1 || { cat "assert-$mode.out"; exit 1; }
+            tail -n 3 "assert-$mode.out"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: assertion-logs
+          path: assert-*.out
+          if-no-files-found: warn
 
   flags:
     runs-on: ubuntu-24.04
@@ -176,7 +183,7 @@ jobs:
       matrix:
         include:
           - flag: LUAJIT_DISABLE_LUA52LIB
-            skipped: 66
+            skipped: 70
           - flag: LUAJIT_DISABLE_LUA52META
             skipped: 64
           - flag: LUAJIT_DISABLE_LUA54LIB

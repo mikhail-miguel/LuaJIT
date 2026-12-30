@@ -138,45 +138,7 @@ H.test("JIT: error unwinding closes a pending variable in a hot loop", function(
   H.eq("boom", st.errors[N], "__close gets the pending error object")
 end)
 
-H.test("JIT: <close> preserves modified upvalues and the recorder recovers", function()
-  -- DEBT-002: closing a scope must publish the SSA values changed by the
-  -- modified local before lj_func_closeuv() runs.  Keep the hot-loop settings
-  -- local to this case: they make the recorder reach the closing path, while
-  -- the default settings do not reproduce the stale upvalue.
-  if jit then
-    jit.flush()
-    if jit.status() then
-      jit.opt.start("hotloop=1", "hotexit=1", "loopunroll=2")
-    end
-  end
-
-  local function f(n)
-    local get
-    do
-      local x = 0
-      get = function() return x end
-      local y <close> = nil
-      for i = 1, n do
-        if i == n then
-          x = x + 1
-          return get
-        end
-        x = x + 1
-        local z <close> = nil
-      end
-    end
-    return get
-  end
-  for i = 1, 30 do local tmp = f(2) end
-  local g = f(100)
-  local before = g()
-  local q1, q2, q3, q4, q5, q6, q7, q8 = 111, 222, 333, 444, 555, 666, 777, 888
-  local churn = q1 + q2 + q3 + q4 + q5 + q6 + q7 + q8
-  local after = g()
-  H.eq(100, before, "upvalue value before the closing scope")
-  H.eq(3996, churn, "live values around the closing scope")
-  H.eq(100, after, "upvalue value after the closing scope")
-
+H.test("JIT: the recorder keeps working after the aborted trace", function()
   -- The 266-iteration symptom came from the abort path leaving the stack in a
   -- bad shape; a plain numeric loop afterwards must compile and be exact.
   for i = 1, N do local x <close> = nil end

@@ -16,10 +16,10 @@
 --      execute on the *current* thread, not on the closed coroutine, so
 --      `coroutine.running()` inside them answers the closer. Lua 5.4 runs them
 --      on the coroutine being closed.
---   3. DEBT-032 / ADR-034: without the opt-in `E` mode modifier, `_ENV` is an
---      ordinary local name, not the 5.2 lexical environment, so a chunk that
---      shadows it keeps reading and writing the function environment. The E mode
---      and its lexical contracts are covered separately in `cases/52_env.lua`.
+--   3. DEBT-032 / ADR-034: `_ENV` is an ordinary local name, not the 5.2 lexical
+--      environment, so a chunk that shadows it keeps reading and writing the
+--      function environment; `load(chunk, name, mode, env)` is the supported way
+--      to inject an environment.
 --   4. DEBT-052 / ADR-036: the argument error of a fast function called from a
 --      Lua function answers `to '?'` instead of naming the function. The same
 --      text comes out of the upstream base commit `b82d612`. Outside the suite,
@@ -84,25 +84,26 @@ end)
 H.needs()
 
 --------------------------------------------------------------------------
--- 3. _ENV without E is a plain local (DEBT-032, ADR-034)
+-- 3. _ENV is a plain local (DEBT-032, ADR-034)
 --------------------------------------------------------------------------
 
-H.test("deviation: without E, `local _ENV` does not isolate globals", function()
-  -- This pins the legacy path, not an absence of the feature: `_ENV` is a local
-  -- name like any other without the opt-in modifier, and the assignment below
-  -- leaks to the real globals. The lexical path is tested with E in 52_env.lua.
+H.test("deviation: `local _ENV` does not isolate globals", function()
+  -- The sandbox that the 5.2 manual advertises does not exist here: `_ENV` is a
+  -- local name like any other, and the assignment below leaks to the real
+  -- globals. Pinned so that a future implementation of the lexical environment
+  -- has to change this test together with the ADR.
   rawset(_G, "deviation_env_marker", nil)
   local f = assert(load([[
     local _ENV = { marker = 1 }
     deviation_env_marker = 5
     return _ENV.marker
-  ]], "c", "t"))
+  ]]))
   H.eq(1, (f()))
   H.eq(5, rawget(_G, "deviation_env_marker"), "the write went to the globals")
   rawset(_G, "deviation_env_marker", nil)
 end)
 
-H.test("deviation: without E, load() keeps the function environment", function()
+H.test("deviation: load() with an explicit environment is the supported path", function()
   rawset(_G, "deviation_env_marker", 42)
   local env = setmetatable({marker = 7}, {__index = _G})
   local f = assert(load("return marker, deviation_env_marker", "c", "t", env))

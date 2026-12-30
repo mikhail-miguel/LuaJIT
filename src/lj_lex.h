@@ -58,6 +58,12 @@ typedef struct VarInfo {
   VarIndex prev;	/* Previous entry in variable hash chain. */
 } VarInfo;
 
+/* Names are anchored by the corresponding function's constant table. */
+typedef struct GlobalDecl {
+  GCstr *name;
+  uint8_t isconst;
+} GlobalDecl;
+
 /* Lua lexer state. */
 typedef struct LexState {
   struct FuncState *fs;	/* Current FuncState. Defined in lj_parse.c. */
@@ -77,12 +83,14 @@ typedef struct LexState {
   GCstr *chunkname;	/* Current chunk name (interned string). */
   ptrdiff_t chunkslot;	/* Stack slot anchoring the chunk name. */
   const char *chunkarg;	/* Chunk name argument. */
+  GCstr *envname;	/* Synthetic lexical binding for source mode E. */
   const char *mode;	/* Allow loading bytecode (b) and/or source text (t). */
-  int envmode;		/* Lexical _ENV mode requested with the E modifier. */
-  GCstr *envname;	/* Interned _ENV name when lexical mode E is enabled. */
   VarInfo *vstack;	/* Stack for names and extents of local variables. */
   MSize sizevstack;	/* Size of variable stack. */
   MSize vtop;		/* Top of variable stack. */
+  GlobalDecl *gstack;	/* Committed and pending global declarations. */
+  MSize sizegstack;	/* Capacity of global declaration stack. */
+  MSize gtop;		/* Includes names pending an initializer. */
   BCInsLine *bcstack;	/* Stack for bytecode instructions/line numbers. */
   MSize sizebcstack;	/* Size of bytecode stack. */
   uint32_t level;	/* Syntactical nesting level. */

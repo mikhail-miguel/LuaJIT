@@ -241,6 +241,14 @@ local function probe_features()
   -- matters is the one the parser gives.
   probe("for_readonly")
   f.for_readonly = (loadstring or load)("for i = 1, 2 do i = 1 end") == nil
+  probe("lua52_env")
+  f.lua52_env = (function()
+    local loader = load or loadstring
+    local chunk = loader and loader("return _ENV", "=env-probe", "tE")
+    if not chunk then return false end
+    local name = debug.getupvalue(chunk, 1)
+    return name == "_ENV"
+  end)()
   f.jit = jit and jit.version or "none"
   -- Whether the FFI can turn a Lua function into a C function pointer. The
   -- trampoline is machine code written per architecture (lj_ccallback.c), and

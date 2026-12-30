@@ -179,20 +179,6 @@ end)
 local function run_cli(flags, input)
   if not interpreter then return nil end
   local tmp = os.tmpname()
-  if jit and jit.os == "Windows" then
-    -- The input is either a path created by the caller or the empty argument
-    -- used to check usage. Quote that path, never a Lua source string.
-    local input_arg = input == "" and "" or ' "' .. input .. '"'
-    local cmd = string.format('"%s" %s%s >"%s" 2>&1', interpreter, flags,
-      input_arg, tmp)
-    local ok = os.execute(cmd)
-    if ok ~= true and ok ~= 0 then return nil end
-    local file = io.open(tmp, "r")
-    if not file then return nil end
-    local text = file:read("*a")
-    file:close(); os.remove(tmp)
-    return text
-  end
   local ok = os.execute(string.format("%s %s %s >%s 2>&1", interpreter, flags,
     input, tmp))
   if ok ~= true and ok ~= 0 then return nil end

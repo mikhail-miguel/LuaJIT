@@ -434,6 +434,8 @@ int lj_bcwrite(lua_State *L, GCproto *pt, lua_Writer writer, void *data,
 {
   BCWriteCtx ctx;
   int status;
+  /* Also reject lua_dump before invoking the writer. */
+  if (proto_isenv(pt)) return 1;
   ctx.pt = pt;
   ctx.wfunc = writer;
   ctx.wdata = data;

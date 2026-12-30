@@ -119,7 +119,7 @@ release com `--verify-tag`, que falha se a tag não existir em vez de inventá-l
 |---|---------|--------------------|
 | 9 | `gh run view <run> --json status,conclusion` | `completed` / `success` |
 | 10 | `gh run view <run> --json jobs --jq '[.jobs[].steps[]\|select(.conclusion!="success")]'` | `[]` — todos os passos verdes, inclusive *Check that the tag is the commit being built*, *Create the release if the tag has none*, *Attest the provenance* e *Verify the published artifacts* |
-| 11 | `gh release view "$tag" --json name,tagName,assets` | `name` no formato de três blocos, `tagName` igual à tag, **quatro** anexos Linux (`…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `…_<versão>-1_amd64.deb`, `SHA256SUMS.txt`); na **0.0.32**, os três anexos Windows adicionais também devem estar presentes |
+| 11 | `gh release view "$tag" --json name,tagName,assets` | `name` no formato de três blocos, `tagName` igual à tag, **quatro** anexos (`…-linux-x86_64.tar.gz`, `…-src.tar.gz`, `…_<versão>-1_amd64.deb`, `SHA256SUMS.txt`) |
 | 12 | `git ls-remote --tags origin "refs/tags/$tag"` | **o mesmo** `<commit>` do passo 7: a tag não se moveu |
 | 13 | `make deb TAG="$tag"` e `dpkg-deb -I dist/*.deb \| grep Version` | `Version: 1:2.1+compat55-<versão>-1` (época na versão, **não** no nome do anexo) |
 | 14 | `gh release view "$tag" --json body --jq .body \| head -3` | o corpo é o arquivo de notas (primeira linha = título) |
@@ -134,29 +134,9 @@ não, é o mesmo caminho.
 
 | # | onde | o que entra |
 |---|------|-------------|
-| 15 | `docs/releases/README.md` §"Estado da publicação" | linha com os anexos e tamanhos, os ids dos runs e as conferências dos passos 7/12 (a tag não se moveu) |
+| 15 | `docs/releases/README.md` §"Estado da publicação" | linha com os quatro anexos e tamanhos, o id do run, e as conferências dos passos 7/12 (a tag não se moveu) |
 | 16 | `docs/releases/README.md` (índice) | linha da release com a tag e o **commit** dela |
 | 17 | `docs/compat/03-state.md` | a release na tabela de releases publicadas e o "próximo passo" |
-
-### 4.5 Windows x86-64 (a partir da 0.0.32)
-
-A tag `v2.1-compat55-0.0.32` dispara **dois** workflows: `release.yml`, que cria a
-release e publica os artefatos Linux, e `windows-release.yml`, que aguarda o run
-Linux terminar com sucesso antes de compilar os alvos Windows. Não é necessário
-criar a release manualmente nem usar `gh release create --target`.
-
-O workflow Windows executa os 50 casos nos modos `on+off` no MSVC e no
-MinGW-w64/UCRT64, empacota os zips, atesta seus hashes e só então publica:
-
-* `luajit-2.1-compat55-0.0.32-windows-msvc-x86_64.zip`;
-* `luajit-2.1-compat55-0.0.32-windows-mingw-x86_64.zip`;
-* `SHA256SUMS-windows.txt`.
-
-A release final tem **sete anexos** (quatro Linux e três Windows). A verificação
-final baixa os três anexos Windows, roda `sha256sum -c SHA256SUMS-windows.txt` e
-testa a integridade dos zips. Os uploads não usam `--clobber`: se um anexo já
-existir, o run para em vez de substituir bytes publicados. A release `0.0.31` e
-seus quatro anexos não são alterados por este procedimento.
 
 ### Época Debian (a partir da 0.0.9)
 

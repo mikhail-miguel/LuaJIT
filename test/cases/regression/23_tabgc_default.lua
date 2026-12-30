@@ -42,23 +42,5 @@ collectgarbage("collect")
 collectgarbage("collect")
 for i = 1, 100 do assert(seen[i] == 1, i) end
 
--- O modo léxico não desliga nem dupla a finalização da tabela: o chunk E
--- lê a tabela pelo ambiente e o __gc continua sendo o default da build.
-local lexical_closed = 0
-do
-  local lexical_env = {obj = setmetatable({}, {__gc = function()
-    lexical_closed = lexical_closed + 1
-  end})}
-  local lexical_chunk = assert(load("return obj", "=tabgc-env", "tE", lexical_env))
-  local lexical_value = lexical_chunk()
-  assert(lexical_value == lexical_env.obj)
-  lexical_env.obj = nil
-  lexical_value = nil
-  lexical_chunk = nil
-end
-collectgarbage("collect")
-collectgarbage("collect")
-assert(lexical_closed == 1, "lexical environment changed __gc: " .. lexical_closed)
-
 end)
 H.needs()

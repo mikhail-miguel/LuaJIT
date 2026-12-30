@@ -21,7 +21,7 @@ Para cross-build: `gcc-<tripla>` + `libc6-dev-<arch>-cross` (Debian/Ubuntu) ou
 
 ```sh
 make -j"$(nproc)"     # ./src/luajit e ./src/libluajit.a
-make test             # 402 casos × 2 modos = 804 execuções
+make test             # 430 casos × 2 modos = 860 execuções
 make inventory        # regenera docs/compat/matrix.md e baseline.txt
 make bench            # micro-benchmarks (não roda em CI)
 make compat           # test + inventory + docscheck + debtcheck + runnertest
@@ -45,7 +45,7 @@ achar que o binário mudou.
 |------|--------|----------------|
 | `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create`, 504/504 na `compat-7` e **524/524** na `compat55-0.0.8` e 528/528 na `0.0.9` |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
-| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **66 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **70 pulados**, 0 falhas |
 | `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **64 pulados**, 0 falhas |
 | `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | sim, job `flags`: **44 pulados**, 0 falhas |
 | `-DLUAJIT_ENABLE_LUA55COMPAT` (`LJ_55COMPAT`) | **acrescenta** uma restrição da 5.5: a variável de controle do `for` fica somente leitura (só a primeira), então `i = i + 2` no corpo deixa de compilar | sim, job `flags`: **12 pulados**, 0 falhas — o caso que atribui à variável de controle, nas duas passagens de JIT, mais os quatro do caso do arm64 (que pula em qualquer alvo que não seja arm64) |
@@ -209,14 +209,14 @@ RISC-V 64 quebra a rodada local — não o CI, uma rodada depois.
 
 ## 5. Sanitizadores
 
-Não existe alvo no `Makefile`. O comando que a auditoria 6c executou (e que
-funcionou) é:
+O alvo `make asan` automatiza a receita abaixo, derivada da auditoria 6c:
 
 ```sh
 make clean
 make -j"$(nproc)" \
   TARGET_XCFLAGS="-DLUAJIT_UNWIND_EXTERNAL -fsanitize=address -fno-omit-frame-pointer" \
   TARGET_LDFLAGS="-Wl,-E -fsanitize=address"
+ASAN_OPTIONS=detect_leaks=1 make gdeclprobe GDECL_ORACLE_LDFLAGS="-fsanitize=address"
 ASAN_OPTIONS=detect_leaks=0 ./src/luajit test/run.lua
 ```
 
@@ -228,8 +228,10 @@ Três detalhes que custam tempo se descobertos na marra:
   `src/Makefile:344-346`) e `-DLUAJIT_UNWIND_EXTERNAL` precisa ser forçado: com
   flags de sanitizador a detecção automática de tabelas de *unwind* não dispara,
   e `lj_err.c:502` aborta com `#error "Broken build system"`.
-* `detect_leaks=0` porque o `luajit` standalone não libera o `global_State` no
-  fim (o relatório de vazamento seria sempre ruidoso).
+* `detect_leaks=0` para o runner, que termina com `os.exit(0)` sem fechar o
+  estado. A sonda C `gdeclprobe` (DEBT-080) fecha explicitamente cada VM
+  e usa `detect_leaks=1` e, quando compatível com a arquitetura, um
+  alocador que contabiliza as alocações e liberações individuais.
 * O interpretador gerado (`.S`) não é instrumentado; o que se procura são
   estouros nas partes C. UBSan (`-fsanitize=undefined`) nunca foi rodado.
 

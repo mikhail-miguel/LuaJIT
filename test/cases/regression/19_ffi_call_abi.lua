@@ -48,7 +48,6 @@ local ok_cdef = pcall(ffi.cdef, [[
   typedef struct { int quot, rem; } abi_div_t;
   abi_div_t div(int, int);
   int snprintf(char *str, size_t size, const char *format, ...);
-  int _snprintf(char *str, size_t size, const char *format, ...);
 ]])
 if not ok_cdef then return end
 
@@ -155,20 +154,10 @@ end
 -- Variadic call: the default promotions and the varargs area.
 --------------------------------------------------------------------------
 
--- UCRT does not export snprintf as a symbol: MinGW can resolve only the
--- internal __stdio_common_vsprintf entry point.  Use the public MSVCRT
--- _snprintf fallback on Windows, while keeping ffi.C.snprintf everywhere else.
-local snprintf_ok, snprintf = pcall(function() return ffi.C.snprintf end)
-if not snprintf_ok and jit.os == "Windows" then
-  local load_ok, crt = pcall(ffi.load, "msvcrt")
-  if load_ok then
-    snprintf_ok, snprintf = pcall(function() return crt._snprintf end)
-  end
-end
-if snprintf_ok then
+if pcall(function() return ffi.C.snprintf end) then
   H.test("variadic call keeps integers and doubles in order", function()
     local buf = ffi.new("char[64]")
-    local n = snprintf(buf, 64, "%d %.2f %d %.2f",
+    local n = ffi.C.snprintf(buf, 64, "%d %.2f %d %.2f",
       ffi.cast("int", 42), 0.5, ffi.cast("int", -7), 2.25)
     H.eq(15, n, "caracteres escritos")
     H.eq("42 0.50 -7 2.25", ffi.string(buf), "texto formatado")
@@ -176,7 +165,7 @@ if snprintf_ok then
 
   H.test("variadic call past the register file", function()
     local buf = ffi.new("char[256]")
-    snprintf(buf, 256, "%s %d %d %d %d %d %d %d %d %d %.1f %.1f",
+    ffi.C.snprintf(buf, 256, "%s %d %d %d %d %d %d %d %d %d %.1f %.1f",
       "x", ffi.cast("int", 1), ffi.cast("int", 2), ffi.cast("int", 3),
       ffi.cast("int", 4), ffi.cast("int", 5), ffi.cast("int", 6),
       ffi.cast("int", 7), ffi.cast("int", 8), ffi.cast("int", 9),

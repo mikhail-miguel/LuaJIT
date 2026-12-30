@@ -7,6 +7,7 @@
 */
 
 #include <stdio.h>
+#include <string.h>
 
 #define lib_base_c
 #define LUA_LIB
@@ -391,35 +392,24 @@ LJLIB_ASM_(xpcall)		LJLIB_REC(.)
 
 /* -- Base library: load Lua code ----------------------------------------- */
 
-static int load_envmode(GCstr *mode)
-{
-  MSize i;
-  if (!mode) return 0;
-  for (i = 0; i < mode->len; i++)
-    if (strdata(mode)[i] == 'E') return 1;
-  return 0;
-}
-
-static int load_aux(lua_State *L, int status, int envarg, int envgiven,
-		    int envmode)
+static int load_aux(lua_State *L, int status, int envarg, int lexical)
 {
   if (status == LUA_OK) {
     /*
     ** Set environment table for top-level function.
     ** Don't do this for non-native bytecode, which returns a prototype.
     */
-    if (tvisfunc(L->top-1)) {
+    if (lexical && !tvisnil(L->base+envarg-1) && tvisfunc(L->top-1)) {
       GCfunc *fn = funcV(L->top-1);
-      if (tvistab(L->base+envarg-1)) {
-	GCtab *t = tabV(L->base+envarg-1);
-	setgcref(fn->c.env, obj2gco(t));
-	lj_gc_objbarrier(L, fn, t);
-      }
-      if (envmode && envgiven && isluafunc(fn) && funcproto(fn)->sizeuv) {
-	/* E distinguishes an omitted environment from an explicit nil. */
-	lua_pushvalue(L, envarg);
-	lua_setupvalue(L, -2, 1);
-      }
+      GCupval *uv = gco2uv(gcref(fn->l.uvptr[0]));
+      copyTV(L, uvval(uv), L->base+envarg-1);
+      lj_gc_barrier(L, obj2gco(uv), L->base+envarg-1);
+    }
+    if (tvistab(L->base+envarg-1) && tvisfunc(L->top-1)) {
+      GCfunc *fn = funcV(L->top-1);
+      GCtab *t = tabV(L->base+envarg-1);
+      setgcref(fn->c.env, obj2gco(t));
+      lj_gc_objbarrier(L, fn, t);
     }
     return 1;
   } else {
@@ -433,12 +423,11 @@ LJLIB_CF(loadfile)
   GCstr *fname = lj_lib_optstr(L, 1);
   GCstr *mode = lj_lib_optstr(L, 2);
   int status;
-  int envgiven = (L->top >= L->base+3);
-  int envmode = load_envmode(mode);
+  int lexical = lua_gettop(L) >= 3 && mode && strchr(strdata(mode), 'E');
   lua_settop(L, 3);  /* Ensure env arg exists. */
   status = luaL_loadfilex(L, fname ? strdata(fname) : NULL,
 			  mode ? strdata(mode) : NULL);
-  return load_aux(L, status, 3, envgiven, envmode);
+  return load_aux(L, status, 3, lexical);
 }
 
 static const char *reader_func(lua_State *L, void *ud, size_t *size)
@@ -465,8 +454,7 @@ LJLIB_CF(load)
   GCstr *name = lj_lib_optstr(L, 2);
   GCstr *mode = lj_lib_optstr(L, 3);
   int status;
-  int envgiven = (L->top >= L->base+4);
-  int envmode = load_envmode(mode);
+  int lexical = lua_gettop(L) >= 4 && mode && strchr(strdata(mode), 'E');
   if (L->base < L->top &&
       (tvisstr(L->base) || tvisnumber(L->base) || tvisbuf(L->base))) {
     const char *s;
@@ -490,7 +478,7 @@ LJLIB_CF(load)
     status = lua_loadx(L, reader_func, NULL, name ? strdata(name) : "=(load)",
 		       mode ? strdata(mode) : NULL);
   }
-  return load_aux(L, status, 4, envgiven, envmode);
+  return load_aux(L, status, 4, lexical);
 }
 
 LJLIB_CF(loadstring)

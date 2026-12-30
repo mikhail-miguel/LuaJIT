@@ -82,14 +82,7 @@ H.test("math library", function()
   H.eq(0, math.sin(0) + 0)
   H.eq(0.5, math.fmod(7, 2) / 2)
   H.eq(8, math.ldexp(2, 2))
-  if jit and jit.os == "Windows" then
-    -- Windows defines LUAJIT_NO_LOG2 (a weak-CRT workaround). Its log/constant
-    -- path returns 2.9999999999999996 for log(8, 2), unlike log2 on the other
-    -- targets. Keep the exact assertion there and tolerate only this rounding.
-    H.near(3, math.log(8, 2), 1e-12)
-  else
-    H.eq(3, math.log(8, 2))
-  end
+  H.eq(3, math.log(8, 2))
   H.eq(1024, math.pow(2, 10))
   local i, f = math.modf(3.7)
   H.eq(3, i)

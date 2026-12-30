@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 
 #define lj_load_c
 #define LUA_CORE
@@ -35,40 +36,27 @@ static TValue *cpparser(lua_State *L, lua_CFunction dummy, void *ud)
   cframe_errfunc(L->cframe) = -1;  /* Inherit error function. */
   bc = lj_lex_setup(L, ls);
   if (ls->mode) {
-    int xmode = 1, type = 0;
+    int xmode = 1;
     const char *mode = ls->mode;
     char c;
     while ((c = *mode++)) {
-      if (c == 'E') {
-	ls->envmode = 1;  /* E is a modifier, not a chunk type. */
-	continue;
-      }
-      if (c == 'b' || c == 't') {
-	type = 1;
-	if (c == (bc ? 'b' : 't')) xmode = 0;
-      }
+      if (c == (bc ? 'b' : 't')) xmode = 0;
       if (c == (LJ_FR2 ? 'W' : 'X')) ls->fr2 = !LJ_FR2;
     }
-    /* With no explicit type, E alone selects source and is rejected for
-    ** bytecode below. An explicit incompatible type remains an error.
-    */
-    if (xmode && (type || !ls->envmode)) {
+    if (xmode || (bc && strchr(ls->mode, 'E'))) {
       setstrV(L, L->top++, lj_err_str(L, LJ_ERR_XMODE));
       lj_err_throw(L, LUA_ERRSYNTAX);
     }
-  }
-  if (bc && ls->envmode) {
-    setstrV(L, L->top++, lj_err_str(L, LJ_ERR_XMODE));
-    lj_err_throw(L, LUA_ERRSYNTAX);
   }
   pt = bc ? lj_bcread(ls) : lj_parse(ls);
   if (ls->fr2 == LJ_FR2) {
     fn = lj_func_newL_empty(L, pt, tabref(L->env));
     /* Don't combine above/below into one statement. */
     setfuncV(L, L->top++, fn);
-    if (ls->envmode) {  /* Initialize the main chunk's lexical _ENV. */
-      lua_getfenv(L, -1);  /* Push the function's default environment. */
-      lua_setupvalue(L, -2, 1);
+    if (!bc && ls->envname) {
+      GCupval *uv = gco2uv(gcref(fn->l.uvptr[0]));
+      settabV(L, uvval(uv), tabref(L->env));
+      lj_gc_barrier(L, obj2gco(uv), uvval(uv));
     }
   } else {
     /* Non-native generation returns a dumpable, but non-runnable prototype. */
@@ -86,8 +74,6 @@ LUA_API int lua_loadx(lua_State *L, lua_Reader reader, void *data,
   ls.rdata = data;
   ls.chunkarg = chunkname ? chunkname : "?";
   ls.mode = mode;
-  ls.envmode = 0;
-  ls.envname = NULL;
   lj_buf_init(L, &ls.sb);
   status = lj_vm_cpcall(L, NULL, &ls, cpparser);
   lj_lex_cleanup(L, &ls);

@@ -73,7 +73,7 @@ Estado: **4 abertos, 50 fechados**, contados por `tools/docs/debt.lua`
 (`make debtcheck`), que lê o marcador do título e exige a linha de triagem em
 todo item aberto. Fechados na **6c**: DEBT-021, DEBT-023, DEBT-047. Na **6d**:
 DEBT-001, DEBT-024, DEBT-025, DEBT-039, DEBT-040, DEBT-044, DEBT-048. Na **8**:
-DEBT-053. Na **9**: DEBT-002 (reaberto posteriormente), 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
+DEBT-053. Na **9**: DEBT-002, 006, 007, 008, 009, 010, 011, 012, 013, 014, 016,
 018, 019, 020, 022, 027, 033, 034, 038, 049, 050. Na **10**: DEBT-003, 005, 028 e
 030 por código e teste, DEBT-004, 015, 032, 035 e 052 por **decisão registrada**
 (ADR-032 a ADR-036) e DEBT-042 por código e decisão (ADR-037) — o marcador do
@@ -137,17 +137,17 @@ existe — a prova reproduzível.
 <!-- debitos:start -->
 | medida | valor |
 |--------|-------|
-| itens no catálogo | 83 |
-| fechados (marcador no título) | 75 |
-| **abertos** | **8** |
-| abertos: executáveis | 1 |
-| abertos: bloqueados | 3 |
+| itens no catálogo | 79 |
+| fechados (marcador no título) | 74 |
+| **abertos** | **5** |
+| abertos: executáveis | 0 |
+| abertos: bloqueados | 1 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
-| alta | 3 |
+| alta | 0 |
 | média | 3 |
 | baixa | 2 |
 <!-- debitos:end -->
@@ -158,10 +158,6 @@ pelo marcador do título, exige a linha de triagem em todo item aberto e falha s
 o número citado em [`../compat/03-state.md`](../compat/03-state.md) divergir.
 
 ### Fechados nesta etapa (21)
-
-> **Nota de estado:** DEBT-002 foi reaberto depois desta etapa. A linha abaixo
-> preserva o fechamento histórico da etapa 9; o estado atual está no próprio
-> item e na triagem da etapa 9.
 
 Vinte e um itens fecharam, e a maioria não por código novo: o catálogo estava
 desatualizado em relação a decisões que já existiam (ADR) e a testes que já
@@ -217,7 +213,7 @@ abertas e são as mesmas da tabela do topo.
 | DEBT-029 | aceitar o desvio de `debug.setuservalue` ou autorizar o slot novo por userdata (ABI) |
 | DEBT-030 | autorizar `debug.getlocal(level, -n)` como entrega da 5.2 |
 | DEBT-031 | aceitar o desvio de `istailcall` ou autorizar a mudança de moldura (`lj_frame.h`, JIT) |
-| DEBT-032 | resolvido na etapa 39: `_ENV` léxico opt-in com `E`, conforme ADR-034 |
+| DEBT-032 | PR #3 implementa `_ENV` lexical opt-in `tE`; dump lexical e bytecode com `E` recusados |
 | DEBT-035 | encerrar o item como escopo (aponta `02-plan.md`) ou destrinchá-lo em itens verificáveis |
 | DEBT-042 | criar a chave de assinatura, ou declarar que a proveniência do GitHub substitui a assinatura do `.deb` |
 | DEBT-051 | autorizar a etapa que mexe em bytecode (opcode `ERRNNIL` + `BCDUMP_VERSION`) |
@@ -339,7 +335,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   (resultados preservados, sem nome de origem). Controle negativo: com a versão
   de volta em `2`, três dos cinco casos falham. Suíte em 222 casos / 444
   execuções, verdes. Commit `69f81a9`.
-## DEBT-002 — `<close>` desliga a gravação de traço na função inteira
+## DEBT-002 — `<close>` desliga a gravação de traço na função inteira [resolvido na 9]
 
 - **Origem:** fork (etapa 6) · **Categoria:** desempenho · **Criticidade:**
   alta · **Prioridade:** P2
@@ -376,30 +372,6 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Encerramento:** teste de desempenho com `<close>` em laço quente dentro de
   ±5 % da versão sem `<close>`, ou ADR declarando que a função com `<close>`
   roda interpretada e por quê.
-- **Reabertura (fila aprovada para DEBT-002):** o marcador anterior não estava
-  acompanhado de revisão da ADR-020 para o caminho compilado. A ADR-020 e
-  `docs/interfaces.md` continuam declarando `BC_TBC`/`BC_UCLO` como NYI e o
-  fallback para o interpretador; portanto o item volta a ser aberto até que um
-  desenho novo seja provado e a decisão seja revisada. A contraprova permanente
-  está em `test/cases/regression/11_close_jit.lua`: com a configuração de
-  traces que alcança o fechamento, o binário quarentenado devolve `100/100`;
-  o experimento rejeitado `guards4` devolve `99/99` e `-joff` devolve `100`.
-  O caso passa no binário quarentenado (`16/16`, on+off) e falha no `guards4`
-  (`15/16`, com `expected 100, got 99`). Nenhum experimento foi promovido.
-- **Avaliação de quarentena:** a variante conservadora `guards3` chegou a
-  compilar um laço com `nil` e tomou `TRACE 1 exit 2` quando um caller com
-  upvalue aberto fez a guarda de `UCLO` falhar; o side trace reiniciou na
-  instrução `UCLO`, e o fechamento aninhado deu `result=100`, upvalue `41` e
-  exatamente um `__close`. Os modos de sucesso, erro em `__close` e crescimento
-  de pilha também coincidiram com o baseline. Isso valida o fallback, não a
-  execução compilada dos casos com pendências: eles continuam abortando em
-  `TBC`/`UCLO`. A suíte com `guards3` manteve as duas falhas preexistentes de
-  `ext_bclist.lua`; nenhuma variante foi promovida e os fontes foram restaurados
-  dos backups `preexp`.
-- **Triagem (etapa 9):** execucao — reabrir para sincronizar snapshots antes de
-  `lj_func_closeuv` ou escolher fallback conservador, somente com a contraprova
-  verde, transições de valor, `__close` com sucesso/erro, escopos/upvalues,
-  crescimento de pilha, unwinding e suíte completa.
 
 ## DEBT-003 — `//` não existe para cdata (FFI) [resolvido na 10]
 
@@ -1424,56 +1396,40 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   (`test/tools/refprobe/istailcall.lua`) registra o que a referência responde em
   cada caso. A linha `LUA54-ISTAILCALL` continua ABSENT, agora com ADR.
 
-## DEBT-032 — `_ENV` léxico opt-in com `E` [resolvido na etapa 39]
+## DEBT-032 — `_ENV` léxico parcial por chunk [desvio declarado na 10]
+
+Situação original até o ADR-034. A atualização vigente consta ao fim da ficha.
 
 - **Origem:** upstream (parser 5.1) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2
-- **Local:** `src/lj_parse.c`, `src/lj_lex.c`, `src/lj_lex.h`, `src/lj_load.c`,
-  `src/lib_base.c`, `src/lj_obj.h`, `src/lj_gc.h`, `src/lj_bcread.c` e
-  `src/lib_string.c` (modo `E`, upvalue lexical, marcador de origem e recusa
-  de dump lexical).
-- **Problema:** sem `E`, `local _ENV = {...}` continuava sendo apenas um nome
-  local e os globais usavam o ambiente 5.1 da função. Com `E`, referências
-  globais livres são transformadas em acessos através da upvalue `_ENV`, inclusive
-  em closures, com sombreamento e reatribuição lexical.
-- **Contexto:** a upvalue do chunk principal é inicializada pelo carregador e
-  herdada pelos protótipos filhos. O parser reutiliza `TGET`/`TSET`; não há opcode
-  novo nem mudança no formato de bytecode. `global`, strict-globals,
-  `global <const>` e `<close>` continuam no mesmo parser. Como dumps não carregam
-  valores de upvalues, `LJ_GC_PROTO_ENV` marca somente em memória a origem `E`;
-  o GC preserva o marcador, ele não entra no dump e `BCDUMP_VERSION` continua
-  `0x81`. Não há mudança de layout de `GCproto` nem de offsets gerados.
-- **Evidência:** `test/cases/52_env.lua` passa `26/26` com JIT ligado e desligado;
-  o conjunto focado com `__gc`, `global`, dumps e `<close>` passou `100/100` e a
-  suíte completa passou `870 tests, 860 passed, 0 failed, 10 skipped`. A API C
-  (`luaL_loadbufferx` + `lua_setupvalue`) imprimiu `C API ENV OK` e a rejeição de
-  bytecode com `E` foi verificada. Os 58 diferenciais comuns passaram em Lua
-  5.2.3, 5.3.6, 5.4.9, 5.5.1 e no fork; os 33 casos de `global`/strict passaram
-  nos três modos comparados. A sonda quente produziu `TRACE_STOP` e
-  `JIT_ENV_OK traced=true first=100 second=100 third=107`. A matriz
-  `LUA52-ENV` é **PARTIAL**.
-- **Relacionados:** ADR-034, ADR-027 (declarações `global`) e ADR-020 (`<close>`).
-- **Impacto:** código 5.2+ pode isolar ambiente explicitamente com `E`; sem `E`,
-  a compatibilidade 5.1 e o comportamento de `setfenv` são preservados.
-- **Alternativas:** ativar `_ENV` por padrão quebraria chunks 5.1; recusar o nome
-  `_ENV` impediria seu uso regular. A ativação opt-in foi escolhida para preservar
-  os dois contratos.
-- **Recomendação:** usar `E` em `load`, `loadfile` ou `loadstring` para código que
-  precise de `_ENV` léxico; não assumir sincronização automática com `setfenv`.
-- **Fechamento (etapa 39):** implementação e validação normal concluídas por
-  **ADR-034**. Os desvios restantes são declarados: ativação somente com `E`,
-  rejeição de bytecode nesse modo, ausência de sincronização com `setfenv`/`getfenv`
-  e recusa de `string.dump` para protótipos `E` (inclusive closures filhas e
-  dumps stripped). Dumps legados sem `E` continuam aceitos, inclusive closures
-  com um `_ENV` local explícito. O build com asserções compila e passa nas sondas
-  de ambiente, mas a suíte assert continua bloqueada pelo abort de GC preexistente
-  ao `_ENV` (`DEBT-084`, `gc_mark: mark of non-white object`, `rc=134`), com e sem
-  `E`. O A/B controlado usou os mesmos flags, sonda e runner: a upstream exata
-  `b82d612` passou nos dois modos; o lado pré-integração e o HEAD atual abortaram
-  nos dois. Assim não há regressão atribuível a `E`, mas o defeito da fork continua
-  aberto e não é apresentado como defeito da upstream. O marcador foi auditado
-  contra os bits de cor e as transições de marcação. ASan passou nas sondas de
-  ambiente com detecção de leaks. A cobertura multiarch fica declarada alvo a
-  alvo em `03-state.md`.
+- **Local:** `src/lj_parse.c` (nenhum tratamento de `_ENV`), `src/lib_base.c`
+  (`load` **aceita** o quarto argumento e o aplica — verificado).
+- **Problema:** `local _ENV = {...}` é só uma variável local: as leituras de
+  global continuam indo para o ambiente da função. Código 5.2 que isola o
+  ambiente assim **parece** funcionar (compila, roda) e vaza globais.
+- **Contexto:** `_ENV` é açúcar sintático que exige reescrever todo acesso a
+  global no parser (`singlevar`), com efeito no bytecode e no gravador.
+  `load(chunk, name, mode, env)` já funciona, o que cobre o caso mais comum.
+- **Evidência:** `local _ENV = {x=1} return x` → `nil` (o `x` global também não
+  existe); `load("return x", "c", "t", {x=1})` → `1`; matriz `LUA52-ENV`
+  ABSENT (high).
+- **Relacionados:** ADR-006, etapa 2.
+- **Impacto:** compatibilidade (qualquer código que use `_ENV` para sandbox ou
+  injeção de ambiente), segurança (sandbox que não isola).
+- **Alternativas:** (a) implementar `_ENV` no parser — custo alto, risco alto
+  (todo acesso a global passa por ele, incluindo o JIT); (b) recusar `_ENV`
+  como nome local com erro claro — custo baixo, honesto, quebra código que usa
+  `_ENV` como nome comum; (c) manter e documentar.
+- **Recomendação:** (c) agora, com a nota de segurança em
+  `docs/interfaces.md` (feito); (a) se houver demanda real.
+- **Encerramento:** ADR com a decisão e teste que fixa o comportamento atual.
+- **Triagem (etapa 9):** decisao — `_ENV` é a decisão de compatibilidade grande da 5.2 (semântica léxica de ambiente) e hoje o `load` aceita o quarto argumento e o aplica como `setfenv`, em silêncio. Decisão que falta: declarar `_ENV` fora de escopo por ADR (com o teste que fixa o silêncio) ou autorizar a implementação.
+- **Fechamento histórico (etapa 10):** fora de escopo por **ADR-034**, com o
+  silêncio pinado por testes em `regression/12_deviations.lua`.
+- **Reabertura (ADR-063):** o proprietário autorizou `_ENV` lexical opt-in por
+  chunk (`tE`), preservando o default 5.1. O PR #3 implementa o caminho-fonte;
+  a matriz permanece `PARTIAL`. A recusa explícita de dumps lexicais abrange
+  closures filhas e dumps sem depuração. O modo `E` rejeita entrada binária.
+  [Provas e limitações](env-per-chunk.md).
 
 ## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 37]
 
@@ -1662,7 +1618,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   (ou nativo com libc multilib) num job de CI.
 - **Triagem (etapa 9):** bloqueio — `make TARGET_LJARCH=x86` nesta árvore morre em `cc1: error: CPU you selected does not support x86-64 instruction set` (sem multilib e sem `i686-linux-gnu-gcc`; `command -v qemu-i386` → MISSING). A condição de encerramento pede execução em qemu-i386 num job de CI: o build nem chega a existir aqui. Precisa de runner com toolchain i686 + qemu (o CI tem), não deste ambiente.
 
-## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum
+## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum [x86 feito na 34]
 
 - **Origem:** upstream + processo · **Categoria:** cobertura de teste ·
   **Criticidade:** alta · **Prioridade:** P2
@@ -3555,109 +3511,118 @@ corrotina), DEBT-041/042/043/045/046/049 (publicação), o resto.
   `LUAJIT_DISABLE_TABGC` (844/834/0/10, os 2 skips nomeando a flag removida).
 - **Relacionados:** DEBT-033 (fechado na 37: default ligado), DEBT-076.
 
-## DEBT-079 — `msvcbuild.bat`: UTF-8 e string.pack ausentes das tabelas [resolvido na 38]
+## DEBT-079 — gc_mark exigia branco duas vezes no primeiro userdata [resolvido]
 
-- **Origem:** herdado do script MSVC · **Categoria:** build Windows ·
-  **Criticidade:** alta · **Prioridade:** P1
-- **Local:** `src/msvcbuild.bat`, variável `ALL_LIB`.
-- **Problema e sonda:** a lista omitia `lib_utf8.c` e `lib_strpack.c`; o
-  `buildvm` gerava `lj_libdef.h` sem os registros correspondentes. O run
-  `52688473748` reproduziu `C2065` para `lj_lib_init_utf8` e `lj_lib_cf_utf8`.
-- **Correção e prova:** as duas unidades entraram em `ALL_LIB`; o build MSVC
-  passou no run `52688699468` e a suíte completa passou no run `52689849831`.
-- **Relacionados:** ADR-063, DEBT-080.
+- **Origem:** defeito preexistente no fork, introduzido no percurso iterativo
+  de `ud->uv` por `46ba0ada` (DEBT-076). Em `7519458e:src/lj_gc.c`, a linha
+  63 já tinha removido o branco quando a linha 71 o exigia de novo. Sem
+  asserções, limpar os mesmos bits duas vezes mascarava o erro.
+- **Anterioridade:** o [A/B do PR 3](https://github.com/mikhail-miguel/LuaJIT/blob/8422b6f1013ab655c8c960150fe375fc8dfb5271/docs/audit/env-per-chunk.md)
+  registrou `gc_mark: mark of non-white object` e saída 134 em `7519458e`,
+  `2693890d` e `8422b6f1`, em `t` e `tE`. A base e `8422b6f1` têm o mesmo
+  blob de `src/lj_gc.c` (`448e67cb`). A sonda nova reproduziu 134 nas quatro
+  combinações formadas por essas duas árvores sem correção e os dois modos.
+- **Correção:** manter a transição da entrada e mover as duas verificações
+  internas e `white2gray` para depois de `o = gcV(uvp)`. Só um sucessor
+  userdata ainda branco passa por esse ponto. A cabeça e cada sucessor
+  entram cinza no corpo do laço. O teste de branco interrompe ciclos.
+  A ordem de visita e o uso constante da pilha C permanecem iguais.
+- **Auditoria:** uma duplicação, na cabeça dessa cadeia. Em `gc_marktrace`
+  há uma transição condicionada a branco. `gc_mark_mmudata` repõe branco
+  antes de marcar. A fila de tabelas, as raízes, upvalues abertas,
+  travessias e convergência de chaves fracas usam guardas de cor.
+  `gc_propagate_gray` consome objetos cinza e `propagatemark` os torna
+  pretos. As barreiras não antecipam `white2gray`. `gc_mark_str` limpa
+  branco diretamente, sem entrar em `gc_mark`. No gerador de build,
+  `reallymarkobject` de `src/host/minilua.c` tem uma transição e
+  `marktmu` repõe branco antes da chamada. Nenhuma outra duplicação encontrada.
 
-## DEBT-080 — `lib_strpack.c`: API importada no build DLL [resolvido na 38]
+```sh
+git log -S'chain of userdata' -- src/lj_gc.c
+git grep -nE 'white2gray|~LJ_GC_WHITES|mark of non-white|reallymarkobject|gc_mark\(' 7519458e -- 'src/*.c' 'src/*.h'
+git grep -nE 'gc_marktabs|gc_mark_mmudata|gc_converge|gc_propagate_gray|gc_marktrace|gc_mark_str\(|gc_marktv\(' 7519458e -- src/lj_gc.c
+```
 
-- **Origem:** herdado do módulo novo · **Categoria:** build Windows/DLL ·
-  **Criticidade:** alta · **Prioridade:** P1
-- **Local:** `src/lib_strpack.c` e a declaração `LUA_API` de `luaconf.h`.
-- **Problema e sonda:** sem `LUA_LIB`, o build com `LUA_BUILD_AS_DLL` tratava
-  chamadas à API como importações. O run `52689382972` falhou no MinGW com
-  `undefined reference to __imp_lua_pushnumber`; o MSVC emitiu `LNK4217`.
-- **Correção e prova:** `#define LUA_LIB` antes dos includes, como nos demais
-  módulos de biblioteca. O MinGW linkou no run `52689561068`; o run final
-  `52689849831` passou nos dois toolchains e `make -s compat` continua verde.
-- **Relacionados:** ADR-063, DEBT-079.
+Prova em Linux x86-64 com `test/tools/gcmark.lua`. Para o controle lexical,
+em cópia isolada de `8422b6f1`, copiar apenas a sonda e o `src/lj_gc.c`
+corrigido e usar `GCMARK_LEXICAL=1`. Para reproduzir a falha, copiar só a
+sonda sobre cada revisão anterior e executar o estresse com asserções.
 
-## DEBT-081 — runner da suíte usa comandos POSIX no Windows [resolvido na 38]
+```sh
+export TZ=UTC
+ulimit -c 0
+make clean
+make -j4 XCFLAGS='-DLUA_USE_ASSERT -g'
+export GCMARK_LEXICAL="${GCMARK_LEXICAL:-0}"
+export LUAJIT_TEST_INTERPRETER='src/luajit test/tools/gcmark.lua'
+for mode in t tE
+do
+  export GCMARK_MODE="$mode"
+  src/luajit test/tools/gcmark.lua test/run.lua || exit 1
+  src/luajit test/tools/gcmark.lua || exit 1
+done
+unset LUAJIT_TEST_INTERPRETER
+GCUV_CHAIN=3000000 src/luajit test/tools/gcuvprobe.lua
+make clean
+make -j4
+src/luajit test/run.lua
+make asan
+```
 
-- **Origem:** fork · **Categoria:** CI/testes Windows · **Criticidade:** alta ·
-  **Prioridade:** P1
-- **Local:** `test/run.lua`, `test/cases/54_lib.lua`,
-  `test/cases/ext_bclist.lua` e `test/tools/windows/run.ps1`.
-- **Problema e sonda:** `ls`, `test`, `command -v timeout` e redirecionamento
-  POSIX impedem a descoberta e os filhos no `cmd.exe`; o run `52688699468`
-  terminou com **0 testes**, embora retornasse sucesso.
-- **Correção e prova:** driver PowerShell que enumera os 50 arquivos, executa
-  cada `--child` nos modos on/off e recus a zero testes, abortos e contagem
-  esperada. Nos dois casos que spawnam interpretadores, o Windows usa arquivo
-  temporário/caminhos entre aspas; o caminho POSIX permanece intacto. O run
-  `52691393177` mediu 844 execuções nos dois toolchains e o gate local continua
-  844/834/0/10.
-- **Relacionados:** ADR-063.
+A sonda carrega o runner pai e cada runner filho no modo pedido, valida a
+primeira upvalue e preserva os modos escolhidos pelos casos individuais.
+Na base, `tE` aceita o modificador sem criar `_ENV`. No controle do PR 3
+a sonda exige `_ENV` em `tE`. Por modo, com JIT ligado e desligado juntos:
 
-## DEBT-082 — `math.log` com igualdade exata no CRT Windows [desvio declarado na 38]
+| Árvore corrigida | Execuções | Passaram | Falharam | Ignoradas |
+|---|---:|---:|---:|---:|
+| 7519458e com correção | 844 | 834 | 0 | 10 |
+| 8422b6f1 com correção isolada | 866 | 856 | 0 | 10 |
 
-- **Origem:** fork · **Categoria:** teste/portabilidade numérica ·
-  **Criticidade:** média · **Prioridade:** P3
-- **Local:** `test/cases/regression/05_stdlib.lua:85` e `lj_arch.h`
-  (`LUAJIT_NO_LOG2` no Windows).
-- **Problema e sonda:** com `XCFLAGS=-DLUAJIT_NO_LOG2` no Linux, a sonda
-  imprimiu `2.9999999999999996` e `false` para `math.log(8,2) == 3`; a suíte
-  Windows falhou em on e off na linha 85. O build padrão retornou `3`.
-- **Desvio e prova:** `H.near(..., 1e-12)` somente para `jit.os == "Windows"`;
-  os outros alvos mantêm `H.eq`. O run `52689849831` passou nos dois modos.
-- **Relacionados:** ADR-063.
+Nos quatro ensaios de estresse, cada execução verificou 2.000 tabelas
+finalizadas uma vez por identidade, 256.000 userdata, ciclos e retenção
+durante coletas completas. A cadeia de 3.000.000 de elos passou com
+asserções. A suíte normal da base corrigida teve 844 execuções, 834
+aprovações, zero falhas e dez casos ignorados.
+Com ASan, a suíte repetiu esse placar. Os dois casos adicionais de
+`tabgcprobe`, ambos os oráculos C de fechamento e o estresse nos dois
+modos com `ASAN_OPTIONS=detect_leaks=0` passaram.
 
-## DEBT-083 — MinGW UCRT64: `snprintf` não exportado [resolvido na 38]
+## DEBT-080 — vetores de declaração global não liberados após erro do parser [resolvido]
 
-- **Origem:** sonda de toolchain · **Categoria:** cobertura Windows/MinGW ·
-  **Criticidade:** média · **Prioridade:** P3
-- **Local:** `test/cases/regression/19_ffi_call_abi.lua` e o job MinGW de
-  `.github/workflows/windows.yml`.
-- **Problema e sonda:** o run `52689849831` executou 840 testes contra 844 no
-  MSVC. A sonda consolidada mostrou que faltavam somente os dois testes
-  variadic de `snprintf` em cada modo JIT; `div` e `ldexp` já executavam. O run
-  `52690922980` encontrou `__stdio_common_vsprintf` no UCRT, mas não
-  `snprintf`/`__mingw_snprintf`; o `msvcrt` expõe `_snprintf`.
-- **Correção e prova:** o caso usa `_snprintf` somente como fallback Windows
-  quando `ffi.C.snprintf` não existe; POSIX e MSVC mantêm o caminho original.
-  O run `52691393177` executou 18 testes no caso e **844/834/0/10** nos dois
-  toolchains, com os 50 arquivos e JIT `on+off`.
-- **Relacionados:** ADR-063, DEBT-081.
+- **Origem:** fork, defeito preexistente à implementação de `_ENV` lexical.
+  O controle `7519458e` já tinha `gdecl` e `gdeclc` em `FuncState` e `names`
+  e `attrs` locais de `parse_gdecl`. O controle mesclado `4c843755` apresentou
+  o mesmo vazamento: a sonda C, compilada sem asserções, detectou saldo
+  não nulo em 26 de 36 estados, inclusive em `t`, sem `_ENV` lexical.
+  A fonte `global x; return missing` retorna erro de sintaxe e o fechamento
+  com asserções aborta por vazamento de 72 bytes em x86-64.
+- **Correção:** uma pilha de declarações de propriedade de `LexState`,
+  liberada por `lj_lex_cleanup` após o retorno protegido de `cpparser` em
+  `lua_loadx`, tanto em sucesso como em erro. Cada `FuncState` guarda seu
+  índice inicial e o tamanho do prefixo visível. Os nomes pendentes só se
+  tornam visíveis após a análise do inicializador. O término de função
+  restaura o topo, sem liberar a memória compartilhada. Os nomes continuam
+  ancorados nas tabelas de constantes; índices, não ponteiros para o vetor,
+  sobrevivem a realocações causadas por funções aninhadas.
+- **Auditoria:** `bcstack`, `vstack` e o buffer `sb` já pertenciam ao estado
+  léxico e são liberados pela mesma rotina. Protótipos e tabelas de constantes
+  são objetos do GC; não requerem liberação manual no parser. A busca abaixo
+  inventaria as alocações explícitas do lexer e parser.
 
-## DEBT-084 — assert/GC aborta na cadeia de userdata antes do `_ENV` léxico
+```sh
+git grep -nE 'lj_mem_|lj_buf_|malloc|freevec' -- src/lj_parse.c src/lj_lex.c
+git grep -nE 'lj_lex_setup|lj_lex_cleanup|cpparser' -- src/lj_load.c
+make gdeclprobe
+```
 
-- **Origem:** fork · **Categoria:** GC/asserções · **Criticidade:** alta ·
-  **Prioridade:** P2
-- **Local:** `src/lj_gc.c:67-92` (`gc_mark`, laço de `ud->uv`) e
-  `GCudata.uv` em `src/lj_obj.h`.
-- **Problema e sonda:** com `XCFLAGS='-DLUA_USE_ASSERT -DLUA_USE_APICHECK'`,
-  `test/tools/assert_gc_probe.lua plain` e `... E` chegam a
-  `collectgarbage("collect")` e abortam com
-  `LuaJIT ASSERT lj_gc.c:71: gc_mark: mark of non-white object`, `rc=134`.
-- **A/B controlado (2026-12-27):** as três árvores foram compiladas com os
-  mesmos flags e executadas pelo mesmo runner shell e pela mesma sonda externa.
-  Na upstream exata `b82d612`, `plain` e `E` terminaram com `rc=0`; em `E`, a
-  carga legada respondeu `E_LOAD_OK true 1` (isso não é a upvalue lexical nova).
-  No lado **pré-integração**, o HEAD teve somente os oito trechos C de `_ENV`
-  revertidos
-  para o snapshot remoto `252db15`; `plain` e `E` abortaram `rc=134` na mesma
-  linha. No HEAD atual `097c5a1`, os dois modos abortaram igualmente `rc=134`.
-  Portanto o abort é **preexistente à integração do `_ENV` na fork**, mas não
-  está presente na upstream `b82d612`; não se deve atribuí-lo ao marcador nem
-  chamá-lo de defeito da upstream.
-- **Auditoria do marcador:** `LJ_GC_PROTO_ENV` compartilha
-  `LJ_GC_FINALIZED` (`0x08`), fora de `LJ_GC_COLORS` (`0x07`: `WHITE0=0x01`,
-  `WHITE1=0x02`, `BLACK=0x04`). `makewhite` preserva os bits não-coloridos;
-  `white2gray`/`flipwhite` tocam somente os whites e
-  `gray2black`/`black2gray` somente `BLACK`. `newwhite` inicializa o objeto antes
-  de `proto_setenv`; a finalização é lida somente em userdata/cdata. O abort também
-  ocorre no lado pré-`_ENV` e no modo `plain`, logo não é causado por
-  `LJ_GC_PROTO_ENV`.
-- **Triagem (etapa 9):** bloqueio — defeito preexistente ao `_ENV`, fora da
-  fila aprovada para correção nesta etapa. A sonda ficou versionada; uma correção
-  exigirá frente própria e novas execuções da suíte normal, do conjunto focado,
-  dos diferenciais e do ASan.
-- **Relacionados:** DEBT-076 (mesmo laço `ud->uv`), DEBT-032, ADR-034.
+- **Prova:** `gdeclprobe` cria e fecha 36 estados independentes, abrangendo
+  sintaxe inválida, rejeição semântica, duplicação, atributos, funções
+  aninhadas, crescimento do vetor e fontes válidas nos modos `t` e `tE`.
+  Além da mensagem de erro ou do resultado esperado, o alocador da sonda
+  verifica saldo zero (exceto em arquitetura de 64 bits sem GC64, que usa o
+  alocador próprio). A sonda integra `make compat`, o job de asserções e
+  `make asan` com `detect_leaks=1`. O runner usa `os.exit(0)`; a cobertura
+  de fechamento deve ser ampliada por etapa opt-in independente, preservando
+  o comportamento do runner normal até medir efeitos de finalizadores e
+  das plataformas. A sonda C não depende dessa mudança.

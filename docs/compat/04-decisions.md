@@ -1046,74 +1046,36 @@ crescer.
 
 ---
 
-## ADR-034 — `_ENV` léxico opt-in com o modificador `E` (DEBT-032)
+## ADR-034 — `_ENV` léxico está fora de escopo; `load` com ambiente é o caminho (DEBT-032)
 
 **Contexto.** `_ENV` é a mudança de ambiente da 5.2: todo acesso a global passa a
-ser `_ENV.nome`, resolvido lexicalmente. O fork manteve por muito tempo o modelo
-5.1, no qual `local _ENV` era apenas um nome comum e os globais usavam o ambiente
-da função. A implementação atual adiciona o modo lexical por chunk sem mudar os
-opcodes ou o formato de bytecode e sem depender de
-`LUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`).
+ser `_ENV.nome`, resolvido lexicalmente. No fork (parser 5.1, bytecode 5.1) não
+existe nada disso: `local _ENV = {...}` é uma variável local comum, e as leituras
+e escritas de global continuam indo para o ambiente da função. O efeito é o pior
+tipo — **falha em silêncio**: um sandbox escrito no estilo 5.2 compila, roda e
+vaza globais. Ao mesmo tempo, `load(chunk, nome, modo, env)` **funciona** no fork
+e é o que a maioria do código 5.2+ usa na prática.
 
-**Decisão.** A ativação é **opt-in** pelo modificador `E` no modo de `load`,
-`loadfile` e `loadstring` (que é alias completo de `load`). `tE` e `E` aceitam
-fonte; bytecode carregado com `E` é recusado. O chunk principal recebe uma
-upvalue real chamada `_ENV`; referências globais livres viram acessos por índice
-através dessa upvalue, com captura em closures, sombreamento e reatribuição pelo
-nome regular `_ENV`. Ambiente omitido usa o ambiente atual da thread; um argumento
-explícito, inclusive `nil` ou um valor não-table, substitui a upvalue.
+Implementar `_ENV` exige reescrever `singlevar` no parser, mudar o significado de
+todo acesso a global, mexer no bytecode e no gravador de traço — custo e risco
+altos, contra um item de criticidade alta mas de uso bem menor que o
+`load(..., env)`.
 
-`setfenv`/`getfenv` continuam operando no ambiente 5.1 da função e **não**
-sincronizam automaticamente com a upvalue lexical. `global`, strict-globals,
-`global <const>` e `<close>` continuam ativos no modo `E`.
-
-`string.dump` **recusa** protótipos originados em chunks `E`, inclusive closures
-filhas e dumps com debug info stripped, com o erro existente `unable to dump
-given function`. O formato de bytecode não muda e `BCDUMP_VERSION` permanece
-`0x81`: o marcador de origem fica apenas no metadado `LJ_GC_PROTO_ENV` do
-`GCproto`, preservado pelas transições de cor do GC e nunca serializado. Não
-há mudança de layout de `GCproto`, de opcode, de recorder ou de assembly.
-Dumps legados sem `E` continuam recarregando; uma função
-legada que declare explicitamente um `_ENV` local também continua aceitando dumps.
-Isso diverge deliberadamente das referências Lua 5.2–5.5, que inicializam a
-primeira upvalue ao recarregar um dump com ambiente: o fork prefere recusa a
-restauração silenciosa de `_ENV=nil` ou de upvalues locais erradas.
-
-**Adaptações e divergências em relação ao patch de orientação `b82d612`.**
-* O patch foi usado como desenho para o LuaJIT original limpo, não aplicado
-  mecanicamente neste fork. O carregador, o parser e a API foram adaptados às
-  extensões já existentes (`global`, modo estrito, `<close>` e `__gc` em
-  tabelas), sem regressões nos caminhos sem `E`.
-* `E` é um modificador do modo de carga, não um tipo de chunk: `tE` e `E`
-  aceitam fonte; qualquer bytecode carregado com `E`, inclusive `bE`, é
-  recusado preventivamente. Sem `E`, não há upvalue lexical nem mudança em
-  `debug.getupvalue` ou no comportamento legado de `setfenv`.
-* A upvalue `_ENV` é criada somente para o chunk principal com `E` e herdada
-  pelas closures. O ambiente omitido, o `nil` explícito e valores não-table
-  têm casos próprios; `setfenv`/`getfenv` continuam no modelo 5.1 e não são
-  sincronizados com essa upvalue.
-* A recusa de `string.dump` para protótipos `E` é uma decisão posterior do
-  dono, não faz parte do patch original. Closures filhas e dumps stripped
-  são recusados; dumps legados sem `E`, inclusive com `_ENV` local explícito,
-  continuam utilizáveis. As referências 5.2–5.5 restauram a primeira upvalue
-  ao recarregar um dump com ambiente; o fork opta pela recusa em vez de
-  inventar essa restauração.
-* A origem é mantida como metadado interno `LJ_GC_PROTO_ENV`, preservado pelo
-  GC e fora do dump. Isso evita mudar o layout de `GCproto`, opcode, recorder,
-  assembly ou `BCDUMP_VERSION`; não há serialização de valores de upvalues.
+**Decisão.** `_ENV` fica **fora de escopo**, por decisão registrada. O caminho
+suportado para injetar ambiente é `load` com o quarto argumento (e
+`setfenv`/`getfenv`, que o fork mantém por ser 5.1).
 
 **Consequências.**
-* Sem `E`, o comportamento 5.1 permanece pinado em
-  `test/cases/regression/12_deviations.lua`; com `E`, os contratos novos estão em
-  `test/cases/52_env.lua`.
-* A matriz `LUA52-ENV` é **PARTIAL**: a semântica existe, mas requer opt-in, não
-  compartilha a sincronização de `setfenv` e recusa dumps lexicais. Bytecode com
-  `E` não é aceito; dumps legados sem `E` continuam aceitos.
-* A suíte completa e os testes com JIT ligado/desligado validam a integração,
-  inclusive a recusa de `string.dump` para o chunk e suas closures filhas.
-* **Reabrir para uma ativação padrão ou sincronização com `setfenv`** exigirá uma
-  decisão separada de compatibilidade com o modelo 5.1; não é uma consequência
-  automática desta implementação opt-in.
+* O comportamento atual fica pinado por dois testes novos em
+  `test/cases/regression/12_deviations.lua`: `local _ENV = {marker = 1}` não
+  isola nada (a escrita vaza para os globais, medido) e `load` com ambiente
+  funciona, inclusive herdando os globais por `__index`.
+* A nota de segurança continua em [`../interfaces.md`](../interfaces.md) §6 e na
+  matriz `LUA52-ENV` como ABSENT: quem escreve sandbox precisa ler isso.
+* **Reabrir quando** houver demanda real de código 5.2+ que não possa usar
+  `load(..., env)` — e aí a implementação vem com o teste de vazamento invertido,
+  matriz `LUA52-ENV` em OK e uma contraprova de que o JIT continua gravando os
+  acessos a global.
 
 ---
 
@@ -2621,69 +2583,24 @@ estava atrasado em relação às releases `0.0.23`…`0.0.30`.
 recebe o código corrente do fork, no mesmo commit da release `0.0.31`. Toda referência é medida por `git ls-remote` no fechamento e declarada nas notas
 e em `03-state.md`, em particular `refs/heads/v2.1` intocada em `b82d612`.
 
-## ADR-063 — Windows x86-64 validado com MSVC e MinGW-w64/UCRT64
 
-**Contexto.** A release só produzia Linux x86-64 e não havia runner Windows. A
-primeira sonda no `windows-2022` encontrou causas distintas, e não uma falha única
-de VM: `msvcbuild.bat` não incluía `lib_utf8.c` e `lib_strpack.c` em `ALL_LIB`;
-o runner POSIX de `test/run.lua` terminava com **0 testes** no Windows; e
-`lib_strpack.c` não declarava `LUA_LIB`, fazendo o build DLL importar a própria
-API (`LNK4217` no MSVC e `__imp_lua_pushnumber` no MinGW). A suíte também
-revelou divergências numéricas e de símbolo do CRT Windows.
+## ADR-063 — `_ENV` lexical opt-in por chunk
 
-**Decisão.**
-1. **Dois alvos Windows x86-64:** `windows-2022`, MSVC x64 com
-   `ilammy/msvc-dev-cmd` e `src/msvcbuild.bat`, e MinGW-w64/UCRT64 com o
-   Makefile do projeto. A inclusão de `lib_utf8.c` e `lib_strpack.c` em
-   `ALL_LIB` e o `#define LUA_LIB` em `lib_strpack.c` são as únicas mudanças de
-   build; não há mudança de VM nos alvos atuais.
-2. **Suíte completa:** `test/tools/windows/run.ps1` enumera os mesmos 50
-   arquivos e chama `test/run.lua --child` para cada um, nos modos `on` e `off`.
-   O driver recursa abortos, zero testes, timeout e ausência de `on+off`; a
-   contagem esperada de 844 execuções impede perda silenciosa de cobertura.
-   Os casos `54_lib.lua` e `ext_bclist.lua` usam apenas no Windows um script
-   temporário e caminhos entre aspas; o caminho POSIX não muda.
-3. **Divergência numérica declarada:** no Windows, `LUAJIT_NO_LOG2` faz
-   `math.log(8,2)` retornar `2.9999999999999996`; a asserção de
-   `regression/05_stdlib.lua:85` usa `H.near(..., 1e-12)` somente quando
-   `jit.os == "Windows"`. Nos demais alvos a asserção exata permanece. A sonda
-   controlada no Linux com `XCFLAGS=-DLUAJIT_NO_LOG2` reproduziu o valor e a
-   falha; o build padrão retorna `3`.
-4. **Fallback de símbolo no MinGW:** a sonda do run `52690922980` mostrou que o
-   UCRT exporta `__stdio_common_vsprintf`, mas não `snprintf`; o `msvcrt`
-   expõe `_snprintf`. O caso `regression/19_ffi_call_abi.lua` usa `_snprintf`
-   somente quando `ffi.C.snprintf` não existe e `jit.os == "Windows"`. O MSVC e
-   o POSIX continuam usando `ffi.C.snprintf`; os dois testes variadic voltam a
-   executar no MinGW. Não se chama a função interna `__stdio_common_vsprintf`.
+**Status:** aceito para implementação; integração ainda em revisão no PR #3.
 
-**Prova.** O run limpo `52691393177`, no commit `095fec1`, executou os 50
-arquivos nos dois modos e relatou **844 testes, 834 passou, 0 falhou, 10
-pulou** em cada job: MSVC e MinGW-w64/UCRT64. O caso FFI passou com 18 execuções
-em ambos; o gate POSIX `make -s test` passou com `844/834/0/10`. Os runs
-anteriores `52688473748`, `52688699468` e `52689382972` registram, respectivamente,
-as causas de build, zero testes e link DLL.
+**Contexto.** ADR-034 havia mantido `_ENV` fora do escopo para preservar o modelo 5.1. O proprietário autorizou explicitamente reconsiderar essa decisão, com a exigência de não alterar o comportamento de chunks legados e de manter `setfenv`.
 
-**Escopo.** Não se afirma suporte a Windows ARM64, UWP, builds static/mixed ou
-às opções não testadas de `msvcbuild.bat`. A publicação dos binários e a
-atestação dos zips são tratadas na ADR-064; a release `0.0.31` não é alterada.
+**Decisão.** Introduzir o modificador `E` no argumento `mode` dos carregadores de código-fonte. `tE` cria `_ENV` como primeira upvalue do chunk, resolve identificadores livres por indexação lexical, respeita `local _ENV` e preserva a validação de `global` contextual e `<const>`. Chunks sem `E` mantêm o modelo 5.1. `load`, `loadfile`, `loadstring` e as APIs C que aceitam modo encaminham o ambiente conforme a interface disponível. O recorder reutiliza `UGET` e operações de tabela existentes; não são necessários novos opcodes nem alterações em `vm_*.dasc`.
 
-## ADR-064 — Release Windows com zips separados e checksum próprio
+**Compatibilidade.** `setfenv` continua operando sobre o ambiente tradicional da função e não reescreve a upvalue lexical de chunks `tE`. O modificador `E` é recusado para entrada binária: o formato atual não identifica de modo inequívoco a upvalue ambiental. A matriz mantém `LUA52-ENV` como `PARTIAL`.
 
-**Contexto.** O workflow `release.yml` cria a release e publica os artefatos
-Linux, mas não empacota Windows. Os assets publicados não podem ser sobrescritos,
-e a tag `0.0.31` não contém as correções desta etapa.
+**Adaptações.** A [proposta de Yun Feng (Cloud Wu), 25/10/2012](https://blog.codingnow.com/2012/10/luajit_20_lua_52_env.html)
+para LuaJIT 2.0 beta 11 orienta a criação da primeira upvalue do chunk.
+Aqui a escolha é por fonte (`E`), independente de `LUAJIT_ENABLE_LUA52COMPAT`.
+A busca lexical respeita sombreamento e capturas. O modelo 5.1 com `setfenv`
+continua padrão. Recusamos bytecode com `E` e a serialização de todos os
+protótipos dessa origem, inclusive filhos sem upvalues e dumps sem depuração.
+`string.dump` devolve `nil, erro`. Nenhuma upvalue legada é preenchida por
+inferência. [Auditoria e reprodução](../audit/env-per-chunk.md).
 
-**Decisão.** A próxima versão usa a tag `v2.1-compat55-0.0.32` e mantém os
-assets Linux existentes no workflow atual. `.github/workflows/windows-release.yml`
-aguarda o run Linux da mesma tag terminar com sucesso para evitar corrida na
-criação da release e publicar antes da verificação Linux; os jobs MSVC e MinGW
-compilam a tag, rodam os 50 casos nos modos on/off, empacotam
-zips com executável, DLL, biblioteca e headers, e atestam seus hashes. O job final
-publica os dois zips e `SHA256SUMS-windows.txt` sem `--clobber`, baixa os assets
-publicados, confere os hashes e testa a integridade dos zips. A release `0.0.31`
-e seus quatro anexos permanecem intactos.
-
-**Escopo e reabertura.** A publicação só é considerada concluída quando os runs
-das duas workflows e a verificação dos assets publicados terminarem verdes. Se o
-empacotador encontrar uma saída ausente, se a atestação falhar ou se um asset já
-existir com bytes diferentes, o run deve parar; não se deve substituir o anexo.
+**Validação exigida.** Sombreamento, closures, ambientes explícitos e padrão, `global` estrito e `<const>`, `setfenv` em chunks legados, `loadstring`, `loadfile`, função leitora, FFI, laço quente compilado pelo JIT, suíte completa, variantes de flags e alvos multiarch. Não mesclar antes de todos os gates passarem.
