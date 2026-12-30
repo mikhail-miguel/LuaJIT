@@ -224,8 +224,8 @@ jobs:
           for f in dist/*windows-msvc-x86_64.zip \
               dist/*windows-mingw-x86_64.zip dist/SHA256SUMS-windows.txt; do
             echo "uploading: $f"
-            output=$(gh release upload "$TAG" "$f" 2>&1)
-            rc=$?
+            rc=0
+            output=$(gh release upload "$TAG" "$f" 2>&1) || rc=$?
             printf '%s\n' "$output"
             if [ "$rc" -ne 0 ]; then
               detail=$(printf '%s' "$output" | tail -n 8 | tr '\n' ' ' | sed 's/%/%25/g')
