@@ -9,6 +9,22 @@ de Lua 5.1 a 5.5 roda com compilação just-in-time nos laços quentes, e códig
 incompatibilidade concreta provada. O Lua novo quebra o antigo, o LuaJIT
 original não aceita o novo: este fork é a ponte entre os dois.
 
+## _ENV lexical, quando você precisar
+
+A release 0.0.33 permite compilar um chunk com `_ENV` lexical usando o
+modificador `E` no modo `tE`. É opt-in: o modo padrão continua preservando o
+comportamento do Lua 5.1.
+
+```lua
+local env = { x = 42 }
+local f = assert(load("return x", "=exemplo", "tE", env))
+assert(f() == 42)
+```
+
+O ambiente informado passa a ser a upvalue `_ENV` lexical do chunk. `setfenv`
+continua agindo somente no ambiente do Lua 5.1 e não sincroniza essa upvalue
+lexical.
+
 Funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>` com
 `__close`, `__gc` em tabelas ligado por padrão, `utf8`, `string.pack` e
 `string.unpack`, `bit32`, `global` com modo estrito, `table.create`,
@@ -21,8 +37,9 @@ para 120. Continuam funcionando `setfenv`, `loadstring`, `math.mod`,
 
 ## Teste agora
 
-Última release: [`v2.1-compat55-0.0.31`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.31),
-com binário Linux x86-64, fonte, pacote Debian e somas de verificação.
+Última release: [`v2.1-compat55-0.0.33`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.33).
+A publicação prevista traz binários para Linux e Windows, fonte, pacote Debian
+e somas de verificação.
 Baixe, rode seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a
 chance é rodar mais rápido sem reescrita. A branch padrão,
 `v2.1-compat55`, carrega o estado vigente do projeto.
@@ -39,7 +56,7 @@ interpretador só para os dois.
 ## Compatibilidade medida, não prometida
 
 <!-- grau:start -->
-Última release: **[`v2.1-compat55-0.0.31`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.31)** — título publicado: “LuaJIT 2.1 compat55-0.0.31: compatibilidade parcial com Lua 5.5”.
+Última release: **[`v2.1-compat55-0.0.33`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.33)** — título publicado: “LuaJIT 2.1 compat55-0.0.33: compatibilidade parcial com Lua 5.5”.
 Grau declarado ali: **compatibilidade parcial com Lua 5.5**.
 <!-- grau:end -->
 
@@ -99,13 +116,11 @@ restaurada: `math.mod` com `math.fmod` como alias, `string.gfind` e
 `jit.prngstate`, `lua_hashstring` e listagem de bytecode com constantes e
 linhas.
 
-## Testado de verdade
+## Validação
 
-Suíte completa com JIT ligado e desligado a cada mudança, 9 alvos de
-arquitetura no CI, x86-64, x86, arm64, arm, riscv64, s390x, loongarch64, mips
-e mips64, AddressSanitizer, catálogo de débitos com sonda e contraprova e
-releases com hashes conferidos e pacote Debian instalado e testado. Cada
-número publicado sai de medição contra o binário compilado.
+A suíte é executada com JIT ligado e desligado, e os números publicados são
+conferidos contra o binário compilado. A compatibilidade é parcial: consulte a
+matriz e as limitações abaixo antes de migrar seu código.
 
 ## Limitações conhecidas
 
@@ -117,9 +132,10 @@ desvio é conhecido antes da migração.
   da 5.3 sem a semântica inteira completa e valores acima de 2 elevado a 53
   arredondando;
 - chunks compilados com `tE` usam `_ENV` lexical; o modo padrão continua com
-  ambiente 5.1 e `setfenv`; `string.dump` devolve `nil, erro` para o chunk
-  e todas as suas funções, inclusive com depuração removida. Consulte o
-  [contrato de carregamento](docs/semantics.md#ambiente-lexical-por-chunk);
+  ambiente 5.1. `string.dump` recursa com `nil, erro` para o chunk e todas as
+  suas funções, inclusive com depuração removida, e a entrada binária com `E`
+  também é recusada. `setfenv` não sincroniza a upvalue lexical `_ENV`;
+  consulte o [contrato de carregamento](docs/semantics.md#ambiente-lexical-por-chunk);
 - coletor geracional aceito na chamada, respondendo sempre incremental;
 - `global` sem a checagem de nil em execução da referência;
 - `istailcall` não suportado;
