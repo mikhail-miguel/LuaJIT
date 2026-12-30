@@ -295,7 +295,7 @@ tbcprobe: $(INSTALL_DEP)
 # DEBT-077: struct de dois dobros devolvida por valor (mips O32). Compila a
 # metade C com o compilador cruzado e roda a metade Lua no mesmo convidado.
 pairprobe: $(INSTALL_DEP)
-	@tmp=$$(mktemp -d); 	trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; 	$(CC) -O2 -shared -fPIC -o "$$tmp/pairprobe.so" test/tools/mips/pairprobe.c && 	$(LUAJIT_TEST) test/tools/mips/pairprobe.lua "$$tmp/pairprobe.so"
+	@tmp=$$(mktemp -d); 	trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; 	$(CC) $(PAIRPROBE_CFLAGS) -O2 -shared -fPIC -o "$$tmp/pairprobe.so" test/tools/mips/pairprobe.c && 	$(LUAJIT_TEST) test/tools/mips/pairprobe.lua "$$tmp/pairprobe.so"
 
 # DEBT-076: a cadeia de userdata pelo user value (`ud->uv`) e' marcada por
 # recursao em gc_mark, um quadro de pilha C por elo. GCUV_CHAIN escolhe o

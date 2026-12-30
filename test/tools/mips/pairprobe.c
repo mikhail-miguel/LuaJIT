@@ -5,14 +5,14 @@
 */
 typedef struct { double x, y; } pair;
 
-#if defined(__mips) && !defined(__mips64)
+#ifdef ABI_PAIR_DIAG
 unsigned int abi_seen[7];
 #endif
 
 pair abi_pair(double x, double y)
 {
   pair p;
-#if defined(__mips) && !defined(__mips64)
+#ifdef ABI_PAIR_DIAG
   /* Diagnostico: o que a convencao C entregou em $a1/$a2/$a3 e em 16($sp)..28($sp). */
   __asm__ volatile(
     "sw $5, 0(%0)\n\t"
@@ -40,7 +40,7 @@ double abi_args(double x, double y)
   return x * 1000 + y;
 }
 
-#if defined(__mips) && !defined(__mips64)
+#ifdef ABI_PAIR_DIAG
 void abi_seen_get(unsigned int out[7])
 {
   int i;

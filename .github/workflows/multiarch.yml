@@ -989,7 +989,9 @@ jobs:
         run: |-
           set +e
           emu="${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit"
-          make pairprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" > pairprobe.out 2>&1
+          extra=""
+          if [ "${{ matrix.arch }}" = "mips" ]; then extra="PAIRPROBE_CFLAGS=-DABI_PAIR_DIAG"; fi
+          make pairprobe CC="${{ matrix.cc }}" LUAJIT_TEST="$emu" $extra > pairprobe.out 2>&1
           rc=$?
           cat pairprobe.out
           "${{ matrix.cc }}" -O2 -S -o pairprobe.s test/tools/mips/pairprobe.c
