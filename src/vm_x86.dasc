@@ -1615,6 +1615,9 @@ static void build_subroutines(BuildCtx *ctx)
   |  cmp dword TAB:RB->metatable, 0;  jne ->fff_fallback
   |  cmp dword [BASE+12], LJ_TTAB;  jne ->fff_fallback
   |  mov TAB:RC, [BASE+8]
+#if LJ_TABGC
+  |  test byte TAB:RC->nomm, 1<<MM_gc; jz ->fff_fallback
+#endif
   |  mov TAB:RB->metatable, TAB:RC
   |  mov PC, [BASE-4]
   |  mov dword [BASE-4], LJ_TTAB		// Return original table.

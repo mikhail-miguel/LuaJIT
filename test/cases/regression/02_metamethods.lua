@@ -115,16 +115,20 @@ H.test("__tostring and __metatable", function()
   H.err(function() setmetatable(p, {}) end, "protected metatable")
 end)
 
-H.needs()
+H.needs("not_tabgc")
 
 H.test("__gc on userdata-like values is 5.1 compatible", function()
   -- BEHAVIOUR-PIN(5.2): LuaJIT only runs __gc for userdata and cdata, never
   -- for tables. Lua 5.2+ finalises tables too. Tracked as LUA52-__gc-table.
+  -- With LUAJIT_ENABLE_TABGC (DEBT-078) the experimental build finalizes
+  -- tables, and this test is skipped by H.needs("not_tabgc") above.
   local collected = false
   do local t = setmetatable({}, {__gc = function() collected = true end}) end
   collectgarbage() collectgarbage()
   H.eq(false, collected)
 end)
+
+H.needs()
 
 H.test("string metatable drives string methods", function()
   local s = "abc"

@@ -477,6 +477,10 @@ static void close_state(lua_State *L)
 {
   global_State *g = G(L);
   lj_func_closeuv(L, tvref(L->stack));
+#if LJ_TABGC
+  if (g->gc.tabfin)
+    lj_mem_freevec(g, g->gc.tabfin, g->gc.fincap, GCRef);
+#endif
   lj_gc_freeall(g);
   lj_assertG(gcref(g->gc.root) == obj2gco(L),
 	     "main thread is not first GC object");
@@ -603,6 +607,9 @@ LUA_API void lua_close(lua_State *L)
 #endif
   setgcrefnull(g->cur_L);
   lj_func_closeuv(L, tvref(L->stack));
+#if LJ_TABGC
+  lj_gc_closetabs(g);
+#endif
   lj_gc_separateudata(g, 1);  /* Separate udata which have GC metamethods. */
 #if LJ_HASJIT
   G2J(g)->flags &= ~JIT_F_ON;

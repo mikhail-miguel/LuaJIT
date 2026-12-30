@@ -23,6 +23,11 @@ enum {
 #define LJ_GC_CDATA_FIN	0x10
 #define LJ_GC_FIXED	0x20
 #define LJ_GC_SFIXED	0x40
+#if LJ_TABGC
+#define LJ_GC_TABREG	0x80	/* Only for tables. */
+LJ_FUNC void lj_gc_checkfin(lua_State *L, GCtab *t, GCtab *mt);
+LJ_FUNC void lj_gc_closetabs(global_State *g);
+#endif
 
 #define LJ_GC_WHITES	(LJ_GC_WHITE0 | LJ_GC_WHITE1)
 #define LJ_GC_COLORS	(LJ_GC_WHITES | LJ_GC_BLACK)

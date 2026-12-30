@@ -892,6 +892,17 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_55COMPAT		0
 #endif
 
+/* LJ_TABGC  experimental __gc on tables guarded by one allocation and a
+** reverse-order pending stack, behind LUAJIT_ENABLE_TABGC (off by default).
+** JIT recording of setmetatable stays disabled until the recorder lands, so
+** compiled traces never bypass registration (DEBT-078).
+*/
+#ifdef LUAJIT_ENABLE_TABGC
+#define LJ_TABGC		1
+#else
+#define LJ_TABGC		0
+#endif
+
 /* -- VM security --------------------------------------------------------- */
 
 /* Don't make any changes here. Instead build with:

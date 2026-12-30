@@ -650,6 +650,11 @@ typedef struct GCState {
 #if LJ_64
   MRef lightudseg;	/* Upper bits of lightuserdata segments. */
 #endif
+#if LJ_TABGC
+  GCRef *tabfin;	/* Weak registrations at front, strong pending stack at end. */
+  MSize nreg, npend, fincap;
+  uint8_t closing;
+#endif
 } GCState;
 
 /* String interning state. */

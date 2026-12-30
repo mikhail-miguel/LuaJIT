@@ -303,6 +303,13 @@ pairprobe: $(INSTALL_DEP)
 gcuvprobe: $(INSTALL_DEP)
 	$(LUAJIT_TEST) test/tools/gcuvprobe.lua
 
+# DEBT-078: prova integral do __gc em tabelas (somente com
+# LUAJIT_ENABLE_TABGC) e oraculo C de lua_close finalizando alcancaveis.
+tabgcprobe: $(INSTALL_DEP)
+	$(LUAJIT_TEST) test/run.lua test/tabgc/tabgc.lua
+	$(CC) -I src -O2 -o tabgc-close test/tabgc/tabgc-close.c src/libluajit.a -lm -ldl
+	./tabgc-close
+
 # A sonda do DEBT-069: `lj_num2int_check()` tem de recusar toda conversao que
 # nao seja inteira exata, e o valor de falha tem de ser `0x8000000080000000` --
 # `lj_num2int_cond()` testa a metade baixa dele contra `LJ_MAX_ASIZE`. Um alvo

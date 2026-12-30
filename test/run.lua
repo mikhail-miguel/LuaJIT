@@ -273,6 +273,16 @@ local function probe_features()
   -- Whether this build has a compiler at all: cases that assert something
   -- about compiled code have nothing to assert against when it does not.
   f.compiler = compiler_ok
+  probe("tabgc")
+  f.tabgc = (function()
+    local hit = false
+    do
+      local t = setmetatable({}, {__gc = function() hit = true end})
+    end
+    collectgarbage() collectgarbage()
+    return hit
+  end)()
+  f.not_tabgc = not f.tabgc
   return f
 end
 mark("feature probe")

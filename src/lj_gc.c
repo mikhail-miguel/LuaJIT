@@ -139,6 +139,62 @@ static void gc_mark_uv(global_State *g)
   }
 }
 
+#if LJ_TABGC
+/* One allocation, two disjoint halves. No allocation during atomic. */
+void lj_gc_checkfin(lua_State *L, GCtab *t, GCtab *mt)
+{
+  global_State *g = G(L);
+  GCState *gc = &g->gc;
+  if (!mt || (t->marked & LJ_GC_TABREG) || gc->closing ||
+      !lj_meta_fastg(g, mt, MM_gc)) return;
+  if (gc->nreg + gc->npend == gc->fincap / 2) {
+    MSize old = gc->fincap, cap = old ? old * 2 : 32;
+    GCRef *v;
+    if (cap <= old || cap > LJ_MAX_MEM32 / sizeof(GCRef)) lj_err_mem(L);
+    v = (GCRef *)lj_mem_realloc(L, gc->tabfin, old*sizeof(GCRef),
+                                cap*sizeof(GCRef));
+    if (gc->npend)
+      memmove(v+cap-gc->npend, v+old-gc->npend, gc->npend*sizeof(GCRef));
+    gc->tabfin = v;
+    gc->fincap = cap;
+  }
+  setgcref(gc->tabfin[gc->nreg], obj2gco(t));
+  gc->nreg++;
+  t->marked |= LJ_GC_TABREG;
+}
+
+/* Stable compaction preserves registration order for survivors. */
+static void gc_separatetabs(GCState *gc, int all)
+{
+  MSize i, n = 0;
+  for (i = 0; i < gc->nreg; i++) {
+    GCobj *o = gcref(gc->tabfin[i]);
+    if (all || iswhite(o)) {
+      gc->npend++;
+      setgcref(gc->tabfin[gc->fincap-gc->npend], o);
+    } else {
+      setgcref(gc->tabfin[n], o);
+      n++;
+    }
+  }
+  gc->nreg = n;
+}
+
+void lj_gc_closetabs(global_State *g)
+{
+  g->gc.closing = 1;
+  gc_separatetabs(&g->gc, 1);
+}
+
+static void gc_marktabs(global_State *g)
+{
+  GCState *gc = &g->gc;
+  MSize i;
+  for (i = gc->fincap-gc->npend; i < gc->fincap; i++)
+    gc_markobj(g, gcref(gc->tabfin[i]));
+}
+#endif
+
 /* Mark userdata in mmudata list. */
 static void gc_mark_mmudata(global_State *g)
 {
@@ -229,7 +285,13 @@ static int gc_traverse_tab(global_State *g, GCtab *t)
       if (!tvisnil(&n->val)) {  /* Mark non-empty slot. */
 	lj_assertG(!tvisnil(&n->key), "mark of nil key in non-empty slot");
 	if (!(weak & LJ_GC_WEAKKEY)) gc_marktv(g, &n->key);
+#if LJ_TABGC
+	if (!(weak & LJ_GC_WEAKVAL) &&
+	    (weak != LJ_GC_WEAKKEY || !tviswhite(&n->key) || tvisstr(&n->key)))
+	  gc_marktv(g, &n->val);
+#else
 	if (!(weak & LJ_GC_WEAKVAL)) gc_marktv(g, &n->val);
+#endif
       }
     }
   }
@@ -484,8 +546,39 @@ static int gc_mayclear(cTValue *o, int val)
   return 0;  /* Cannot clear. */
 }
 
+#if LJ_TABGC
+/* Values in weak-key tables become reachable only through live keys. */
+static void gc_converge(global_State *g)
+{
+  int changed;
+  do {
+    GCobj *o = gcref(g->gc.weak);
+    changed = 0;
+    while (o) {
+      GCtab *t = gco2tab(o);
+      if ((t->marked & LJ_GC_WEAK) == LJ_GC_WEAKKEY && t->hmask) {
+        MSize i;
+        for (i = 0; i <= t->hmask; i++) {
+          Node *n = &noderef(t->node)[i];
+          if (tviswhite(&n->val) && !gc_mayclear(&n->key, 0)) {
+            gc_marktv(g, &n->val);
+            changed = 1;
+          }
+        }
+      }
+      o = gcref(t->gclist);
+    }
+    gc_propagate_gray(g);
+  } while (changed);
+}
+#endif
+
 /* Clear collected entries from weak tables. */
-static void gc_clearweak(global_State *g, GCobj *o)
+static void gc_clearweak(global_State *g, GCobj *o
+#if LJ_TABGC
+                         , int valuesonly
+#endif
+                        )
 {
   UNUSED(g);
   while (o) {
@@ -506,8 +599,15 @@ static void gc_clearweak(global_State *g, GCobj *o)
       for (i = 0; i <= hmask; i++) {
 	Node *n = &node[i];
 	/* Clear hash slot when key or value is about to be collected. */
-	if (!tvisnil(&n->val) && (gc_mayclear(&n->key, 0) ||
-				  gc_mayclear(&n->val, 1)))
+	if (!tvisnil(&n->val) && (
+#if LJ_TABGC
+	    (!valuesonly && (t->marked & LJ_GC_WEAKKEY) &&
+	     gc_mayclear(&n->key, 0)) ||
+	    ((t->marked & LJ_GC_WEAKVAL) && gc_mayclear(&n->val, 1))
+#else
+	    gc_mayclear(&n->key, 0) || gc_mayclear(&n->val, 1)
+#endif
+	    ))
 	  setnilV(&n->val);
       }
     }
@@ -590,11 +690,31 @@ static void gc_finalize(lua_State *L)
     gc_call_finalizer(g, L, mo, o);
 }
 
+#if LJ_TABGC
+/* Tables stay in gc.root and have already passed through normal sweep. */
+static void gc_finalize_tab(lua_State *L)
+{
+  global_State *g = G(L);
+  GCState *gc = &g->gc;
+  GCobj *o = gcref(gc->tabfin[gc->fincap-gc->npend]);
+  GCtab *t = gco2tab(o);
+  GCtab *mt = tabref(t->metatable);
+  cTValue *mo;
+  gc->npend--;
+  t->marked &= (uint8_t)~LJ_GC_TABREG;
+  mo = mt ? lj_meta_fastg(g, mt, MM_gc) : NULL;
+  if (mo) gc_call_finalizer(g, L, mo, o);
+}
+#endif
+
 /* Finalize all userdata objects from mmudata list. */
 void lj_gc_finalize_udata(lua_State *L)
 {
   while (gcref(G(L)->gc.mmudata) != NULL)
     gc_finalize(L);
+#if LJ_TABGC
+  while (G(L)->gc.npend) gc_finalize_tab(L);
+#endif
 }
 
 #if LJ_HASFFI
@@ -656,12 +776,27 @@ static void atomic(global_State *g, lua_State *L)
   setgcrefnull(g->gc.grayagain);
   gc_propagate_gray(g);  /* Propagate it. */
 
+#if LJ_TABGC
+  gc_marktabs(g);  /* Pending from an interrupted finalization phase. */
+  gc_propagate_gray(g);
+  gc_converge(g);
+  gc_clearweak(g, gcref(g->gc.weak), 1);
+  gc_separatetabs(&g->gc, 0);
+#endif
   udsize = lj_gc_separateudata(g, 0);  /* Separate userdata to be finalized. */
+#if LJ_TABGC
+  gc_marktabs(g);
+#endif
   gc_mark_mmudata(g);  /* Mark them. */
   udsize += gc_propagate_gray(g);  /* And propagate the marks. */
 
   /* All marking done, clear weak tables. */
+#if LJ_TABGC
+  gc_converge(g);
+  gc_clearweak(g, gcref(g->gc.weak), 0);
+#else
   gc_clearweak(g, gcref(g->gc.weak));
+#endif
 
   lj_buf_shrink(L, &g->tmpbuf);  /* Shrink temp buffer. */
 
@@ -709,7 +844,11 @@ static size_t gc_onestep(lua_State *L)
     if (gcref(*mref(g->gc.sweep, GCRef)) == NULL) {
       if (g->str.num <= (g->str.mask >> 2) && g->str.mask > LJ_MIN_STRTAB*2-1)
 	lj_str_resize(L, g->str.mask >> 1);  /* Shrink string table. */
-      if (gcref(g->gc.mmudata)) {  /* Need any finalizations? */
+      if (
+#if LJ_TABGC
+	  g->gc.npend ||
+#endif
+	  gcref(g->gc.mmudata)) {  /* Need any finalizations? */
 	g->gc.state = GCSfinalize;
       } else {  /* Otherwise skip this phase to help the JIT. */
 	g->gc.state = GCSpause;  /* End of GC cycle. */
@@ -719,11 +858,20 @@ static size_t gc_onestep(lua_State *L)
     return GCSWEEPMAX*GCSWEEPCOST;
     }
   case GCSfinalize:
-    if (gcref(g->gc.mmudata) != NULL) {
+    if (
+#if LJ_TABGC
+	g->gc.npend ||
+#endif
+	gcref(g->gc.mmudata) != NULL) {
       GCSize old = g->gc.total;
       if (tvref(g->jit_base))  /* Don't call finalizers on trace. */
 	return LJ_MAX_MEM;
+#if LJ_TABGC
+      if (gcref(g->gc.mmudata)) gc_finalize(L);
+      else gc_finalize_tab(L);
+#else
       gc_finalize(L);  /* Finalize one userdata object. */
+#endif
       if (old >= g->gc.total && g->gc.estimate > old - g->gc.total)
 	g->gc.estimate -= old - g->gc.total;
       if (g->gc.estimate > GCFINALIZECOST)

@@ -66,6 +66,12 @@ local FEATURE_FLAG = {
   -- cast that would create it fails with a named error (DEBT-065). The entry
   -- carries the reason verbatim, because no flag name explains it.
   ffi_callbacks = {why = "this architecture has no FFI callback trampoline"},
+  -- Build switch LUAJIT_ENABLE_TABGC enables __gc on tables behind an
+  -- experimental flag (DEBT-078): the 5.1-compatible behaviour pin is skipped
+  -- on that build instead of failing.
+  not_tabgc = {why = "LUAJIT_ENABLE_TABGC enables __gc on tables"},
+  tabgc = {why = "this build does not enable __gc on tables"},
+
   -- Also not a flag: a fully static binary is not linked against libdl and its
   -- own symbols never reach .dynsym, so ffi.C cannot resolve luaL_newstate of
   -- the running executable. The test that needs a second lua_State driven from
