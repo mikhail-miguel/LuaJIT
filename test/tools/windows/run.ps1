@@ -79,7 +79,10 @@ foreach ($file in $files) {
   }
   $p.Dispose()
   Write-Host ("CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
-  Write-Host ("::notice::WINDOWS_CASE {0} tests={1} failures={2} exit={3} both={4}" -f $relative, $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'))
+  if ($relative -eq 'test/cases/regression/19_ffi_call_abi.lua') {
+    $tap = @($text -split '\r?\n' | Where-Object { $_ -match '^(not ok|ok)\s+\d+\s+-' } | ForEach-Object { $_.Replace('%', '%25') }) -join ' | '
+    Write-Host ("::notice::WINDOWS_FFI_CASE tests={0} failures={1} exit={2} both={3} :: {4}" -f $fileTests, $fileFailures, $exitCode, ($text -match '\(on\+off\)'), $tap)
+  }
 }
 
 if ($ExpectedTests -gt 0 -and $total -ne $ExpectedTests) {
