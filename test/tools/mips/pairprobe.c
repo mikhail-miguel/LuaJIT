@@ -73,3 +73,19 @@ pair abi_pdd(double x, double y)
   p.x = x; p.y = y;
   return p;
 }
+
+/* Sem ponteiro oculto: conferir a regra de FPR vs GPR com inteiro na frente. */
+double abi_id(int k, double x)
+{
+  return k + x;
+}
+
+double abi_di(double x, int k)
+{
+  return x + k;
+}
+
+double abi_ddi(double x, double y, int k)
+{
+  return x + y + k;
+}
