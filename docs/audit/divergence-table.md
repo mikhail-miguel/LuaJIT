@@ -1,6 +1,6 @@
 # Saídas diferenciais isoladas
 
-Fonte: `docs/audit/divergence-results.json`. Cada célula é a saída do processo isolado; o JSON conserva stdout/stderr brutos, return codes e timeouts.
+Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
 
 **103 cenários × 6 interpretadores = 618 processos; todos rc=0 e stderr vazio.**
 
@@ -13,7 +13,7 @@ Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; p
 | `LUA52-ENV` | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | IGUAL |
 | `LUA52-ESC-HEX` | <code>s("A")</code> | <code>s("A")</code> | <code>s("A")</code> | <code>s("A")</code> | <code>s("A")</code> | <code>s("A")</code> | IGUAL |
 | `LUA52-ESC-Z` | <code>n(2)</code> | <code>n(2)</code> | <code>n(2)</code> | <code>n(2)</code> | <code>n(2)</code> | <code>n(2)</code> | IGUAL |
-| `LUA52-FMT-Q-INF` | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("\"inf\""),s("\"-inf\""),s("\"-nan\"")</code> | <code>s("inf"),s("-inf"),s("-nan")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | DIFERE |
+| `LUA52-FMT-Q-INF` | <code>s("\"inf\""),s("\"-inf\""),s("\"-nan\"")</code> | <code>s("\"inf\""),s("\"-inf\""),s("\"-nan\"")</code> | <code>s("inf"),s("-inf"),s("-nan")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | IGUAL |
 | `LUA52-FMT-S-MT` | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | IGUAL |
 | `LUA52-GC-TABLE` | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | IGUAL |
 | `LUA52-GETINFO-FIELDS` | <code>n(1),boolean(false)</code> | <code>n(1),boolean(false)</code> | <code>n(1),boolean(false)</code> | <code>n(1),boolean(false)</code> | <code>n(1),boolean(false)</code> | <code>n(1),boolean(false)</code> | IGUAL |
@@ -22,7 +22,7 @@ Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; p
 | `LUA52-GOTO` | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | IGUAL |
 | `LUA52-HEXFLOAT` | <code>n(16)</code> | <code>n(16)</code> | <code>n(16)</code> | <code>n(16)</code> | <code>n(16)</code> | <code>n(16)</code> | IGUAL |
 | `LUA52-IO-LINES-FMT` | <code>n(3)</code> | <code>n(3)</code> | <code>n(3)</code> | <code>n(3)</code> | <code>n(3)</code> | <code>n(3)</code> | IGUAL |
-| `LUA52-IO-READ-L` | <code>s("610a")</code> | <code>s("ERR")</code> | <code>s("610a")</code> | <code>s("610a")</code> | <code>s("610a")</code> | <code>s("610a")</code> | DIFERE |
+| `LUA52-IO-READ-L` | <code>s("ERR")</code> | <code>s("ERR")</code> | <code>s("610a")</code> | <code>s("610a")</code> | <code>s("610a")</code> | <code>s("610a")</code> | IGUAL |
 | `LUA52-ISYIELDABLE` | <code>boolean(false)</code> | <code>s("NO_LIBRARY")</code> | <code>boolean(false)</code> | <code>boolean(false)</code> | <code>boolean(false)</code> | <code>boolean(false)</code> | DIFERE |
 | `LUA52-LEN-TABLE` | <code>n(7)</code> | <code>n(7)</code> | <code>n(7)</code> | <code>n(7)</code> | <code>n(7)</code> | <code>n(7)</code> | IGUAL |
 | `LUA52-LOAD-ENV` | <code>n(5)</code> | <code>n(5)</code> | <code>n(5)</code> | <code>n(5)</code> | <code>n(5)</code> | <code>n(5)</code> | IGUAL |
@@ -83,7 +83,7 @@ Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; p
 | `env` | <code>nil</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | auxiliar: difere |
 | `env_mode` | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | <code>n(42)</code> | IGUAL nas 6 |
 | `fmt_s_mt` | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | <code>s("X")</code> | IGUAL nas 6 |
-| `fmtq` | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("\"inf\""),s("\"-inf\""),s("\"-nan\"")</code> | <code>s("inf"),s("-inf"),s("-nan")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | auxiliar: difere |
+| `fmtq` | <code>s("\"inf\""),s("\"-inf\""),s("\"-nan\"")</code> | <code>s("\"inf\""),s("\"-inf\""),s("\"-nan\"")</code> | <code>s("inf"),s("-inf"),s("-nan")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | <code>s("1e9999"),s("-1e9999"),s("(0/0)")</code> | auxiliar: difere |
 | `forreadonly` | <code>OK</code> | <code>OK</code> | <code>OK</code> | <code>OK</code> | <code>OK</code> | <code>LOAD_ERR</code> | auxiliar: difere |
 | `gcgen` | <code>n(2),boolean(true),s("incremental"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("incremental")</code> | <code>n(2),boolean(true),n(0),n(2),boolean(true),n(0),n(2),boolean(true),n(0)</code> | <code>n(2),boolean(false),s("ERROR"),n(2),boolean(false),s("ERROR"),n(2),boolean(false),s("ERROR")</code> | <code>n(2),boolean(true),s("generational"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("generational")</code> | <code>n(2),boolean(true),s("generational"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("generational")</code> | <code>n(2),boolean(true),s("generational"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("generational")</code> | auxiliar: difere |
 | `gctable` | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | <code>boolean(true)</code> | IGUAL nas 6 |
@@ -112,9 +112,9 @@ Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; p
 | `utf8pattern` | <code>s("5b012d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("NO_LIBRARY")</code> | <code>s("5b002d7fc22df45d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | auxiliar: difere |
 | `xpcall_args` | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | IGUAL nas 6 |
 
-Comparação por nome na referência da versão: **50 iguais, 16 diferentes** entre 66 IDs LUA.
+Comparação por nome na referência da versão: **52 iguais, 14 diferentes** entre 66 IDs LUA.
 
-Os 16 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.
+Os 14 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.
 
 ## Sondas de C-API
 
@@ -137,7 +137,7 @@ Cada linha usa o oráculo indicado; o fonte completo está em `targeted.cases.<n
 | `pack_small_repro` | <code>0100000000000000	0000000000002000	0000000000002000</code> | `lua53`: <code>0100000000000000	0000000000002000	0100000000002000</code> | o caminho literal→pack difere em 2^53+1; não isola lexer de pack e não implica endian |
 | `utf8_offset_arity_repro` | <code>1	2	nil	nil</code> | `lua55`: <code>2	2	2	nil</code> | somente a referência 5.5.1 devolve dois índices; fork/5.3/5.4 devolvem um |
 | `io_read_zero_eof_repro` | <code>string	0	string	a	string	0	string	b	nil	nil</code> | `lua54-9`: <code>string	0	string	a	string	0	string	b	nil	nil</code> | zero-length, leituras parciais e EOF coincidem nos seis |
-| `io_star_l_repro` | <code>true	2	true</code> | `lua52`: <code>true	2	true</code> | somente *L; a forma L sem asterisco continua divergente na 5.2 |
+| `io_star_l_repro` | <code>true	2	true</code> | `lua52`: <code>true	2	true</code> | somente *L; L sem asterisco é testado separadamente |
 | `table_create_name_repro` | <code>false	bad argument #1 to '?' (number expected, got string)</code> | `lua55`: <code>false	(command line):1: bad argument #1 to 'create' (number expected, got string)</code> | texto do erro é ? no fork contra create na 5.5.1; DEBT-052, fora do comportamento funcional |
 | `global_duplicate_repro` | <code>LOAD	audit-dup:1: global 'audit_dup' already defined</code> | `lua55`: <code>RUN	false	audit-dup:1: global 'audit_dup' already defined</code> | duplicado é erro de compilação no fork contra erro em execução na 5.5.1 |
 | `getlocal_tail_repro` | <code>nil / (*vararg)	7</code> | `lua52`: <code>(*vararg)	7 / (*vararg)	7</code> | tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência |

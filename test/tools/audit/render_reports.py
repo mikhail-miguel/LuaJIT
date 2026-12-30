@@ -33,6 +33,8 @@ REFNAME = {
 # exercises, not for the whole Lua version.  The harness summary is kept in the
 # raw JSON; these paths are the specific behavior evidence used below.
 TESTED = {
+    "LUA52-IO-READ-L": ["test/cases/52_base.lua", "isolated:LUA52-IO-READ-L", "targeted:io_star_l_repro"],
+    "LUA52-COLLECTGC-OPTS": ["test/cases/52_base.lua", "isolated:LUA52-COLLECTGC-OPTS"],
     "LUA52-ENV": ["test/cases/52_base.lua", "isolated:LUA52-ENV"],
     "LUA52-GOTO": ["test/cases/regression/07_language.lua", "isolated:LUA52-GOTO"],
     "LUA52-ESC-Z": ["test/cases/regression/07_language.lua", "isolated:LUA52-ESC-Z"],
@@ -89,9 +91,7 @@ TESTED = {
 # Partial behavior is deliberately not promoted on the basis of a presence or
 # one-sample probe.  These entries retain whatever useful evidence does exist.
 PARTIAL = {
-    "LUA52-IO-READ-L": ["isolated:LUA52-IO-READ-L", "targeted:io_star_l_repro"],
     "LUA52-IO-LINES-FMT": ["isolated:LUA52-IO-LINES-FMT", "test/cases/regression/05_stdlib.lua"],
-    "LUA52-COLLECTGC-OPTS": ["test/cases/52_base.lua", "isolated:LUA52-COLLECTGC-OPTS"],
     "LUA52API-COPY": ["c_api:copy"],
     "LUA53-BITOPS": ["isolated:LUA53-BITOPS", "test/cases/regression/18_shift_mask.lua"],
     "LUA53-ESC-U": ["isolated:LUA53-ESC-U"],
@@ -111,21 +111,8 @@ PRESENCE = {
 # still have an observed difference; it can also have a difference and insufficient
 # coverage for the rest of the contract.
 INSUF = {
-    "LUA52-SEARCHPATH": "somente a presença de package.searchpath; faltam busca, nomes retornados e erros",
-    "LUA52-UPVALUEID": "a sonda verifica id não-nulo e presença de upvaluejoin; faltam join e identidade compartilhada",
-    "LUA52-IO-READ-L": "a sonda principal é uma amostra; *L coincide, mas a forma L sem asterisco difere e não há cobertura integral de I/O",
-    "LUA52-IO-LINES-FMT": "há uma amostra *n e testes básicos de io.lines; faltam formatos, EOF e erros",
-    "LUA52-COLLECTGC-OPTS": "isrunning é testado; a semântica de generational não tem teste dedicado suficiente",
-    "LUA52API-COPY": "três casos C são uma amostra; faltam índices inválidos, alias e bordas de stack",
     "LUA53-IDIV-CDATA": "há testes FFI no x86-64, mas Lua oficial não oferece FFI e o PPC atual falha nesses casos",
-    "LUA53-BITOPS": "há uma expressão e regressões de shift; faltam &, |, ~, erros e casos-limite",
-    "LUA53-ESC-U": "há uma amostra \\u{41}; faltam faixas, código inválido e erros",
-    "LUA53-TABLE-MOVE": "há uma amostra simples; faltam sobreposição, limites, erros e __index",
     "LUA53-MATH-RANDOM": "intervalos normais são testados; a interface random(0) difere e a distribuição de PRNG não é oráculo de bits",
-    "LUA53-MATH-FLOOR-INT": "math.type em uma amostra não prova subtype inteiro real nem todos os limites",
-    "LUA53-REMOVED-ALIASES": "a sonda principal só verifica tipos; legacy_surface testa alguns aliases, não todos",
-    "LUA54-FOR-READONLY": "a build com LUAJIT_ENABLE_LUA55COMPAT não tem resultado comportamental legível; o passo extra do CI está skipped",
-    "LUA54-RANDOM-INT": "há amostras de intervalo e valor inteiro, mas não há prova de subtype inteiro real/64 bits; random(0) é sonda separada",
     "LUA54-GC-GENERATIONAL": "o teste declara o desvio do collector; a transição generational/incremental não é implementada",
     "LUA54API-RESETTHREAD": "a sonda C é uma amostra e o raw difere no caso 3 e no caso 6 exclusivo do fork",
 }
@@ -134,23 +121,25 @@ INSUF = {
 # corrections.  A pinned deviation can coexist with sufficient tests for the
 # behavior that the test actually pins.
 D_IDS = {
-    "LUA52-TABLE-UNPACK", "LUA52-FMT-Q-INF", "LUA52-UNPACK-INDEX",
-    "LUA52-USERVALUE-ANY", "LUA52-GETLOCAL-VARARG", "LUA52-IO-READ-L",
+    "LUA52-TABLE-UNPACK", "LUA52-UNPACK-INDEX",
+    "LUA52-USERVALUE-ANY", "LUA52-GETLOCAL-VARARG",
     "LUA52-COLLECTGC-OPTS", "LUA53-STRING-PACK", "LUA53-MATH-RANDOM",
     "LUA53-MATH-TYPE", "LUA53-UTF8-CHARPTN", "LUA53-IPARIS-INDEX",
     "LUA54-CLOSE", "LUA54-CORO-CLOSE", "LUA54-GC-GENERATIONAL",
     "LUA54API-RESETTHREAD", "LUA55-GLOBAL-KW", "LUA55-CALL-CHAIN",
 }
-I_IDS = {
-    "LUA52-SEARCHPATH", "LUA52-UPVALUEID", "LUA52-IO-LINES-FMT",
-    "LUA52API-COPY", "LUA53-IDIV-CDATA", "LUA53-BITOPS", "LUA53-ESC-U",
-    "LUA53-TABLE-MOVE", "LUA53-MATH-FLOOR-INT", "LUA53-REMOVED-ALIASES",
-    "LUA54-FOR-READONLY", "LUA54-RANDOM-INT",
-}
+I_IDS = {"LUA53-IDIV-CDATA"}
+D_IDS.update({
+    "LUA53-BITOPS", "LUA53-TABLE-MOVE", "LUA53-MATH-FLOOR-INT",
+    "LUA53-REMOVED-ALIASES", "LUA54-RANDOM-INT",
+})
 
 # Explicit declarations, with their scope.  "documentado" means the test records
 # a known difference but does not use the literal BEHAVIOUR-PIN tag.
 PINS = {
+    "LUA52-UNPACK-INDEX": ("fixado", ["test/cases/52_table.lua"], "DEBT-028: table.unpack segue __index como Lua 5.3.6. Lua 5.2.4 usa lua_rawgeti"),
+    "LUA52-COLLECTGC-OPTS": ("fixado", ["test/cases/52_base.lua"], "ADR-019: coletor sempre incremental. Lua 5.2.4 troca o modo e retorna zero"),
+    "LUA52-USERVALUE-ANY": ("decisão pendente", ["test/cases/52_base.lua"], "Recomenda-se manter DEBT-029/ADR-038 como extensão de Lua 5.3+. Lua 5.2.4 restringe a tabela ou nil. Sem alteração"),
     "LUA52-ENV": ("fora_do_escopo_optico", ["test/cases/regression/12_deviations.lua"], "local _ENV sem E é desvio declarado separado; não é falha do modo tE"),
     "LUA52-TABLE-UNPACK": ("fixado", ["test/cases/52_table.lua"], "BEHAVIOUR-PIN: comprimento padrão raw e rejeição de argumento não-tabela"),
     "LUA52-GETLOCAL-VARARG": ("fixado", ["test/cases/52_base.lua"], "BEHAVIOUR-PIN: tail call com parâmetros fixos devolve nil"),
@@ -161,7 +150,7 @@ PINS = {
     "LUA53-IPARIS-INDEX": ("fixado", ["test/cases/53_ipairs.lua"], "BEHAVIOUR-PIN: término devolve zero resultados em vez de um nil"),
     "LUA54-CLOSE": ("fixado", ["test/cases/regression/12_deviations.lua", "test/cases/54_tbc.lua"], "yield em __close é recusado; DEBT-053 não é reaberto por uma sonda não reproduzida"),
     "LUA54-CORO-CLOSE": ("fixado", ["test/cases/regression/12_deviations.lua"], "__close roda na thread que fecha, não na corrotina fechada"),
-    "LUA54-FOR-READONLY": ("fixado_fora_da_build_padrao", ["test/cases/regression/10_for_assign.lua"], "escrita no for é fixada na build padrão; a regra com flag precisa de evidência"),
+    "LUA54-FOR-READONLY": ("fixado_fora_da_build_padrao", ["test/cases/regression/10_for_assign.lua"], "escrita no for é fixada na build padrão; a flag segue a regra da 5.5.1"),
     "LUA54-GC-GENERATIONAL": ("fixado", ["test/cases/54_lib.lua"], "declared deviation ADR-019: collector sempre incremental"),
     "LUA54API-RESETTHREAD": ("fixado", ["test/cases/54_resetthread.lua"], "diferenças de thread/resume são deliberadas e documentadas"),
     "LUA55-GLOBAL-KW": ("fixado", ["test/cases/55_global.lua"], "declared deviation para declaração duplicada; existing global também difere"),
@@ -175,17 +164,17 @@ EXTRA = {
     "LUA52-ENV": ("fora_do_escopo_optico", ["targeted:env_default"], "sem modo, local _ENV dá nil no fork e 42 na 5.2.4; fica fora do contrato óptico tE"),
     "LUA52-TABLE-UNPACK": ("diferente_em_sonda_auxiliar", ["isolated:unpack_default_len"], "fork=0 valores; Lua 5.2.4=2 valores nil,nil; o teste fixa o uso do comprimento raw"),
     "LUA52-GETLOCAL-VARARG": ("diferente_em_sonda_dirigida", ["targeted:getlocal_tail_repro"], "tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência; o teste fixa esse caso"),
-    "LUA52-IO-READ-L": ("escopo_confirmado", ["targeted:io_star_l_repro"], "*L preserva a quebra nos seis; a forma L sem asterisco é a diferença"),
+    "LUA52-IO-READ-L": ("escopo_confirmado", ["targeted:io_star_l_repro"], "*L preserva a quebra nos seis; L sem asterisco é rejeitado como na 5.2.4"),
     "LUA52-IO-READ-L_EXTRA": ("", [], ""),
     "LUA53-STRING-PACK": ("diferente_em_sonda_dirigida", ["targeted:pack_small_repro"], "literal 2^53+1 segue caminhos diferentes; a sonda não isola lexer de pack nem implica endian"),
     "LUA53-MATH-RANDOM": ("diferente_de_interface", ["targeted:random0_interface_repro", "targeted:random0_bits_repro"], "fork e 5.4 aceitam random(0); 5.2/5.3 rejeitam. A distribuição odd/big é não conclusiva para precisão"),
     "LUA53-UTF8": ("fora_do_escopo_5_5", ["targeted:utf8_offset_arity_repro"], "a aridade de 5.5 difere, mas não reescreve a linha 5.3"),
-    "LUA53-REMOVED-ALIASES": ("diferenca_intencional_de_presenca", ["test/cases/legacy_surface.lua"], "a diferença contra 5.3 é a compatibilidade legada intencional; a cobertura comportamental dos aliases é parcial"),
+    "LUA53-REMOVED-ALIASES": ("diferenca_intencional_de_presenca", ["test/cases/legacy_surface.lua"], "a diferença contra 5.3 é a compatibilidade legada intencional; os quatro aliases foram exercitados"),
     "LUA53-UTF8-CHARPTN": ("diferente_em_sondas_auxiliares", ["isolated:utf8_nul", "isolated:utf8pattern"], "o fork não casa NUL no charpattern e os bytes do padrão diferem"),
     "LUA53-IPARIS-INDEX": ("diferente_em_sonda_dirigida", ["targeted:ipairs_stop_repro"], "no término, fork devolve zero resultados; Lua 5.3/5.4 devolve um nil"),
     "LUA54-CLOSE": ("diferente_em_sonda_dirigida", ["targeted:close_yield_repro", "targeted:close_jit_loop_repro"], "yield em __close difere; o probe JIT atual não reproduziu o defeito histórico"),
     "LUA54-CORO-CLOSE": ("diferente_em_sonda_dirigida", ["targeted:coroclose_running_repro"], "__close vê a thread que fecha no fork; a referência vê a corrotina fechada"),
-    "LUA54-RANDOM-INT": ("fora_do_escopo_random_m_n", ["targeted:random0_interface_repro", "targeted:random0_bits_repro"], "random(0) não é random(m,n); a sonda de bits não é oráculo semântico"),
+    "LUA54-RANDOM-INT": ("interface_separada", ["targeted:random0_interface_repro", "targeted:random0_bits_repro"], "random(0) não é random(m,n); a sonda de bits não é oráculo semântico"),
     "LUA55-GLOBAL-KW": ("diferente_em_sondas_dirigidas", ["isolated:LUA55-GLOBAL-KW-EXISTING", "targeted:global_duplicate_repro"], "existing global é aceito no fork; duplicado falha na compilação contra erro em execução na 5.5"),
     "LUA55-CALL-CHAIN": ("diferente_em_sonda_auxiliar", ["isolated:LUA55-CALL-CHAIN-ARGS"], "a cadeia passa argumentos diferentes dos intermediários; o teste fixa esse desvio"),
     "LUA55-TABLE-CREATE": ("fora_do_escopo_funcional", ["targeted:table_create_name_repro"], "somente o nome da função no erro difere ('?' contra 'create'); DEBT-052 fica separado"),
@@ -201,8 +190,6 @@ SCOPE = {
     "LUA53-IDIV-MM": "x86-64 atual; PPC atual permanece pendente",
     "LUA53-UTF8": "funções utf8 da 5.3 testadas no fork; aridade 5.5 fica separada",
     "LUA54-CLOSE": "fechamento básico e yield; cobertura JIT específica não é generalizada",
-    "LUA54-FOR-READONLY": "build padrão e configuração com flag; a flag não foi validada comportamentalmente",
-    "LUA54-RANDOM-INT": "random(m,n): valores inteiros em amostras de intervalo; não prova subtype inteiro real",
     "LUA55-TABLE-CREATE": "comportamento funcional de table.create; texto de erro DEBT-052 fica separado",
 }
 
@@ -285,6 +272,17 @@ def raw_difference(row_id: str) -> dict:
     return {"status": status, "evidence": [f"isolated:{row_id}"], "detail": detail, "fork_stdout": fork_out, "reference_stdout": ref_out, "reference": ref}
 
 
+# Keep the original isolated runs separate from the expanded contracts.
+CONTRACTS = DATA["contracts_pr9"]
+for key, case in CONTRACTS.items():
+    evidence = (["test/tools/audit/api_copy.c", "Makefile"] if key == "LUA52API-COPY"
+                else ["test/tools/audit/contracts.lua", "test/cases/audit_contracts.lua"])
+    TESTED[key] = TESTED.get(key, PARTIAL.pop(key, PRESENCE.pop(key, []))) + evidence
+    SCOPE[key] = case["scope"]
+    if key in D_IDS:
+        PINS[key] = ("documentado", evidence, case["scope"])
+
+
 def make_row(item: dict) -> dict:
     row_id = item["id"]
     behavior = behavior_for(row_id)
@@ -300,6 +298,12 @@ def make_row(item: dict) -> dict:
             difference["status"] = status
         else:
             difference["status"] = difference["status"] + "+" + status
+    if row_id in CONTRACTS:
+        case = CONTRACTS[row_id]
+        difference["evidence"].extend(TESTED[row_id][-2:])
+        outcome = "igual" if case["fork"] == case["reference"] else "diferente"
+        difference["status"] += "+contrato_" + outcome
+        difference["detail"] += f"; contrato {case['version']} {outcome} (contracts_pr9)"
     pin_status, pin_evidence, pin_note = PINS.get(row_id, ("nenhum", [], ""))
     coverage_status = "insuficiente" if row_id in INSUF else "suficiente_para_o_escopo"
     verdict = D if row_id in D_IDS else I if row_id in I_IDS else C
@@ -330,13 +334,13 @@ for scenario in LUA_IDS:
     ref = REF[scenario[:5]]
     (SAME_IDS if by_runtime["fork"]["stdout"] == by_runtime[ref]["stdout"] else DIFF_IDS).append(scenario)
 EXPECTED_DIFF = {
-    "LUA52-COLLECTGC-OPTS", "LUA52-FMT-Q-INF", "LUA52-IO-READ-L", "LUA52-ISYIELDABLE",
+    "LUA52-COLLECTGC-OPTS", "LUA52-ISYIELDABLE",
     "LUA52-UNPACK-INDEX", "LUA52-USERVALUE-ANY", "LUA53-IDIV-CDATA", "LUA53-MATH-TYPE",
     "LUA53-REMOVED-ALIASES", "LUA53-STRING-PACK", "LUA53-UTF8-CHARPTN",
     "LUA54-GC-GENERATIONAL", "LUA55-CALL-CHAIN", "LUA55-CALL-CHAIN-ARGS",
     "LUA55-GLOBAL-KW-EXISTING", "LUA55-UTF8-OFFSET",
 }
-assert len(LUA_IDS) == 66 and len(SAME_IDS) == 50 and set(DIFF_IDS) == EXPECTED_DIFF
+assert len(LUA_IDS) == 66 and len(SAME_IDS) == 52 and set(DIFF_IDS) == EXPECTED_DIFF
 
 AUX_LUA = {
     "LUA55-CALL-CHAIN-ARGS": (D, "fork passa dois valores no segundo nível; Lua 5.5.1 passa três, incluindo o callable intermediário"),
@@ -351,7 +355,7 @@ for scenario in sorted(DIFF_IDS):
     else:
         verdict, rationale = AUX_LUA[scenario]
         REVIEW.append({"id": scenario, "verdict": verdict, "rationale": rationale, "evidence": [f"isolated:{scenario}"]})
-assert len(REVIEW) == 16
+assert len(REVIEW) == 14
 
 # Directed probes are auxiliary and never silently become matrix rows.  The
 # oracle is named explicitly because some probes concern a different Lua version.
@@ -382,7 +386,7 @@ AUX_NOTES = {
     "pack_small_repro": "o caminho literal→pack difere em 2^53+1; não isola lexer de pack e não implica endian",
     "utf8_offset_arity_repro": "somente a referência 5.5.1 devolve dois índices; fork/5.3/5.4 devolvem um",
     "io_read_zero_eof_repro": "zero-length, leituras parciais e EOF coincidem nos seis",
-    "io_star_l_repro": "somente *L; a forma L sem asterisco continua divergente na 5.2",
+    "io_star_l_repro": "somente *L; L sem asterisco é testado separadamente",
     "table_create_name_repro": "texto do erro é ? no fork contra create na 5.5.1; DEBT-052, fora do comportamento funcional",
     "global_duplicate_repro": "duplicado é erro de compilação no fork contra erro em execução na 5.5.1",
     "getlocal_tail_repro": "tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência",
@@ -404,7 +408,7 @@ matrix_sha = hashlib.sha256(MATRIX_PATH.read_bytes()).hexdigest()
 # Publishing the audit in a later commit must not rewrite that historical fact.
 current_head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 head = DATA.get("ci", {}).get("head") or current_head
-assert matrix_blob == "b5cf812c5e682bb03f63ddf53e9a582e627390c5"
+assert matrix_blob == "22b5ebb2f406c800575abc07be7da66ed1384c4f"
 assert not subprocess.check_output(["git", "diff", "--name-only", "HEAD", "--", "docs/compat/matrix.md"], cwd=ROOT, text=True).strip()
 
 TRIAGE = {
@@ -431,7 +435,7 @@ TRIAGE = {
     "by_version": {k: dict(v) for k, v in BY_VERSION.items()},
     "excluded": {"ABSENT": 20, "legacy_5_1": 4},
     "rows": ROWS,
-    "differential": {"lua_ids": 66, "identical": 50, "different": 16, "different_ids": sorted(DIFF_IDS), "review": REVIEW},
+    "differential": {"lua_ids": 66, "identical": 52, "different": 14, "different_ids": sorted(DIFF_IDS), "review": REVIEW},
     "auxiliary": AUXILIARY,
 }
 OUT_JSON.write_text(json.dumps(TRIAGE, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -470,10 +474,12 @@ def pin_cell(r: dict) -> str:
     return f"**{p['status']}**; {md(short_evidence(p['evidence']))}; {md(p['note'])}"
 
 
+RECHECK = "Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md."
+
 # Main triage Markdown.
 lines = [
     "# Triagem da matriz de compatibilidade — auditoria dirigida", "",
-    "Auditoria somente; nenhuma correção funcional e nenhuma edição de `docs/compat/matrix.md`.", "",
+    RECHECK, "",
     "Referências por nome: Lua 5.2.4 (`lua52`), 5.3.6 (`lua53`), 5.4.9 (`lua54-9`) e 5.5.1 (`lua55`); 5.4.8 permanece no JSON como segunda referência 5.4.", "",
     "## Como ler os quatro eixos", "",
     f"- **Comportamento**: `{C}` significa comportamento diretamente testado no x86-64 atual para o escopo declarado; não significa conformidade integral da versão nem validação PPC.",
@@ -493,7 +499,7 @@ lines += ["", f"Cobertura independente: **{COVERAGE_COUNTS['suficiente_para_o_es
           "|---|---|---|---|---|---|---|---|"]
 for r in ROWS:
     lines.append(f"| `{r['id']}` | {r['matrix_status']} | {behavior_cell(r)} | {difference_cell(r)} | {coverage_cell(r)} | {pin_cell(r)} | **{r['verdict']}** | {md(r['scope'])} |")
-lines += ["", "## Revisão das 16 diferenças textuais", "",
+lines += ["", "## Revisão das 14 diferenças textuais", "",
           "A comparação é feita pelo nome do cenário e pela referência da mesma versão. `IGUAL` na tabela differential não é sinônimo de OK; cada diferença recebe uma leitura semântica.", "",
           "| ID | veredito | leitura | evidências |", "|---|---|---|---|"]
 for r in REVIEW:
@@ -524,7 +530,7 @@ def output_for(scenario: str, runtime: str) -> str:
 
 lines = [
     "# Saídas diferenciais isoladas", "",
-    "Fonte: `docs/audit/divergence-results.json`. Cada célula é a saída do processo isolado; o JSON conserva stdout/stderr brutos, return codes e timeouts.", "",
+    RECHECK, "",
     "**103 cenários × 6 interpretadores = 618 processos; todos rc=0 e stderr vazio.**", "",
     "Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; para sondas auxiliares a coluna indica apenas se as seis saídas são idênticas. `IGUAL` é textual, não um veredito de conformidade.", "",
     "| cenário | fork | lua52 | lua53 | lua54-8 | lua54-9 | lua55 | comparação |", "|---|---|---|---|---|---|---|---|",
@@ -537,7 +543,7 @@ for scenario in DATA["scenarios"]:
         relation = "IGUAL nas 6" if len(set(values)) == 1 else "auxiliar: difere"
     lines.append("| " + " | ".join([f"`{scenario}`"] + [code(v) for v in values] + [relation]) + " |")
 lines += ["", f"Comparação por nome na referência da versão: **{len(SAME_IDS)} iguais, {len(DIFF_IDS)} diferentes** entre {len(LUA_IDS)} IDs LUA.", "",
-          "Os 16 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.", "",
+          "Os 14 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.", "",
           "## Sondas de C-API", "", "| sonda | resultado |", "|---|---|",
           "| `lua_copy` | saída idêntica em top/middle/nil; apenas três casos, portanto cobertura insuficiente para o contrato integral. |",
           "| `lua_resetthread` | saída bruta difere no diagnóstico do caso 3 e no caso 6 exclusivo do fork; após normalização limitada, casos comuns são idênticos. Veredito: DESVIO. |", "",
@@ -561,7 +567,9 @@ except (OSError, KeyError, json.JSONDecodeError):
     manifest_note = "o manifesto deve ser regenerado com tools/docs/divergence_manifest.py antes da verificação"
 lines = [
     "# Pendências da auditoria de divergências e frescor", "",
-    "Nenhuma correção funcional foi aplicada. Esta lista separa decisões semânticas, cobertura ausente e validação externa; ela não altera `docs/compat/matrix.md`.", "",
+    RECHECK, "",
+    "## Revisão do PR 9", "",
+    "Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibilidade e o desenho do DEBT-002. O PPC do job 163568421885 reproduziu os 15 nomes conhecidos. A revisão local não tem execução remota.", "",
     "## Desvios que exigem decisão ou documentação", "",
     "| ID | comportamento | diferença | desvio fixado |","|---|---|---|---|",
 ]
@@ -583,7 +591,7 @@ lines += ["", "## Diferenças fora do escopo principal", "",
           f"- CI `52819446469` e multiarch `52819446787`: API e página pública marcam `success` para o HEAD auditado `{head}`. Isso valida o HEAD versionado na evidência, não os artefatos de auditoria nem um commit de publicação posterior.",
           "- **PPC atual não está validado**: run `52819446787`, job `163501144519`; a API mostra job/passos `success`, mas as anotações públicas mostram `Process completed with exit code 1`, `851 tests, 826 passed, 15 failed, 10 skipped`, guest Illegal instruction e `pending and unresolved`. Os 15 nomes estão no JSON `ci.ppc.failed_cases`.",
           "- Download de `ppc-logs` (artifact `18268817748`) e endpoint de logs falharam com `EOF`; a evidência usada é a página pública do job, não uma afirmação de logs integralmente inspecionados.",
-          "- Flags `LUAJIT_ENABLE_LUA55COMPAT`: job `163501143494` é `success`, mas o passo extra está `skipped`; não usar isso para promover `LUA54-FOR-READONLY`.", "",
+          "- PR 9, Linux x86-64 com LUAJIT_ENABLE_LUA55COMPAT: 892 testes, 880 aprovados, 12 ignorados. O passo extra antes ignorado agora tem uma sonda própria. A execução remota ainda está pendente.", "",
           "## Fontes oficiais 5.2.4", ""]
 for source in DATA.get("official_sources", {}).get("sources", []):
     lines.append(f"- `{source['path']}`:{source['lines']} — {source['fact']} SHA-256 `{source['sha256']}`.")

@@ -97,11 +97,27 @@ ref = {"LUA52": "lua52", "LUA53": "lua53", "LUA54": "lua54-9", "LUA55": "lua55"}
 lua_ids = [s for s in DATA["scenarios"] if s.startswith("LUA")]
 different = [s for s in lua_ids if DATA["results"][s]["fork"]["stdout"] != DATA["results"][s][ref[s[:5]]]["stdout"]]
 check(len(lua_ids) == 66, f"LUA differential IDs={len(lua_ids)}, expected 66")
-check(len(different) == 16, f"different IDs={len(different)}, expected 16")
-check(len(lua_ids) - len(different) == 50, "identical count differs")
+check(len(different) == 14, f"different IDs={len(different)}, expected 14")
+check(len(lua_ids) - len(different) == 52, "identical count differs")
 check(set(T["differential"]["different_ids"]) == set(different), "triage differential IDs differ")
-check(len(T["differential"]["review"]) == 16, "differential review count differs")
+check(len(T["differential"]["review"]) == 14, "differential review count differs")
 check({r["id"] for r in T["differential"]["review"]} == set(different), "differential review IDs differ")
+
+contracts = DATA["contracts_pr9"]
+check(len(contracts) == 12, "expected twelve PR 9 contracts")
+by_id = {r["id"]: r for r in rows}
+for key, case in contracts.items():
+    check(by_id[key]["scope"] == case["scope"], f"contract scope differs: {key}")
+    outcome = "igual" if case["fork"] == case["reference"] else "diferente"
+    check(by_id[key]["difference"]["status"].endswith("contrato_" + outcome),
+          f"wrong comparison: {key}")
+    expected = "DESVIO" if outcome == "diferente" else "COMPORTAMENTO_CONFIRMADO"
+    if key == "LUA53-IDIV-CDATA":
+        expected = "COBERTURA_INSUFICIENTE"
+    check(by_id[key]["verdict"] == expected, f"wrong verdict: {key}")
+loop = contracts["LUA54-FOR-READONLY"]
+check(loop["flag"] == loop["lua55"] == "false,false,true,true", "wrong loop flag result")
+check(loop["fork"] == loop["reference"] == "true,true,true,true", "wrong Lua 5.4 result")
 
 # Every evidence reference must resolve to a real path or raw section.
 def evidence_refs(value):
@@ -200,4 +216,4 @@ if ERRORS:
         print("ERRO:", error, file=sys.stderr)
     print(f"validação semântica dos relatórios: FALHOU; erros={len(ERRORS)}", file=sys.stderr)
     raise SystemExit(1)
-print("validação semântica dos relatórios: OK; matriz=89 (62/7/20), triagem=65, diferenças=16, base=103x6, sondas dirigidas=", len(DATA["targeted"]["cases"]))
+print("validação semântica dos relatórios: OK; matriz=89 (62/7/20), triagem=65, diferenças=14, base=103x6, sondas dirigidas=", len(DATA["targeted"]["cases"]))

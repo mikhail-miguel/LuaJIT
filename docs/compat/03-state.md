@@ -288,9 +288,7 @@ binário estritamente 5.1.
 * `package.searchers` como alias da **mesma** tabela de `package.loaders`.
 * `coroutine.running()` devolvendo `(co, ismain)`.
 * `debug.getuservalue`/`debug.setuservalue`.
-* `string.format("%q", x)` para **qualquer** número emite literal numérico
-  (`1e9999`, `-1e9999`, `(0/0)`, `3`), em vez de string citada — antes o
-  resultado de `%q` de um número recarregava como *string*.
+* `string.format("%q", x)` cita infinitos e NaN conforme Lua 5.2.4. A grafia depende da biblioteca C. Valores finitos continuam literais numéricos.
 
 **Desvios documentados nesta etapa** (marcados `PARTIAL` na matriz):
 `table.unpack` não honra `__index`; `debug.setuservalue` só aceita tabela.

@@ -146,8 +146,8 @@ H.test("52: debug.getuservalue/setuservalue round-trip", function()
   H.eq(env, debug.getuservalue(u))
 end)
 
--- The user value is a full value slot, so any value is accepted (Lua 5.2/5.3
--- rule, DEBT-029, ADR-038). Reference output for the same probe:
+-- DEBT-029, ADR-038: Lua 5.3 accepts any value. Lua 5.2.4 limits this
+-- to tables and nil. Reference output for the same probe:
 -- test/tools/refprobe/uservalue.lua under Lua 5.3.6.
 H.test("52: the user value holds any value", function()
   local u = io.tmpfile()
@@ -275,6 +275,30 @@ H.test("52: assert returns every argument", function()
   local ok, msg = pcall(assert, false, "custom")
   H.eq(false, ok)
   H.eq("custom", msg)
+end)
+
+H.needs("gc_modes")
+-- BEHAVIOUR-PIN: ADR-019. Lua 5.2 switches modes and returns zero.
+H.test("52: GC mode requests always report incremental", function()
+  H.eq("incremental", collectgarbage("generational"))
+  H.eq("incremental", collectgarbage("incremental"))
+end)
+
+H.needs()
+H.test("52: read rejects L without consuming input and accepts *L", function()
+  local f = assert(io.tmpfile())
+  f:write("a\nb\n")
+  f:seek("set")
+  local saved = io.input()
+  io.input(f)
+  local ok = pcall(io.read, "L")
+  io.input(saved)
+  H.eq(false, ok)
+  H.err(function() f:read("L") end)
+  H.eq("a\n", f:read("*L"))
+  H.eq("b\n", f:lines("L")())
+  H.eq(nil, f:read("*L"))
+  f:close()
 end)
 
 H.test("52: collectgarbage exposes query options", function()

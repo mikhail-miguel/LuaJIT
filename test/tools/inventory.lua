@@ -167,14 +167,9 @@ end)
 add("5.2", "string", "low", "LUA52-REP-SEP", "string.rep() separator argument", function()
   return run("string.rep('a', 3, '-')") == "a-a-a"
 end)
-add("5.2", "string", "low", "LUA52-FMT-Q-INF", "string.format('%q') for inf/nan round-trips as a number", function()
-  local s = string.format("%q", 1/0)
-  local f = (loadstring or load)("return " .. s)
-  if not f then return false end
-  local v = f()
-  -- 5.3+ emits 1e9999, which reloads as inf. LuaJIT emits "inf" (a string).
-  if type(v) ~= "number" then return "partial" end
-  return v == 1/0
+add("5.2", "string", "low", "LUA52-FMT-Q-INF", "string.format('%q') quotes infinities and NaN", function()
+  return string.format("%q", 1/0) == '"inf"' and string.format("%q", -1/0) == '"-inf"'
+    and string.format("%q", 0/0):lower():match('^"%-?nan[^"]*"$') ~= nil
 end)
 add("5.2", "string", "low", "LUA52-FMT-S-MT", "'%s' honours __tostring", function()
   return run("string.format('%s', setmetatable({}, {__tostring = function() return 'X' end}))") == "X"
@@ -256,13 +251,14 @@ add("5.2", "debug", "low", "LUA52-GETLOCAL-VARARG", "debug.getlocal() with negat
   local function g(a) return (debug.getlocal(1, -1)) end
   return g(1) == nil
 end)
-add("5.2", "io", "low", "LUA52-IO-READ-L", "io.read('L')/file:read('L') keeps newline", function()
+add("5.2", "io", "low", "LUA52-IO-READ-L", "read rejects 'L' and keeps newline with '*L'", function()
   local path = os.tmpname()
   local f = assert(io.open(path, "w")) f:write("a\nb\n") f:close()
   local g = assert(io.open(path, "r"))
-  local l = g:read("L")
+  local ok = pcall(g.read, g, "L")
+  local l = g:read("*L")
   g:close() os.remove(path)
-  return l == "a\n"
+  return not ok and l == "a\n"
 end)
 add("5.2", "io", "low", "LUA52-IO-LINES-FMT", "io.lines() accepts read formats", function()
   local path = os.tmpname()

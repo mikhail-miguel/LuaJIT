@@ -190,9 +190,10 @@ jobs:
           - flag: LUAJIT_DISABLE_LUA52META
             skipped: 64
           - flag: LUAJIT_DISABLE_LUA54LIB
-            skipped: 44
+            skipped: 46
           - flag: LUAJIT_ENABLE_LUA55COMPAT
             skipped: 12
+            probe: ./src/luajit test/tools/audit/contracts.lua LUA54-FOR-READONLY | grep -Fx "LUA54-FOR-READONLY=false,false,true,true"
           - flag: LUAJIT_DISABLE_TABGC
             skipped: 10
             skip_reason: "__gc on tables is disabled in this build"
@@ -235,9 +236,7 @@ jobs:
             printf '::error::${{ matrix.flag }}: skipped tests do not name the flag that removed them\n'
             exit 1
           fi
-      # Prova extra de uma configuracao de flag (DEBT-033/078: o build sem
-      # __gc em tabelas e' o unico que precisava de prova extra; o build padrao
-      # ja' e' coberto pela suite, make compat e o job asan).
+      # The 5.5 opt-in must reject assignment to the first loop variable.
       - name: Run the extra probe of this flag
         if: ${{ matrix.probe != '' }}
         run: ${{ matrix.probe }}
