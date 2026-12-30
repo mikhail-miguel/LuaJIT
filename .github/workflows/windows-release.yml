@@ -212,13 +212,18 @@ jobs:
       - name: Attach the Windows packages without overwriting assets
         run: |
           set -eu
+          echo "release tag: ${TAG}"
+          ls -l dist
           for f in dist/*windows-msvc-x86_64.zip \
               dist/*windows-mingw-x86_64.zip dist/SHA256SUMS-windows.txt; do
             if output=$(gh release upload "$TAG" "$f" 2>&1); then
               echo "uploaded: $f"
             else
+              rc=$?
               printf '%s\n' "$output"
-              exit 1
+              detail=$(printf '%s' "$output" | tail -n 8 | tr '\n' ' ' | sed 's/%/%25/g')
+              echo "::error::Windows upload failed for ${f} (rc=${rc}) :: ${detail}"
+              exit "$rc"
             fi
           done
       - name: Verify the published Windows assets
