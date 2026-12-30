@@ -210,8 +210,9 @@ jobs:
             > SHA256SUMS-windows.txt
           cat SHA256SUMS-windows.txt
       - name: Attach the Windows packages without overwriting assets
+        shell: bash
         run: |
-          set -o pipefail
+          echo "::notice::PUBLISH_START tag=${TAG:-<unset>}"
           echo "release tag: ${TAG:-<unset>}"
           echo "GitHub token: ${GH_TOKEN:+present}"
           if [ -z "${TAG:-}" ]; then
