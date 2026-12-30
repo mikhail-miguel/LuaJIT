@@ -211,20 +211,27 @@ jobs:
           cat SHA256SUMS-windows.txt
       - name: Attach the Windows packages without overwriting assets
         run: |
-          set -eu
-          echo "release tag: ${TAG}"
-          ls -l dist
+          set -o pipefail
+          echo "release tag: ${TAG:-<unset>}"
+          echo "GitHub token: ${GH_TOKEN:+present}"
+          if [ -z "${TAG:-}" ]; then
+            echo "::error::TAG is empty in the publish job"
+            exit 1
+          fi
+          command -v gh || exit 1
+          ls -la dist || exit 1
           for f in dist/*windows-msvc-x86_64.zip \
               dist/*windows-mingw-x86_64.zip dist/SHA256SUMS-windows.txt; do
-            if output=$(gh release upload "$TAG" "$f" 2>&1); then
-              echo "uploaded: $f"
-            else
-              rc=$?
-              printf '%s\n' "$output"
+            echo "uploading: $f"
+            output=$(gh release upload "$TAG" "$f" 2>&1)
+            rc=$?
+            printf '%s\n' "$output"
+            if [ "$rc" -ne 0 ]; then
               detail=$(printf '%s' "$output" | tail -n 8 | tr '\n' ' ' | sed 's/%/%25/g')
               echo "::error::Windows upload failed for ${f} (rc=${rc}) :: ${detail}"
               exit "$rc"
             fi
+            echo "uploaded: $f"
           done
       - name: Verify the published Windows assets
         run: |
