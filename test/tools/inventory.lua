@@ -83,7 +83,7 @@ local function add(ver, area, risk, id, title, check)
 end
 
 ------------------------------------------------------------------ Lua 5.2
-add("5.2", "lang", "high", "LUA52-ENV", "_ENV lexical opt-in via mode tE; bytecode dump/reload partial", function()
+add("5.2", "lang", "high", "LUA52-ENV", "_ENV lexical opt-in via mode tE; lexical dumps and binary E rejected", function()
   -- The opt-in tE mode routes free names through the lexical _ENV.
   local loader = loadstring or load
   if not loader then return false end
@@ -97,14 +97,13 @@ add("5.2", "lang", "high", "LUA52-ENV", "_ENV lexical opt-in via mode tE; byteco
     return probe()
   ]], "=env-probe", "tE")
   if not f or f() ~= 42 then return false end
-  -- The current bytecode format does not preserve the lexical environment
-  -- binding across dump/reload, so the feature is deliberately partial.
-  local dumped = string.dump(f)
-  local restored = loader(dumped, "=env-dump", "b")
-  if not restored then return "partial" end
-  local ok, value = pcall(restored)
-  if not ok or value ~= 42 then return "partial" end
-  return true
+  local dumped, err = string.dump(f, true)
+  if dumped ~= nil or type(err) ~= "string" or not err:find("_ENV", 1, true) then
+    return false
+  end
+  local legacy = string.dump(function() return 42 end)
+  if loader(legacy, "=env-dump", "bE") then return false end
+  return "partial"
 end)
 add("5.2", "lang", "low", "LUA52-GOTO", "goto / labels", function()
   return run("(function() goto l ::l:: return true end)()")

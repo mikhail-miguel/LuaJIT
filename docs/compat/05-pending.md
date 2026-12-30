@@ -104,8 +104,7 @@ da etapa 9, com a condição de encerramento no catálogo.
 
 **Fora de escopo por decisão registrada:** inteiros de 64 bits, coletor
 geracional e os demais itens da coluna "decisão" da triagem. `_ENV` foi
-reaberto por ADR-063 e está em implementação opt-in; permanece parcial até
-haver metadado confiável para dump/reload de bytecode.
+reaberto pelo ADR-063. O suporte é parcial e limitado ao código-fonte com `E`.
 
 ## Depois da etapa 7, por custo crescente
 
@@ -115,7 +114,7 @@ haver metadado confiável para dump/reload de bytecode.
 | 2 | **DEBT-002** — `<close>` desliga a gravação de traço | doze tentativas de traço abortadas com `NYI: bytecode UCLO` num laço quente |
 | 3 | **DEBT-005** — `ipairs` com `__index` | tentativa da etapa 4 deu segfault; o diagnóstico está no catálogo |
 | 4 | **DEBT-003** — `//` em cdata | completar a 5.3 no FFI |
-| 5 | **DEBT-032** — `_ENV` léxico | PR #3 adiciona modo `tE`; residual: vínculo não sobrevive a `string.dump`/reload binário |
+| 5 | **DEBT-032** — `_ENV` léxico | PR #3 adiciona modo `tE`; dump lexical e bytecode com `E` recusados |
 | 6 | **DEBT-026** — harness com processo por arquivo e *timeout* | a suíte roda em menos de 1 s, então só importa com carga hostil |
 | 7 | **DEBT-041/042/043/045/046/049** — publicação | tag presa ao commit, proveniência dos artefatos, actions fixadas por SHA |
 
@@ -172,7 +171,7 @@ haver metadado confiável para dump/reload de bytecode.
 | sinal do zero em `math.floor`/`math.ceil` no s390x | `1/math.floor(-0.0)` dá `+inf` no alvo e `-inf` na referência | sonda do `diag.yml` a cada push; **DEBT-066** (P3) depende da PoP do z/Architecture antes de qualquer código |
 | x86/mips/mips64 sem execução | handlers novos gerados e nunca rodados | catálogo DEBT-036/DEBT-037 |
 | modelo de número aproximado (ADR-002/021) | `math.type(3.0)` responde `integer` | desvio declarado na matriz e testado |
-| `_ENV` ausente | sandbox 5.2 não isola | documentado em [`../semantics.md`](../semantics.md) §6 e DEBT-032 |
+| `_ENV` sem `E` | `local _ENV` não isola globais no modo padrão | documentado em [`../semantics.md`](../semantics.md) §6 e DEBT-032 |
 | suíte nova, sem cobertura medida | ponto cego | DEBT-027 (medir cobertura de C) |
 
 ## Itens verificados na etapa 6c que **não** são débito

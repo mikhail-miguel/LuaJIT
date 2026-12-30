@@ -21,6 +21,8 @@ enum {
 #define LJ_GC_WEAKKEY	0x08
 #define LJ_GC_WEAKVAL	0x10
 #define LJ_GC_CDATA_FIN	0x10
+/* GCproto only. Neither serialized flags nor a color. */
+#define LJ_GC_PROTO_ENV	0x10
 #define LJ_GC_FIXED	0x20
 #define LJ_GC_SFIXED	0x40
 #if LJ_TABGC
@@ -32,6 +34,9 @@ LJ_FUNC void lj_gc_closetabs(global_State *g);
 #define LJ_GC_WHITES	(LJ_GC_WHITE0 | LJ_GC_WHITE1)
 #define LJ_GC_COLORS	(LJ_GC_WHITES | LJ_GC_BLACK)
 #define LJ_GC_WEAK	(LJ_GC_WEAKKEY | LJ_GC_WEAKVAL)
+
+LJ_STATIC_ASSERT(!(LJ_GC_PROTO_ENV & (LJ_GC_COLORS|LJ_GC_FIXED|LJ_GC_SFIXED)));
+#define proto_isenv(pt)	((pt)->marked & LJ_GC_PROTO_ENV)
 
 /* Macros to test and set GCobj colors. */
 #define iswhite(x)	((x)->gch.marked & LJ_GC_WHITES)

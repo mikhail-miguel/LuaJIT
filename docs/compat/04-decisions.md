@@ -2592,6 +2592,15 @@ e em `03-state.md`, em particular `refs/heads/v2.1` intocada em `b82d612`.
 
 **Decisão.** Introduzir o modificador `E` no argumento `mode` dos carregadores de código-fonte. `tE` cria `_ENV` como primeira upvalue do chunk, resolve identificadores livres por indexação lexical, respeita `local _ENV` e preserva a validação de `global` contextual e `<const>`. Chunks sem `E` mantêm o modelo 5.1. `load`, `loadfile`, `loadstring` e as APIs C que aceitam modo encaminham o ambiente conforme a interface disponível. O recorder reutiliza `UGET` e operações de tabela existentes; não são necessários novos opcodes nem alterações em `vm_*.dasc`.
 
-**Compatibilidade.** `setfenv` continua operando sobre o ambiente tradicional da função e não reescreve a upvalue lexical de chunks `tE`. O modificador `E` é recusado para entrada binária: o formato atual não identifica de modo inequívoco a upvalue ambiental. Consequentemente, o round-trip de `string.dump` permanece parcial e a matriz classifica `LUA52-ENV` como `PARTIAL`.
+**Compatibilidade.** `setfenv` continua operando sobre o ambiente tradicional da função e não reescreve a upvalue lexical de chunks `tE`. O modificador `E` é recusado para entrada binária: o formato atual não identifica de modo inequívoco a upvalue ambiental. A matriz mantém `LUA52-ENV` como `PARTIAL`.
+
+**Adaptações.** A [proposta de Yun Feng (Cloud Wu), 25/10/2012](https://blog.codingnow.com/2012/10/luajit_20_lua_52_env.html)
+para LuaJIT 2.0 beta 11 orienta a criação da primeira upvalue do chunk.
+Aqui a escolha é por fonte (`E`), independente de `LUAJIT_ENABLE_LUA52COMPAT`.
+A busca lexical respeita sombreamento e capturas. O modelo 5.1 com `setfenv`
+continua padrão. Recusamos bytecode com `E` e a serialização de todos os
+protótipos dessa origem, inclusive filhos sem upvalues e dumps sem depuração.
+`string.dump` devolve `nil, erro`. Nenhuma upvalue legada é preenchida por
+inferência. [Auditoria e reprodução](../audit/env-per-chunk.md).
 
 **Validação exigida.** Sombreamento, closures, ambientes explícitos e padrão, `global` estrito e `<const>`, `setfenv` em chunks legados, `loadstring`, `loadfile`, função leitora, FFI, laço quente compilado pelo JIT, suíte completa, variantes de flags e alvos multiarch. Não mesclar antes de todos os gates passarem.

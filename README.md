@@ -78,7 +78,7 @@ agrupadas pela versão que cada uma mira. A lista item por item está em
 | `table.clone`, `isempty`, `nkeys`, `isarray` | não | não | não | não | não | não | sim, extensão de fork |
 | `thread.exdata` | não | não | não | não | não | não | sim, extensão de fork |
 | coletor geracional | não | não | não | não | sim | sim | aceito, responde incremental |
-| `_ENV` | não | não | sim | sim | sim | sim | parcial, opt-in por chunk via `tE`; bytecode dump não preserva o vínculo |
+| `_ENV` | não | não | sim | sim | sim | sim | parcial, opt-in por chunk via `tE`; dump lexical e entrada binária com `E` recusados |
 | limite de upvalues | 60 | 60 | 60 | 60 | 60 | 60 | 120 |
 
 ## O que funciona
@@ -117,8 +117,9 @@ desvio é conhecido antes da migração.
   da 5.3 sem a semântica inteira completa e valores acima de 2 elevado a 53
   arredondando;
 - chunks compilados com `tE` usam `_ENV` lexical; o modo padrão continua com
-  ambiente 5.1 e `setfenv`; o round-trip binário de chunks `tE` ainda não
-  restaura a upvalue lexical;
+  ambiente 5.1 e `setfenv`; `string.dump` devolve `nil, erro` para o chunk
+  e todas as suas funções, inclusive com depuração removida. Consulte o
+  [contrato de carregamento](docs/semantics.md#ambiente-lexical-por-chunk);
 - coletor geracional aceito na chamada, respondendo sempre incremental;
 - `global` sem a checagem de nil em execução da referência;
 - `istailcall` não suportado;

@@ -1898,6 +1898,8 @@ static GCproto *fs_finish(LexState *ls)
   /* Allocate prototype and initialize its fields. */
   pt = (GCproto *)lj_mem_newgco(L, (MSize)sizept);
   pt->gct = ~LJ_TPROTO;
+  /* Source provenance covers every child, even without captured names. */
+  if (ls->envname) pt->marked |= LJ_GC_PROTO_ENV;
   pt->sizept = (MSize)sizept;
   pt->trace = 0;
   pt->flags = (uint8_t)(fs->flags & ~(PROTO_HAS_RETURN|PROTO_FIXUP_RETURN));

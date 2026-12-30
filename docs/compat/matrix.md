@@ -19,7 +19,7 @@ Totals: **62 OK**, **7 partial**, **20 absent** (89 checks)
 
 | status | id | area | risk | feature |
 |--------|----|------|------|---------|
-| PARTIAL | `LUA52-ENV` | lang | high | _ENV lexical opt-in via mode tE; bytecode dump/reload partial |
+| PARTIAL | `LUA52-ENV` | lang | high | _ENV lexical opt-in via mode tE; lexical dumps and binary E rejected |
 | OK | `LUA52-GOTO` | lang | low | goto / labels |
 | OK | `LUA52-ESC-Z` | lang | low | \z escape (skip whitespace) |
 | OK | `LUA52-ESC-HEX` | lang | low | \xXX escape |
