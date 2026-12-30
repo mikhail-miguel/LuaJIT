@@ -102,8 +102,10 @@ tocar o subsistema): DEBT-017 (`buildvm_lib.c`), DEBT-026 (harness), DEBT-041,
 DEBT-045, DEBT-046 (publicação e log) — os cinco executáveis adiados na triagem
 da etapa 9, com a condição de encerramento no catálogo.
 
-**Fora de escopo por decisão registrada:** `_ENV` (DEBT-032), inteiros de 64
-bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
+**Fora de escopo por decisão registrada:** inteiros de 64 bits, coletor
+geracional e os demais itens da coluna "decisão" da triagem. `_ENV` foi
+reaberto por ADR-063 e está em implementação opt-in; permanece parcial até
+haver metadado confiável para dump/reload de bytecode.
 
 ## Depois da etapa 7, por custo crescente
 
@@ -113,14 +115,15 @@ bits, coletor geracional e os demais itens da coluna "decisão" da triagem.
 | 2 | **DEBT-002** — `<close>` desliga a gravação de traço | doze tentativas de traço abortadas com `NYI: bytecode UCLO` num laço quente |
 | 3 | **DEBT-005** — `ipairs` com `__index` | tentativa da etapa 4 deu segfault; o diagnóstico está no catálogo |
 | 4 | **DEBT-003** — `//` em cdata | completar a 5.3 no FFI |
-| 5 | **DEBT-032** — `_ENV` léxico | hoje falha em silêncio (sandbox que não isola) |
+| 5 | **DEBT-032** — `_ENV` léxico | PR #3 adiciona modo `tE`; residual: vínculo não sobrevive a `string.dump`/reload binário |
 | 6 | **DEBT-026** — harness com processo por arquivo e *timeout* | a suíte roda em menos de 1 s, então só importa com carga hostil |
 | 7 | **DEBT-041/042/043/045/046/049** — publicação | tag presa ao commit, proveniência dos artefatos, actions fixadas por SHA |
 
 ## Fila depois da etapa 10
 
 1. ~~**ADRs dos desvios aceitos**~~ — **feito**: ADR-032 (DEBT-004), ADR-033
-   (DEBT-015), ADR-034 (DEBT-032), ADR-035 (DEBT-035) e ADR-036 (DEBT-052),
+   (DEBT-015), ADR-034 (DEBT-032; decisão de escopo parcialmente supersedida
+   por ADR-063), ADR-035 (DEBT-035) e ADR-036 (DEBT-052),
    cada um com o comportamento pinado por teste quando é pinável e a condição de
    reabertura. Os quatro testes novos estão em
    `test/cases/regression/12_deviations.lua`.

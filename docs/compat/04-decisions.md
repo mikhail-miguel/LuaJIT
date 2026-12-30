@@ -2582,3 +2582,16 @@ estava atrasado em relação às releases `0.0.23`…`0.0.30`.
 **Consequências.** Quem abrir a página do repositório ou clonar sem `--branch`
 recebe o código corrente do fork, no mesmo commit da release `0.0.31`. Toda referência é medida por `git ls-remote` no fechamento e declarada nas notas
 e em `03-state.md`, em particular `refs/heads/v2.1` intocada em `b82d612`.
+
+
+## ADR-063 — `_ENV` lexical opt-in por chunk
+
+**Status:** aceito para implementação; integração ainda em revisão no PR #3.
+
+**Contexto.** ADR-034 havia mantido `_ENV` fora do escopo para preservar o modelo 5.1. O proprietário autorizou explicitamente reconsiderar essa decisão, com a exigência de não alterar o comportamento de chunks legados e de manter `setfenv`.
+
+**Decisão.** Introduzir o modificador `E` no argumento `mode` dos carregadores de código-fonte. `tE` cria `_ENV` como primeira upvalue do chunk, resolve identificadores livres por indexação lexical, respeita `local _ENV` e preserva a validação de `global` contextual e `<const>`. Chunks sem `E` mantêm o modelo 5.1. `load`, `loadfile`, `loadstring` e as APIs C que aceitam modo encaminham o ambiente conforme a interface disponível. O recorder reutiliza `UGET` e operações de tabela existentes; não são necessários novos opcodes nem alterações em `vm_*.dasc`.
+
+**Compatibilidade.** `setfenv` continua operando sobre o ambiente tradicional da função e não reescreve a upvalue lexical de chunks `tE`. O modificador `E` é recusado para entrada binária: o formato atual não identifica de modo inequívoco a upvalue ambiental. Consequentemente, o round-trip de `string.dump` permanece parcial e a matriz classifica `LUA52-ENV` como `PARTIAL`.
+
+**Validação exigida.** Sombreamento, closures, ambientes explícitos e padrão, `global` estrito e `<const>`, `setfenv` em chunks legados, `loadstring`, `loadfile`, função leitora, FFI, laço quente compilado pelo JIT, suíte completa, variantes de flags e alvos multiarch. Não mesclar antes de todos os gates passarem.

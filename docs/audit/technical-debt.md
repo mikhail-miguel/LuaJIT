@@ -1421,12 +1421,12 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `docs/interfaces.md` (feito); (a) se houver demanda real.
 - **Encerramento:** ADR com a decisão e teste que fixa o comportamento atual.
 - **Triagem (etapa 9):** decisao — `_ENV` é a decisão de compatibilidade grande da 5.2 (semântica léxica de ambiente) e hoje o `load` aceita o quarto argumento e o aplica como `setfenv`, em silêncio. Decisão que falta: declarar `_ENV` fora de escopo por ADR (com o teste que fixa o silêncio) ou autorizar a implementação.
-- **Fechamento (etapa 10):** fora de escopo por **ADR-034**, com o silêncio
-  pinado por dois testes novos em `regression/12_deviations.lua`: `local _ENV =
-  {marker = 1}` não isola nada (a escrita vaza para os globais) e
-  `load(chunk, nome, modo, env)` é o caminho suportado. Matriz `LUA52-ENV` segue
-  ABSENT de propósito. Reabrir com demanda real de código que não possa usar
-  `load(..., env)`.
+- **Fechamento histórico (etapa 10):** fora de escopo por **ADR-034**, com o
+  silêncio pinado por testes em `regression/12_deviations.lua`.
+- **Reabertura (ADR-063):** o proprietário autorizou `_ENV` lexical opt-in por
+  chunk (`tE`), preservando o default 5.1. O PR #3 implementa o caminho-fonte;
+  a matriz passa a `PARTIAL` porque `string.dump`/reload ainda não preserva o
+  vínculo lexical.
 ## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 37]
 
 - **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3

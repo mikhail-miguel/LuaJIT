@@ -78,7 +78,7 @@ agrupadas pela versão que cada uma mira. A lista item por item está em
 | `table.clone`, `isempty`, `nkeys`, `isarray` | não | não | não | não | não | não | sim, extensão de fork |
 | `thread.exdata` | não | não | não | não | não | não | sim, extensão de fork |
 | coletor geracional | não | não | não | não | sim | sim | aceito, responde incremental |
-| `_ENV` | não | não | sim | sim | sim | sim | não, ambiente do 5.1 |
+| `_ENV` | não | não | sim | sim | sim | sim | parcial, opt-in por chunk via `tE`; bytecode dump não preserva o vínculo |
 | limite de upvalues | 60 | 60 | 60 | 60 | 60 | 60 | 120 |
 
 ## O que funciona
@@ -91,7 +91,8 @@ uservalor aceitando qualquer valor, `utf8`, `string.pack`, `string.unpack` e
 entre cdata, `math.type`, `math.tointeger`, `math.ult`, `math.random` inteiro,
 `table.move`, `<const>` e `<close>` com `__close`, `warn`, `__name` no
 `tostring`, `global` contextual com modo estrito por chunk, `global *`,
-`table.create` e cadeia de `__call` até 15 níveis. Superfície legada
+`table.create`, cadeia de `__call` até 15 níveis e `_ENV` lexical opt-in por
+chunk (`tE`, com a limitação de bytecode descrita abaixo). Superfície legada
 restaurada: `math.mod` com `math.fmod` como alias, `string.gfind` e
 `table.setn`. Extensões de fork: `table.clone`, `table.isempty`,
 `table.nkeys`, `table.isarray`, `thread.exdata`, `thread.exdata2`,
@@ -115,8 +116,9 @@ desvio é conhecido antes da migração.
 - inteiros de 64 bits como subtipo próprio não existem, operadores bit a bit
   da 5.3 sem a semântica inteira completa e valores acima de 2 elevado a 53
   arredondando;
-- `_ENV` como mecanismo de ambiente da 5.2 fora de escopo, ambiente continua
-  sendo o do 5.1 com `setfenv`;
+- chunks compilados com `tE` usam `_ENV` lexical; o modo padrão continua com
+  ambiente 5.1 e `setfenv`; o round-trip binário de chunks `tE` ainda não
+  restaura a upvalue lexical;
 - coletor geracional aceito na chamada, respondendo sempre incremental;
 - `global` sem a checagem de nil em execução da referência;
 - `istailcall` não suportado;
