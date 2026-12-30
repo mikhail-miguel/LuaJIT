@@ -15,6 +15,7 @@ jobs:
           echo "::notice::BUILD 32-bit OK"
       - name: Functional probes
         run: |
+          set +e
           emit() { sed 's/%/%25/g; s/\r//g' "$1" | head -n 50 | awk '{printf "::notice::%s\n", $0}'; }
           run_probe() {
             name="$1"; shift
@@ -25,14 +26,17 @@ jobs:
             emit "out-$name.txt"
           }
           run_probe sanity ./src/luajit -e 'print(_VERSION, jit and jit.arch or "no-jit")'
+          run_probe plain ./src/luajit -e 'local t=setmetatable({},{}) print(#t)'
+          run_probe len ./src/luajit -e 'print(#{})'
           run_probe setmeta ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)'
-          run_probe gc ./src/luajit -e 'for i=1,100 do local t=setmetatable({},{__gc=function() end}) end; collectgarbage(); print("gc ok")'
-          run_probe tbc4 env TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
-          run_probe tbc4nogc env TBC_NOGC=1 TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
-          run_probe tbc env TBC_NOGC=1 ./src/luajit test/tools/mips/tbcprobe.lua
+          run_probe setmeta_noj ./src/luajit -e 'jit.off(); local t=setmetatable({},{__len=function() return 7 end}); print(#t)'
+          run_probe gcmeta ./src/luajit -e 'local t=setmetatable({},{__gc=function() end}); t=nil; collectgarbage(); print("gc ok")'
+          run_probe close4 env TBC_ONLY=4 ./src/luajit test/tools/mips/tbcprobe.lua
       - name: Backtrace
         run: |
-          timeout 120 gdb -q -batch -ex "set pagination off" -ex run -ex "bt 20" \
-            --args ./src/luajit test/tools/mips/tbcprobe.lua > gdb.out 2>&1
+          set +e
+          timeout 120 gdb -q -batch -ex "set pagination off" -ex run -ex "bt 20" -ex "info registers" \
+            --args ./src/luajit -e 'local t=setmetatable({},{__len=function() return 7 end}); print(#t)' > gdb.out 2>&1
           echo "::notice::gdb rc=$?"
-          sed 's/%/%25/g; s/\r//g' gdb.out | head -n 60 | awk '{printf "::notice::%s\n", $0}'
+          sed 's/%/%25/g; s/\r//g' gdb.out | head -n 70 | awk '{printf "::notice::%s\n", $0}'
+          exit 0
