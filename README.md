@@ -55,7 +55,7 @@ agrupadas pela versão que cada uma mira. A lista item por item está em
 | Lua 5.3 | 11 | 3 | 7 | 21 |
 | Lua 5.4 | 10 | 2 | 2 | 14 |
 | Lua 5.5 | 3 | 1 | 1 | 5 |
-| **total** | **62** | **6** | **21** | **89** |
+| **total** | **62** | **7** | **20** | **89** |
 <!-- matriz:end -->
 
 ## Comparação
