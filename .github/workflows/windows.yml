@@ -61,6 +61,11 @@ jobs:
           $output | ForEach-Object { Write-Host $_ }
           [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
           if ($LASTEXITCODE -ne 0) {
+            $failures = @($output | Where-Object { $_ -match '^not ok' -or $_ -match '^\s+#' -or $_ -match '^Bail out!' } | Select-Object -First 40)
+            if ($failures.Count -gt 0) {
+              $detail = ($failures -join ' | ').Replace('%', '%25')
+              Write-Host ("::error::Windows suite failure details :: $detail")
+            }
             $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
             exit $LASTEXITCODE
@@ -122,6 +127,11 @@ jobs:
           $output | ForEach-Object { Write-Host $_ }
           [System.IO.File]::WriteAllLines('windows-driver-console.log', [string[]]$output)
           if ($LASTEXITCODE -ne 0) {
+            $failures = @($output | Where-Object { $_ -match '^not ok' -or $_ -match '^\s+#' -or $_ -match '^Bail out!' } | Select-Object -First 40)
+            if ($failures.Count -gt 0) {
+              $detail = ($failures -join ' | ').Replace('%', '%25')
+              Write-Host ("::error::Windows suite failure details :: $detail")
+            }
             $tail = (@($output | Select-Object -Last 20) -join ' | ').Replace('%', '%25')
             Write-Host ("::error::Windows driver exit $LASTEXITCODE :: $tail")
             exit $LASTEXITCODE
