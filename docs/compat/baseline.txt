@@ -1,4 +1,4 @@
-LUA52-ENV              ABSENT
+LUA52-ENV              PARTIAL
 LUA52-GOTO             OK
 LUA52-ESC-Z            OK
 LUA52-ESC-HEX          OK

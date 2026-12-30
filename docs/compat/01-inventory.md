@@ -74,7 +74,7 @@ prontas e só precisam de **teste de fixação**.
 |------|--------|-----|-------|------------|
 | `//` e `__idiv` | 5.3 | **altíssimo** — todo código 5.3+ usa | médio | exige opcode novo ou desugaring; toca parser, meta, fold e JIT |
 | `<const>`, `<close>`, `__close` | 5.4 | alto (resource safety) | alto | `__close` precisa de estado por escopo na VM |
-| `_ENV` léxico | 5.2 | médio | **altíssimo** | o LuaJIT usa modelo de upvalues 5.1; incompatível sem reescrever o frontend |
+| `_ENV` léxico | 5.2 | médio | alto | parcial: opt-in por chunk via `tE`; default 5.1 preservado; dump lexical e entrada binária com `E` recusados |
 | `global` (declarações) | 5.5 | baixo hoje | médio | **feito na etapa 7**, e **não** é palavra reservada: `global` só é palavra em posição de comando seguida de Nome ou `*`, e a declaração liga o modo "todos os globais declarados" **naquele chunk**. Medido contra a Lua 5.5.1: `local global = 1`, `global = 1`, `t.global` continuam válidos (ver [`../audit/7-evidence.md`](../audit/7-evidence.md) e ADR-027) |
 | subtipo `integer` 64 bits | 5.3 | altíssimo (semântica) | inviável | números são `double`; mudar isso reescreve a VM e o GC |
 | bit a bit de 64 bits | 5.3 | médio | alto | hoje trunca em 32 bits, silenciosamente |
@@ -82,7 +82,7 @@ prontas e só precisam de **teste de fixação**.
 | erro em float não-integral em bit a bit | 5.3 | baixo | baixo | hoje trunca em vez de errar |
 | `__len` para tabelas | 5.2 | médio (OO) | médio | **feito na Etapa 2** (`LJ_52META`), com o flag `nomm` preservando o caminho rápido |
 | `__pairs` / `__ipairs` | 5.2 | baixo | baixo | **feito na Etapa 2** |
-| `__gc` para tabelas | 5.2 | baixo | alto | LuaJIT só finaliza `userdata`/`cdata` |
+| `__gc` para tabelas | 5.2 | baixo | baixo | feito na etapa 37, ligado por padrão; desativável por `LUAJIT_DISABLE_TABGC` |
 | `__name` no `tostring` | 5.4 | baixo | baixo | hoje só aparece em mensagens de erro |
 | `tostring(3.0)` → `"3.0"` | 5.3 | médio (serialização) | alto (depende do subtipo) | só faz sentido com `math.type` |
 | `select(-1)` rejeitado | 5.2 | baixo | **nenhum** | mudança de comportamento 5.1 → precisa decisão |
@@ -276,6 +276,5 @@ mesma tabela, então código antigo e novo concordam.
   LuaJIT. Custo/benefício não fecha para um fork que precisa manter 5.1 e
   desempenho. Alternativa adotada: emulação em `double` (53 bits exatos) com
   `math.maxinteger = 2^53 - 1`, documentada como `PARTIAL`.
-* **`_ENV` léxico.** Idem: o modelo de upvalues do LuaJIT é o da 5.1 e é o que
-  permite o FFI e o `setfenv` barato. `load(..., env)` (que já existe) cobre o
-  caso de uso real.
+* **`_ENV` léxico por padrão.** O ADR-063 limita a mudança ao opt-in
+  por chunk de texto e preserva o modelo 5.1 nos demais.

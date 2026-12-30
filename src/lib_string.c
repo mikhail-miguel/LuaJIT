@@ -127,6 +127,11 @@ LJLIB_CF(string_dump)
   uint32_t flags = 0;
   SBuf *sb;
   TValue *o = L->base+1;
+  if (pt && proto_isenv(pt)) {
+    lua_pushnil(L);
+    lua_pushliteral(L, "cannot dump lexical _ENV function (mode E)");
+    return 2;
+  }
   if (o < L->top) {
     if (tvisstr(o)) {
       const char *mode = strVdata(o);

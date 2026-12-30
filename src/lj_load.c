@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 
 #define lj_load_c
 #define LUA_CORE
@@ -42,7 +43,7 @@ static TValue *cpparser(lua_State *L, lua_CFunction dummy, void *ud)
       if (c == (bc ? 'b' : 't')) xmode = 0;
       if (c == (LJ_FR2 ? 'W' : 'X')) ls->fr2 = !LJ_FR2;
     }
-    if (xmode) {
+    if (xmode || (bc && strchr(ls->mode, 'E'))) {
       setstrV(L, L->top++, lj_err_str(L, LJ_ERR_XMODE));
       lj_err_throw(L, LUA_ERRSYNTAX);
     }
@@ -52,6 +53,11 @@ static TValue *cpparser(lua_State *L, lua_CFunction dummy, void *ud)
     fn = lj_func_newL_empty(L, pt, tabref(L->env));
     /* Don't combine above/below into one statement. */
     setfuncV(L, L->top++, fn);
+    if (!bc && ls->envname) {
+      GCupval *uv = gco2uv(gcref(fn->l.uvptr[0]));
+      settabV(L, uvval(uv), tabref(L->env));
+      lj_gc_barrier(L, obj2gco(uv), uvval(uv));
+    }
   } else {
     /* Non-native generation returns a dumpable, but non-runnable prototype. */
     setprotoV(L, L->top++, pt);

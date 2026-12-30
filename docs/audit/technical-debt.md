@@ -213,7 +213,7 @@ abertas e são as mesmas da tabela do topo.
 | DEBT-029 | aceitar o desvio de `debug.setuservalue` ou autorizar o slot novo por userdata (ABI) |
 | DEBT-030 | autorizar `debug.getlocal(level, -n)` como entrega da 5.2 |
 | DEBT-031 | aceitar o desvio de `istailcall` ou autorizar a mudança de moldura (`lj_frame.h`, JIT) |
-| DEBT-032 | declarar `_ENV` fora de escopo por ADR (com o teste do silêncio atual) ou autorizar a implementação |
+| DEBT-032 | PR #3 implementa `_ENV` lexical opt-in `tE`; dump lexical e bytecode com `E` recusados |
 | DEBT-035 | encerrar o item como escopo (aponta `02-plan.md`) ou destrinchá-lo em itens verificáveis |
 | DEBT-042 | criar a chave de assinatura, ou declarar que a proveniência do GitHub substitui a assinatura do `.deb` |
 | DEBT-051 | autorizar a etapa que mexe em bytecode (opcode `ERRNNIL` + `BCDUMP_VERSION`) |
@@ -1396,7 +1396,9 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   (`test/tools/refprobe/istailcall.lua`) registra o que a referência responde em
   cada caso. A linha `LUA54-ISTAILCALL` continua ABSENT, agora com ADR.
 
-## DEBT-032 — `_ENV` léxico da 5.2 não existe (e falha em silêncio) [desvio declarado na 10]
+## DEBT-032 — `_ENV` léxico parcial por chunk [desvio declarado na 10]
+
+Situação original até o ADR-034. A atualização vigente consta ao fim da ficha.
 
 - **Origem:** upstream (parser 5.1) · **Categoria:** linguagem · **Criticidade:** alta · **Prioridade:** P2
 - **Local:** `src/lj_parse.c` (nenhum tratamento de `_ENV`), `src/lib_base.c`
@@ -1421,12 +1423,14 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   `docs/interfaces.md` (feito); (a) se houver demanda real.
 - **Encerramento:** ADR com a decisão e teste que fixa o comportamento atual.
 - **Triagem (etapa 9):** decisao — `_ENV` é a decisão de compatibilidade grande da 5.2 (semântica léxica de ambiente) e hoje o `load` aceita o quarto argumento e o aplica como `setfenv`, em silêncio. Decisão que falta: declarar `_ENV` fora de escopo por ADR (com o teste que fixa o silêncio) ou autorizar a implementação.
-- **Fechamento (etapa 10):** fora de escopo por **ADR-034**, com o silêncio
-  pinado por dois testes novos em `regression/12_deviations.lua`: `local _ENV =
-  {marker = 1}` não isola nada (a escrita vaza para os globais) e
-  `load(chunk, nome, modo, env)` é o caminho suportado. Matriz `LUA52-ENV` segue
-  ABSENT de propósito. Reabrir com demanda real de código que não possa usar
-  `load(..., env)`.
+- **Fechamento histórico (etapa 10):** fora de escopo por **ADR-034**, com o
+  silêncio pinado por testes em `regression/12_deviations.lua`.
+- **Reabertura (ADR-063):** o proprietário autorizou `_ENV` lexical opt-in por
+  chunk (`tE`), preservando o default 5.1. O PR #3 implementa o caminho-fonte;
+  a matriz permanece `PARTIAL`. A recusa explícita de dumps lexicais abrange
+  closures filhas e dumps sem depuração. O modo `E` rejeita entrada binária.
+  [Provas e limitações](env-per-chunk.md).
+
 ## DEBT-033 — `__gc` para tabelas é recusado [resolvido na 37]
 
 - **Origem:** fork (decisão, ADR-010) · **Categoria:** linguagem · **Criticidade:** média · **Prioridade:** P3
