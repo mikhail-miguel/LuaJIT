@@ -55,6 +55,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build
+        id: build
         run: make -j"$(nproc)"
 
       - name: Run the suite and regenerate the matrix
@@ -62,6 +63,10 @@ jobs:
           status=0
           make compat > compat.out 2>&1 || status=$?
           cat compat.out
+          summary=$(grep -E '^[0-9]+ tests, ' compat.out | tail -n 1)
+          if [ -n "$summary" ]; then
+            printf '::notice::x86-64: %s (exit %s)\n' "$summary" "$status"
+          fi
           if [ "$status" -ne 0 ]; then
             # One line, no manual escaping of the whole log (DEBT-045): the
             # annotation says what failed, the artifact says why.
@@ -83,10 +88,14 @@ jobs:
           exit "$status"
 
       - name: Run the lexical _ENV probe
+        if: always() && steps.build.outcome == 'success'
         run: |
           status=0
           ./src/luajit test/run.lua test/cases/52_env.lua --verbose > env.out 2>&1 || status=$?
           cat env.out
+          summary=$(grep -E '^[0-9]+ tests, ' env.out 2>/dev/null | tail -n 1)
+          summary=$(printf '%s' "${summary:-sem placar}" | sed 's/%/%25/g; s/\r//g')
+          printf '::notice::x86-64 _ENV: %s (exit %s)\n' "$summary" "$status"
           exit "$status"
 
       # A case file that "refused to run" is a parse error from the guest, and
