@@ -166,6 +166,7 @@ jobs:
             -ex "bt 15" -ex "info registers" -ex "x/12i \$eip" \
             --args ./src/luajit -e 'local ok, len = pcall(function() return #setmetatable({}, {__len = function() return 7 end}) end); print(ok, len)' > gdb.out 2>&1
           cat gdb.out >> "$GITHUB_STEP_SUMMARY"
+          sed 's/%/%25/g; s/\r//g' gdb.out | awk 'BEGIN{ORS=""} NR>1{print "%0A"} {print}' | while IFS= read -r line; do echo "::notice::$line"; done
 
   flags:
     runs-on: ubuntu-24.04
