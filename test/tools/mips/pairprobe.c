@@ -22,8 +22,8 @@ pair abi_pair(double x, double y)
     "lw $t0, 20($sp)\n\t sw $t0, 16(%0)\n\t"
     "lw $t0, 24($sp)\n\t sw $t0, 20(%0)\n\t"
     "lw $t0, 28($sp)\n\t sw $t0, 24(%0)\n\t"
-    "sdc1 $f12, 28(%0)\n\t"
-    "sdc1 $f14, 36(%0)\n\t"
+    "mfc1 $t0, $f12\n\t sw $t0, 28(%0)\n\t"
+    "mfc1 $t0, $f14\n\t sw $t0, 36(%0)\n\t"
     : : "r"(abi_seen) : "t0", "memory");
 #endif
   p.x = x; p.y = y;
