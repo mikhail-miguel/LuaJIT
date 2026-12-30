@@ -33,6 +33,47 @@ H.test("52: rawlen rejects other types", function()
   H.err(function() return rawlen() end)
 end)
 
+H.test("52: loadstring, reader, loadfile and FFI use lexical _ENV", function()
+  if type(loadstring) == "function" then
+    local f = assert(loadstring("return x", "=loadstring", "tE", {x = 17}))
+    H.eq(17, f())
+  end
+  local source, consumed = "return x", false
+  local reader = assert(load(function()
+    if consumed then return nil end
+    consumed = true
+    return source
+  end, "=reader", "tE", {x = 18}))
+  H.eq(18, reader())
+  local path = os.tmpname()
+  local file = assert(io.open(path, "w"))
+  file:write("return x")
+  file:close()
+  local chunk, err = loadfile(path, "tE", {x = 19})
+  os.remove(path)
+  assert(chunk, err)
+  H.eq(19, chunk())
+  local ok, ffi = pcall(require, "ffi")
+  if ok then
+    local f = assert(load('return ffi.sizeof("int32_t")', "=ffi-env", "tE", {ffi = ffi}))
+    H.eq(4, f())
+  end
+end)
+
+H.test_if(type(jit) == "table",
+  "52: setfenv remains separate from lexical _ENV and binary reload is unsupported",
+  function()
+    local env = {x = 41}
+    local f = assert(load("return x", "=setfenv-env", "tE", env))
+    setfenv(f, {x = 99})
+    H.eq(41, f())
+    H.eq(99, getfenv(f).x)
+    local dumped = string.dump(f)
+    local restored = assert(load(dumped, "=dumped-env", "b"))
+    H.eq(false, pcall(restored),
+         "dumped lexical chunk has no serialized _ENV binding yet")
+  end)
+
 H.needs()
 
 -- ------------------------------------------------- coroutine.running
