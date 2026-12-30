@@ -68,9 +68,6 @@ static void gc_mark(global_State *g, GCobj *o)
       GCudata *ud = gco2ud(o);
       GCtab *mt = tabref(ud->metatable);
       TValue *uvp;
-      lj_assertG(iswhite(o), "mark of non-white object");
-      lj_assertG(!isdead(g, o), "mark of dead object");
-      white2gray(o);
       gray2black(o);  /* Userdata are never gray. */
       if (mt) gc_markobj(g, mt);
       gc_markobj(g, tabref(ud->env));
@@ -88,7 +85,11 @@ static void gc_mark(global_State *g, GCobj *o)
 	gc_marktv(g, uvp);
 	break;
       }
+      /* The first link was grayed on entry. Only gray each successor here. */
       o = gcV(uvp);
+      lj_assertG(iswhite(o), "mark of non-white object");
+      lj_assertG(!isdead(g, o), "mark of dead object");
+      white2gray(o);
     }
   } else if (LJ_UNLIKELY(gct == ~LJ_TUPVAL)) {
     GCupval *uv = gco2uv(o);
