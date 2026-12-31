@@ -358,12 +358,9 @@ corrigidas até ficarem **verdes nos dois** — inclusive as esquisitices da
 referência, como `utf8.codepoint(s, i, j)` ter `j = i` por padrão e
 `utf8.len(s, #s + 1)` valer `0` em vez de erro.
 
-**Desvio conhecido.** `utf8.charpattern` é `"[\1-\127\194-\253][\128-\191]*"`
-em vez do `"[\0-..."` da referência, porque o motor de padrões herdado da 5.1
-percorre o padrão como string C e não consegue expressar NUL dentro de um
-conjunto. Consequência: `gmatch(utf8.charpattern)` não casa bytes NUL; as
-funções da biblioteca (`len`, `codepoint`, `codes`) usam comprimento e tratam
-NUL corretamente. Registrado como `LUA53-UTF8-CHARPTN` = PARTIAL.
+**Atualização (ADR-064).** O padrão usa `%z` para incluir NUL no conjunto
+sem inserir um terminador literal. A matriz verifica as três ocorrências
+em `a\0b`. A grafia difere da referência e a faixa segue Lua 5.4.9.
 
 ## Etapa 3b — `string.pack`, `math.random` e superfície legada (concluída)
 
