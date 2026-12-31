@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2026-12-30T21:52:42Z",
+  "generated_at": "2026-12-31T08:05:34Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -13,6 +13,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "113eca4f9a08d8977f887a2cf3e05a80830eec6b",
         "d37c01ae3a3e40ebd8aac7d05c023b9bb53d868e",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d",
         "ea7927000e10b85771ff370a43dc19303a64999c",
@@ -58,7 +59,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/ci.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: ci: move compat log outside the audited tree. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci: verify Lua 5.5 loop protection and update disabled GC skips. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/diag.yml",
@@ -90,6 +91,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "d2e45506bb9df160d343240feb68713bccfb2ca0",
         "af86b0a557c03c5932c9a35a1257fce77635b4e6",
         "3c72c7e5875210d5386fe25ef62ed3dfdbf0c82f",
         "506c3381872df6cf0a655c190df5cb046928ba27",
@@ -234,7 +236,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/multiarch.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Corrige placar da suíte no gate _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(ppc): run with Trixie QEMU and report actual suite outcome. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/release.yml",
@@ -282,6 +284,7 @@
       "status": "A",
       "category": "build",
       "commits": [
+        "ed90634a0dd136bdcd85064458fe74359799a9d0",
         "949a630481586b9146f880343352255e0db0efb0",
         "a66bd5ee06b3806c6e5418e3fa015f74eb0c2a86",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
@@ -297,13 +300,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/windows-release.yml",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: windows: informa repositorio no upload da release. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci: require 892 tests in windows-release.yml. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/windows.yml",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "cd0ec40380a72bfb41df36a23ffddae5e79742a3",
         "a66bd5ee06b3806c6e5418e3fa015f74eb0c2a86",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "b20148c526707ab71cb848603e5766df4ddbd152",
@@ -326,7 +330,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/windows.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: windows: restaura verificacao a partir da 0.0.32. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci: require 892 tests in windows.yml. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".gitignore",
@@ -395,6 +399,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "1687ee6ce24d5665c5c3a6f3e3a78a89893686fc",
         "686d59cfc90304d1acfcf79c0d353a4fadd286c9",
         "4f9e25a51334c958f1206dad55670d7d33645e9a",
         "8422b6f1013ab655c8c960150fe375fc8dfb5271",
@@ -442,7 +447,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: release 0.0.33: registra publicacao e verificacao. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza README com auditoria diferencial e numeros da suite. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -588,6 +593,8 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "f78524001d95a7e6ad602616d0856c9c70d171b2",
+        "1ee8d9f5ff4cd1fc0cbfad5faaf168490b8e53d6",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
@@ -595,19 +602,21 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: regenerate compat-matrix-triage.md after PPC validation. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/contracts.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "baf5d0017ab51ca1d827eb966921802e118225f9",
+        "1ee8d9f5ff4cd1fc0cbfad5faaf168490b8e53d6",
         "8b66035a32f1bba936deb938ba8575360a7b35d9"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: specify TBC side-exit proof and PPC reproduction. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/coverage.md",
@@ -642,6 +651,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "8935032838c52064d2febd14ce1e13d16d9e17e1",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "3a324792d35b321cc8288c286da3194086e235de",
@@ -650,13 +660,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: regenerate divergence manifest from published history. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "6ee43c4efe91516260a3bc16b6d7be3ef7bc1ae0",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
@@ -664,7 +675,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "PYTHONDONTWRITEBYTECODE=1 python3 -B test/tools/audit/run_isolated.py; python3 tools/docs/divergence.py",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: record PPC job comparison and emulator A/B. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-table.md",
@@ -715,6 +726,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "0f405c72ee6b1dafbd78735261c8406121c40c52",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
@@ -722,13 +734,15 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: regenerate matrix-triage.json after PPC validation. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/pending.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "28706d256d1a9f8812a874d95cef83b991481c64",
+        "1ee8d9f5ff4cd1fc0cbfad5faaf168490b8e53d6",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
@@ -736,13 +750,15 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: regenerate pending.md after PPC validation. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/technical-debt.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "5ae05e4deb49618ae3400ae46d346d98480d5450",
+        "1ee8d9f5ff4cd1fc0cbfad5faaf168490b8e53d6",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "ea7927000e10b85771ff370a43dc19303a64999c",
@@ -821,7 +837,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: record DEBT-037 outcome and DEBT-002 limits. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/build.md",
@@ -3553,6 +3569,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "c1682bd449ac483a91a7e3e1791147232cf9f68e",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "d6fbbaf91236fc6dc7f452f1acef0541e8e6dcf3",
         "31a863eaecefbe2d9ef70f21a0ba60fc1e74383f",
@@ -3566,7 +3583,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/vm_ppc.dasc",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(ppc): use KBASE for VN idiv constant, DEBT-037. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/vm_riscv64.dasc",
@@ -3822,13 +3839,14 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "c1682bd449ac483a91a7e3e1791147232cf9f68e",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "fc166889b7e99d73bd4ffb9cac00996e6397a450"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(ppc): use KBASE for VN idiv constant, DEBT-037. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/cases/53_ipairs.lua",
@@ -4581,6 +4599,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "2446a645bc5fddc7a57719349b0b268e12b351df",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
@@ -4588,7 +4607,7 @@
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: derive PPC retest and preserve ratified PR 11 decisions. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/run_isolated.py",
@@ -4607,18 +4626,20 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "ea07c51080a0a019757e6833c15dd525719918fb",
         "8b66035a32f1bba936deb938ba8575360a7b35d9"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: test(tbc): verify reentry and replacement error identity during unwinding. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/validate_reports.py",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "cd467103d18e78e56cdb84c9c5dc7f566ab702ff",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d"
@@ -4626,7 +4647,7 @@
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: check PPC suite and sin probe against the local replay. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/bench.lua",
@@ -5009,6 +5030,18 @@
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "test/tools/ppc_sin.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "3cdb2ada5ae214f7c2657fa0a54558f393b170b2"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: test(ppc): isolate libm sin SIGILL without LuaJIT or FFI. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/refprobe/README.md",
