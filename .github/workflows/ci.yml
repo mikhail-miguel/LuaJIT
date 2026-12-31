@@ -52,10 +52,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # docscheck verifies the manifest against the complete fork diff.
           fetch-depth: 0
+
+      - name: Check action SHAs and container digests
+        run: python3 test/tools/audit/workflow_pins.py
 
       - name: Build
         run: make -j"$(nproc)"
@@ -146,7 +149,7 @@ jobs:
       # only copy of the log that survives the run.
       - name: Upload the log of this job
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: x86-64-logs
           path: ${{ runner.temp }}/compat.out
@@ -157,7 +160,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build with assertions and close parser states
         run: |
           make -j"$(nproc)" XCFLAGS='-DLUA_USE_ASSERT -g'
@@ -171,7 +174,7 @@ jobs:
             ./src/luajit test/tools/gcmark.lua test/run.lua > "assert-$mode.out" 2>&1 || { cat "assert-$mode.out"; exit 1; }
             tail -n 3 "assert-$mode.out"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: assertion-logs
@@ -199,7 +202,7 @@ jobs:
             skip_reason: "__gc on tables is disabled in this build"
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # XCFLAGS reaches both halves of the build (it is part of CCOPTIONS, so
       # the host tools that generate the library tables and the target objects
@@ -261,7 +264,7 @@ jobs:
       # The suite output of this flag, kept when the job goes red (DEBT-045).
       - name: Upload the log of this job
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: flags-${{ matrix.flag }}-logs
           path: suite.out
@@ -273,7 +276,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build with AddressSanitizer and run the suite
         run: |
@@ -300,7 +303,7 @@ jobs:
       # that survives (DEBT-045).
       - name: Upload the log of this job
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: asan-logs
           path: asan.out
@@ -312,7 +315,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the commit under test
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # The clean clone must retain the base used by divergence.py.
           fetch-depth: 0
@@ -367,7 +370,7 @@ jobs:
       # this log outlives the run (DEBT-045).
       - name: Upload the log of this job
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: clean-clone-logs
           path: ${{ runner.temp }}/clean.out
@@ -379,7 +382,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The runner image ships gdb, but not with a guarantee: install it and
       # print the version, so a job that starts failing after an image update
@@ -442,7 +445,7 @@ jobs:
       # difference.
       - name: Upload the log of this job
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gdb-logs
           path: |
