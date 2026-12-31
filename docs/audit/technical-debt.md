@@ -335,7 +335,11 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   (resultados preservados, sem nome de origem). Controle negativo: com a versão
   de volta em `2`, três dos cinco casos falham. Suíte em 222 casos / 444
   execuções, verdes. Commit `69f81a9`.
-## DEBT-002 — `<close>` desliga a gravação de traço na função inteira [resolvido na 9]
+## DEBT-002 — gravação de BC_TBC [desvio declarado na 9, implementação pendente]
+
+- **Revalidação em 9eddf7d9:** a sonda ampliada de contracts.md reproduz
+  ordem, reentrada e substituição do erro em 12.848 bytes, com 14 abortos
+  TBC. Ainda falta executar as saídas laterais em torno da publicação.
 
 - **Origem:** fork (etapa 6) · **Categoria:** desempenho · **Criticidade:**
   alta · **Prioridade:** P2
@@ -1668,7 +1672,15 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   (DEBT-040), mas a execução continua pendente e não resolvida: nada aqui mudou
   de veredicto.
 - **Triagem (etapa 9):** bloqueio — dos sete back-ends só x86-64 roda aqui: `command -v` devolve MISSING para `qemu-i386`, `qemu-arm`, `qemu-ppc`, `qemu-mips`, `qemu-mipsel` e para os cross compilers `arm-linux-gnueabihf-gcc`, `gcc-powerpc-linux-gnu`, `mips-linux-gnu-gcc`, `i686-linux-gnu-gcc`. A execução por arquitetura só existe nos jobs `multiarch` (arm64 nativo, arm e ppc em qemu); mips/mips64/x86 seguem sem job.
-- **PPC, evidência atual (run `52848733707`, job `163600717848`):** `877 tests, 852 passed, 15 failed, 10 skipped`; comparação nome a nome com o job `163568421885`: 15 iguais, zero falhas novas e zero removidas. Quatro falhas em `53_cdata_idiv.lua` (uint64 e tipos mistos); oito em `53_idiv.lua` (coerção, `__idiv`, sinais e laços, reproduzidas com JIT ligado e desligado); uma em `regression/05_stdlib.lua` (`SIGILL` no processo após `probe: ffi_callbacks`); duas em `regression/08_bcdump.lua` (`expected nan, got nan`). Causas de implementação ainda não isoladas, sem correção segura nesta rodada. O `continue-on-error` não converte a suíte PPC em aprovação.
+- **PPC, histórico (run `52848733707`, job `163600717848`):** `877 tests, 852 passed, 15 failed, 10 skipped`; comparação nome a nome com o job `163568421885`: 15 iguais, zero falhas novas e zero removidas. Quatro falhas em `53_cdata_idiv.lua` (uint64 e tipos mistos); oito em `53_idiv.lua` (coerção, `__idiv`, sinais e laços, reproduzidas com JIT ligado e desligado); uma em `regression/05_stdlib.lua` (`SIGILL` no processo após `probe: ffi_callbacks`); duas em `regression/08_bcdump.lua` (`expected nan, got nan`). Causas de implementação ainda não isoladas, sem correção segura nesta rodada. O `continue-on-error` não converte a suíte PPC em aprovação.
+- **Revalidação em 9eddf7d9:** c1682bd4 eliminou 14 falhas segundo os
+  jobs 163699993797 e 163705131456. O SIGILL restante ocorreu em sin(0)
+  também em C puro, na instrução mffscrni da libm. Com o mesmo ELF,
+  QEMU 7.2 registrou 877/866/1/10 e 10.0.13 registrou 892/882/0/10.
+  O workflow usa Trixie no PPC, mantém o passo não bloqueante e testa
+  test/tools/ppc_sin.c. O job 163863956893 confirmou 892/882/0/10.
+  Ver contracts.md e a lista nominal em pending.md.
+
 ## DEBT-038 — `make bench` não cobre os caminhos que o fork mudou [resolvido na 9]
 
 - **Origem:** fork (etapa 3b) · **Categoria:** desempenho · **Criticidade:**

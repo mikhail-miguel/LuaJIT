@@ -25,12 +25,8 @@
 # with the same score as the native one, which is what DEBT-036 and DEBT-037
 # were about.
 #
-# The ppc suite step is the only non-gating one, because the guest dies inside
-# the emulator before the interpreter starts (DEBT-037). It is not silent: the
-# step result, the composition of the run and the tail of the output go to the
-# job summary, the output is kept as an artifact, and the ppc row carries the
-# words "pending and unresolved" until the suite actually finishes there
-# (DEBT-040).
+# Keep PPC non-gating (DEBT-037). Its libm sin() needs a QEMU that
+# handles mffscrni. The sysroot probe below calls the real library.
 name: multiarch
 
 on:
@@ -217,8 +213,7 @@ jobs:
     # with every hard-float arm cross compiler in the archive.
     runs-on: ubuntu-22.04
     # A imagem vem da matriz porque o toolchain de cada arquitetura mora numa
-    # distribuição diferente: bookworm para as que já estavam aqui, trixie para
-    # o loongarch64, cujo cross compiler só existe no archive depois do bookworm.
+    # PPC requires newer QEMU for libm. LoongArch64 needs the newer compiler.
     container: ${{ matrix.container }}
     timeout-minutes: 120
     strategy:
@@ -253,9 +248,9 @@ jobs:
           - arch: ppc
             packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
-            container: debian:bookworm
+            container: debian:trixie
             sysroot: /usr/powerpc-linux-gnu
-            emulator: qemu-ppc-static
+            emulator: qemu-ppc
             host32: true
           # mips and mips64 are the last two back-ends nobody has ever run here
           # (DEBT-037). Same recipe as the x86 row: the target compiler decides
@@ -302,7 +297,7 @@ jobs:
           # (docs/compat/11-loongarch64-port.md), from the 20 commits of the
           # upstream pull request #875 rebased onto this tree. The cross
           # compiler entered the Debian archive after bookworm, so this entry
-          # is the only one that runs on trixie.
+          # is also built on trixie.
           - arch: loongarch64
             packages: gcc-loongarch64-linux-gnu libc6-dev-loong64-cross
             cc: loongarch64-linux-gnu-gcc
@@ -465,6 +460,14 @@ jobs:
       # guest is a static ELF, so the EPC of the last exception the emulator
       # logged is an address in `src/luajit`, and the cross binutils that came
       # with the compiler translate it back to the symbol.
+      - name: Exercise PPC libm sin without LuaJIT (DEBT-037)
+        if: matrix.arch == 'ppc'
+        continue-on-error: true
+        run: |
+          ${{ matrix.emulator }} --version
+          ${{ matrix.cc }} -fno-builtin -o ppc-sin test/tools/ppc_sin.c -lm
+          ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./ppc-sin
+
       - name: Check that the emulator runs the sysroot
         run: |
           cat > hello.c <<'EOF'
@@ -679,15 +682,7 @@ jobs:
         # binary -- is handed over here instead.
         env:
           LUAJIT_TEST_INTERPRETER: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit
-        # The ppc run aborts inside the emulator on an instruction it cannot
-        # decode, with and without the JIT engine, in code of the sysroot
-        # itself; the build and the isolation step above stay gating, the state
-        # below is published in the summary, and MIK-86 tracks the replacement
-        # of the emulator.
-        # mips64 fechou a suíte no DEBT-075 e agora e' gate. mips tambem fechou
-        # a suíte, mas o `make ffiabi` ainda falha em struct de dois dobros por
-        # valor (DEBT-077), e por isso segue nao bloqueante no passo proprio;
-        # ppc ainda nao executa sob o emulador (MIK-86).
+        # PPC remains non-gating. Report the actual step outcome below.
         continue-on-error: ${{ matrix.arch == 'ppc' }}
         run: |
           emulator="${{ matrix.emulator }} -L ${{ matrix.sysroot }}"
@@ -960,11 +955,9 @@ jobs:
         if: always()
         run: |
           pending=""
-          if [ "${{ matrix.arch }}" = "ppc" ]; then
-            pending=" — **pending and unresolved**: the suite does not finish on ppc, the guest dies inside the emulator before the interpreter starts (DEBT-037, MIK-86)"
-            if [ "${{ steps.suite.outcome }}" != "success" ]; then
-              printf '::warning::ppc: the suite did not finish, the architecture stays pending and unresolved (DEBT-037)\n'
-            fi
+          if [ "${{ matrix.arch }}" = "ppc" ] && [ "${{ steps.suite.outcome }}" != "success" ]; then
+            pending=" (non-gating suite failure, DEBT-037)"
+            printf '::warning::ppc: check suite.out for failures (DEBT-037)\n'
           fi
           {
             echo "### ${{ matrix.arch }} — ${{ steps.suite.outcome }}$pending"

@@ -42,3 +42,38 @@ end
 events = {}
 print("invalid", (pcall(change,{})), #events)
 print("late", (pcall(change,setmetatable({name="late"},mt))), table.concat(events,","))
+
+-- Re-enter Lua from a closing method while an outer slot is still live.
+-- Compare error identity, including replacement during protected unwinding.
+local bodyerr, closeerr = {}, {}
+local function grow(n)
+  if n == 0 then collectgarbage(); return 0 end
+  return 1 + grow(n-1)
+end
+local closing = {__close=function(self, err)
+  local tag = err == nil and "." or err == bodyerr and "!" or
+    err == closeerr and "*" or "?"
+  events[#events+1] = self.name .. tag
+  if self.action then self.action() end
+end}
+local function register(name, action)
+  return setmetatable({name=name, action=action}, closing)
+end
+local function replaceerror() error(closeerr,0) end
+local function reenter()
+  local nested <close> = register("nested")
+  assert(grow(150) == 150)
+end
+local function unwind()
+  local outer <close> = register("outer")
+  for i=1,200 do
+    local a <close> = register("a"..i, i == 193 and reenter or nil)
+    local b <close> = register("b"..i, i == 193 and replaceerror or nil)
+    if i == 193 then error(bodyerr,0) end
+  end
+end
+events = {}
+local ok, err = pcall(unwind)
+assert(not ok and err == closeerr and #events == 388)
+assert(table.concat(events,",",385) == "b193!,a193*,nested.,outer*")
+print("reentry",table.concat(events,","))
