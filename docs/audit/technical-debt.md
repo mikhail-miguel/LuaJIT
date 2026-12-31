@@ -2651,13 +2651,12 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   **Criticidade:** média · **Prioridade:** P3
 - **Local:** `src/vm_s390x.dasc`, macro `vm_round` (`fidbra f0, mask, f0, 0` com
   máscaras 7/6/5 para `floor`/`ceil`/`trunc`).
-- **Problema:** o sinal do zero se perde quando o resultado do arredondamento é
-  exatamente zero. `math.floor(-0.0)` e `math.ceil(-0.5)` devolvem `+0.0` no
-  alvo; a referência (Lua 5.4/5.5) e o x86-64 devolvem `-0.0`, e a diferença é
-  observável por `1/math.floor(-0.0)` (`+inf` no alvo, `-inf` no x86-64) e por
-  `tostring` ("0" contra "-0"). Os **modos de arredondamento estão certos**
-  (`floor(-1.5) = -2`, `floor(-0.5) = -1`, `ceil(-0.5) = 0`, `floor(0.5) = 0`),
-  então não é a máscara: é o bit de sinal do zero.
+- **Problema:** o s390x difere do x86-64 do fork. A atribuição anterior
+  de zero negativo à Lua 5.4/5.5 estava incorreta. Para reproduzir, execute
+  `lua -e 'print(1/math.floor(-0.0), 1/math.ceil(-0.5))'`.
+  Lua 5.2.4 e o fork x86-64 imprimem `-inf -inf`. Lua 5.3.6, 5.4.9 e 5.5.0
+  imprimem `inf inf` e retornam zero inteiro nas duas operações. Na 5.4.9,
+  `math_floor` e `math_ceil` usam `pushnumint` em `lmathlib.c`.
 - **Evidência:** sonda do convidado, anotação do run `52511046588`
   (`test/tools/diag/s390x.lua`, arch=s390x):
 
@@ -2676,19 +2675,17 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   importa. O caso `regression/13_math_round_sign.lua` continua verde porque ele
   pina *traço = interpretador* (o defeito do DEBT-054), não um valor absoluto —
   no s390x não há traço, e a comparação é trivialmente satisfeita.
-- **O que falta:** decidir se a normalização é do VM (depois do `fidbra`, copiar
-  o bit de sinal do operando quando o resultado é zero) ou se o comportamento do
-  alvo é o documentado. A primeira exige confirmar na PoP do z/Architecture qual
-  é o resultado prescrito de `FIDBRA` para um zero exato — sem isso, "consertar"
-  é chutar contra o hardware.
-- **Encerramento (proposto):** uma das duas: (a) o VM normaliza o sinal do zero e
-  a sonda do `diag.yml` passa a imprimir `-inf -inf` nas duas linhas, com um caso
-  na suíte que pina o valor absoluto no alvo; ou (b) a PoP confirma que o
-  `FIDBRA` do alvo não preserva o sinal, a divergência entra declarada em ADR
-  (como a do `lua_hash` de BE, ADR-048) e a sonda do `diag.yml` fica como a
-  medida de referência.
-- **Triagem (etapa 9):** decisao — precisa de uma fonte (a PoP) antes de qualquer
-  código; a sonda já existe e roda no CI.
+- **Isolamento no PR #13:** em `math_round`, depois de `vm_round`, o
+  `cfdbr` converte o resultado representável em inteiro e `fff_resi`
+  aplica `setint`. Zero inteiro não distingue sinais. Uma mudança apenas
+  no helper não preservaria o sinal através dessa conversão.
+  `test/tools/round_zero.c` compara o retorno direto dos helpers com o
+  valor e a tag interna após a chamada Lua. Inclui `floor(0.5)` como
+  controle positivo. Em x86-64 os três resultados são doubles com sinais
+  negativo, negativo e positivo. A sonda roda no job s390x do multiarch.
+- **Triagem (etapa 9):** decisao — escolher entre uniformidade com x86-64
+  e o zero inteiro das referências 5.3 a 5.5. A sonda não impõe política
+  de sinal. Não extrapolar a medição de arredondamento para multiplicação.
 - **Relacionados:** `10-s390x-port.md` §4, DEBT-065, DEBT-054 (o caso que pina
   traço = interpretador e que **não** pega este defeito).
 
