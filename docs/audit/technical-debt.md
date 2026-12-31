@@ -138,17 +138,17 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 81 |
-| fechados (marcador no título) | 76 |
-| **abertos** | **5** |
+| fechados (marcador no título) | 77 |
+| **abertos** | **4** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 1 |
+| abertos: bloqueados | 0 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 0 |
-| média | 3 |
+| média | 2 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -1634,7 +1634,7 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   (ou nativo com libc multilib) num job de CI.
 - **Triagem (etapa 9):** bloqueio — `make TARGET_LJARCH=x86` nesta árvore morre em `cc1: error: CPU you selected does not support x86-64 instruction set` (sem multilib e sem `i686-linux-gnu-gcc`; `command -v qemu-i386` → MISSING). A condição de encerramento pede execução em qemu-i386 num job de CI: o build nem chega a existir aqui. Precisa de runner com toolchain i686 + qemu (o CI tem), não deste ambiente.
 
-## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum [x86 feito na 34]
+## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum [resolvido com a execução de PPC em Trixie]
 
 - **Origem:** upstream + processo · **Categoria:** cobertura de teste ·
   **Criticidade:** alta · **Prioridade:** P2
@@ -1877,7 +1877,7 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   sem o bundle) está escrito em `docs/releases/README.md`, seção "Proveniência",
   e a primeira release a exercitar isso é a `v2.1-compat55-0.0.9`.
 
-## DEBT-043 — Actions por tag e imagens flutuantes
+## DEBT-043 — Actions por tag e imagens flutuantes [resolvido no PR #13]
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** média ·
   **Prioridade:** P2
@@ -1899,6 +1899,16 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   já emitem aviso de depreciação do Node 20 nos runs; é a mesma classe deste
   item (referência por tag móvel, sem SHA), não um defeito novo.
 - **Triagem (etapa 9):** bloqueio — a metade do digest não fecha daqui: `curl -sS -m 8 https://registry-1.docker.io/v2/` devolve `OpenSSL SSL_connect: SSL_ERROR_SYSCALL` (código 000), então o digest do `debian:bookworm` não pode ser resolvido neste ambiente. Travar as actions por SHA é possível (api.github.com responde), mas a condição de encerramento é o workflow inteiro sem tag móvel nem imagem flutuante.
+- **Fechamento no PR #13.** Sete workflows com 37 usos de seis actions por
+  SHA de commit e 11 imagens por digest. Os jobs 163872584658 e 163872584675
+  do run 52930719453 registraram os digests de Bookworm e Trixie.
+  Para checkout, upload, MSVC e MSYS2 foram preservados os commits dos jobs
+  Linux e Windows. Para download e atestação, usamos os commits das tags
+  v4 e v2, respectivamente (`git ls-remote`, com desreferenciamento de v2).
+  `python3 test/tools/audit/workflow_pins.py` rejeitou 48 referências em
+  9c76d188 e aceitou as sete definições atualizadas. A verificação cobre
+  os campos em bloco usados no projeto. Pacotes instalados via apt e
+  imagens dos runners hospedados ainda podem mudar.
 
 ## DEBT-044 — Matriz de conformidade e benchmarks não são verificados por push `[resolvido na 6d]`
 
