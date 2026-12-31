@@ -107,13 +107,12 @@ contracts = DATA["contracts_pr9"]
 check(len(contracts) == 12, "expected twelve PR 9 contracts")
 by_id = {r["id"]: r for r in rows}
 for key, case in contracts.items():
-    check(by_id[key]["scope"] == case["scope"], f"contract scope differs: {key}")
+    scope = DATA["ppc_recheck"]["scope"] if key == "LUA53-IDIV-CDATA" else case["scope"]
+    check(by_id[key]["scope"] == scope, f"contract scope differs: {key}")
     outcome = "igual" if case["fork"] == case["reference"] else "diferente"
     check(by_id[key]["difference"]["status"].endswith("contrato_" + outcome),
           f"wrong comparison: {key}")
     expected = "DESVIO" if outcome == "diferente" else "COMPORTAMENTO_CONFIRMADO"
-    if key == "LUA53-IDIV-CDATA":
-        expected = "COBERTURA_INSUFICIENTE"
     check(by_id[key]["verdict"] == expected, f"wrong verdict: {key}")
 loop = contracts["LUA54-FOR-READONLY"]
 check(loop["flag"] == loop["lua55"] == "false,false,true,true", "wrong loop flag result")
@@ -167,6 +166,13 @@ for path, record in DATA["suite_files"]["records"].items():
 check(DATA["full_suite"]["summary"] == ["866 tests, 856 passed, 0 failed, 10 skipped (on+off)"], "full suite summary differs")
 check(DATA["ci"]["head"] == T["head"], "CI HEAD mismatch")
 check(len(DATA["ci"]["ppc"]["failed_cases"]) == 15, "PPC failed-case count differs")
+review = DATA["ppc_recheck"]
+check(len(set(review["before"])) == 15, "PPC baseline names differ")
+check(review["after_idiv"] == ["cases/regression/05_stdlib.lua: the case file did not finish"], "PPC residual differs")
+after = review["same_binary_qemu10"]
+check(after["stdlib_passed"] == 22 and not after["failed_cases"] and
+      after["summary"] == "892 tests, 882 passed, 0 failed, 10 skipped (on+off)", "PPC retest differs")
+check(review["ci_after"]["summary"] == after["summary"] and review["ci_after"]["probe"] == "sin(0) = 0x0p+0", "PPC CI differs")
 for source in DATA.get("official_sources", {}).get("sources", []):
     path = Path(source["path"])
     check(path.is_file(), f"official source missing: {path}")
