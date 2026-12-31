@@ -317,19 +317,9 @@ LJLIB_CF(utf8_codes)
   return 3;
 }
 
-/*
-** Pattern matching a single UTF-8 character.
-**
-** The reference implementation uses "[\0-\x7F\xC2-\xFD][\x80-\xBF]*".
-** LuaJIT's pattern engine is the 5.1 one, which scans patterns as C strings,
-** so a literal NUL inside a set is not representable and the set starts at
-** 0x01 instead. Consequence, documented in 05-pending.md: charpattern does not
-** match a NUL byte, although NUL is a valid one-byte UTF-8 sequence. The
-** functions in this library (len, codepoint, codes) are length aware and
-** handle NUL correctly, so this only affects gmatch/gsub users that feed
-** binary data containing NUL bytes.
-*/
-#define UTF8PATT	"[\x01-\x7F\xC2-\xFD][\x80-\xBF]*"
+/* Lua 5.4 lead-byte range. %z includes NUL without embedding it in
+** the NUL-terminated pattern consumed by the Lua 5.1 matcher. */
+#define UTF8PATT	"[%z\x01-\x7F\xC2-\xFD][\x80-\xBF]*"
 
 #include "lj_libdef.h"
 

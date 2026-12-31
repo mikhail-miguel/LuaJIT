@@ -1,6 +1,6 @@
 # Saídas diferenciais isoladas
 
-Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
+Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
 
 **103 cenários × 6 interpretadores = 618 processos; todos rc=0 e stderr vazio.**
 
@@ -55,7 +55,7 @@ Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; p
 | `LUA53-STRING-PACK` | <code>s("0000000000002000"),n(8),n(9007199254740992),n(9)</code> | <code>s("NO_LIBRARY")</code> | <code>s("0100000000002000"),n(8),n(9007199254740992),n(9)</code> | <code>s("0100000000002000"),n(8),n(9007199254740992),n(9)</code> | <code>s("0100000000002000"),n(8),n(9007199254740992),n(9)</code> | <code>s("0100000000002000"),n(8),n(9007199254740992),n(9)</code> | DIFERE |
 | `LUA53-TABLE-MOVE` | <code>n(1),n(2),n(3)</code> | <code>s("NO_LIBRARY")</code> | <code>n(1),n(2),n(3)</code> | <code>n(1),n(2),n(3)</code> | <code>n(1),n(2),n(3)</code> | <code>n(1),n(2),n(3)</code> | IGUAL |
 | `LUA53-UTF8` | <code>s("41c280"),n(3),n(65),n(1),n(2),nil</code> | <code>s("NO_LIBRARY")</code> | <code>s("41c280"),n(3),n(65),n(1),n(2),nil</code> | <code>s("41c280"),n(3),n(65),n(1),n(2),nil</code> | <code>s("41c280"),n(3),n(65),n(1),n(2),nil</code> | <code>s("41c280"),n(3),n(65),n(2),n(2),n(2)</code> | IGUAL |
-| `LUA53-UTF8-CHARPTN` | <code>n(2),n(3)</code> | <code>s("NO_LIBRARY")</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | DIFERE |
+| `LUA53-UTF8-CHARPTN` | <code>n(3),n(3)</code> | <code>s("NO_LIBRARY")</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | IGUAL |
 | `LUA54-CLOSE` | <code>s("a")</code> | <code>LOAD_ERR</code> | <code>LOAD_ERR</code> | <code>s("a")</code> | <code>s("a")</code> | <code>s("a")</code> | IGUAL |
 | `LUA54-CONST` | <code>OK &#124; LOAD_ERR</code> | <code>LOAD_ERR &#124; LOAD_ERR</code> | <code>LOAD_ERR &#124; LOAD_ERR</code> | <code>OK &#124; LOAD_ERR</code> | <code>OK &#124; LOAD_ERR</code> | <code>OK &#124; LOAD_ERR</code> | IGUAL |
 | `LUA54-CORO-CLOSE` | <code>boolean(true),nil,s("dead")</code> | <code>s("NO_LIBRARY")</code> | <code>s("NO_LIBRARY")</code> | <code>boolean(true),nil,s("dead")</code> | <code>boolean(true),nil,s("dead")</code> | <code>boolean(true),nil,s("dead")</code> | IGUAL |
@@ -108,13 +108,13 @@ Para IDs `LUA52`–`LUA55`, a comparação usa a referência da mesma versão; p
 | `unpack_default_index` | <code>n(0),nil,nil</code> | <code>n(0),nil,nil</code> | <code>n(0),nil,nil</code> | <code>n(0),nil,nil</code> | <code>n(0),nil,nil</code> | <code>n(0),nil,nil</code> | IGUAL nas 6 |
 | `unpack_default_len` | <code>n(0),nil,nil</code> | <code>n(2),nil,nil</code> | <code>n(2),n(10),n(20)</code> | <code>n(2),n(10),n(20)</code> | <code>n(2),n(10),n(20)</code> | <code>n(2),n(10),n(20)</code> | auxiliar: difere |
 | `unpack_index` | <code>n(10),n(20)</code> | <code>nil,nil</code> | <code>n(10),n(20)</code> | <code>n(10),n(20)</code> | <code>n(10),n(20)</code> | <code>n(10),n(20)</code> | auxiliar: difere |
-| `utf8_nul` | <code>n(2),n(3)</code> | <code>s("NO_LIBRARY")</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | auxiliar: difere |
-| `utf8pattern` | <code>s("5b012d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("NO_LIBRARY")</code> | <code>s("5b002d7fc22df45d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | auxiliar: difere |
+| `utf8_nul` | <code>n(3),n(3)</code> | <code>s("NO_LIBRARY")</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | <code>n(3),n(3)</code> | auxiliar: difere |
+| `utf8pattern` | <code>s("5b257a012d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("NO_LIBRARY")</code> | <code>s("5b002d7fc22df45d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | <code>s("5b002d7fc22dfd5d5b802dbf5d2a")</code> | auxiliar: difere |
 | `xpcall_args` | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | <code>boolean(true),n(42)</code> | IGUAL nas 6 |
 
-Comparação por nome na referência da versão: **52 iguais, 14 diferentes** entre 66 IDs LUA.
+Comparação por nome na referência da versão: **53 iguais, 13 diferentes** entre 66 IDs LUA.
 
-Os 14 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.
+Os 13 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.
 
 ## Sondas de C-API
 

@@ -1,6 +1,6 @@
 # Pendências da auditoria de divergências e frescor
 
-Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
+Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
 
 ## Revisão do PR 9
 
@@ -21,24 +21,19 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 | `LUA53-MATH-RANDOM` | testado | saída idêntica na sonda principal; fork e 5.4 aceitam random(0); 5.2/5.3 rejeitam. A distribuição odd/big é não conclusiva para precisão | documentado: limite de precisão é declarado; contagens de PRNG não provam bits |
 | `LUA53-MATH-TYPE` | testado | fork=LUA53-MATH-TYPE=s("integer"),s("integer"),s("float"); Lua 5.3.6=LUA53-MATH-TYPE=s("float"),s("integer"),s("float") | fixado: declared deviation para números inteiros acima de 2^53 |
 | `LUA53-MATH-FLOOR-INT` | testado | saída idêntica na sonda principal; contrato 5.3.6 diferente (contracts_pr9) | documentado: floor e ceil acertam negativos e limites de math.type testados. ±(2^53+1) já chegam arredondados ao cálculo no fork. Não se atribui a perda à função. |
-| `LUA53-UTF8-CHARPTN` | testado | fork=LUA53-UTF8-CHARPTN=n(2),n(3); Lua 5.3.6=LUA53-UTF8-CHARPTN=n(3),n(3); o fork não casa NUL no charpattern e os bytes do padrão diferem | documentado: variante sem NUL é documentada pelo motor de padrões 5.1 |
 | `LUA53-IPARIS-INDEX` | testado | saída idêntica na sonda principal; no término, fork devolve zero resultados; Lua 5.3/5.4 devolve um nil | fixado: BEHAVIOUR-PIN: término devolve zero resultados em vez de um nil |
 | `LUA53-REMOVED-ALIASES` | testado | fork=LUA53-REMOVED-ALIASES=s("function"),s("function"),s("function"),s("function"); Lua 5.3.6=LUA53-REMOVED-ALIASES=s("nil"),s("nil"),s("nil"),s("nil"); a diferença contra 5.3 é a compatibilidade legada intencional; os quatro aliases foram exercitados; contrato 5.3.6 diferente (contracts_pr9) | documentado: pow e atan2 funcionam na referência com LUA_COMPAT_5_2. loadstring e unpack globais são preservados por compatibilidade 5.1 no fork. |
 | `LUA54-CLOSE` | testado | saída idêntica na sonda principal; yield em __close difere; o probe JIT atual não reproduziu o defeito histórico | fixado: yield em __close é recusado; DEBT-053 não é reaberto por uma sonda não reproduzida |
 | `LUA54-CORO-CLOSE` | testado | saída idêntica na sonda principal; __close vê a thread que fecha no fork; a referência vê a corrotina fechada | fixado: __close roda na thread que fecha, não na corrotina fechada |
 | `LUA54-RANDOM-INT` | testado | saída idêntica na sonda principal; random(0) não é random(m,n); a sonda de bits não é oráculo semântico; contrato 5.4.9 diferente (contracts_pr9) | documentado: 128 amostras, intervalo unitário, vazio, fracionário e 2^40. Em [2^53+1,2^53+1] o limite já chega arredondado no fork. Nenhuma inferência sobre distribuição. |
-| `LUA54-GC-GENERATIONAL` | parcial | fork=LUA54-GC-GENERATIONAL=n(2),boolean(true),s("incremental"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("incremental"); Lua 5.4.9=LUA54-GC-GENERATIONAL=n(2),boolean(true),s("generational"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("generational") | fixado: declared deviation ADR-019: collector sempre incremental |
-| `LUA54API-RESETTHREAD` | parcial | raw difere no caso 3 e no caso 6 exclusivo; após normalização limitada, casos comuns são idênticos | fixado: diferenças de thread/resume são deliberadas e documentadas |
+| `LUA54-GC-GENERATIONAL` | testado | fork=LUA54-GC-GENERATIONAL=n(2),boolean(true),s("incremental"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("incremental"); Lua 5.4.9=LUA54-GC-GENERATIONAL=n(2),boolean(true),s("generational"),n(2),boolean(true),s("incremental"),n(2),boolean(true),s("generational") | fixado: declared deviation ADR-019: collector sempre incremental |
+| `LUA54API-RESETTHREAD` | testado | raw difere no caso 3 e no caso 6 exclusivo; após normalização limitada, casos comuns são idênticos | fixado: diferenças de thread/resume são deliberadas e documentadas |
 | `LUA55-GLOBAL-KW` | testado | saída idêntica na sonda principal; existing global é aceito no fork; duplicado falha na compilação contra erro em execução na 5.5 | fixado: declared deviation para declaração duplicada; existing global também difere |
 | `LUA55-CALL-CHAIN` | testado | fork=LUA55-CALL-CHAIN=OK:s("end") \| ERR:CALL; Lua 5.5.1=LUA55-CALL-CHAIN=OK:s("end") \| ERR:CHAIN_LIMIT; a cadeia passa argumentos diferentes dos intermediários; o teste fixa esse desvio | fixado: BEHAVIOUR-PIN: argumentos dos chamáveis intermediários |
 
-## Cobertura insuficiente
+## Cobertura das três lacunas
 
-| ID | veredito | o que falta |
-|---|---|---|
-| `LUA53-MATH-RANDOM` | DESVIO | intervalos normais são testados; a interface random(0) difere e a distribuição de PRNG não é oráculo de bits |
-| `LUA54-GC-GENERATIONAL` | DESVIO | o teste declara o desvio do collector; a transição generational/incremental não é implementada |
-| `LUA54API-RESETTHREAD` | DESVIO | a sonda C é uma amostra e o raw difere no caso 3 e no caso 6 exclusivo do fork |
+Sondas em test/tools/audit/remaining.lua e test/tools/refprobe/resetthread.c. Intervalos e random(0), transições declaradas do GC e dois resets com reutilização foram exercitados. Os três desvios permanecem. A cobertura não mede a distribuição nem implementa coleta geracional. Ver ADR-064.
 
 ## Diferenças fora do escopo principal
 
@@ -88,7 +83,7 @@ CI PPC após a troca (job 163863956893): `sin(0) = 0x0p+0`, `892 tests, 882 pass
 
 ## Proveniência e manifesto
 
-- Gerador e verificador foram exercitados; o manifesto atual tem 329 entradas; o verificador retorna OK.
+- Gerador e verificador foram exercitados; o manifesto atual tem 333 entradas; o verificador retorna OK.
 - No momento da geração, `HEAD` simbólico era permitido somente para arquivos novos do worktree; após o commit, o manifesto é regenerado com hashes reais. Teste negativo confirma rejeição para `src/lib_utf8.c`, que já está no diff de HEAD.
 - `src/lib_utf8.c` e `src/lib_strpack.c`: porte da Lua 5.4.9, como registrado anteriormente.
 - RISC-V inicial: o commit `175094318bacc02a8e3304438cc9b35140e9b04b` (`riscv(interp): add base assembly interpreter VM`) é idêntico por SHA no fork, em `plctlab/LuaJIT` e em `unkgns/LuaJIT`; autor `gns` (`wangbingzhen.riscv@isrc.iscas.ac.cn`), 2026-08-11. O histórico inclui também `8a44b36e` (macros) e `39836423` (hooks). Proveniência do porte inicial rastreada; não se extrapola a identidade do commit para modificações posteriores.

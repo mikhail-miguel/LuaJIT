@@ -45,9 +45,9 @@ for line in MATRIX.read_text(encoding="utf-8").splitlines():
     if m.group(1) in ("OK", "PARTIAL") and m.group(2).startswith("LUA5"):
         selected.append(item)
 check(len(all_rows) == 89, f"matrix rows={len(all_rows)}, expected 89")
-check(Counter(s for s, _ in all_rows) == {"OK": 62, "PARTIAL": 7, "ABSENT": 20}, "matrix status counts differ")
+check(Counter(s for s, _ in all_rows) == {"OK": 63, "PARTIAL": 6, "ABSENT": 20}, "matrix status counts differ")
 check(len(selected) == 65, f"selected rows={len(selected)}, expected 65")
-check(Counter(s for s, _ in selected) == {"OK": 58, "PARTIAL": 7}, "selected OK/PARTIAL counts differ")
+check(Counter(s for s, _ in selected) == {"OK": 59, "PARTIAL": 6}, "selected OK/PARTIAL counts differ")
 rows = T.get("rows", [])
 check(len(rows) == 65, f"triage rows={len(rows)}, expected 65")
 check({r["id"] for r in rows} == {i for _, i in selected}, "triage IDs differ from matrix")
@@ -97,12 +97,20 @@ ref = {"LUA52": "lua52", "LUA53": "lua53", "LUA54": "lua54-9", "LUA55": "lua55"}
 lua_ids = [s for s in DATA["scenarios"] if s.startswith("LUA")]
 different = [s for s in lua_ids if DATA["results"][s]["fork"]["stdout"] != DATA["results"][s][ref[s[:5]]]["stdout"]]
 check(len(lua_ids) == 66, f"LUA differential IDs={len(lua_ids)}, expected 66")
-check(len(different) == 14, f"different IDs={len(different)}, expected 14")
-check(len(lua_ids) - len(different) == 52, "identical count differs")
+check(len(different) == 13, f"different IDs={len(different)}, expected 13")
+check(len(lua_ids) - len(different) == 53, "identical count differs")
 check(set(T["differential"]["different_ids"]) == set(different), "triage differential IDs differ")
-check(len(T["differential"]["review"]) == 14, "differential review count differs")
+check(len(T["differential"]["review"]) == 13, "differential review count differs")
 check({r["id"] for r in T["differential"]["review"]} == set(different), "differential review IDs differ")
 
+cov = DATA["coverage_recheck"]
+check(cov["lua53"] == "random\t-7\tfalse\tfalse\tfalse\t-\n", "Lua 5.3 random")
+for runtime, mode in [("fork", "incremental"), ("lua54", "generational")]:
+    check(cov[runtime] == "random\t-7\tfalse\tfalse\ttrue\tnumber\n" +
+          f"gc\tincremental\t{mode}\t{mode}\tincremental\tfalse\n", runtime + " GC/random")
+    check(cov["reset_"+runtime].endswith("case7 resets=0,0 resume=0 order=ba\n"), runtime + " reset")
+check(DATA["results"]["utf8_nul"]["fork"]["stdout"] == "utf8_nul=n(3),n(3)\n", "UTF-8 NUL")
+check(T["coverage_counts"].get("insuficiente", 0) == 0, "remaining coverage gaps")
 contracts = DATA["contracts_pr9"]
 check(len(contracts) == 12, "expected twelve PR 9 contracts")
 by_id = {r["id"]: r for r in rows}
@@ -222,4 +230,4 @@ if ERRORS:
         print("ERRO:", error, file=sys.stderr)
     print(f"validação semântica dos relatórios: FALHOU; erros={len(ERRORS)}", file=sys.stderr)
     raise SystemExit(1)
-print("validação semântica dos relatórios: OK; matriz=89 (62/7/20), triagem=65, diferenças=14, base=103x6, sondas dirigidas=", len(DATA["targeted"]["cases"]))
+print("validação semântica dos relatórios: OK; matriz=89 (63/6/20), triagem=65, diferenças=13, base=103x6, sondas dirigidas=", len(DATA["targeted"]["cases"]))

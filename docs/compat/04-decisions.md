@@ -2604,3 +2604,34 @@ protótipos dessa origem, inclusive filhos sem upvalues e dumps sem depuração.
 inferência. [Auditoria e reprodução](../audit/env-per-chunk.md).
 
 **Validação exigida.** Sombreamento, closures, ambientes explícitos e padrão, `global` estrito e `<const>`, `setfenv` em chunks legados, `loadstring`, `loadfile`, função leitora, FFI, laço quente compilado pelo JIT, suíte completa, variantes de flags e alvos multiarch. Não mesclar antes de todos os gates passarem.
+
+## ADR-064 — Limites dos contratos aditivos após a revisão de 6e11e70d
+
+**Decisão.** Em 5.1, preservar a superfície pública e os efeitos observáveis
+que os testes de regressão fixam. A identificação abaixo omite o prefixo
+LUA e a versão quando indicada pelo grupo. Esta decisão complementa as ADRs
+011, 019, 038 e 045 e substitui a antiga restrição de NUL do DEBT-013.
+
+* 5.2: UNPACK-INDEX segue __index como 5.3 e USERVALUE-ANY aceita qualquer
+  valor como 5.3+. TABLE-UNPACK conserva o limite bruto. GETLOCAL-VARARG
+  preserva nil na chamada de cauda com parâmetros fixos. COLLECTGC-OPTS
+  devolve o modo incremental efetivo.
+* 5.3: REMOVED-ALIASES conserva os nomes legados. MATH-RANDOM aceita
+  random(0) como extensão de 5.4. BITOPS mantém as regras de 32 bits da
+  biblioteca bit. TABLE-MOVE preserva acesso bruto, sem novos efeitos de
+  metamétodos. IPARIS-INDEX preserva zero resultados no término. MATH-TYPE,
+  MATH-FLOOR-INT e STRING-PACK têm limites de representação em double.
+* 5.4: RANDOM-INT herda esse limite. GC-GENERATIONAL aceita a opção, mas
+  continua incremental. CLOSE não permite yield no fechamento. CORO-CLOSE
+  e LUA54API-RESETTHREAD executam o fechamento no chamador. O reset da
+  própria thread em execução é recusado.
+* 5.5: GLOBAL-KW mantém a recusa de declaração duplicada na compilação e
+  admite declarar nome já existente. CALL-CHAIN mantém a passagem de
+  argumentos aos chamáveis intermediários do fork.
+
+**Consequências.** Os vinte itens continuam classificados como desvios.
+Limites numéricos e semânticas ausentes não são extensões. Alterar aridade,
+metamétodos, frames ou modelo numérico requer nova decisão e diferencial.
+O padrão UTF-8 usa %z para NUL e preserva os bytes iniciais C2–FD da 5.4.9.
+O texto difere da referência. O contrato testado é percorrer caracteres,
+não validar sequências malformadas.

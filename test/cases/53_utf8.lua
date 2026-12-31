@@ -16,13 +16,10 @@ H.test("53: utf8 library is present with the reference surface", function()
     H.ok(H.has_fn(utf8, name), "utf8." .. name)
   end
   H.eq("string", type(utf8.charpattern))
-  -- Two known-good texts: the reference one, and the variant used here, whose
-  -- set starts at 0x01 because LuaJIT's 5.1 pattern engine cannot express a
-  -- NUL inside a set (05-pending.md, LUA53-UTF8-CHARPTN = PARTIAL).
   local reference_text = "[\0-\127\194-\253][\128-\191]*"
-  local nullless_text = "[\1-\127\194-\253][\128-\191]*"
-  H.ok(utf8.charpattern == reference_text or utf8.charpattern == nullless_text,
-       "charpattern is one of the two documented texts")
+  local escaped_text = "[%z\1-\127\194-\253][\128-\191]*"
+  H.ok(utf8.charpattern == reference_text or utf8.charpattern == escaped_text,
+       "Lua 5.4 range with literal or escaped NUL")
 end)
 
 H.test("53: utf8.char encodes single code points", function()
@@ -193,6 +190,17 @@ H.test("53: utf8.charpattern matches exactly one character", function()
     local rest, n = utf8.char(cp):gsub(pat, "")
     return #rest, n
   end
+  local rest, count = eat(0)
+  H.eq(0, rest)
+  H.eq(1, count)
+  local binary = "\0a\0\0\195\169\0"
+  local matches = {}
+  for c in binary:gmatch(pat) do matches[#matches+1] = c end
+  H.eq(6, #matches)
+  H.eq(binary, table.concat(matches))
+  H.eq("######", (binary:gsub(pat, "#")))
+  H.eq(nil, ("\128"):match(pat))
+  H.eq(nil, ("\254"):match(pat))
   H.eq(0, (eat(0x41)), "ASCII")
   H.eq(0, (eat(0xE9)), "2-byte")
   H.eq(0, (eat(0x20AC)), "3-byte")

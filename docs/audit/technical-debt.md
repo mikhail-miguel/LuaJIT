@@ -138,17 +138,17 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 81 |
-| fechados (marcador no título) | 76 |
-| **abertos** | **5** |
+| fechados (marcador no título) | 77 |
+| **abertos** | **4** |
 | abertos: executáveis | 0 |
-| abertos: bloqueados | 1 |
+| abertos: bloqueados | 0 |
 | abertos: dependem de decisão | 4 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 0 |
-| média | 3 |
+| média | 2 |
 | baixa | 2 |
 <!-- debitos:end -->
 
@@ -336,6 +336,12 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   de volta em `2`, três dos cinco casos falham. Suíte em 222 casos / 444
   execuções, verdes. Commit `69f81a9`.
 ## DEBT-002 — gravação de BC_TBC [desvio declarado na 9, implementação pendente]
+
+- **Experimento revertido.** Em 6e11e70d, snapshots ao redor de TBC
+  para nil/false deslocaram quatro abortos para UCLO. Dez abortos TBC
+  permaneceram. Sem prova de restauração para slots ativos. Saída bruta
+  em docs/audit/contracts.md. A implementação permanece pendente.
+
 
 - **Revalidação em 9eddf7d9:** a sonda ampliada de contracts.md reproduz
   ordem, reentrada e substituição do erro em 12.848 bytes, com 14 abortos
@@ -626,6 +632,11 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (b) com a nota no release notes (já feito).
 - **Encerramento:** ADR (existe) e teste de fronteira (existe).
 ## DEBT-013 — `utf8.charpattern` não casa byte NUL [resolvido na 9]
+
+- **Correção posterior (e4f68f0b, ADR-064).** %z resolve NUL sem mexer
+  no motor de padrões. Antes, quatro falhas em 40 execuções do teste
+  ampliado. Depois, 40/40 no fork e 20/20 em Lua 5.4.9. Histórico abaixo.
+
 
 - **Origem:** fork (etapa 3) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
@@ -1623,7 +1634,7 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   (ou nativo com libc multilib) num job de CI.
 - **Triagem (etapa 9):** bloqueio — `make TARGET_LJARCH=x86` nesta árvore morre em `cc1: error: CPU you selected does not support x86-64 instruction set` (sem multilib e sem `i686-linux-gnu-gcc`; `command -v qemu-i386` → MISSING). A condição de encerramento pede execução em qemu-i386 num job de CI: o build nem chega a existir aqui. Precisa de runner com toolchain i686 + qemu (o CI tem), não deste ambiente.
 
-## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum [x86 feito na 34]
+## DEBT-037 — Cobertura de arquitetura: mips e mips64 sem execução em lugar nenhum [resolvido com a execução de PPC em Trixie]
 
 - **Origem:** upstream + processo · **Categoria:** cobertura de teste ·
   **Criticidade:** alta · **Prioridade:** P2
@@ -1866,7 +1877,7 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   sem o bundle) está escrito em `docs/releases/README.md`, seção "Proveniência",
   e a primeira release a exercitar isso é a `v2.1-compat55-0.0.9`.
 
-## DEBT-043 — Actions por tag e imagens flutuantes
+## DEBT-043 — Actions por tag e imagens flutuantes [resolvido no PR #13]
 
 - **Origem:** processo · **Categoria:** CI · **Criticidade:** média ·
   **Prioridade:** P2
@@ -1888,6 +1899,16 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   já emitem aviso de depreciação do Node 20 nos runs; é a mesma classe deste
   item (referência por tag móvel, sem SHA), não um defeito novo.
 - **Triagem (etapa 9):** bloqueio — a metade do digest não fecha daqui: `curl -sS -m 8 https://registry-1.docker.io/v2/` devolve `OpenSSL SSL_connect: SSL_ERROR_SYSCALL` (código 000), então o digest do `debian:bookworm` não pode ser resolvido neste ambiente. Travar as actions por SHA é possível (api.github.com responde), mas a condição de encerramento é o workflow inteiro sem tag móvel nem imagem flutuante.
+- **Fechamento no PR #13.** Sete workflows com 37 usos de seis actions por
+  SHA de commit e 11 imagens por digest. Os jobs 163872584658 e 163872584675
+  do run 52930719453 registraram os digests de Bookworm e Trixie.
+  Para checkout, upload, MSVC e MSYS2 foram preservados os commits dos jobs
+  Linux e Windows. Para download e atestação, usamos os commits das tags
+  v4 e v2, respectivamente (`git ls-remote`, com desreferenciamento de v2).
+  `python3 test/tools/audit/workflow_pins.py` rejeitou 48 referências em
+  9c76d188 e aceitou as sete definições atualizadas. A verificação cobre
+  os campos em bloco usados no projeto. Pacotes instalados via apt e
+  imagens dos runners hospedados ainda podem mudar.
 
 ## DEBT-044 — Matriz de conformidade e benchmarks não são verificados por push `[resolvido na 6d]`
 
@@ -2630,13 +2651,12 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   **Criticidade:** média · **Prioridade:** P3
 - **Local:** `src/vm_s390x.dasc`, macro `vm_round` (`fidbra f0, mask, f0, 0` com
   máscaras 7/6/5 para `floor`/`ceil`/`trunc`).
-- **Problema:** o sinal do zero se perde quando o resultado do arredondamento é
-  exatamente zero. `math.floor(-0.0)` e `math.ceil(-0.5)` devolvem `+0.0` no
-  alvo; a referência (Lua 5.4/5.5) e o x86-64 devolvem `-0.0`, e a diferença é
-  observável por `1/math.floor(-0.0)` (`+inf` no alvo, `-inf` no x86-64) e por
-  `tostring` ("0" contra "-0"). Os **modos de arredondamento estão certos**
-  (`floor(-1.5) = -2`, `floor(-0.5) = -1`, `ceil(-0.5) = 0`, `floor(0.5) = 0`),
-  então não é a máscara: é o bit de sinal do zero.
+- **Problema:** o s390x difere do x86-64 do fork. A atribuição anterior
+  de zero negativo à Lua 5.4/5.5 estava incorreta. Para reproduzir, execute
+  `lua -e 'print(1/math.floor(-0.0), 1/math.ceil(-0.5))'`.
+  Lua 5.2.4 e o fork x86-64 imprimem `-inf -inf`. Lua 5.3.6, 5.4.9 e 5.5.0
+  imprimem `inf inf` e retornam zero inteiro nas duas operações. Na 5.4.9,
+  `math_floor` e `math_ceil` usam `pushnumint` em `lmathlib.c`.
 - **Evidência:** sonda do convidado, anotação do run `52511046588`
   (`test/tools/diag/s390x.lua`, arch=s390x):
 
@@ -2655,19 +2675,17 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
   importa. O caso `regression/13_math_round_sign.lua` continua verde porque ele
   pina *traço = interpretador* (o defeito do DEBT-054), não um valor absoluto —
   no s390x não há traço, e a comparação é trivialmente satisfeita.
-- **O que falta:** decidir se a normalização é do VM (depois do `fidbra`, copiar
-  o bit de sinal do operando quando o resultado é zero) ou se o comportamento do
-  alvo é o documentado. A primeira exige confirmar na PoP do z/Architecture qual
-  é o resultado prescrito de `FIDBRA` para um zero exato — sem isso, "consertar"
-  é chutar contra o hardware.
-- **Encerramento (proposto):** uma das duas: (a) o VM normaliza o sinal do zero e
-  a sonda do `diag.yml` passa a imprimir `-inf -inf` nas duas linhas, com um caso
-  na suíte que pina o valor absoluto no alvo; ou (b) a PoP confirma que o
-  `FIDBRA` do alvo não preserva o sinal, a divergência entra declarada em ADR
-  (como a do `lua_hash` de BE, ADR-048) e a sonda do `diag.yml` fica como a
-  medida de referência.
-- **Triagem (etapa 9):** decisao — precisa de uma fonte (a PoP) antes de qualquer
-  código; a sonda já existe e roda no CI.
+- **Isolamento no PR #13:** em `math_round`, depois de `vm_round`, o
+  `cfdbr` converte o resultado representável em inteiro e `fff_resi`
+  aplica `setint`. Zero inteiro não distingue sinais. Uma mudança apenas
+  no helper não preservaria o sinal através dessa conversão.
+  `test/tools/round_zero.c` compara o retorno direto dos helpers com o
+  valor e a tag interna após a chamada Lua. Inclui `floor(0.5)` como
+  controle positivo. Em x86-64 os três resultados são doubles com sinais
+  negativo, negativo e positivo. A sonda roda no job s390x do multiarch.
+- **Triagem (etapa 9):** decisao — escolher entre uniformidade com x86-64
+  e o zero inteiro das referências 5.3 a 5.5. A sonda não impõe política
+  de sinal. Não extrapolar a medição de arredondamento para multiplicação.
 - **Relacionados:** `10-s390x-port.md` §4, DEBT-065, DEBT-054 (o caso que pina
   traço = interpretador e que **não** pega este defeito).
 

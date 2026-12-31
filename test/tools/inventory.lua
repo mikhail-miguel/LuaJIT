@@ -404,8 +404,7 @@ add("5.3", "utf8", "low", "LUA53-UTF8-CHARPTN",
   local pat = utf8.charpattern
   local n = 0
   for _ in ("a\0b"):gmatch(pat) do n = n + 1 end
-  -- LuaJIT's 5.1 pattern engine is NUL terminated, so a NUL byte cannot be
-  -- described by a set and charpattern skips it: 2 matches instead of 3.
+  -- Count actual matches, independently of the pattern spelling.
   return n == 3 or "partial"
 end)
 add("5.3", "base", "low", "LUA53-IPARIS-INDEX", "ipairs() honours __index", function()

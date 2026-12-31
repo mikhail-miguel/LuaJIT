@@ -164,3 +164,52 @@ vetor restaurado após materialização dos slots. Repita com trace lateral,
 realocação, erro e dois frames ativos. Rejeite links com estados divergentes.
 Se o traço sair antes de UCLO em toda iteração, ainda falta provar a volta
 compilada do laço. Só então reavalie a implementação.
+
+## DEBT-002, experimento revertido em 6e11e70d
+
+Build com LUA_USE_ASSERT. No caso TBC de lj_record_ins, desabilitei a
+fusão de snapshot, chamei lj_snap_add e li A com getslot. Para nil/false
+marquei needsnap. Para os demais valores mantive o aborto antes de publicar
+qualquer entrada. O protótipo não chegou a implementar o estado de slots
+ativos. Nem a volta do laço com valor inerte foi gravada, pois UCLO aborta.
+Apenas ignorar UCLO perderia o fechamento de upvalues e de slots ativos.
+Não houve saída lateral compilada demonstrável entre registro e fechamento.
+O teste diferencial acima deu cmp=0 nas duas comparações, 12.848 bytes.
+O log completo de -Ohotloop=2 -jv foi:
+
+```text
+[TRACE   1 tbc_exit.lua:4 return]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE   2 (1/0) tbc_exit.lua:5 return]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:28 -- NYI: bytecode TBC    at tbc_exit.lua:14]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:13 -- NYI: bytecode TBC    at tbc_exit.lua:14]
+[TRACE --- tbc_exit.lua:36 -- NYI: bytecode UCLO   at tbc_exit.lua:39]
+[TRACE --- tbc_exit.lua:36 -- NYI: bytecode UCLO   at tbc_exit.lua:39]
+[TRACE --- tbc_exit.lua:36 -- NYI: bytecode UCLO   at tbc_exit.lua:39]
+[TRACE --- tbc_exit.lua:36 -- NYI: bytecode UCLO   at tbc_exit.lua:39]
+[TRACE   3 tbc_exit.lua:53 return]
+[TRACE --- tbc_exit.lua:69 -- NYI: bytecode TBC    at tbc_exit.lua:70]
+[TRACE   4 (3/0) tbc_exit.lua:54 return]
+[TRACE --- tbc_exit.lua:59 -- leaving loop in root trace at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:69 -- NYI: bytecode TBC    at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:59 -- leaving loop in root trace at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:69 -- NYI: bytecode TBC    at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:59 -- leaving loop in root trace at tbc_exit.lua:71]
+[TRACE   5 tbc_exit.lua:49 up-recursion]
+```
+
+## Sondas de cobertura (ADR-064)
+
+Rode `test/tools/audit/remaining.lua` com Lua 5.3.6, Lua 5.4.9 e o fork.
+Use os dois comandos no cabeçalho de `test/tools/refprobe/resetthread.c`
+com as bibliotecas correspondentes. O caso 7 verifica duas reinicializações
+e reutilização com função nova, estado e pilha vazios após cada reset,
+ordem ba e ausência de fechamento duplicado. As saídas estão registradas
+em divergence-results.json, seção coverage_recheck. A cobertura de random
+mede interfaces e limites, sem inferir uniformidade ou número de bits.
+O teste de modos mede o modo anterior retornado e a opção inválida.
+Não há coleta geracional no fork.

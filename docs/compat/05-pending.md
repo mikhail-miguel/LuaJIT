@@ -166,10 +166,9 @@ reaberto pelo ADR-063. O suporte é parcial e limitado ao código-fonte com `E`.
 
 | risco | impacto | mitigação atual |
 |-------|---------|-----------------|
-| ppc sem execução (emulador não decodifica `0xfc17048e`) | regressão de ppc invisível; e **nenhuma semântica big-endian medida** por essa via | job não bloqueante, estado no resumo do run e artefato com o traço `-d in_asm` (DEBT-040, fechado); execução segue pendente em DEBT-037/MIK-93. Desde o item 12b a testemunha BE que **termina** a suíte é o **s390x**, e é dela que sai a medida ([`10-s390x-port.md`](10-s390x-port.md) §5) |
-| s390x sem callbacks do FFI | a direção C→Lua da ABI não é verificada no único alvo BE que roda a suíte | erro nomeado, `SKIP` contado no `make ffiabi` e `H.needs("ffi_callbacks")` no caso da suíte; lacuna no **DEBT-065** (P2), com decisão na ADR-055 |
-| sinal do zero em `math.floor`/`math.ceil` no s390x | `1/math.floor(-0.0)` dá `+inf` no alvo e `-inf` na referência | sonda do `diag.yml` a cada push; **DEBT-066** (P3) depende da PoP do z/Architecture antes de qualquer código |
-| x86/mips/mips64 sem execução | handlers novos gerados e nunca rodados | catálogo DEBT-036/DEBT-037 |
+| PPC não bloqueante | uma regressão pode passar sem bloquear o PR | conferir a suíte e a sonda C de sin(0) separadamente. Job 163872584675 com Trixie, 892 testes, 882 aprovados, 0 falhas e 10 ignorados |
+| s390x sem callbacks do FFI | a direção C→Lua da ABI não é verificada no s390x | erro nomeado, `SKIP` contado no `make ffiabi` e `H.needs("ffi_callbacks")` no caso da suíte; lacuna no **DEBT-065** (P2), com decisão na ADR-055 |
+| sinal do zero em `math.floor`/`math.ceil` no s390x | `1/math.floor(-0.0)` dá `+inf` no alvo e em Lua 5.3 a 5.5, mas `-inf` no x86-64 do fork e na Lua 5.2.4 | **DEBT-066** (P3). A sonda `round_zero.c` separa o helper da conversão para inteiro |
 | modelo de número aproximado (ADR-002/021) | `math.type(3.0)` responde `integer` | desvio declarado na matriz e testado |
 | `_ENV` sem `E` | `local _ENV` não isola globais no modo padrão | documentado em [`../semantics.md`](../semantics.md) §6 e DEBT-032 |
 | suíte nova, sem cobertura medida | ponto cego | DEBT-027 (medir cobertura de C) |
