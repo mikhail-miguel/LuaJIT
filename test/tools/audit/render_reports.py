@@ -111,7 +111,6 @@ PRESENCE = {
 # still have an observed difference; it can also have a difference and insufficient
 # coverage for the rest of the contract.
 INSUF = {
-    "LUA53-IDIV-CDATA": "há testes FFI no x86-64, mas Lua oficial não oferece FFI e o PPC atual falha nesses casos",
     "LUA53-MATH-RANDOM": "intervalos normais são testados; a interface random(0) difere e a distribuição de PRNG não é oráculo de bits",
     "LUA54-GC-GENERATIONAL": "o teste declara o desvio do collector; a transição generational/incremental não é implementada",
     "LUA54API-RESETTHREAD": "a sonda C é uma amostra e o raw difere no caso 3 e no caso 6 exclusivo do fork",
@@ -128,7 +127,7 @@ D_IDS = {
     "LUA54-CLOSE", "LUA54-CORO-CLOSE", "LUA54-GC-GENERATIONAL",
     "LUA54API-RESETTHREAD", "LUA55-GLOBAL-KW", "LUA55-CALL-CHAIN",
 }
-I_IDS = {"LUA53-IDIV-CDATA"}
+I_IDS = set()
 D_IDS.update({
     "LUA53-BITOPS", "LUA53-TABLE-MOVE", "LUA53-MATH-FLOOR-INT",
     "LUA53-REMOVED-ALIASES", "LUA54-RANDOM-INT",
@@ -139,7 +138,7 @@ D_IDS.update({
 PINS = {
     "LUA52-UNPACK-INDEX": ("fixado", ["test/cases/52_table.lua"], "DEBT-028: table.unpack segue __index como Lua 5.3.6. Lua 5.2.4 usa lua_rawgeti"),
     "LUA52-COLLECTGC-OPTS": ("fixado", ["test/cases/52_base.lua"], "ADR-019: coletor sempre incremental. Lua 5.2.4 troca o modo e retorna zero"),
-    "LUA52-USERVALUE-ANY": ("decisão pendente", ["test/cases/52_base.lua"], "Recomenda-se manter DEBT-029/ADR-038 como extensão de Lua 5.3+. Lua 5.2.4 restringe a tabela ou nil. Sem alteração"),
+    "LUA52-USERVALUE-ANY": ("desvio deliberado", ["test/cases/52_base.lua"], "DEBT-029/ADR-038 ratificado pelo proprietário. Aceita qualquer valor desde Lua 5.3. Lua 5.2.4 exige tabela ou nil."),
     "LUA52-ENV": ("fora_do_escopo_optico", ["test/cases/regression/12_deviations.lua"], "local _ENV sem E é desvio declarado separado; não é falha do modo tE"),
     "LUA52-TABLE-UNPACK": ("fixado", ["test/cases/52_table.lua"], "BEHAVIOUR-PIN: comprimento padrão raw e rejeição de argumento não-tabela"),
     "LUA52-GETLOCAL-VARARG": ("fixado", ["test/cases/52_base.lua"], "BEHAVIOUR-PIN: tail call com parâmetros fixos devolve nil"),
@@ -186,8 +185,8 @@ SCOPE = {
     "LUA52-GC-TABLE": "build padrão com tabgc ligado; não generaliza para builds desabilitadas",
     "LUA52-ISYIELDABLE": "comportamento da extensão no fork; Lua 5.2.4 não fornece o mesmo oráculo",
     "LUA52-IO-READ-L": "forma L sem asterisco; *L é evidência separada",
-    "LUA53-IDIV": "x86-64 atual; PPC atual permanece pendente",
-    "LUA53-IDIV-MM": "x86-64 atual; PPC atual permanece pendente",
+    "LUA53-IDIV": "x86-64 e PPC32 sob QEMU 10.0.13",
+    "LUA53-IDIV-MM": "x86-64 e PPC32 sob QEMU 10.0.13",
     "LUA53-UTF8": "funções utf8 da 5.3 testadas no fork; aridade 5.5 fica separada",
     "LUA54-CLOSE": "fechamento básico e yield; cobertura JIT específica não é generalizada",
     "LUA55-TABLE-CREATE": "comportamento funcional de table.create; texto de erro DEBT-052 fica separado",
@@ -278,7 +277,7 @@ for key, case in CONTRACTS.items():
     evidence = (["test/tools/audit/api_copy.c", "Makefile"] if key == "LUA52API-COPY"
                 else ["test/tools/audit/contracts.lua", "test/cases/audit_contracts.lua"])
     TESTED[key] = TESTED.get(key, PARTIAL.pop(key, PRESENCE.pop(key, []))) + evidence
-    SCOPE[key] = case["scope"]
+    SCOPE[key] = (DATA["ppc_recheck"] if key == "LUA53-IDIV-CDATA" else case)["scope"]
     if key in D_IDS:
         PINS[key] = ("documentado", evidence, case["scope"])
 
@@ -512,7 +511,7 @@ for a in AUXILIARY:
 lines += ["", "## Cobertura atual", "",
           f"A suíte completa do HEAD auditado `{head}` rodou com `src/luajit test/run.lua`: **866 tests, 856 passed, 0 failed, 10 skipped (on+off)**, `rc=0`, stderr vazio.", "",
           "Os 50 arquivos de `test/cases` também foram executados em processos separados; os resumos estão em `docs/audit/divergence-results.json` (`suite_files.records`). Os números do harness são execuções on+off, não contagens de casos lógicos.", "",
-          "Esses resultados não eliminam os desvios acima: vários testes fixam deliberadamente desvios em vez de afirmar conformidade com a referência. PPC atual continua pendente e é detalhado em `pending.md`.", "",
+          "Esses resultados não eliminam os desvios acima: vários testes fixam deliberadamente desvios em vez de afirmar conformidade com a referência. A revalidação PPC está em `pending.md`.", "",
           "## Artefatos", "",
           "- `docs/audit/matrix-triage.json`: 65 linhas legíveis por máquina, quatro eixos, contagens e revisão differential.",
           "- `docs/audit/divergence-table.md`: 103 cenários × seis interpretadores, com saídas brutas.",
@@ -569,7 +568,7 @@ lines = [
     "# Pendências da auditoria de divergências e frescor", "",
     RECHECK, "",
     "## Revisão do PR 9", "",
-    "Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibilidade e o desenho do DEBT-002. O PPC do job 163568421885 reproduziu os 15 nomes conhecidos. A revisão local não tem execução remota.", "",
+    "Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibilidade e o desenho do DEBT-002. O PPC do job 163568421885 reproduziu os 15 nomes conhecidos. Veja a revalidação abaixo.", "",
     "## Desvios que exigem decisão ou documentação", "",
     "| ID | comportamento | diferença | desvio fixado |","|---|---|---|---|",
 ]
@@ -589,16 +588,28 @@ lines += ["", "## Diferenças fora do escopo principal", "",
           "- `LUA53-UTF8`: a aridade de `utf8.offset` da 5.5 não reescreve a linha 5.3; a diferença fica em `LUA55-UTF8-OFFSET` e na sonda dirigida.", "",
           "## Validação externa atual", "",
           f"- CI `52819446469` e multiarch `52819446787`: API e página pública marcam `success` para o HEAD auditado `{head}`. Isso valida o HEAD versionado na evidência, não os artefatos de auditoria nem um commit de publicação posterior.",
-          "- **PPC atual não está validado**: run `52819446787`, job `163501144519`; a API mostra job/passos `success`, mas as anotações públicas mostram `Process completed with exit code 1`, `851 tests, 826 passed, 15 failed, 10 skipped`, guest Illegal instruction e `pending and unresolved`. Os 15 nomes estão no JSON `ci.ppc.failed_cases`.",
+          "- **PPC histórico**: run `52819446787`, job `163501144519`; a API mostra job/passos `success`, mas as anotações públicas mostram `Process completed with exit code 1`, `851 tests, 826 passed, 15 failed, 10 skipped`, guest Illegal instruction e `pending and unresolved`. Os 15 nomes estão no JSON `ci.ppc.failed_cases`.",
           "- Download de `ppc-logs` (artifact `18268817748`) e endpoint de logs falharam com `EOF`; a evidência usada é a página pública do job, não uma afirmação de logs integralmente inspecionados.",
-          "- PR 9, Linux x86-64 com LUAJIT_ENABLE_LUA55COMPAT: 892 testes, 880 aprovados, 12 ignorados. O passo extra antes ignorado agora tem uma sonda própria. A execução remota ainda está pendente.", "",
+          "- PR 9, Linux x86-64 com LUAJIT_ENABLE_LUA55COMPAT: 892 testes, 880 aprovados, 12 ignorados. O passo extra antes ignorado agora tem uma sonda própria. Contagem local histórica.", "",
+          "### Revalidação PPC32 em 9eddf7d9", "",
+          "Job 163600717848 → jobs 163699993797 e 163705131456 após c1682bd4. Das 15 falhas, 14 desapareceram. O SIGILL em sin(0) também ocorre em C puro. Com o mesmo ELF e sysroot e apenas o QEMU atualizado de 7.2 para 10.0.13, a suíte local terminou com 892/882/0/10. Detalhes em contracts.md.", "",
+          f"CI PPC após a troca (job {DATA['ppc_recheck']['ci_after']['job']}): `{DATA['ppc_recheck']['ci_after']['probe']}`, `{DATA['ppc_recheck']['ci_after']['summary']}`.", "",
+          "| Falha de origem | Após IDIV | QEMU 10 local |", "|---|---|---|"]
+for name in DATA["ppc_recheck"]["before"]:
+    status = "SIGILL" if name in DATA["ppc_recheck"]["after_idiv"] else "ausente"
+    result = "22 casos aprovados" if status == "SIGILL" else "aprovado"
+    lines.append(f"| `{md(name)}` | {status} | {result} |")
+lines += ["",
           "## Fontes oficiais 5.2.4", ""]
 for source in DATA.get("official_sources", {}).get("sources", []):
     lines.append(f"- `{source['path']}`:{source['lines']} — {source['fact']} SHA-256 `{source['sha256']}`.")
 lines += ["", "## Proveniência e manifesto", "",
           f"- Gerador e verificador foram exercitados; {manifest_note}.",
           "- No momento da geração, `HEAD` simbólico era permitido somente para arquivos novos do worktree; após o commit, o manifesto é regenerado com hashes reais. Teste negativo confirma rejeição para `src/lib_utf8.c`, que já está no diff de HEAD.",
-          "- Origens são atribuídas por caminho. `src/lib_utf8.c` e `src/lib_strpack.c` têm origem de porte da Lua 5.4.9; RISC-V inicial e `src/lj_arch.h` permanecem `não rastreada` sem inferência. Lacunas de proveniência continuam sendo pendências de auditoria, não prova de origem.", "",
+          "- `src/lib_utf8.c` e `src/lib_strpack.c`: porte da Lua 5.4.9, como registrado anteriormente.",
+          "- RISC-V inicial: o commit `175094318bacc02a8e3304438cc9b35140e9b04b` (`riscv(interp): add base assembly interpreter VM`) é idêntico por SHA no fork, em `plctlab/LuaJIT` e em `unkgns/LuaJIT`; autor `gns` (`wangbingzhen.riscv@isrc.iscas.ac.cn`), 2026-08-11. O histórico inclui também `8a44b36e` (macros) e `39836423` (hooks). Proveniência do porte inicial rastreada; não se extrapola a identidade do commit para modificações posteriores.",
+          "- `src/lj_arch.h`: histórico rastreável à distribuição oficial `LuaJIT/LuaJIT`; commit compartilhado por SHA `7ff85518540617c0f97c4720558bb21c245994a8` (Mike Pall, 2026-06-24, colisão de macro iOS). O histórico do caminho remonta pelo menos à versão beta1 de 2009 (`55b16959`). Isso comprova a proveniência do arquivo do upstream, não a autoria individual de cada linha modificada pelo fork.",
+          "",
           "## Comandos de validação", "",
           "- `PYTHONDONTWRITEBYTECODE=1 python3 -B test/tools/audit/render_reports.py`",
           "- `PYTHONDONTWRITEBYTECODE=1 python3 -B test/tools/audit/validate_reports.py`",
