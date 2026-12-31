@@ -1,6 +1,6 @@
 # Saídas diferenciais isoladas
 
-Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
+ADR-065 documenta a revisão RISC-V e as decisões pendentes 051, 065 e 066. DEBT-002 continua sem prova de saída compilada com fecháveis ativos (contracts.md). Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
 
 **103 cenários × 6 interpretadores = 618 processos; todos rc=0 e stderr vazio.**
 
@@ -120,7 +120,7 @@ Os 13 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `m
 
 | sonda | resultado |
 |---|---|
-| `lua_copy` | saída idêntica em top/middle/nil; apenas três casos, portanto cobertura insuficiente para o contrato integral. |
+| `lua_copy` | saída idêntica em top/middle/nil; amostra inicial de três casos, ampliada com test/tools/audit/api_copy.c em contracts_pr9. |
 | `lua_resetthread` | saída bruta difere no diagnóstico do caso 3 e no caso 6 exclusivo do fork; após normalização limitada, casos comuns são idênticos. Veredito: DESVIO. |
 
 ## Sondas dirigidas canônicas
