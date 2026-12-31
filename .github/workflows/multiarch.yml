@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build
         run: make -j"$(nproc)"
@@ -186,7 +186,7 @@ jobs:
       # the job log is unreachable from the environment that publishes.
       - name: Keep the logs of this job
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: arm64-logs
           path: |
@@ -223,7 +223,7 @@ jobs:
           - arch: arm
             packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
             cc: arm-linux-gnueabihf-gcc
-            container: debian:bookworm
+            container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
             sysroot: /usr/arm-linux-gnueabihf
             emulator: qemu-arm-static
             # 32-bit target: the generator needs a 32-bit host buildvm.
@@ -241,14 +241,14 @@ jobs:
           - arch: x86
             packages: ''
             cc: i686-linux-gnu-gcc
-            container: debian:bookworm
+            container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
             sysroot: /usr/i686-linux-gnu
             emulator: qemu-i386-static
             host32: true
           - arch: ppc
             packages: gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
             cc: powerpc-linux-gnu-gcc
-            container: debian:trixie
+            container: debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
             sysroot: /usr/powerpc-linux-gnu
             emulator: qemu-ppc
             host32: true
@@ -260,14 +260,14 @@ jobs:
           - arch: mips
             packages: gcc-mips-linux-gnu libc6-dev-mips-cross
             cc: mips-linux-gnu-gcc
-            container: debian:bookworm
+            container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
             sysroot: /usr/mips-linux-gnu
             emulator: qemu-mips-static
             host32: true
           - arch: mips64
             packages: gcc-mips64-linux-gnuabi64 libc6-dev-mips64-cross
             cc: mips64-linux-gnuabi64-gcc
-            container: debian:bookworm
+            container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
             sysroot: /usr/mips64-linux-gnuabi64
             emulator: qemu-mips64-static
             host32: false
@@ -277,7 +277,7 @@ jobs:
           - arch: riscv64
             packages: gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
             cc: riscv64-linux-gnu-gcc
-            container: debian:bookworm
+            container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
             sysroot: /usr/riscv64-linux-gnu
             emulator: qemu-riscv64-static
             host32: false
@@ -289,7 +289,7 @@ jobs:
           - arch: s390x
             packages: gcc-s390x-linux-gnu libc6-dev-s390x-cross
             cc: s390x-linux-gnu-gcc
-            container: debian:bookworm
+            container: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
             sysroot: /usr/s390x-linux-gnu
             emulator: qemu-s390x-static
             host32: false
@@ -301,13 +301,13 @@ jobs:
           - arch: loongarch64
             packages: gcc-loongarch64-linux-gnu libc6-dev-loong64-cross
             cc: loongarch64-linux-gnu-gcc
-            container: debian:trixie
+            container: debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
             sysroot: /usr/loongarch64-linux-gnu
             emulator: qemu-loongarch64-static
             host32: false
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install the cross compiler and the emulator
         run: |
@@ -1051,7 +1051,7 @@ jobs:
       # repository.
       - name: Keep the logs of this job
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.arch }}-logs
           path: |
