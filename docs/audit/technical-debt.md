@@ -337,6 +337,12 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   execuções, verdes. Commit `69f81a9`.
 ## DEBT-002 — gravação de BC_TBC [desvio declarado na 9, implementação pendente]
 
+- **Experimento revertido.** Em 6e11e70d, snapshots ao redor de TBC
+  para nil/false deslocaram quatro abortos para UCLO. Dez abortos TBC
+  permaneceram. Sem prova de restauração para slots ativos. Saída bruta
+  em docs/audit/contracts.md. A implementação permanece pendente.
+
+
 - **Revalidação em 9eddf7d9:** a sonda ampliada de contracts.md reproduz
   ordem, reentrada e substituição do erro em 12.848 bytes, com 14 abortos
   TBC. Ainda falta executar as saídas laterais em torno da publicação.
@@ -626,6 +632,11 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
 - **Recomendação:** (b) com a nota no release notes (já feito).
 - **Encerramento:** ADR (existe) e teste de fronteira (existe).
 ## DEBT-013 — `utf8.charpattern` não casa byte NUL [resolvido na 9]
+
+- **Correção posterior (e4f68f0b, ADR-064).** %z resolve NUL sem mexer
+  no motor de padrões. Antes, quatro falhas em 40 execuções do teste
+  ampliado. Depois, 40/40 no fork e 20/20 em Lua 5.4.9. Histórico abaixo.
+
 
 - **Origem:** fork (etapa 3) · **Categoria:** linguagem ·
   **Criticidade:** baixa · **Prioridade:** P3
