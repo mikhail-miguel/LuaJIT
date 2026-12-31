@@ -1,0 +1,339 @@
+    # As 335 alterações em relação ao LuaJIT original
+
+Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 335 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (73), infraestrutura de teste (156) e recurso de compatibilidade (40); 36 + 30 + 73 + 156 + 40 = 335.
+
+- [build] `.github/workflows/release.yml` — status A
+    - [build] `.github/workflows/windows-release.yml` — status A
+    - [build] `.gitignore` — status M
+    - [build] `Makefile` — status M
+    - [build] `src/host/buildvm_asm.c` — status M
+    - [build] `src/host/buildvm_lib.c` — status M
+    - [build] `src/host/buildvm.c` — status M
+    - [build] `src/jit/dis_loongarch64.lua` — status A
+    - [build] `src/jit/dis_riscv.lua` — status A
+    - [build] `src/jit/dis_riscv64.lua` — status A
+    - [build] `src/jit/dis_s390x.lua` — status A
+    - [build] `src/lj_asm_arm64.h` — status M
+    - [build] `src/lj_asm_loongarch64.h` — status A
+    - [build] `src/lj_asm_riscv64.h` — status A
+    - [build] `src/lj_asm_x86.h` — status M
+    - [build] `src/lj_emit_arm64.h` — status M
+    - [build] `src/lj_emit_loongarch64.h` — status A
+    - [build] `src/lj_emit_riscv.h` — status A
+    - [build] `src/lj_target_loongarch64.h` — status A
+    - [build] `src/lj_target_riscv.h` — status A
+    - [build] `src/lj_target_s390x.h` — status A
+    - [build] `src/Makefile.dep` — status M
+    - [build] `src/Makefile` — status M
+    - [build] `src/msvcbuild.bat` — status M
+    - [build] `src/vm_arm.dasc` — status M
+    - [build] `src/vm_arm64.dasc` — status M
+    - [build] `src/vm_loongarch64.dasc` — status A
+    - [build] `src/vm_mips.dasc` — status M
+    - [build] `src/vm_mips64.dasc` — status M
+    - [build] `src/vm_ppc.dasc` — status M
+    - [build] `src/vm_riscv64.dasc` — status A
+    - [build] `src/vm_s390x.dasc` — status A
+    - [build] `src/vm_x64.dasc` — status M
+    - [build] `src/vm_x86.dasc` — status M
+    - [build] `tools/packaging/check-deb-versions.sh` — status A
+    - [build] `tools/packaging/make-deb.sh` — status A
+    - [correção de defeito] `src/jit/bc.lua` — status M
+    - [correção de defeito] `src/jit/bcsave.lua` — status M
+    - [correção de defeito] `src/lib_ffi.c` — status M
+    - [correção de defeito] `src/lj_alloc.c` — status M
+    - [correção de defeito] `src/lj_asm.c` — status M
+    - [correção de defeito] `src/lj_bcdump.h` — status M
+    - [correção de defeito] `src/lj_carith.c` — status M
+    - [correção de defeito] `src/lj_ccall.c` — status M
+    - [correção de defeito] `src/lj_ccall.h` — status M
+    - [correção de defeito] `src/lj_ccallback.c` — status M
+    - [correção de defeito] `src/lj_crecord.c` — status M
+    - [correção de defeito] `src/lj_dispatch.h` — status M
+    - [correção de defeito] `src/lj_frame.h` — status M
+    - [correção de defeito] `src/lj_gdbjit.c` — status M
+    - [correção de defeito] `src/lj_ir.c` — status M
+    - [correção de defeito] `src/lj_ir.h` — status M
+    - [correção de defeito] `src/lj_ircall.h` — status M
+    - [correção de defeito] `src/lj_jit.h` — status M
+    - [correção de defeito] `src/lj_lib.c` — status M
+    - [correção de defeito] `src/lj_lib.h` — status M
+    - [correção de defeito] `src/lj_mcode.c` — status M
+    - [correção de defeito] `src/lj_opt_fold.c` — status M
+    - [correção de defeito] `src/lj_opt_loop.c` — status M
+    - [correção de defeito] `src/lj_opt_mem.c` — status M
+    - [correção de defeito] `src/lj_opt_narrow.c` — status M
+    - [correção de defeito] `src/lj_tab.c` — status M
+    - [correção de defeito] `src/lj_tab.h` — status M
+    - [correção de defeito] `src/lj_target.h` — status M
+    - [correção de defeito] `src/lj_trace.c` — status M
+    - [correção de defeito] `src/luajit.c` — status M
+    - [documentação] `docs/architecture.md` — status A
+    - [documentação] `docs/audit/6c-report.md` — status A
+    - [documentação] `docs/audit/6d-report.md` — status A
+    - [documentação] `docs/audit/7-evidence.md` — status A
+    - [documentação] `docs/audit/8-evidence.md` — status A
+    - [documentação] `docs/audit/compat-matrix-triage.md` — status A
+    - [documentação] `docs/audit/contracts.md` — status A
+    - [documentação] `docs/audit/coverage.md` — status A
+    - [documentação] `docs/audit/debt063-estimate.md` — status A
+    - [documentação] `docs/audit/divergence-manifest.json` — status A
+    - [documentação] `docs/audit/divergence-results.json` — status A
+    - [documentação] `docs/audit/divergence-table.md` — status A
+    - [documentação] `docs/audit/env-per-chunk.md` — status A
+    - [documentação] `docs/audit/gc54-estimate.md` — status A
+    - [documentação] `docs/audit/matrix-triage.json` — status A
+    - [documentação] `docs/audit/pending.md` — status A
+    - [documentação] `docs/audit/technical-debt.md` — status A
+    - [documentação] `docs/build.md` — status A
+    - [documentação] `docs/compat/01-inventory.md` — status A
+    - [documentação] `docs/compat/02-plan.md` — status A
+    - [documentação] `docs/compat/03-state.md` — status A
+    - [documentação] `docs/compat/04-decisions.md` — status A
+    - [documentação] `docs/compat/05-pending.md` — status A
+    - [documentação] `docs/compat/06-style.md` — status A
+    - [documentação] `docs/compat/07-estimate-ports.md` — status A
+    - [documentação] `docs/compat/08-upstream-triage.md` — status A
+    - [documentação] `docs/compat/09-riscv64-port.md` — status A
+    - [documentação] `docs/compat/10-s390x-port.md` — status A
+    - [documentação] `docs/compat/11-loongarch64-port.md` — status A
+    - [documentação] `docs/compat/baseline.txt` — status A
+    - [documentação] `docs/compat/matrix.md` — status A
+    - [documentação] `docs/compat/README.md` — status A
+    - [documentação] `docs/interfaces.md` — status A
+    - [documentação] `docs/inventory/forks.md` — status A
+    - [documentação] `docs/operations.md` — status A
+    - [documentação] `docs/README.md` — status A
+    - [documentação] `docs/releases/compat-3b.md` — status A
+    - [documentação] `docs/releases/compat-4.md` — status A
+    - [documentação] `docs/releases/compat-5.md` — status A
+    - [documentação] `docs/releases/compat-6.md` — status A
+    - [documentação] `docs/releases/compat-6b.md` — status A
+    - [documentação] `docs/releases/compat-6d.md` — status A
+    - [documentação] `docs/releases/compat-7.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.10.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.11.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.12.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.13.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.14.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.15.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.16.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.17.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.18.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.19.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.20.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.21.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.22.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.23.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.24.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.25.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.26.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.27.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.28.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.29.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.30.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.31.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.33.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.8.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.9.md` — status A
+    - [documentação] `docs/releases/next.md` — status A
+    - [documentação] `docs/releases/README.md` — status A
+    - [documentação] `docs/semantics.md` — status A
+    - [documentação] `README.md` — status A
+    - [documentação] `tools/toolchain/README.md` — status A
+    - [infraestrutura de teste] `.github/workflows/ci.yml` — status A
+    - [infraestrutura de teste] `.github/workflows/diag.yml` — status A
+    - [infraestrutura de teste] `.github/workflows/multiarch.yml` — status A
+    - [infraestrutura de teste] `.github/workflows/toolchain.yml` — status A
+    - [infraestrutura de teste] `.github/workflows/windows.yml` — status A
+    - [infraestrutura de teste] `dynasm/dasm_loongarch64.h` — status A
+    - [infraestrutura de teste] `dynasm/dasm_loongarch64.lua` — status A
+    - [infraestrutura de teste] `dynasm/dasm_riscv.h` — status A
+    - [infraestrutura de teste] `dynasm/dasm_riscv.lua` — status A
+    - [infraestrutura de teste] `dynasm/dasm_riscv32.lua` — status A
+    - [infraestrutura de teste] `dynasm/dasm_riscv64.lua` — status A
+    - [infraestrutura de teste] `dynasm/dasm_s390x.h` — status A
+    - [infraestrutura de teste] `dynasm/dasm_s390x.lua` — status A
+    - [infraestrutura de teste] `dynasm/Examples/run.sh` — status A
+    - [infraestrutura de teste] `dynasm/Examples/test_z_inst.c` — status A
+    - [infraestrutura de teste] `src/luajit-gdb.py` — status A
+    - [infraestrutura de teste] `tabgc-close-ud-asan` — status A
+    - [infraestrutura de teste] `tabgc-close-ud` — status A
+    - [infraestrutura de teste] `tabgc-close` — status A
+    - [infraestrutura de teste] `test/cases/00_flags.lua` — status A
+    - [infraestrutura de teste] `test/cases/52_base.lua` — status A
+    - [infraestrutura de teste] `test/cases/52_meta.lua` — status A
+    - [infraestrutura de teste] `test/cases/52_string.lua` — status A
+    - [infraestrutura de teste] `test/cases/52_table.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_cdata_idiv.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_idiv.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_ipairs.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_math_type.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_math.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_strpack.lua` — status A
+    - [infraestrutura de teste] `test/cases/53_utf8.lua` — status A
+    - [infraestrutura de teste] `test/cases/54_lib.lua` — status A
+    - [infraestrutura de teste] `test/cases/54_resetthread.lua` — status A
+    - [infraestrutura de teste] `test/cases/54_tbc.lua` — status A
+    - [infraestrutura de teste] `test/cases/55_callchain.lua` — status A
+    - [infraestrutura de teste] `test/cases/55_global.lua` — status A
+    - [infraestrutura de teste] `test/cases/55_table_create.lua` — status A
+    - [infraestrutura de teste] `test/cases/audit_contracts.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_bclist.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_jit_prngstate.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_lua_hashstring.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_table_clone.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_table_count.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_table_isarray.lua` — status A
+    - [infraestrutura de teste] `test/cases/ext_thread_exdata.lua` — status A
+    - [infraestrutura de teste] `test/cases/legacy_surface.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/01_core.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/02_metamethods.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/03_coroutines.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/04_errors.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/05_stdlib.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/06_jit.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/07_language.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/08_bcdump.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/09_ident_global.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/10_for_assign.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/11_close_jit.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/12_deviations.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/13_math_round_sign.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/14_upvalue_limit.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/15_pow2_consistency.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/16_union_punning.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/17_xload_call_fusion.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/18_shift_mask.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/19_ffi_call_abi.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/20_meta52_vm.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/21_arm64_kdelta_dest.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/22_arm64_int_aload_fp.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/23_c_pcall_unwind.lua` — status A
+    - [infraestrutura de teste] `test/cases/regression/23_tabgc_default.lua` — status A
+    - [infraestrutura de teste] `test/harness.lua` — status A
+    - [infraestrutura de teste] `test/README.md` — status A
+    - [infraestrutura de teste] `test/run.lua` — status A
+    - [infraestrutura de teste] `test/tabgc/tabgc-close-ud.c` — status A
+    - [infraestrutura de teste] `test/tabgc/tabgc-close.c` — status A
+    - [infraestrutura de teste] `test/tabgc/tabgc.lua` — status A
+    - [infraestrutura de teste] `test/tools/audit/api_copy.c` — status A
+    - [infraestrutura de teste] `test/tools/audit/contracts.lua` — status A
+    - [infraestrutura de teste] `test/tools/audit/decisions.lua` — status A
+    - [infraestrutura de teste] `test/tools/audit/freshness_probe.lua` — status A
+    - [infraestrutura de teste] `test/tools/audit/remaining.lua` — status A
+    - [infraestrutura de teste] `test/tools/audit/render_reports.py` — status A
+    - [infraestrutura de teste] `test/tools/audit/run_isolated.py` — status A
+    - [infraestrutura de teste] `test/tools/audit/rv64_review.sh` — status A
+    - [infraestrutura de teste] `test/tools/audit/tbc_exit.lua` — status A
+    - [infraestrutura de teste] `test/tools/audit/validate_reports.py` — status A
+    - [infraestrutura de teste] `test/tools/audit/workflow_pins.py` — status A
+    - [infraestrutura de teste] `test/tools/bench.lua` — status A
+    - [infraestrutura de teste] `test/tools/diag/riscv64.lua` — status A
+    - [infraestrutura de teste] `test/tools/diag/s390x.lua` — status A
+    - [infraestrutura de teste] `test/tools/envdiff.lua` — status A
+    - [infraestrutura de teste] `test/tools/envdump.c` — status A
+    - [infraestrutura de teste] `test/tools/envgc.lua` — status A
+    - [infraestrutura de teste] `test/tools/ffi/abi.c` — status A
+    - [infraestrutura de teste] `test/tools/ffi/abi.lua` — status A
+    - [infraestrutura de teste] `test/tools/ffi/run.sh` — status A
+    - [infraestrutura de teste] `test/tools/forkscan.lua` — status A
+    - [infraestrutura de teste] `test/tools/gcmark.lua` — status A
+    - [infraestrutura de teste] `test/tools/gcuvprobe.lua` — status A
+    - [infraestrutura de teste] `test/tools/gdb/check.sh` — status A
+    - [infraestrutura de teste] `test/tools/gdb/expected.txt` — status A
+    - [infraestrutura de teste] `test/tools/gdb/normalize.py` — status A
+    - [infraestrutura de teste] `test/tools/gdb/program.lua` — status A
+    - [infraestrutura de teste] `test/tools/gdb/run.sh` — status A
+    - [infraestrutura de teste] `test/tools/inventory.lua` — status A
+    - [infraestrutura de teste] `test/tools/loongarch64/vmcheck.sh` — status A
+    - [infraestrutura de teste] `test/tools/mips/idivprobe.lua` — status A
+    - [infraestrutura de teste] `test/tools/mips/pairprobe.c` — status A
+    - [infraestrutura de teste] `test/tools/mips/pairprobe.lua` — status A
+    - [infraestrutura de teste] `test/tools/mips/tbcprobe.lua` — status A
+    - [infraestrutura de teste] `test/tools/parse/gdecl_close.c` — status A
+    - [infraestrutura de teste] `test/tools/parse/vstack_ro.lua` — status A
+    - [infraestrutura de teste] `test/tools/ppc_sin.c` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/bclist_input.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/bclist.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/for_readonly.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/istailcall.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/jit_prngstate.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/lua_hashstring.c` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/README.md` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/resetthread.c` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/scope.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/table_clone.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/table_count.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/table_create.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/table_isarray.lua` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/thread_exdata.c` — status A
+    - [infraestrutura de teste] `test/tools/refprobe/uservalue.lua` — status A
+    - [infraestrutura de teste] `test/tools/riscv64/vmcheck.sh` — status A
+    - [infraestrutura de teste] `test/tools/round_zero.c` — status A
+    - [infraestrutura de teste] `test/tools/rounds.lua` — status A
+    - [infraestrutura de teste] `test/tools/runner-selftest.lua` — status A
+    - [infraestrutura de teste] `test/tools/s390x/vmcheck.sh` — status A
+    - [infraestrutura de teste] `test/tools/smoke.lua` — status A
+    - [infraestrutura de teste] `test/tools/tab/num2int.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1551_pow2.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1560_shift_mask.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1561_tobit_gap.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1562_arm64_sigill.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1562_ir_conv.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1563_union_byte_store.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1564_arm64_loop_int.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1565_nested_ref.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1565_struct_ref.c` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1565_struct_ref.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/1567_xload_fusion.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/irshape.lua` — status A
+    - [infraestrutura de teste] `test/tools/upstream/run.sh` — status A
+    - [infraestrutura de teste] `test/tools/windows/package.ps1` — status A
+    - [infraestrutura de teste] `test/tools/windows/run.ps1` — status A
+    - [infraestrutura de teste] `tools/docs/coverage.sh` — status A
+    - [infraestrutura de teste] `tools/docs/debt.lua` — status A
+    - [infraestrutura de teste] `tools/docs/divergence_manifest.py` — status A
+    - [infraestrutura de teste] `tools/docs/divergence.py` — status A
+    - [infraestrutura de teste] `tools/docs/readme.lua` — status A
+    - [infraestrutura de teste] `tools/docs/releases.lua` — status A
+    - [recurso de compatibilidade] `src/lib_base.c` — status M
+    - [recurso de compatibilidade] `src/lib_debug.c` — status M
+    - [recurso de compatibilidade] `src/lib_init.c` — status M
+    - [recurso de compatibilidade] `src/lib_io.c` — status M
+    - [recurso de compatibilidade] `src/lib_jit.c` — status M
+    - [recurso de compatibilidade] `src/lib_math.c` — status M
+    - [recurso de compatibilidade] `src/lib_package.c` — status M
+    - [recurso de compatibilidade] `src/lib_string.c` — status M
+    - [recurso de compatibilidade] `src/lib_strpack.c` — status A
+    - [recurso de compatibilidade] `src/lib_strpack.h` — status A
+    - [recurso de compatibilidade] `src/lib_table.c` — status M
+    - [recurso de compatibilidade] `src/lib_utf8.c` — status A
+    - [recurso de compatibilidade] `src/lj_api.c` — status M
+    - [recurso de compatibilidade] `src/lj_arch.h` — status M
+    - [recurso de compatibilidade] `src/lj_bc.h` — status M
+    - [recurso de compatibilidade] `src/lj_bcwrite.c` — status M
+    - [recurso de compatibilidade] `src/lj_def.h` — status M
+    - [recurso de compatibilidade] `src/lj_err.c` — status M
+    - [recurso de compatibilidade] `src/lj_errmsg.h` — status M
+    - [recurso de compatibilidade] `src/lj_ffrecord.c` — status M
+    - [recurso de compatibilidade] `src/lj_gc.c` — status M
+    - [recurso de compatibilidade] `src/lj_gc.h` — status M
+    - [recurso de compatibilidade] `src/lj_lex.c` — status M
+    - [recurso de compatibilidade] `src/lj_lex.h` — status M
+    - [recurso de compatibilidade] `src/lj_load.c` — status M
+    - [recurso de compatibilidade] `src/lj_meta.c` — status M
+    - [recurso de compatibilidade] `src/lj_meta.h` — status M
+    - [recurso de compatibilidade] `src/lj_obj.h` — status M
+    - [recurso de compatibilidade] `src/lj_parse.c` — status M
+    - [recurso de compatibilidade] `src/lj_record.c` — status M
+    - [recurso de compatibilidade] `src/lj_serialize.c` — status M
+    - [recurso de compatibilidade] `src/lj_snap.c` — status M
+    - [recurso de compatibilidade] `src/lj_state.c` — status M
+    - [recurso de compatibilidade] `src/lj_state.h` — status M
+    - [recurso de compatibilidade] `src/lj_strfmt.c` — status M
+    - [recurso de compatibilidade] `src/lj_udata.c` — status M
+    - [recurso de compatibilidade] `src/lj_vm.h` — status M
+    - [recurso de compatibilidade] `src/lj_vmmath.c` — status M
+    - [recurso de compatibilidade] `src/lua.h` — status M
+    - [recurso de compatibilidade] `src/lualib.h` — status M
