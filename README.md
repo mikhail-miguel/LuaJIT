@@ -1,3 +1,9 @@
+**Para quem está chegando:** é o LuaJIT de sempre, rápido como ele já era, só que agora entende também quase tudo do Lua novo, das versões 5.2 a 5.5, sem quebrar o código antigo da 5.1. Roda no Linux e no Windows.
+
+**Para especialistas:** fork aditivo sobre a série rolling 2.1, sem remover legado: `_ENV` lexical opt-in pelo modificador `E`; `__gc` em tabelas ligado por padrão; `__len`, `__pairs` e `__ipairs`; divisão inteira gravável no JIT e entre `cdata`; `utf8`, `string.pack` e `string.unpack`; `const` e `close`, com `__close` fora do recorder; `global` contextual e modo estrito. Matriz de 89 verificações: 63 OK, 6 parciais e 20 ausentes; inteiros de 64 bits como subtipo, ausentes. Suíte de 892 testes, com 882 aprovados. Windows com MSVC e MinGW, nove arquiteturas e PPC zerado.
+
+---
+
 # LuaJIT 2.1 + compatibilidade aditiva com Lua 5.1 a 5.5
 
 **Lua moderno com velocidade de LuaJIT, sem quebrar código antigo.**
