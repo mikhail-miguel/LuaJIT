@@ -83,7 +83,7 @@ CI PPC após a troca (job 163863956893): `sin(0) = 0x0p+0`, `892 tests, 882 pass
 
 ## Proveniência e manifesto
 
-- Gerador e verificador foram exercitados; o manifesto atual tem 332 entradas; o verificador retorna OK.
+- Gerador e verificador foram exercitados; o manifesto atual tem 333 entradas; o verificador retorna OK.
 - No momento da geração, `HEAD` simbólico era permitido somente para arquivos novos do worktree; após o commit, o manifesto é regenerado com hashes reais. Teste negativo confirma rejeição para `src/lib_utf8.c`, que já está no diff de HEAD.
 - `src/lib_utf8.c` e `src/lib_strpack.c`: porte da Lua 5.4.9, como registrado anteriormente.
 - RISC-V inicial: o commit `175094318bacc02a8e3304438cc9b35140e9b04b` (`riscv(interp): add base assembly interpreter VM`) é idêntico por SHA no fork, em `plctlab/LuaJIT` e em `unkgns/LuaJIT`; autor `gns` (`wangbingzhen.riscv@isrc.iscas.ac.cn`), 2026-08-11. O histórico inclui também `8a44b36e` (macros) e `39836423` (hooks). Proveniência do porte inicial rastreada; não se extrapola a identidade do commit para modificações posteriores.
