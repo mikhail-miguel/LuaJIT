@@ -5718,13 +5718,12 @@
     "rows": 65,
     "counts": {
       "total": 65,
-      "COMPORTAMENTO_CONFIRMADO": 43,
-      "DESVIO": 21,
-      "COBERTURA_INSUFICIENTE": 1
+      "COMPORTAMENTO_CONFIRMADO": 44,
+      "DESVIO": 21
     },
     "coverage_counts": {
-      "suficiente_para_o_escopo": 61,
-      "insuficiente": 4
+      "suficiente_para_o_escopo": 62,
+      "insuficiente": 3
     }
   },
   "composite_method": "Base isolated results from run_isolated.py; supplemental C API, suite, targeted and CI sections are separate audit annotations. Use a separate --output when rerunning a partial base result.",
@@ -5860,6 +5859,47 @@
       "fork": "-3,false,false,true,integer,true",
       "reference": "-3,false,false,true,integer,false",
       "scope": "128 amostras, intervalo unitário, vazio, fracionário e 2^40. Em [2^53+1,2^53+1] o limite já chega arredondado no fork. Nenhuma inferência sobre distribuição."
+    }
+  },
+  "ppc_recheck": {
+    "base": "9eddf7d9",
+    "baseline_job": 163600717848,
+    "before": [
+      "[on] cases/53_cdata_idiv.lua:floor division of uint64 is plain division",
+      "[on] cases/53_cdata_idiv.lua:floor division mixes with numbers and with other cdata",
+      "[off] cases/53_cdata_idiv.lua:floor division of uint64 is plain division",
+      "[off] cases/53_cdata_idiv.lua:floor division mixes with numbers and with other cdata",
+      "[on] cases/53_idiv.lua:floor division coerces numeric strings",
+      "[on] cases/53_idiv.lua:floor division calls __idiv when an operand is not a number",
+      "[on] cases/53_idiv.lua:unary minus and floor division",
+      "[on] cases/53_idiv.lua:floor division keeps working inside loops and calls",
+      "[off] cases/53_idiv.lua:floor division coerces numeric strings",
+      "[off] cases/53_idiv.lua:floor division calls __idiv when an operand is not a number",
+      "[off] cases/53_idiv.lua:unary minus and floor division",
+      "[off] cases/53_idiv.lua:floor division keeps working inside loops and calls",
+      "cases/regression/05_stdlib.lua: the case file did not finish",
+      "[on] cases/regression/08_bcdump.lua:fresh dump round-trips with the same results and source name",
+      "[off] cases/regression/08_bcdump.lua:fresh dump round-trips with the same results and source name"
+    ],
+    "after_idiv_jobs": [
+      163699993797,
+      163705131456
+    ],
+    "after_idiv": [
+      "cases/regression/05_stdlib.lua: the case file did not finish"
+    ],
+    "same_binary_qemu10": {
+      "summary": "892 tests, 882 passed, 0 failed, 10 skipped (on+off)",
+      "stdlib_passed": 22,
+      "failed_cases": []
+    },
+    "scope": "Quocientes com sinais e divisor zero em Lua 5.3.6, x86-64 e PPC32 (-4,-4,3,false). Tipos FFI, uint64 e operandos mistos verificados pela suíte do fork.",
+    "ci_after": {
+      "job": 163863956893,
+      "head": "ea07c51080a0a019757e6833c15dd525719918fb",
+      "qemu": "10.0.13",
+      "probe": "sin(0) = 0x0p+0",
+      "summary": "892 tests, 882 passed, 0 failed, 10 skipped (on+off)"
     }
   }
 }
