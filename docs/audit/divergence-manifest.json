@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2026-12-31T08:30:54Z",
+  "generated_at": "2026-12-31T08:33:00Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -93,6 +93,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "0fbc181c91f4ba080a57c3ad8de38d5609150c9d",
         "bd005e787b370c89f609977643863b3cb751fda7",
         "d2e45506bb9df160d343240feb68713bccfb2ca0",
         "af86b0a557c03c5932c9a35a1257fce77635b4e6",
@@ -239,7 +240,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/multiarch.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: ci(multiarch): fixa referências externas por hash (DEBT-043). Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(s390x): executa a sonda de representação do zero (DEBT-066). Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/release.yml",
@@ -661,6 +662,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "1377d62ca0984b434312b78296f99a6ee7b17f85",
         "9c76d18803edeea8db1a6f1756e9f1ba2636ce8c",
         "3deb29668dee95d712324acd9955e86b6158525f",
         "8935032838c52064d2febd14ce1e13d16d9e17e1",
@@ -672,7 +674,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: regenerate 331 entries from branch history. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: regenera manifesto com as 332 divergências após fixação do CI. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -756,6 +758,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "3583f83a5d4998add2a17c6109cc53ede2198abd",
         "9f80ce29072f8c7af3fb7f59b70013df3c3f7408",
         "85c1736ea932aa4ab1cf6b1680a738e3989426d3",
         "28706d256d1a9f8812a874d95cef83b991481c64",
@@ -767,13 +770,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (pending.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: corrige referência do zero inteiro e atualiza auditoria (pending.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/technical-debt.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ce67f268fb83a0b5d565a30406a0357f8990dc6c",
         "583d8487551f16c7826f6a3766f44b4a4322c33e",
         "ebbeec0ced278bbd2e3209d7f53f3dab77513d2a",
         "5ae05e4deb49618ae3400ae46d346d98480d5450",
@@ -856,7 +860,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (technical-debt.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: corrige referência do zero inteiro e atualiza auditoria (technical-debt.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/build.md",
@@ -1143,6 +1147,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "78956d381d18009e8d4111f055bedaa93aae97e7",
         "0906d6ceb8d16b86a934d5ffd2798ead0171ba6b",
         "8422b6f1013ab655c8c960150fe375fc8dfb5271",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
@@ -1191,7 +1196,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (05-pending.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: corrige referência do zero inteiro e atualiza auditoria (05-pending.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/06-style.md",
@@ -1270,13 +1275,14 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "d1a509c539f87ce2a5f5db0b6fa4d8f5ed0d0910",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "3bd5c759dff17279a24c4eb3d7ce21f1c25778f3"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: corrige referência do zero inteiro e atualiza auditoria (10-s390x-port.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/11-loongarch64-port.md",
@@ -5323,6 +5329,18 @@
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "test/tools/round_zero.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "38a8a180729e218198e03e879fbb3d1fdd83c7b3"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: test(s390x): separa sinal do helper e tipo interno de retorno de floor e ceil. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/rounds.lua",
