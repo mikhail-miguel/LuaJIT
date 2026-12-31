@@ -1954,7 +1954,7 @@
       },
       "fork": {
         "returncode": 0,
-        "stdout": "LUA53-UTF8-CHARPTN=n(2),n(3)\n",
+        "stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
         "stderr": "",
         "timed_out": false
       },
@@ -3968,7 +3968,7 @@
       },
       "fork": {
         "returncode": 0,
-        "stdout": "utf8_nul=n(2),n(3)\n",
+        "stdout": "utf8_nul=n(3),n(3)\n",
         "stderr": "",
         "timed_out": false
       },
@@ -4012,7 +4012,7 @@
       },
       "fork": {
         "returncode": 0,
-        "stdout": "utf8pattern=s(\"5b012d7fc22dfd5d5b802dbf5d2a\")\n",
+        "stdout": "utf8pattern=s(\"5b257a012d7fc22dfd5d5b802dbf5d2a\")\n",
         "stderr": "",
         "timed_out": false
       },
@@ -5718,12 +5718,11 @@
     "rows": 65,
     "counts": {
       "total": 65,
-      "COMPORTAMENTO_CONFIRMADO": 44,
-      "DESVIO": 21
+      "COMPORTAMENTO_CONFIRMADO": 45,
+      "DESVIO": 20
     },
     "coverage_counts": {
-      "suficiente_para_o_escopo": 62,
-      "insuficiente": 3
+      "suficiente_para_o_escopo": 65
     }
   },
   "composite_method": "Base isolated results from run_isolated.py; supplemental C API, suite, targeted and CI sections are separate audit annotations. Use a separate --output when rerunning a partial base result.",
@@ -5900,6 +5899,36 @@
       "qemu": "10.0.13",
       "probe": "sin(0) = 0x0p+0",
       "summary": "892 tests, 882 passed, 0 failed, 10 skipped (on+off)"
+    }
+  },
+  "coverage_recheck": {
+    "fork": "random\t-7\tfalse\tfalse\ttrue\tnumber\ngc\tincremental\tincremental\tincremental\tincremental\tfalse\n",
+    "lua53": "random\t-7\tfalse\tfalse\tfalse\t-\n",
+    "lua54": "random\t-7\tfalse\tfalse\ttrue\tnumber\ngc\tincremental\tgenerational\tgenerational\tincremental\tfalse\n",
+    "reset_fork": "case1 fresh status=0 reset=0\ncase2 resume status=1\ncase2 closed-before=yielded\ncase2 reset=0 status=0\ncase2 stack: top=0\ncase2 main: top=1 [1]=thread:thread\ncase2 closed=1/nil\ncase3 resume status=2\ncase3 reset=2 status=0\ncase3 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\ncase3 closed=1\ncase4 resume status=1\ncase4 reset=2 status=0\ncase4 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:1: close-failed\ncase4 closed=1\ncase5 resume=1\ncase5 reset=0\ncase5 resume-after=2\ncase5 main: top=3 [1]=nil:nil [2]=nil:nil [3]=thread:thread\ncase6 running: status 2, top 0: cannot reset a running thread\ncase7 resets=0,0 resume=0 order=ba\n",
+    "reset_lua54": "case1 fresh status=0 reset=0\ncase2 resume status=1\ncase2 closed-before=yielded\ncase2 reset=0 status=0\ncase2 stack: top=0\ncase2 main: top=1 [1]=thread:thread\ncase2 closed=1/nil\ncase3 resume status=2 err=[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\ncase3 reset=2 status=0\ncase3 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:2: boom\ncase3 closed=1\ncase4 resume status=1\ncase4 reset=2 status=0\ncase4 stack: top=1 [1]=string:[string \"local x <close> = setmetatable({}, {__close =...\"]:1: close-failed\ncase4 closed=1\ncase5 resume=1\ncase5 reset=0\ncase5 resume-after=2\ncase5 main: top=3 [1]=nil:nil [2]=nil:nil [3]=thread:thread\ncase7 resets=0,0 resume=0 order=ba\n"
+  },
+  "utf8_recheck": {
+    "commit": "e4f68f0b",
+    "before": {
+      "utf8_nul": {
+        "returncode": 0,
+        "stdout": "utf8_nul=n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "utf8pattern": {
+        "returncode": 0,
+        "stdout": "utf8pattern=s(\"5b012d7fc22dfd5d5b802dbf5d2a\")\n",
+        "stderr": "",
+        "timed_out": false
+      },
+      "LUA53-UTF8-CHARPTN": {
+        "returncode": 0,
+        "stdout": "LUA53-UTF8-CHARPTN=n(2),n(3)\n",
+        "stderr": "",
+        "timed_out": false
+      }
     }
   }
 }
