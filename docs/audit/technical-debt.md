@@ -138,18 +138,18 @@ existe — a prova reproduzível.
 | medida | valor |
 |--------|-------|
 | itens no catálogo | 81 |
-| fechados (marcador no título) | 77 |
-| **abertos** | **4** |
+| fechados (marcador no título) | 78 |
+| **abertos** | **3** |
 | abertos: executáveis | 0 |
 | abertos: bloqueados | 0 |
-| abertos: dependem de decisão | 4 |
+| abertos: dependem de decisão | 3 |
 
 | criticidade | abertos |
 |-------------|---------|
 | crítica | 0 |
 | alta | 0 |
 | média | 2 |
-| baixa | 2 |
+| baixa | 1 |
 <!-- debitos:end -->
 
 As duas tabelas acima são **derivadas do catálogo**, não digitadas:
@@ -336,6 +336,8 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   de volta em `2`, três dos cinco casos falham. Suíte em 222 casos / 444
   execuções, verdes. Commit `69f81a9`.
 ## DEBT-002 — gravação de BC_TBC [desvio declarado na 9, implementação pendente]
+
+Experimentos revertidos. A linha 36 compilou sem fecháveis ativos. Restaram dez abortos TBC. Ver a saída bruta em `contracts.md`.
 
 - **Experimento revertido.** Em 6e11e70d, snapshots ao redor de TBC
   para nil/false deslocaram quatro abortos para UCLO. Dez abortos TBC
@@ -980,6 +982,8 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   instrumentado nada.
 
 ## DEBT-051 — `global` não checa em execução se o global já existia
+
+Decisão pendente. Alternativas e diferencial com Lua 5.3.6, 5.4.9 e 5.5.1 na ADR-065.
 
 - **Origem:** fork (etapa 7) · **Categoria:** linguagem · **Criticidade:** baixa
   · **Prioridade:** P2
@@ -2570,7 +2574,9 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
 
 ---
 
-## DEBT-064 — o back-end de RISC-V 64 é código importado e não acompanha o upstream sozinho
+## DEBT-064 — o back-end de RISC-V 64 é código importado e não acompanha o upstream sozinho [rotina de revisão na ADR-065]
+
+Revisão por release implementada em `test/tools/audit/rv64_review.sh`. Critérios e teste negativo na ADR-065.
 
 - **Origem:** fork (entra com o item 12a, ADR-054) · **Categoria:** manutenção de
   porte · **Criticidade:** baixa · **Prioridade:** P3
@@ -2602,6 +2608,8 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
 ---
 
 ## DEBT-065 — o s390x não tem callbacks do FFI e a metade C→Lua da ABI não é verificada
+
+Decisão pendente. Alternativas e diferencial com Lua 5.3.6, 5.4.9 e 5.5.1 na ADR-065.
 
 - **Origem:** fork (entra com o item 12b, ADR-055) · **Categoria:** linguagem
   (ABI) · **Criticidade:** média · **Prioridade:** P2
@@ -2646,6 +2654,8 @@ Não entraram na contagem acima; precisam de evidência antes de virar item.
 ---
 
 ## DEBT-066 — `math.floor`/`math.ceil` perdem o sinal do zero no s390x
+
+Decisão pendente. Alternativas e diferencial com Lua 5.3.6, 5.4.9 e 5.5.1 na ADR-065.
 
 - **Origem:** fork (medido no item 12b) · **Categoria:** linguagem ·
   **Criticidade:** média · **Prioridade:** P3

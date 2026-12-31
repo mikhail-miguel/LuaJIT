@@ -213,3 +213,51 @@ em divergence-results.json, seção coverage_recheck. A cobertura de random
 mede interfaces e limites, sem inferir uniformidade ou número de bits.
 O teste de modos mede o modo anterior retornado e a opção inválida.
 Não há coleta geracional no fork.
+
+## DEBT-002 em eb87093c. Experimentos descartados
+
+Com os comandos acima em x86-64, Lua 5.4.9, interpretador e JIT geraram
+12.848 bytes idênticos. A base abortou 14 vezes em TBC. O primeiro
+protótipo adicionou snapshot e needsnap para TBC nil/false e UCLO sem
+ntbc nem openupval. Restaram 10 TBC e 4 UCLO. No segundo, UCLO aceitou
+também a primeira upvalue aberta abaixo de base + A, ainda com ntbc zero.
+A comparação byte a byte passou em ambos. Saída de -jv do segundo:
+
+```text
+[TRACE   1 tbc_exit.lua:4 return]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE   2 (1/0) tbc_exit.lua:5 return]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:28 -- NYI: bytecode TBC    at tbc_exit.lua:14]
+[TRACE --- tbc_exit.lua:15 -- NYI: bytecode TBC    at tbc_exit.lua:16]
+[TRACE --- tbc_exit.lua:13 -- NYI: bytecode TBC    at tbc_exit.lua:14]
+[TRACE   3 tbc_exit.lua:36 loop]
+[TRACE   4 (3/6) tbc_exit.lua:38 -> 3]
+[TRACE --- tbc_exit.lua:59 -- leaving loop in root trace at tbc_exit.lua:70]
+[TRACE   5 tbc_exit.lua:53 return]
+[TRACE --- tbc_exit.lua:69 -- NYI: bytecode TBC    at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:59 -- leaving loop in root trace at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:69 -- NYI: bytecode TBC    at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:69 -- NYI: bytecode TBC    at tbc_exit.lua:70]
+[TRACE --- tbc_exit.lua:59 -- leaving loop in root trace at tbc_exit.lua:71]
+[TRACE   6 tbc_exit.lua:49 up-recursion]
+[TRACE   7 (5/0) tbc_exit.lua:54 return]
+```
+
+O laço da linha 36 compilou sem fecháveis ativos. O teste de nível
+consultava apenas o estado da gravação. Não havia guarda equivalente
+para cada execução. As linhas 16 e 70 continuaram abortando antes do
+registro de um valor ativo. O teste de reentrada, pilha, GC e substituição
+de erro passa por fallback. Ambos os protótipos foram retirados.
+
+Para aceitar UCLO com estado ativo, associar a cada snapshot o prefixo
+de entrada e os slots relativos por frame. Manter vivos os valores até
+o fim do escopo. Na saída restaurar frames, materializar valores e
+reconstruir o sufixo de tbcvec sem duplicar o prefixo. Reservar capacidade
+antes de publicar ntbc. Se houver fechamento ou upvalue no nível, retomar
+no próprio UCLO antes de qualquer efeito. O interpretador executa
+lj_state_close, que fecha TBC antes das upvalues e recalcula o nível após
+realocação. Não avançar o PC duas vezes. Exigir saída compilada antes e
+depois do registro e no UCLO com dois slots ativos, além dos oráculos acima.

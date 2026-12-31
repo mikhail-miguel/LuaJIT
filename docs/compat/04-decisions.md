@@ -2635,3 +2635,52 @@ metamétodos, frames ou modelo numérico requer nova decisão e diferencial.
 O padrão UTF-8 usa %z para NUL e preserva os bytes iniciais C2–FD da 5.4.9.
 O texto difere da referência. O contrato testado é percorrer caracteres,
 não validar sequências malformadas.
+
+## ADR-065 — revisão dos portes e contratos de execução em eb87093c
+
+Estado: procedimento de manutenção aplicado. Mudanças de semântica aguardam
+o dono. Execute `test/tools/audit/decisions.lua` separadamente em cada VM.
+A declaração inicializa x com 7 em ambientes isolados. As colunas identificam
+o valor prévio. Os sinais são medidos pelo recíproco de zero.
+
+| VM | nil | false | 2 | floor(-0.0), ceil(-0.5), floor(0.5) | callback |
+|---|---|---|---|---|---|
+| Lua 5.3.6 | sintaxe | sintaxe | sintaxe | + + + | sem ffi |
+| Lua 5.4.9 | sintaxe | sintaxe | sintaxe | + + + | sem ffi |
+| Lua 5.5.1 | escreve | recusa | recusa | + + + | sem ffi |
+| fork x86-64 padrão | escreve | escreve | escreve | - - + | 41 → 42 |
+
+* DEBT-051. Manter a sobrescrita (ADR-064) ou verificar em execução
+  antes de escrever. Recomenda-se oferecer a segunda opção somente em
+  modo explícito após decisão. Um teste de veracidade aceitaria false
+  indevidamente. Uma rejeição no parser não conhece o ambiente da chamada.
+* DEBT-064. Congelar, importar automaticamente ou revisar a cada release.
+  Adotamos a revisão manual, sem importar mudanças automaticamente.
+  Antes de cada release, execute `sh test/tools/audit/rv64_review.sh`.
+  O script compara a ponta de plctlab/LuaJIT, riscv64-v2.1-branch, com o
+  último commit revisado, inclusive o README não importado. Em caso de
+  avanço, examine o log e o diff, registre quais mudanças foram portadas
+  ou dispensadas e revise conflitos de ABI, bytecodes e DynASM. Histórico
+  divergente requer reconstruir a proveniência. Só avance a referência
+  após revisão, `make rv64vm`, suíte e ffiabi verdes em riscv64 no CI.
+  Nesta rodada a ponta permaneceu em 2c509ee6. Um avanço sintético de
+  um commit em clone descartável produziu status 1, como esperado.
+  As referências PUC não têm este backend. O teste sob QEMU não mede
+  desempenho físico.
+* DEBT-065. Preservar o erro específico ou implementar trampolim C para
+  Lua no s390x. Recomenda-se manter a recusa até haver aprovação e prova
+  de ABI com argumentos mistos, registradores preservados, retorno,
+  reentrada e liberação. As três referências não oferecem a FFI do LuaJIT.
+  A sonda chama um ponteiro no fork e verifica o erro no alvo sem suporte.
+  Não contabilizar essa recusa como callback executado.
+* DEBT-066. Preservar o resultado do modo numérico ou uniformizar o sinal
+  alterando a VM e o recorder. Recomenda-se preservar a conversão atual
+  até decisão. A sonda `round_zero.c` no job 163877414796 demonstrou
+  helper negativo e retorno inteiro positivo em s390x. A mudança isolada
+  em FIDBRA não resolveria a conversão posterior. O x86-64 padrão diverge
+  das três referências. Não generalizar para multiplicação.
+
+Os 20 desvios da ADR-064 ficam inalterados. A mudança de aridade no término
+de ipairs seria observável com select. Adotar __len ou __index em operações
+brutas pode executar código do usuário. Alterar o contexto de fechamento
+muda a identidade da corrotina. Nenhuma dessas alterações é transparente.

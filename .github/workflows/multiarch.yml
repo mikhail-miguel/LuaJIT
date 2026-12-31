@@ -902,6 +902,10 @@ jobs:
       # já ocupam oito). Este passo publica o bloco em pedaços: é o único caminho
       # de volta deste runner para o ambiente que itera as sondas -- o log do job
       # e o artefato ficam num armazenamento fora de alcance.
+      - name: Check global writes, signed zero and FFI callback availability
+        if: matrix.arch == 's390x' || matrix.arch == 'riscv64'
+        run: ${{ matrix.emulator }} -L ${{ matrix.sysroot }} src/luajit test/tools/audit/decisions.lua
+
       # The calling convention is the part of a port that compiles without
       # complaining and still gets every argument wrong: a struct passed by
       # value, an integer past the register file, an integer and a double
