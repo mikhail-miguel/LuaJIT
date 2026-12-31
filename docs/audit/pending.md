@@ -4,7 +4,7 @@ Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA
 
 ## Revisão do PR 9
 
-Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibilidade e o desenho do DEBT-002. O PPC do job 163568421885 reproduziu os 15 nomes conhecidos. A revisão local não tem execução remota.
+Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibilidade e o desenho do DEBT-002. O PPC do job 163568421885 reproduziu os 15 nomes conhecidos. Veja a revalidação abaixo.
 
 ## Desvios que exigem decisão ou documentação
 
@@ -12,7 +12,7 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 |---|---|---|---|
 | `LUA52-TABLE-UNPACK` | testado | saída idêntica na sonda principal; fork=0 valores; Lua 5.2.4=2 valores nil,nil; o teste fixa o uso do comprimento raw | fixado: BEHAVIOUR-PIN: comprimento padrão raw e rejeição de argumento não-tabela |
 | `LUA52-UNPACK-INDEX` | testado | fork=LUA52-UNPACK-INDEX=n(10),n(20); Lua 5.2.4=LUA52-UNPACK-INDEX=nil,nil | fixado: DEBT-028: table.unpack segue __index como Lua 5.3.6. Lua 5.2.4 usa lua_rawgeti |
-| `LUA52-USERVALUE-ANY` | testado | fork=LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil; Lua 5.2.4=LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil | decisão do proprietário: desvio deliberado DEBT-029/ADR-038; manter a extensão de Lua 5.3+ que aceita qualquer valor. Lua 5.2.4, ldblib.c:64-72, restringe a tabela ou nil. Sem alteração semântica |
+| `LUA52-USERVALUE-ANY` | testado | fork=LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil; Lua 5.2.4=LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil | desvio deliberado: DEBT-029/ADR-038 ratificado pelo proprietário. Aceita qualquer valor desde Lua 5.3. Lua 5.2.4 exige tabela ou nil. |
 | `LUA52-GETLOCAL-VARARG` | testado | saída idêntica na sonda principal; tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência; o teste fixa esse caso | fixado: BEHAVIOUR-PIN: tail call com parâmetros fixos devolve nil |
 | `LUA52-COLLECTGC-OPTS` | testado | fork=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s("string"),s("incremental"); Lua 5.2.4=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s("number"),n(0) | fixado: ADR-019: coletor sempre incremental. Lua 5.2.4 troca o modo e retorna zero |
 | `LUA53-BITOPS` | testado | saída idêntica na sonda principal; contrato 5.3.6 diferente (contracts_pr9) | documentado: Deslocamentos usam contagem módulo 32 e operandos fracionários são convertidos. Lua 5.3.6 inverte a direção para negativos e rejeita 1.5. Mudar afeta o contrato bit e o JIT. |
@@ -36,7 +36,6 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 
 | ID | veredito | o que falta |
 |---|---|---|
-| `LUA53-IDIV-CDATA` | COBERTURA_INSUFICIENTE | há testes FFI no x86-64, mas Lua oficial não oferece FFI e o PPC atual falha nesses casos |
 | `LUA53-MATH-RANDOM` | DESVIO | intervalos normais são testados; a interface random(0) difere e a distribuição de PRNG não é oráculo de bits |
 | `LUA54-GC-GENERATIONAL` | DESVIO | o teste declara o desvio do collector; a transição generational/incremental não é implementada |
 | `LUA54API-RESETTHREAD` | DESVIO | a sonda C é uma amostra e o raw difere no caso 3 e no caso 6 exclusivo do fork |
@@ -51,9 +50,33 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 ## Validação externa atual
 
 - CI `52819446469` e multiarch `52819446787`: API e página pública marcam `success` para o HEAD auditado `201ee5c6e43cebc939cdb2335451c65a42c183d3`. Isso valida o HEAD versionado na evidência, não os artefatos de auditoria nem um commit de publicação posterior.
-- **PPC atual não está validado**: run `52819446787`, job `163501144519`; a API mostra job/passos `success`, mas as anotações públicas mostram `Process completed with exit code 1`, `851 tests, 826 passed, 15 failed, 10 skipped`, guest Illegal instruction e `pending and unresolved`. Os 15 nomes estão no JSON `ci.ppc.failed_cases`.
+- **PPC histórico**: run `52819446787`, job `163501144519`; a API mostra job/passos `success`, mas as anotações públicas mostram `Process completed with exit code 1`, `851 tests, 826 passed, 15 failed, 10 skipped`, guest Illegal instruction e `pending and unresolved`. Os 15 nomes estão no JSON `ci.ppc.failed_cases`.
 - Download de `ppc-logs` (artifact `18268817748`) e endpoint de logs falharam com `EOF`; a evidência usada é a página pública do job, não uma afirmação de logs integralmente inspecionados.
-- PR 9, Linux x86-64 com LUAJIT_ENABLE_LUA55COMPAT: 892 testes, 880 aprovados, 12 ignorados. O passo extra antes ignorado agora tem uma sonda própria. A execução remota ainda está pendente.
+- PR 9, Linux x86-64 com LUAJIT_ENABLE_LUA55COMPAT: 892 testes, 880 aprovados, 12 ignorados. O passo extra antes ignorado agora tem uma sonda própria. Contagem local histórica.
+
+### Revalidação PPC32 em 9eddf7d9
+
+Job 163600717848 → jobs 163699993797 e 163705131456 após c1682bd4. Das 15 falhas, 14 desapareceram. O SIGILL em sin(0) também ocorre em C puro. Com o mesmo ELF e sysroot e apenas o QEMU atualizado de 7.2 para 10.0.13, a suíte local terminou com 892/882/0/10. Detalhes em contracts.md.
+
+CI PPC após a troca (job 163863956893): `sin(0) = 0x0p+0`, `892 tests, 882 passed, 0 failed, 10 skipped (on+off)`.
+
+| Falha de origem | Após IDIV | QEMU 10 local |
+|---|---|---|
+| `[on] cases/53_cdata_idiv.lua:floor division of uint64 is plain division` | ausente | aprovado |
+| `[on] cases/53_cdata_idiv.lua:floor division mixes with numbers and with other cdata` | ausente | aprovado |
+| `[off] cases/53_cdata_idiv.lua:floor division of uint64 is plain division` | ausente | aprovado |
+| `[off] cases/53_cdata_idiv.lua:floor division mixes with numbers and with other cdata` | ausente | aprovado |
+| `[on] cases/53_idiv.lua:floor division coerces numeric strings` | ausente | aprovado |
+| `[on] cases/53_idiv.lua:floor division calls __idiv when an operand is not a number` | ausente | aprovado |
+| `[on] cases/53_idiv.lua:unary minus and floor division` | ausente | aprovado |
+| `[on] cases/53_idiv.lua:floor division keeps working inside loops and calls` | ausente | aprovado |
+| `[off] cases/53_idiv.lua:floor division coerces numeric strings` | ausente | aprovado |
+| `[off] cases/53_idiv.lua:floor division calls __idiv when an operand is not a number` | ausente | aprovado |
+| `[off] cases/53_idiv.lua:unary minus and floor division` | ausente | aprovado |
+| `[off] cases/53_idiv.lua:floor division keeps working inside loops and calls` | ausente | aprovado |
+| `cases/regression/05_stdlib.lua: the case file did not finish` | SIGILL | 22 casos aprovados |
+| `[on] cases/regression/08_bcdump.lua:fresh dump round-trips with the same results and source name` | ausente | aprovado |
+| `[off] cases/regression/08_bcdump.lua:fresh dump round-trips with the same results and source name` | ausente | aprovado |
 
 ## Fontes oficiais 5.2.4
 
@@ -65,7 +88,7 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 
 ## Proveniência e manifesto
 
-- Gerador e verificador foram exercitados; o manifesto atual tem 328 entradas; o verificador retorna OK.
+- Gerador e verificador foram exercitados; o manifesto atual tem 329 entradas; o verificador retorna OK.
 - No momento da geração, `HEAD` simbólico era permitido somente para arquivos novos do worktree; após o commit, o manifesto é regenerado com hashes reais. Teste negativo confirma rejeição para `src/lib_utf8.c`, que já está no diff de HEAD.
 - `src/lib_utf8.c` e `src/lib_strpack.c`: porte da Lua 5.4.9, como registrado anteriormente.
 - RISC-V inicial: o commit `175094318bacc02a8e3304438cc9b35140e9b04b` (`riscv(interp): add base assembly interpreter VM`) é idêntico por SHA no fork, em `plctlab/LuaJIT` e em `unkgns/LuaJIT`; autor `gns` (`wangbingzhen.riscv@isrc.iscas.ac.cn`), 2026-08-11. O histórico inclui também `8a44b36e` (macros) e `39836423` (hooks). Proveniência do porte inicial rastreada; não se extrapola a identidade do commit para modificações posteriores.
