@@ -12,7 +12,7 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 |---|---|---|---|
 | `LUA52-TABLE-UNPACK` | testado | saída idêntica na sonda principal; fork=0 valores; Lua 5.2.4=2 valores nil,nil; o teste fixa o uso do comprimento raw | fixado: BEHAVIOUR-PIN: comprimento padrão raw e rejeição de argumento não-tabela |
 | `LUA52-UNPACK-INDEX` | testado | fork=LUA52-UNPACK-INDEX=n(10),n(20); Lua 5.2.4=LUA52-UNPACK-INDEX=nil,nil | fixado: DEBT-028: table.unpack segue __index como Lua 5.3.6. Lua 5.2.4 usa lua_rawgeti |
-| `LUA52-USERVALUE-ANY` | testado | fork=LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil; Lua 5.2.4=LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil | decisão pendente: Recomenda-se manter DEBT-029/ADR-038 como extensão de Lua 5.3+. Lua 5.2.4 restringe a tabela ou nil. Sem alteração |
+| `LUA52-USERVALUE-ANY` | testado | fork=LUA52-USERVALUE-ANY=n(2),boolean(true),n(2),boolean(true),n(2),boolean(true),n(1),nil; Lua 5.2.4=LUA52-USERVALUE-ANY=n(2),boolean(false),n(2),boolean(false),n(2),boolean(true),n(1),nil | decisão do proprietário: desvio deliberado DEBT-029/ADR-038; manter a extensão de Lua 5.3+ que aceita qualquer valor. Lua 5.2.4, ldblib.c:64-72, restringe a tabela ou nil. Sem alteração semântica |
 | `LUA52-GETLOCAL-VARARG` | testado | saída idêntica na sonda principal; tail call com parâmetros fixos dá nil no fork contra (*vararg) na referência; o teste fixa esse caso | fixado: BEHAVIOUR-PIN: tail call com parâmetros fixos devolve nil |
 | `LUA52-COLLECTGC-OPTS` | testado | fork=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s("string"),s("incremental"); Lua 5.2.4=LUA52-COLLECTGC-OPTS=n(2),boolean(true),boolean(true),n(2),boolean(true),s("number"),n(0) | fixado: ADR-019: coletor sempre incremental. Lua 5.2.4 troca o modo e retorna zero |
 | `LUA53-BITOPS` | testado | saída idêntica na sonda principal; contrato 5.3.6 diferente (contracts_pr9) | documentado: Deslocamentos usam contagem módulo 32 e operandos fracionários são convertidos. Lua 5.3.6 inverte a direção para negativos e rejeita 1.5. Mudar afeta o contrato bit e o JIT. |
@@ -67,7 +67,9 @@ Ver `docs/audit/contracts.md` para as doze sondas, quatro decisões de compatibi
 
 - Gerador e verificador foram exercitados; o manifesto atual tem 328 entradas; o verificador retorna OK.
 - No momento da geração, `HEAD` simbólico era permitido somente para arquivos novos do worktree; após o commit, o manifesto é regenerado com hashes reais. Teste negativo confirma rejeição para `src/lib_utf8.c`, que já está no diff de HEAD.
-- Origens são atribuídas por caminho. `src/lib_utf8.c` e `src/lib_strpack.c` têm origem de porte da Lua 5.4.9; RISC-V inicial e `src/lj_arch.h` permanecem `não rastreada` sem inferência. Lacunas de proveniência continuam sendo pendências de auditoria, não prova de origem.
+- `src/lib_utf8.c` e `src/lib_strpack.c`: porte da Lua 5.4.9, como registrado anteriormente.
+- RISC-V inicial: o commit `175094318bacc02a8e3304438cc9b35140e9b04b` (`riscv(interp): add base assembly interpreter VM`) é idêntico por SHA no fork, em `plctlab/LuaJIT` e em `unkgns/LuaJIT`; autor `gns` (`wangbingzhen.riscv@isrc.iscas.ac.cn`), 2026-08-11. O histórico inclui também `8a44b36e` (macros) e `39836423` (hooks). Proveniência do porte inicial rastreada; não se extrapola a identidade do commit para modificações posteriores.
+- `src/lj_arch.h`: histórico rastreável à distribuição oficial `LuaJIT/LuaJIT`; commit compartilhado por SHA `7ff85518540617c0f97c4720558bb21c245994a8` (Mike Pall, 2026-06-24, colisão de macro iOS). O histórico do caminho remonta pelo menos à versão beta1 de 2009 (`55b16959`). Isso comprova a proveniência do arquivo do upstream, não a autoria individual de cada linha modificada pelo fork.
 
 ## Comandos de validação
 

@@ -4311,7 +4311,8 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     // lj_meta_arith(), which floors numbers and looks up __idiv.
     ||vk = ((int)op - BC_ADDVN) / (BC_ADDNV-BC_ADDVN);
     |  add RB, BASE, RB
-    ||if (vk == 1) {
+    // VN and NV use a numeric constant in RC; VV uses a stack slot.
+    ||if (vk != 2) {
     |  add RC, KBASE, RC
     ||} else {
     |  add RC, BASE, RC

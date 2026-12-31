@@ -25,6 +25,11 @@ H.test("floor division floors towards minus infinity", function()
   H.eq(4, 8 // 2)
   H.eq(0, 1 // 2)
   H.eq(-1, -1 // 2)
+  local a, b = 7, 2
+  H.eq(3, a // 2, "VN: variable // numeric constant")
+  H.eq(3, 7 // b, "NV: numeric constant // variable")
+  H.eq(3, a // b, "VV: variable // variable")
+  H.eq(-4, -a // 2, "VN: negative variable // numeric constant")
 end)
 
 H.test("floor division of non-integral values", function()

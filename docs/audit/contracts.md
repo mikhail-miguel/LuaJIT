@@ -91,6 +91,8 @@ Para aceitar um gravador futuro, exigir também traço cobrindo a instrução,
 saídas forçadas antes e depois do registro, crescimento de pilha, aninhamento,
 GC, reentrada e erro durante o desenrolamento. Nenhum protótipo foi aplicado.
 
+**Refinamento do critério de aceite (sem mudança de código):** a transição de `BC_TBC` deve ser atômica para o deoptimizer. O snapshot anterior retoma no próprio `BC_TBC` sem efeitos publicados; o snapshot posterior contém exatamente um registro ativo e retoma na instrução seguinte. O vetor de fecháveis precisa de mapeamento estável de slots por frame, independente de realocação de pilha; é proibido combinar snapshots com prefixos/ordens diferentes. Toda chamada ou erro que possa executar `__close`, inclusive GC/reentrada/corrotina, deve abandonar o traço antes do primeiro efeito. O aceite exige prova de que um traço efetivamente gravou `BC_TBC`, além de comparação byte a byte com Lua 5.4.9 e interpretador nos cenários `tbc_exit.lua`; igualdade apenas com fallback e ausência de abortos NYI não constituem prova suficiente.
+
 ## Execução e limites
 
 Use árvores limpas por configuração e `make -j6 XCFLAGS=-D<flag>`.
