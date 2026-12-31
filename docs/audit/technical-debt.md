@@ -1334,6 +1334,7 @@ resultado dereferencia o NULL. As duas versões que caíram nisso (em
   continua alinhado a 8 nas duas formas de ponteiro. O
   `test/tools/refprobe/uservalue.lua` roda no Lua 5.3.6 e no fork com saída
   **idêntica** (18 casos), e a matriz passou a **OK**.
+- **Ratificação do proprietário (2026-12-30):** `LUA52-USERVALUE-ANY` é um desvio deliberado da Lua 5.2.4 (`ldblib.c:64-72`) para preservar a extensão de Lua 5.3+ prevista na ADR-038. Preservados o slot `TValue`, a API e os testes; nenhuma alteração semântica.
 
 ## DEBT-030 — `debug.getlocal(level, -n)` (varargs) ausente [resolvido na 10]
 
@@ -1667,6 +1668,7 @@ Situação original até o ADR-034. A atualização vigente consta ao fim da fic
   (DEBT-040), mas a execução continua pendente e não resolvida: nada aqui mudou
   de veredicto.
 - **Triagem (etapa 9):** bloqueio — dos sete back-ends só x86-64 roda aqui: `command -v` devolve MISSING para `qemu-i386`, `qemu-arm`, `qemu-ppc`, `qemu-mips`, `qemu-mipsel` e para os cross compilers `arm-linux-gnueabihf-gcc`, `gcc-powerpc-linux-gnu`, `mips-linux-gnu-gcc`, `i686-linux-gnu-gcc`. A execução por arquitetura só existe nos jobs `multiarch` (arm64 nativo, arm e ppc em qemu); mips/mips64/x86 seguem sem job.
+- **PPC, evidência atual (run `52848733707`, job `163600717848`):** `877 tests, 852 passed, 15 failed, 10 skipped`; comparação nome a nome com o job `163568421885`: 15 iguais, zero falhas novas e zero removidas. Quatro falhas em `53_cdata_idiv.lua` (uint64 e tipos mistos); oito em `53_idiv.lua` (coerção, `__idiv`, sinais e laços, reproduzidas com JIT ligado e desligado); uma em `regression/05_stdlib.lua` (`SIGILL` no processo após `probe: ffi_callbacks`); duas em `regression/08_bcdump.lua` (`expected nan, got nan`). Causas de implementação ainda não isoladas, sem correção segura nesta rodada. O `continue-on-error` não converte a suíte PPC em aprovação.
 ## DEBT-038 — `make bench` não cobre os caminhos que o fork mudou [resolvido na 9]
 
 - **Origem:** fork (etapa 3b) · **Categoria:** desempenho · **Criticidade:**
