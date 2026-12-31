@@ -121,8 +121,8 @@ convidado.
   Lua. **O que se declara é exatamente isso**: a direção C→Lua não foi verificada
   neste alvo; a direção L→C foi, em 14 verificações.
 * **Sinal do zero em `math.floor`/`math.ceil`** (DEBT-066): `floor(-0.0)` e
-  `ceil(-0.5)` devolvem zero **positivo** no alvo, onde a referência e o x86-64
-  devolvem `-0.0`; os modos de arredondamento estão certos (`floor(-1.5) = -2`,
+  `ceil(-0.5)` devolvem zero **positivo** no alvo, como nas versões 5.3.6, 5.4.9 e 5.5.0.
+  Lua 5.2.4 e o fork x86-64 devolvem `-0.0`; os modos de arredondamento estão certos (`floor(-1.5) = -2`,
   `ceil(-0.5) = 0`, `floor(0.5) = 0`). A mesma forma aparece num caminho
   aritmético (`1/(0*-1)` dá `+inf` no alvo e `-inf` no x86-64), e **não** está
   provado que seja a mesma causa. O caso `regression/13_math_round_sign.lua`
