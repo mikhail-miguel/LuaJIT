@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2026-12-31T08:22:18Z",
+  "generated_at": "2026-12-31T08:30:54Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -13,6 +13,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "a13ddedd26d2bac3c8ed091682137045eab37919",
         "113eca4f9a08d8977f887a2cf3e05a80830eec6b",
         "d37c01ae3a3e40ebd8aac7d05c023b9bb53d868e",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d",
@@ -59,13 +60,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/ci.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: ci: verify Lua 5.5 loop protection and update disabled GC skips. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci: fixa actions e verifica referências em x86-64. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/diag.yml",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "fc5ea00b80e20db2f301b7cfe67678e97ba432a9",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "3bd5c759dff17279a24c4eb3d7ce21f1c25778f3",
         "f62df2942456c44fa0d5e4fb1cd0a82fa1080d1a",
@@ -84,13 +86,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/diag.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(diag): fixa checkout e Debian Bookworm usados no run 52930719453. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/multiarch.yml",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "bd005e787b370c89f609977643863b3cb751fda7",
         "d2e45506bb9df160d343240feb68713bccfb2ca0",
         "af86b0a557c03c5932c9a35a1257fce77635b4e6",
         "3c72c7e5875210d5386fe25ef62ed3dfdbf0c82f",
@@ -236,13 +239,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/multiarch.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: ci(ppc): run with Trixie QEMU and report actual suite outcome. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(multiarch): fixa referências externas por hash (DEBT-043). Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/release.yml",
       "status": "A",
       "category": "build",
       "commits": [
+        "3f915a829090c9d01a4abd20f1321e7eb4a1dbcb",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "a5f220932b1e6c5b38b7cd7ef3c029650831c4a8",
         "79cccb3cc4ed99089353cb3f5fb21419c99370ab",
@@ -259,13 +263,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/release.yml",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(release): fixa referências externas por hash (DEBT-043). Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/toolchain.yml",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "b816b0aa52a12084f523cda083fb6ee12c1cd6cf",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "768f6546fdf94268353db09922c30bf8206832ea",
         "c6deabf22fab63b4bbb98acd50ae6d6c2d56b4dd",
@@ -277,13 +282,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/toolchain.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(toolchain): fixa referências externas por hash (DEBT-043). Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/windows-release.yml",
       "status": "A",
       "category": "build",
       "commits": [
+        "aef9a897772d2ef460f030a038c354d0f58d19d4",
         "ed90634a0dd136bdcd85064458fe74359799a9d0",
         "949a630481586b9146f880343352255e0db0efb0",
         "a66bd5ee06b3806c6e5418e3fa015f74eb0c2a86",
@@ -300,13 +306,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/windows-release.yml",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: ci: require 892 tests in windows-release.yml. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(windows-release): fixa referências externas por hash (DEBT-043). Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".github/workflows/windows.yml",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "638b147fa45f68a5cd45e1e299c27e7dc632ee2d",
         "cd0ec40380a72bfb41df36a23ffddae5e79742a3",
         "a66bd5ee06b3806c6e5418e3fa015f74eb0c2a86",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
@@ -330,7 +337,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- .github/workflows/windows.yml",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: ci: require 892 tests in windows.yml. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: ci(windows): fixa referências externas por hash (DEBT-043). Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": ".gitignore",
@@ -654,6 +661,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "9c76d18803edeea8db1a6f1756e9f1ba2636ce8c",
         "3deb29668dee95d712324acd9955e86b6158525f",
         "8935032838c52064d2febd14ce1e13d16d9e17e1",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
@@ -664,7 +672,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: regenerate 329 manifest entries from published history. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: regenerate 331 entries from branch history. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -748,6 +756,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "9f80ce29072f8c7af3fb7f59b70013df3c3f7408",
         "85c1736ea932aa4ab1cf6b1680a738e3989426d3",
         "28706d256d1a9f8812a874d95cef83b991481c64",
         "1ee8d9f5ff4cd1fc0cbfad5faaf168490b8e53d6",
@@ -758,13 +767,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: refresh pending.md for UTF-8 and scoped coverage probes. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (pending.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/technical-debt.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "583d8487551f16c7826f6a3766f44b4a4322c33e",
         "ebbeec0ced278bbd2e3209d7f53f3dab77513d2a",
         "5ae05e4deb49618ae3400ae46d346d98480d5450",
         "1ee8d9f5ff4cd1fc0cbfad5faaf168490b8e53d6",
@@ -846,7 +856,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: record DEBT-013 fix and rejected DEBT-002 prototype. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (technical-debt.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/build.md",
@@ -956,6 +966,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "cb469cda40799186cd91ab13cc6f151a975301f4",
         "0d3a34ff82f61fadd9fbcfb8519ae18d91130e37",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "686d59cfc90304d1acfcf79c0d353a4fadd286c9",
@@ -1058,7 +1069,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: update UTF-8 status. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (03-state.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/04-decisions.md",
@@ -1132,6 +1143,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "0906d6ceb8d16b86a934d5ffd2798ead0171ba6b",
         "8422b6f1013ab655c8c960150fe375fc8dfb5271",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "9162681ca2f80874b67804b61d1d5283bcef91c9",
@@ -1179,7 +1191,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: recusar dumps de protótipos com _ENV lexical e provar a separação do modo 5.1. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza triagem e cobertura do CI após DEBT-043 (05-pending.md). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/06-style.md",
@@ -4690,6 +4702,18 @@
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
       "justification": "Commit mais recente no histórico do caminho: audit: refresh validate_reports.py for UTF-8 and scoped coverage probes. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "test/tools/audit/workflow_pins.py",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "b4b17eb7bab637f697003cefc789e66845692aa0"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: test(ci): rejeita referências móveis nos campos dos workflows. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/bench.lua",
