@@ -1,6 +1,6 @@
 # Triagem da matriz de compatibilidade — auditoria dirigida
 
-Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
+ADR-065 documenta a revisão RISC-V e as decisões pendentes 051, 065 e 066. DEBT-002 continua sem prova de saída compilada com fecháveis ativos (contracts.md). Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md.
 
 Referências por nome: Lua 5.2.4 (`lua52`), 5.3.6 (`lua53`), 5.4.9 (`lua54-9`) e 5.5.1 (`lua55`); 5.4.8 permanece no JSON como segunda referência 5.4.
 
