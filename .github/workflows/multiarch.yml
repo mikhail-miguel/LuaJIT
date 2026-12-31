@@ -468,6 +468,12 @@ jobs:
           ${{ matrix.cc }} -fno-builtin -o ppc-sin test/tools/ppc_sin.c -lm
           ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./ppc-sin
 
+      - name: Compare VM rounding with tagged Lua results (DEBT-066)
+        if: matrix.arch == 's390x'
+        run: |
+          ${{ matrix.cc }} -Isrc test/tools/round_zero.c src/libluajit.a -lm -ldl -o round-zero
+          ${{ matrix.emulator }} -L ${{ matrix.sysroot }} ./round-zero
+
       - name: Check that the emulator runs the sysroot
         run: |
           cat > hello.c <<'EOF'
