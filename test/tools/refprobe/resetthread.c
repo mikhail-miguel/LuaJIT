@@ -16,7 +16,7 @@
 **   gcc -O1 -DLUAJIT_VERSION -I src -o rt_fork \
 **       test/tools/refprobe/resetthread.c src/libluajit.a -lm -ldl && ./rt_fork
 **
-**   diff <(./rt_ref) <(./rt_fork)   # one line differs, and case6 is fork-only
+**   diff <(./rt_ref) <(./rt_fork)   # one line differs, case6 is fork-only, case7 checks reuse
 **
 ** Two lines of the reference have no counterpart here and are compiled out:
 ** `lua_resume()` takes (L, nargs) in the 5.1 API of this fork, and the error
@@ -195,6 +195,29 @@ int main(void)
   printf("case6 running: %s\n", lua_tostring(L, -1));
   lua_pop(L, 1);
 #endif
+
+  /* Reset twice, then reuse the same thread with a new function.
+  ** The first reset closes in LIFO order, the second must be inert. */
+  {
+    lua_State *co = lua_newthread(L);
+    int first, second, resumed;
+    if (compile(co, "order=''\n"
+          "local mt={__close=function(x) order=order..x[1] end}\n"
+          "local a <close> = setmetatable({'a'},mt)\n"
+          "local b <close> = setmetatable({'b'},mt)\n"
+          "coroutine.yield()") || resume1(co,L,0) != LUA_YIELD) return 7;
+    first = lua_resetthread(co);
+    if (first || lua_gettop(co) || lua_status(co)) return 8;
+    second = lua_resetthread(co);
+    if (second || lua_gettop(co) || lua_status(co)) return 9;
+    if (compile(co, "return order")) return 10;
+    resumed = resume1(co,L,0);
+    if (resumed || lua_gettop(co) != 1 || !lua_isstring(co,-1) ||
+        strcmp(lua_tostring(co,-1),"ba")) return 11;
+    printf("case7 resets=%d,%d resume=%d order=%s\n",
+           first, second, resumed, lua_tostring(co,-1));
+    lua_pop(L,1);
+  }
 
   lua_close(L);
   return 0;
