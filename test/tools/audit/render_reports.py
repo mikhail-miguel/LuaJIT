@@ -478,7 +478,7 @@ def pin_cell(r: dict) -> str:
     return f"**{p['status']}**; {md(short_evidence(p['evidence']))}; {md(p['note'])}"
 
 
-RECHECK = "Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md."
+RECHECK = "ADR-065 documenta a revisão RISC-V e as decisões pendentes 051, 065 e 066. DEBT-002 continua sem prova de saída compilada com fecháveis ativos (contracts.md). Revalidação e4f68f0b: UTF-8 com NUL, 53 de 66 saídas iguais. ADR-064 registra os 20 desvios. Sondas adicionais em coverage_recheck e docs/audit/contracts.md. A matriz é atual e as execuções originais mantêm suas revisões. Revisão de 16fdef06 integrada em f3d3182a (Linux x86-64). LUA52-FMT-Q-INF e LUA52-IO-READ-L corrigidos conforme Lua 5.2.4. As cinco sondas LUA52 da revisão e fmtq foram repetidas. Valores anteriores em lua52_recheck. A suíte histórica e a CI abaixo continuam vinculadas ao HEAD original. A revisão do PR 9 em b0210275 está separada em contracts_pr9 e docs/audit/contracts.md."
 
 # Main triage Markdown.
 lines = [
@@ -549,7 +549,7 @@ for scenario in DATA["scenarios"]:
 lines += ["", f"Comparação por nome na referência da versão: **{len(SAME_IDS)} iguais, {len(DIFF_IDS)} diferentes** entre {len(LUA_IDS)} IDs LUA.", "",
           "Os 13 diferentes são revisados semanticamente em `compat-matrix-triage.md` e `matrix-triage.json`; nenhum placar histórico foi reutilizado.", "",
           "## Sondas de C-API", "", "| sonda | resultado |", "|---|---|",
-          "| `lua_copy` | saída idêntica em top/middle/nil; apenas três casos, portanto cobertura insuficiente para o contrato integral. |",
+          "| `lua_copy` | saída idêntica em top/middle/nil; amostra inicial de três casos, ampliada com test/tools/audit/api_copy.c em contracts_pr9. |",
           "| `lua_resetthread` | saída bruta difere no diagnóstico do caso 3 e no caso 6 exclusivo do fork; após normalização limitada, casos comuns são idênticos. Veredito: DESVIO. |", "",
           "## Sondas dirigidas canônicas", "",
           "Cada linha usa o oráculo indicado; o fonte completo está em `targeted.cases.<nome>.source` no JSON.", "",
