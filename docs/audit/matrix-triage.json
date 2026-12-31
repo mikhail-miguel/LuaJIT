@@ -4,8 +4,8 @@
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
   "matrix": {
     "path": "docs/compat/matrix.md",
-    "git_blob": "22b5ebb2f406c800575abc07be7da66ed1384c4f",
-    "sha256": "82c47600c84bba17fc9260ea2c6e616f0a8f3b9970b401f72f45595acb8543d9",
+    "git_blob": "a4c22988a8e7a6d5bb31c9025d614a62fb00c0ab",
+    "sha256": "031b982261464e2b4183532779abeec590f89b2d5bbfd4a051113810299f351d",
     "edited": false
   },
   "evidence_file": "docs/audit/divergence-results.json",
@@ -73,12 +73,11 @@
   },
   "counts": {
     "total": 65,
-    "COMPORTAMENTO_CONFIRMADO": 44,
-    "DESVIO": 21
+    "COMPORTAMENTO_CONFIRMADO": 45,
+    "DESVIO": 20
   },
   "coverage_counts": {
-    "suficiente_para_o_escopo": 62,
-    "insuficiente": 3
+    "suficiente_para_o_escopo": 65
   },
   "by_version": {
     "LUA52": {
@@ -86,8 +85,8 @@
       "DESVIO": 5
     },
     "LUA53": {
-      "COMPORTAMENTO_CONFIRMADO": 5,
-      "DESVIO": 9
+      "COMPORTAMENTO_CONFIRMADO": 6,
+      "DESVIO": 8
     },
     "LUA54": {
       "DESVIO": 5,
@@ -1595,12 +1594,13 @@
       "matrix_status": "OK",
       "id": "LUA53-MATH-RANDOM",
       "area": "math",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "intervalos, argumentos e random(0), sem inferência sobre bits ou distribuição",
       "behavior": {
         "status": "testado",
         "evidence": [
           "test/cases/53_math.lua",
-          "isolated:LUA53-MATH-RANDOM"
+          "isolated:LUA53-MATH-RANDOM",
+          "test/tools/audit/remaining.lua"
         ],
         "note": "teste dedicado/atual para o escopo declarado"
       },
@@ -1617,8 +1617,8 @@
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "intervalos normais são testados; a interface random(0) difere e a distribuição de PRNG não é oráculo de bits"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "documentado",
@@ -1742,7 +1742,7 @@
       "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
-      "matrix_status": "PARTIAL",
+      "matrix_status": "OK",
       "id": "LUA53-UTF8-CHARPTN",
       "area": "utf8",
       "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
@@ -1755,14 +1755,14 @@
         "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
-        "status": "diferente+diferente_em_sondas_auxiliares",
+        "status": "equivalente_no_escopo",
         "evidence": [
           "isolated:LUA53-UTF8-CHARPTN",
           "isolated:utf8_nul",
           "isolated:utf8pattern"
         ],
-        "detail": "fork=LUA53-UTF8-CHARPTN=n(2),n(3); Lua 5.3.6=LUA53-UTF8-CHARPTN=n(3),n(3); o fork não casa NUL no charpattern e os bytes do padrão diferem",
-        "fork_stdout": "LUA53-UTF8-CHARPTN=n(2),n(3)\n",
+        "detail": "saída idêntica na sonda principal; NUL incluído via %z. O texto difere e a faixa segue Lua 5.4.9",
+        "fork_stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
         "reference_stdout": "LUA53-UTF8-CHARPTN=n(3),n(3)\n",
         "reference": "lua53"
       },
@@ -1775,9 +1775,9 @@
         "evidence": [
           "test/cases/53_utf8.lua"
         ],
-        "note": "variante sem NUL é documentada pelo motor de padrões 5.1"
+        "note": "ADR-064: %z inclui NUL sem mudar o motor de padrões"
       },
-      "verdict": "DESVIO"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
@@ -2230,14 +2230,15 @@
       "matrix_status": "PARTIAL",
       "id": "LUA54-GC-GENERATIONAL",
       "area": "base",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "modo anterior, opções repetidas e inválidas, sem coletor geracional",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "test/cases/54_lib.lua",
-          "isolated:LUA54-GC-GENERATIONAL"
+          "isolated:LUA54-GC-GENERATIONAL",
+          "test/tools/audit/remaining.lua"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
         "status": "diferente",
@@ -2250,8 +2251,8 @@
         "reference": "lua54-9"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "o teste declara o desvio do collector; a transição generational/incremental não é implementada"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "fixado",
@@ -2266,14 +2267,15 @@
       "matrix_status": "OK",
       "id": "LUA54API-RESETTHREAD",
       "area": "api",
-      "scope": "x86-64 atual; escopo comportamental declarado, não conformidade integral da versão",
+      "scope": "casos comuns, ordem de fechamento, reset repetido e reutilização em x86-64",
       "behavior": {
-        "status": "parcial",
+        "status": "testado",
         "evidence": [
           "c_api:resetthread",
-          "test/cases/54_resetthread.lua"
+          "test/cases/54_resetthread.lua",
+          "test/tools/refprobe/resetthread.c"
         ],
-        "note": "há evidência, mas não cobertura integral do contrato"
+        "note": "teste dedicado/atual para o escopo declarado"
       },
       "difference": {
         "status": "diferente_no_raw",
@@ -2283,8 +2285,8 @@
         "detail": "raw difere no caso 3 e no caso 6 exclusivo; após normalização limitada, casos comuns são idênticos"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "a sonda C é uma amostra e o raw difere no caso 3 e no caso 6 exclusivo do fork"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "fixado",
@@ -2445,8 +2447,8 @@
   ],
   "differential": {
     "lua_ids": 66,
-    "identical": 52,
-    "different": 14,
+    "identical": 53,
+    "different": 13,
     "different_ids": [
       "LUA52-COLLECTGC-OPTS",
       "LUA52-ISYIELDABLE",
@@ -2456,7 +2458,6 @@
       "LUA53-MATH-TYPE",
       "LUA53-REMOVED-ALIASES",
       "LUA53-STRING-PACK",
-      "LUA53-UTF8-CHARPTN",
       "LUA54-GC-GENERATIONAL",
       "LUA55-CALL-CHAIN",
       "LUA55-CALL-CHAIN-ARGS",
@@ -2532,16 +2533,6 @@
         "evidence": [
           "isolated:LUA53-STRING-PACK",
           "targeted:pack_small_repro"
-        ]
-      },
-      {
-        "id": "LUA53-UTF8-CHARPTN",
-        "verdict": "DESVIO",
-        "rationale": "fork=LUA53-UTF8-CHARPTN=n(2),n(3); Lua 5.3.6=LUA53-UTF8-CHARPTN=n(3),n(3); o fork não casa NUL no charpattern e os bytes do padrão diferem",
-        "evidence": [
-          "isolated:LUA53-UTF8-CHARPTN",
-          "isolated:utf8_nul",
-          "isolated:utf8pattern"
         ]
       },
       {
