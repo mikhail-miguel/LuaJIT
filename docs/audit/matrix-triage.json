@@ -73,13 +73,12 @@
   },
   "counts": {
     "total": 65,
-    "COMPORTAMENTO_CONFIRMADO": 43,
-    "DESVIO": 21,
-    "COBERTURA_INSUFICIENTE": 1
+    "COMPORTAMENTO_CONFIRMADO": 44,
+    "DESVIO": 21
   },
   "coverage_counts": {
-    "suficiente_para_o_escopo": 61,
-    "insuficiente": 4
+    "suficiente_para_o_escopo": 62,
+    "insuficiente": 3
   },
   "by_version": {
     "LUA52": {
@@ -87,8 +86,7 @@
       "DESVIO": 5
     },
     "LUA53": {
-      "COMPORTAMENTO_CONFIRMADO": 4,
-      "COBERTURA_INSUFICIENTE": 1,
+      "COMPORTAMENTO_CONFIRMADO": 5,
       "DESVIO": 9
     },
     "LUA54": {
@@ -860,11 +858,11 @@
         "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
-        "status": "decisão pendente",
+        "status": "desvio deliberado",
         "evidence": [
           "test/cases/52_base.lua"
         ],
-        "note": "Recomenda-se manter DEBT-029/ADR-038 como extensão de Lua 5.3+. Lua 5.2.4 restringe a tabela ou nil. Sem alteração"
+        "note": "DEBT-029/ADR-038 ratificado pelo proprietário. Aceita qualquer valor desde Lua 5.3. Lua 5.2.4 exige tabela ou nil."
       },
       "verdict": "DESVIO"
     },
@@ -1334,7 +1332,7 @@
       "matrix_status": "OK",
       "id": "LUA53-IDIV",
       "area": "lang",
-      "scope": "x86-64 atual; PPC atual permanece pendente",
+      "scope": "x86-64 e PPC32 sob QEMU 10.0.13",
       "behavior": {
         "status": "testado",
         "evidence": [
@@ -1369,7 +1367,7 @@
       "matrix_status": "OK",
       "id": "LUA53-IDIV-CDATA",
       "area": "lang",
-      "scope": "Quocientes com sinais e divisor zero coincidem com inteiros PUC em x86-64. Lua 5.3.6 não possui FFI. Os quatro casos PPC de cdata continuam pendentes.",
+      "scope": "Quocientes com sinais e divisor zero em Lua 5.3.6, x86-64 e PPC32 (-4,-4,3,false). Tipos FFI, uint64 e operandos mistos verificados pela suíte do fork.",
       "behavior": {
         "status": "testado",
         "evidence": [
@@ -1393,21 +1391,21 @@
         "reference": "lua53"
       },
       "coverage": {
-        "status": "insuficiente",
-        "note": "há testes FFI no x86-64, mas Lua oficial não oferece FFI e o PPC atual falha nesses casos"
+        "status": "suficiente_para_o_escopo",
+        "note": "cobertura suficiente para os casos diretamente revisados"
       },
       "declared_deviation": {
         "status": "nenhum",
         "evidence": [],
         "note": ""
       },
-      "verdict": "COBERTURA_INSUFICIENTE"
+      "verdict": "COMPORTAMENTO_CONFIRMADO"
     },
     {
       "matrix_status": "OK",
       "id": "LUA53-IDIV-MM",
       "area": "lang",
-      "scope": "x86-64 atual; PPC atual permanece pendente",
+      "scope": "x86-64 e PPC32 sob QEMU 10.0.13",
       "behavior": {
         "status": "testado",
         "evidence": [
@@ -2500,7 +2498,7 @@
       },
       {
         "id": "LUA53-IDIV-CDATA",
-        "verdict": "COBERTURA_INSUFICIENTE",
+        "verdict": "COMPORTAMENTO_CONFIRMADO",
         "rationale": "fork=LUA53-IDIV-CDATA=cdata(3LL); Lua 5.3.6=LUA53-IDIV-CDATA=s(\"NO_FFI\"); contrato 5.3.6 igual (contracts_pr9)",
         "evidence": [
           "isolated:LUA53-IDIV-CDATA",
