@@ -19,7 +19,7 @@ onde L52 aponta para o diretório src de Lua 5.2.4.
 | LUA52-UPVALUEID | Identidade antes e depois da junção, escrita pelo segundo par e índices inválidos coincidem. |
 | LUA52-IO-LINES-FMT | *n e *L na mesma iteração, última linha sem terminador, EOF e erro de formato coincidem. |
 | LUA52API-COPY | Quatro linhas idênticas. A origem 257 é aceitável após lua_checkstack(257), mas está acima do topo e fornece nil. Destino inválido viola api_checkvalidindex em moveto de lapi.c e não tem resultado portátil. |
-| LUA53-IDIV-CDATA | Lua 5.3.6 só fornece o oráculo inteiro para os três pares de sinais e divisor zero. O fork usa int64_t. Sem equivalência de tipo FFI. Permanecem quatro falhas PPC em uint64 e operandos mistos. |
+| LUA53-IDIV-CDATA | Lua 5.3.6 só fornece o oráculo inteiro para os três pares de sinais e divisor zero. O fork usa int64_t. Sem equivalência de tipo FFI. Os quatro casos PPC de uint64 e operandos mistos passaram após c1682bd4. |
 | LUA53-BITOPS | Em 5.3.6, deslocar 8 à esquerda por -1 dá 4. No fork dá 0. A contagem é reduzida módulo 32. 1.5 & 1 também é aceito. Alterar largura ou coerção afeta o gravador e código existente. |
 | LUA53-ESC-U | Bytes idênticos de U+0000 a U+10FFFF nos oito extremos, três erros de compilação coincidentes. |
 | LUA53-TABLE-MOVE | Sobreposição, intervalo vazio e limite positivo int32 passam. Com origem virtual, 5.3.6 lê 7 e 8, o fork lê nil e nil. Adotar metamétodos exige decidir também escrita, erros parciais e reentrada. |
@@ -82,7 +82,7 @@ cmp /tmp/puc.out /tmp/on.out
 grep 'NYI: bytecode TBC' /tmp/trace.log
 ```
 
-Com L54 apontando para Lua 5.4.9, as três saídas têm 10.725 bytes idênticos.
+Com L54 apontando para Lua 5.4.9, a sonda original produziu três saídas idênticas de 10.725 bytes.
 Foram observados 11 abortos TBC. A contagem de abortos é diagnóstica.
 Comparam-se identidade, ordem e erro em retorno normal, retorno antecipado,
 erro no corpo, troca do método com erro e break, além de transição tardia
@@ -111,7 +111,56 @@ Cada execução contabiliza 892 testes on+off e zero falhas.
 
 Na ponta f3d3182a, o job PPC 163568421885 reportou 855/830/15/10.
 Os 15 nomes em ci.ppc.failed_cases coincidem com o job anterior 163544377521.
-Não há execução remota destas alterações. Os jobs Windows da ponta falharam
+Esse registro antecede o PR 11. Os jobs Windows da ponta falharam
 por esperar 866 em vez dos 870 observados. O novo total exigido é 892.
 A configuração sem biblioteca 5.4 agora usa o requisito gc_modes. A suíte
 da flag 5.5 já executava. O passo extra ganhou uma sonda explícita.
+
+
+## DEBT-037, reprodução PPC32 em 9eddf7d9
+
+O job 163600717848 tinha 15 falhas. Os jobs 163699993797 e 163705131456
+registraram apenas a interrupção de 05_stdlib.lua. O caso de dump usa
+`total * x // 3`, portanto também exercita IDIVVN. O teste manteve a igualdade
+exata. A comparação nominal está em pending.md.
+
+Com GCC 12, sysroot Debian Bookworm e o mesmo ELF nas duas execuções,
+a saída de `--child` mostrou seis testes aprovados antes de math library.
+A chamada isolada de sin(0) falhou também com -joff e em C puro. O rastreamento
+dos dois programas terminou em `0x3f70e850: fc17048e` (mffscrni f0,0 em libm).
+A sonda ffi_callbacks já havia terminado. Nenhum callback ou serializador foi alterado.
+
+```sh
+powerpc-linux-gnu-gcc -fno-builtin test/tools/ppc_sin.c -lm -o /tmp/ppc-sin
+# Execute para cada QEMU com a mesma árvore e o mesmo sysroot.
+export TZ=UTC
+export LUAJIT_TEST_INTERPRETER="$QEMU -L $SYSROOT src/luajit"
+"$QEMU" -L "$SYSROOT" -d in_asm -D /tmp/sin.trace /tmp/ppc-sin
+"$QEMU" -L "$SYSROOT" src/luajit -joff -e 'print(math.sin(0))'
+"$QEMU" -L "$SYSROOT" src/luajit test/run.lua --verbose
+```
+
+QEMU 7.2 devolveu 132 nas sondas e 877/866/1/10 na suíte. QEMU 10.0.13
+devolveu `sin(0) = 0x0p+0` e 892/882/0/10, incluindo os 22 casos de stdlib.
+A matriz usa Trixie para obter o emulador atualizado no PPC. O A/B local
+isolou o emulador, enquanto a troca de imagem no CI também muda o sysroot.
+
+## DEBT-002, protocolo para provar a restauração
+
+A sonda ampliada força crescimento de pilha, coleta e reentrada no fechamento.
+Na iteração 193 o erro do corpo é substituído por outro objeto. Os quatro
+últimos dos 388 eventos devem ser `b193!,a193*,nested.,outer*`. Lua 5.4.9,
+-joff e -Ohotloop=2 -jv produziram 12.848 bytes idênticos. Os 14 abortos TBC
+desta execução apenas comprovam o fallback. O recorder continua inalterado.
+
+Para a prova futura, associe a cada snapshot um índice de estado imutável
+por frame (prefixo externo, slots relativos ordenados e PC). Registre o valor
+de ntbc na entrada como base dinâmica, sem especializar a profundidade do
+chamador. Para cada saída, identifique trace, número da saída, snapshot e PC.
+Force uma guarda antes da publicação (retomar em TBC, delta zero), outra
+depois (PC seguinte, delta um para fechável e zero para nil/false) e uma
+terceira antes de UCLO. Exija execução observada de cada saída e compare o
+vetor restaurado após materialização dos slots. Repita com trace lateral,
+realocação, erro e dois frames ativos. Rejeite links com estados divergentes.
+Se o traço sair antes de UCLO em toda iteração, ainda falta provar a volta
+compilada do laço. Só então reavalie a implementação.
