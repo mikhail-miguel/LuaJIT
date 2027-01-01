@@ -2,17 +2,15 @@
 
 **A versão de Lua mais compatível entre versões, mantendo inclusive os recursos declarados obsoletos, sem quebrar o código antigo e com cada recurso testado um a um.**
 
-**Para quem está chegando:** é o LuaJIT de sempre, rápido como ele já era, só que agora entende também quase tudo do Lua novo, das versões 5.2 a 5.5, sem quebrar o código antigo da 5.1. Binários prontos para Linux, Windows, FreeBSD e OpenBSD, em 15 combinações de sistema e arquitetura.
+**Para quem está chegando:** é o LuaJIT de sempre, rápido como ele já era, só que agora entende também a maior parte do Lua novo, das versões 5.2 a 5.5, sem quebrar o código antigo da 5.1. Binários prontos para Linux, Windows, FreeBSD e OpenBSD, em 15 combinações de sistema e arquitetura.
 
 **Para especialistas:** fork sobre a série rolling 2.1, sem remover legado: `_ENV` lexical opt-in pelo modificador `E`; `__gc` em tabelas ligado por padrão; `__len`, `__pairs` e `__ipairs`; divisão inteira gravável no JIT e entre `cdata`; `utf8`, `string.pack` e `string.unpack`; `const` e `close`, com `__close` fora do recorder; `global` contextual e modo estrito. Matriz de 89 verificações: 63 OK, 6 parciais e 20 ausentes; inteiros de 64 bits como subtipo, ausentes. Suíte de 892 testes, com 882 aprovados. Windows com MSVC e MinGW, 15 pacotes binários em 4 sistemas e PPC zerado.
 
 ---
 
-## O que este projeto é, em uma frase
+## O que é
 
 Este fork parte do LuaJIT 2.1 e acrescenta, de forma incremental, a compatibilidade com Lua 5.1, 5.2, 5.3, 5.4 e 5.5, sem retirar os recursos antigos que as versões novas do Lua declararam obsoletos ou removeram. Código de Lua 5.1 a 5.5 roda com compilação just-in-time nos laços quentes, e o código 5.1 que já existia continua rodando, porque nenhum recurso obsoleto é removido sem uma incompatibilidade concreta e provada. Dito de forma simples: o Lua novo quebra parte do código antigo, e o LuaJIT original não aceita parte do código novo; este fork é a ponte entre os dois.
-
-Neste README, as palavras têm sempre o mesmo sentido. "OK" quer dizer que a verificação passou. "Parcial" quer dizer que o recurso existe, mas ainda não cobre tudo o que a versão-alvo do Lua faz. "Ausente" quer dizer que o recurso ainda não existe aqui. "Legado" e "obsoleto" dizem respeito aos recursos antigos que continuam funcionando de propósito, e não a código abandonado.
 
 ## `_ENV` lexical, quando você precisar
 
@@ -30,7 +28,7 @@ Funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>` com `__clo
 
 ## Teste agora
 
-A última release é a [`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34), com 23 anexos: 15 pacotes binários da matriz Zig 0.17.1, Linux em 9 arquiteturas, Windows em 3, FreeBSD em 2 e OpenBSD em 1, mais código-fonte, pacote Debian amd64, Windows MSVC e MinGW x86-64 e somas de verificação. Use `SHA256SUMS.txt`, `SHA256SUMS-windows.txt` e `SHA256SUMS-matriz-zig.txt` para conferir os downloads. Baixe, rode o seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a chance é rodar mais rápido sem reescrita. A branch padrão, `v2.1-compat55`, carrega o estado vigente do projeto.
+A última release é a [`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34), com 23 anexos: 15 pacotes binários, Linux em 9 arquiteturas, Windows em 3, FreeBSD em 2 e OpenBSD em 1, mais código-fonte, pacote Debian amd64, Windows MSVC e MinGW x86-64 e somas de verificação. Use `SHA256SUMS.txt`, `SHA256SUMS-windows.txt` para conferir os downloads. Baixe, rode o seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a chance é rodar mais rápido sem reescrita. A branch padrão, `v2.1-compat55`, carrega o estado vigente do projeto.
 
 ## Para quem serve
 
@@ -39,7 +37,7 @@ Quem hoje roda Lua 5.4 ou 5.5 interpretado, em jogos, ferramentas, scripts embar
 ## Compatibilidade medida, não prometida
 
 <!-- grau:start -->
-Última release: **[`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)**, binários da matriz de compilação cruzada Zig 0.17.1.
+Última release: **[`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)**.
 
 | versão-alvo | grau |
 |---|---|
