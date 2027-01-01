@@ -1,16 +1,19 @@
-# Próxima versão de compatibilidade
+# Próxima versão do LuaJIT compat55
 
-* `utf8.charpattern` passa a incluir NUL em `gmatch` e `gsub`. Código
-  que comparava o texto do padrão ou ignorava NUL verá a diferença.
-* Matriz de 89 verificações: 63 OK, 6 parciais e 20 ausentes. A compatibilidade
-  com Lua 5.5 continua parcial. Os 20 desvios estão classificados na ADR-064.
-* Novas sondas para random, modos do coletor e reutilização após reset.
-* O fechamento com `<close>` continua a exigir o interpretador nos caminhos
-  com BC_TBC. A tentativa de gravação foi revertida (DEBT-002).
-* A revisão de RISC-V passa a comparar a origem antes de cada versão.
-  As sondas de s390x e RISC-V verificam declarações globais, sinal do zero
-  e disponibilidade de callbacks. O s390x continua sem callbacks FFI.
-* O fork permite inicializar um global existente. Lua 5.5.1 recusa essa
-  operação. O sinal do zero em floor e ceil depende do modo numérico.
-  A ADR-065 registra os resultados por versão. A VM permanece inalterada
-  nesta revisão de contratos.
+## O que avaliar antes de atualizar
+
+Se a aplicação usa `utf8.charpattern` para percorrer texto que contém bytes NUL, inclua esse caso nos testes de migração. O padrão reconhece o byte zero em `gmatch` e `gsub`.
+
+```lua
+local texto = "A\0B"
+local resultado, total = texto:gsub(utf8.charpattern, ".")
+assert(resultado == "..." and total == 3)
+```
+
+## Compatibilidade
+
+* **Ambientes.** Use `load` com `"tE"` para escolher um ambiente lexical por trecho. Distribua o fonte dessas funções. O fork recusa seu dump.
+* **Recursos.** O fechamento por `<close>` continua no interpretador. Meça separadamente os laços que usam esse atributo.
+* **Integração nativa.** O s390x permite chamadas de Lua para C pela FFI. Callbacks de C para Lua continuam indisponíveis.
+
+Consulte a [matriz por recurso](../compat/matrix.md) e os [desvios conhecidos](../audit/pending.md). As decisões sobre inicialização de globais e sinal do zero estão na [ADR-065](../compat/04-decisions.md).
