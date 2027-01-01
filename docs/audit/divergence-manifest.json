@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-01T08:48:20Z",
+  "generated_at": "2027-01-01T09:19:19Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -408,6 +408,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "80cb522bd0846a668464ca5f211481b6f1cc9af0",
         "4b1a39cc21c40fcc89da62624dfde039d6d65a68",
         "bb8053f0f08ae16ab133da3690a80900e9a49b48",
         "08af55502a4646ca3c6e16234cb7e75abc609e01",
@@ -462,7 +463,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: apresenta compat55 com exemplo executável e limites por recurso. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: restaura comparativo, destaca recursos e separa os percursos de leitura. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -682,6 +683,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "1d1d916c76cedff60293176bc5af3bfcba18f053",
         "a1e9c0676bda2c3658b59f10c7760cc102982071",
         "ede858ab1af28e335c960a9616c5b75d5e86bf10",
         "1377d62ca0984b434312b78296f99a6ee7b17f85",
@@ -696,7 +698,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: regenera manifesto de 335 entradas. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: regenera manifesto com inventário e notas de versão. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -781,6 +783,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "afcf963b88a7fe5fcf55ce771af97d935a0be9ed",
         "897f77dfe0f15846a0639d73cbeff739fdeb805d",
         "44df0f02b331e2debdfb0830b3f91fa5b999ee94",
         "3583f83a5d4998add2a17c6109cc53ede2198abd",
@@ -795,7 +798,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza contagem do inventário gerado. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza a contagem com os dois guias. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/technical-debt.md",
@@ -1432,6 +1435,18 @@
       "justification": "Commit mais recente no histórico do caminho: utf8: align docs/compat/matrix.md with NUL-aware matching. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "docs/guia-avancado.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "64bfefdb06c5dced0e2ed466afe4748e11ddec16"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: acompanha bytecode, IR e contratos de integração com exemplos. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "docs/interfaces.md",
       "status": "A",
       "category": "documentação",
@@ -1503,6 +1518,18 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/primeiros-passos.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "3fa5a72e51e0fc23a119817b06b0a390b3edf42f"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: ensina LuaJIT com um jogo de dados e cálculo de probabilidades. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/releases/README.md",
