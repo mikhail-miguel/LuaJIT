@@ -378,8 +378,8 @@
 #define LJ_ARCH_PPC32ON64	1
 #define LJ_ARCH_NOFFI		1
 #elif LJ_ARCH_BITS == 64
-#error "No support for PPC64"
-#undef LJ_TARGET_PPC
+/* Declared unsupported: this tree has no 64-bit PowerPC back-end (LE or BE). */
+#error "LuaJIT: 64-bit PowerPC (powerpc64, powerpc64le) is not supported; use a 32-bit PowerPC target or another architecture"
 #endif
 
 #if _ARCH_PWR7
