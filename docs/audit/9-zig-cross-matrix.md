@@ -9,7 +9,7 @@ Registro de medição: cada linha foi produzida pelo comando da própria linha, 
 ## 1. Toolchain Zig 0.17.1: procedencia
 
 1. Busca previa no Dropbox, conforme diretriz: `/Projects/build-environment/dev/toolchains/zig-0.17.1/zig-x86_64-linux-0.17.1.tar.xz` existe (57.411.036 bytes, rev `6639deb1d08a40512de38`; o `content_hash` do Dropbox, `ddac3373...7987a6e795`, não e SHA256). `/Projects/arena-build-environment` e `/Projects/build-environment` também foram listados.
-2. O download desse tar pelo ambiente falhou (`dl.dropboxusercontent.com` inalcançável a partir daqui, erro SSL de conexão); portanto o SHA256 do tar não foi obtido — não se afirma.
+2. O download desse tar pelo ambiente falhou (`dl.dropboxusercontent.com` inalcançável a partir daqui, erro SSL de conexão); portanto o SHA256 do tar não foi obtido nesse turno (obtido depois, via conector: `3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a`, seção 8).
 3. Mesma versão, obtida pelo canal alcancavel: wheel PyPI `ziglang==0.17.1` `manylinux_2_12_x86_64`, SHA256 `ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54`; binario `zig` extraído SHA256 `58959f01285c05a74276f09327b551d42ed6006bf325a78dc661a024e314987b`, `zig version` = `0.17.1`. Daqui em diante `$ZIG` = esse binario.
 
 ## 2. Metodo e contornos (só de build; nenhum fonte alterado)
@@ -115,3 +115,33 @@ Os 15 binários compilados da seção 5, empacotados como `luajit-2.1-compat55-<
 | (conjunto) | [SHA256SUMS.txt](https://www.dropbox.com/scl/fi/d4z3ld9vaj7yo595wrxlf/SHA256SUMS.txt?rlkey=qb375idgt5pituj2a9z82vnu0&dl=0) | 1602 | `4d64ad0a5f33a52551b4514ac0811cc6e7857ab38a2342d5b9d6f48477ec2997` | — |
 
 Leitura: “executado com falha” (s390x, mips64, mips64el) não é pacote quebrado de empacotamento — o binário roda e executa a VM, mas o desenrolamento de erro falha nesta combinação (§6.3); “não executado” é limitação declarada, não verificada.
+
+## 8. Alvos novos tentados (2027-01-01, turno seguinte): +5 compilados, +5 pacotes no Dropbox
+
+Zig 0.17.1 desta vez reobtido do Dropbox pelo conector (sem curl): tar `/Projects/build-environment/dev/toolchains/zig-0.17.1/zig-x86_64-linux-0.17.1.tar.xz`, 57411036 B, SHA256 `3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a` (fecha a lacuna da seção 1); binário `zig` SHA256 `58959f01285c05a74276f09327b551d42ed6006bf325a78dc661a024e314987b`, idêntico ao do PyPI. Sondas `zig cc` em paralelo (cache preservado, 21 triplas): com libc provida — `x86_64-netbsd`, `aarch64-netbsd`, `aarch64-openbsd`, `x86-freebsd`, `x86_64-linux-gnux32`, `riscv32-linux-musl`, `sparc64-linux-gnu`, `wasm32-wasi`, `arm-linux-musleabi`; sem libc/headers no Zig 0.17.1 (`unable to provide libc`, salvo indicação) — `x86_64-dragonfly`, `x86_64-illumos`, `x86_64-haiku`, `aarch64-linux-android`, `x86_64-linux-android`, `arm-linux-androideabi`, `x86_64-serenity`, `x86_64-redox` (`UnknownOperatingSystem`), `x86_64-fuchsia`, `aarch64-fuchsia`, `x86_64-ps4`, `aarch64-ios` (`stdio.h` não encontrado).
+
+Builds tentados (mesmo regime da seção 2; comando completo em cada log de build):
+
+| alvo | tripla / sistema | resultado | binário |
+|---|---|---|---|
+| netbsd-x86_64 | `x86_64-netbsd` | OK — `3972616 B`; `fdfa19c69058ebaca69b60cd8a0d379a382818515d7b5ff76c979da39986d39b`; ELF64 x86-64 endian=LE |
+| netbsd-aarch64 | `aarch64-netbsd` | OK — `4186792 B`; `b0521f904f9454841b9f30cf0a6bb109dd2eb4748d097aa3b09ca5c0dc84ede4`; ELF64 AArch64 endian=LE |
+| openbsd-aarch64 | `aarch64-openbsd` | OK — `5382408 B`; `6c5d83986b7af96ac07115d0fe06edf6130dc3b08b820b98ad19a32ea39f22f1`; ELF64 AArch64 endian=LE |
+| freebsd-i386 | `x86-freebsd` | OK — `3228892 B`; `3b88b434c6496cb671ce069c3962bbf361fe602b654a3add37e323a066c18a98`; ELF32 x86 endian=LE |
+| linux-x32 | `x86_64-linux-gnux32` | OK — `3445644 B`; `83472a69f4773b7d180dae33b46236d7fdfa9c484a379ac53109b3b6e01334f4`; ELF32 x86-64 endian=LE |
+| linux-riscv32 | `riscv32-linux-musl` | FALHA — `lj_arch.h:81: Architecture not supported` (a árvore não tem back-end riscv32) |
+| linux-sparc64 | `sparc64-linux-gnu` | FALHA — `lj_arch.h:81: Architecture not supported` (sem back-end sparc64) |
+| wasi-wasm32 | `wasm32-wasi` | FALHA — `lj_arch.h:81: Architecture not supported` (sem alvo wasm) |
+| linux-arm-soft | `arm-linux-musleabi` | FALHA — `ld.lld: undefined symbol __aeabi_cdcmple/__aeabi_cdcmpeq` (compiler_rt ARM soft-float; mesma família da falha armv7 da seção 5) |
+
+Pacotes novos em `/Projects/luajit/binarios/` (mesmo formato da seção 7; `SHA256SUMS.txt` do Dropbox atualizado para os 20 pacotes, 2135 B, SHA256 `4004be4432360444ae95a5e767fa740a329c77c2ddb99aca1f9cf7c3128dae6c`, mesmo link público):
+
+| alvo | pacote | bytes | SHA256 do pacote | execução naquele alvo |
+|---|---|---|---|---|
+| netbsd-x86_64 | [luajit-2.1-compat55-netbsd-x86_64.tar.gz](https://www.dropbox.com/scl/fi/5p0pn9wq8ilfmi2pn26tm/luajit-2.1-compat55-netbsd-x86_64.tar.gz?rlkey=17v3i98z8ubcpjhorzijy5607&dl=0) | 1425395 | `b3c7306b115b6ec9696ecfeeb8e57cf628950cbf6561b7af214f2ceb820d5134` | **não executado** — dinâmico NetBSD (`/libexec/ld.elf_so`); sem emulador do SO neste ambiente |
+| netbsd-aarch64 | [luajit-2.1-compat55-netbsd-aarch64.tar.gz](https://www.dropbox.com/scl/fi/sx5c0g0fmbhyfugfht5pc/luajit-2.1-compat55-netbsd-aarch64.tar.gz?rlkey=78e7l7nrik8d65j05jcxclrwa&dl=0) | 1393818 | `b9c5f6f41e50a4c07629cbd21315cb7bcdeabed0decc3ddefdfd8620f8b192d9` | **não executado** — dinâmico NetBSD (`/libexec/ld.elf_so`) |
+| openbsd-aarch64 | [luajit-2.1-compat55-openbsd-aarch64.tar.gz](https://www.dropbox.com/scl/fi/90e1kd1u7yvsubid9kfao/luajit-2.1-compat55-openbsd-aarch64.tar.gz?rlkey=w7e9rviibejqj9ocjpqu65yxo&dl=0) | 1739272 | `aa1fa1c8da6cfaff754e59f548e847536457b78b3a683bcc7d76b7137d0116da` | **não executado** — dinâmico OpenBSD (`/usr/libexec/ld.so`) |
+| freebsd-i386 | [luajit-2.1-compat55-freebsd-i386.tar.gz](https://www.dropbox.com/scl/fi/hvncjbml8fhit1nj1svwn/luajit-2.1-compat55-freebsd-i386.tar.gz?rlkey=21pkc2v8baiob7farr23qs89j&dl=0) | 1398670 | `1de57545cafa98cf5ce1a9c1788f9ce6f9da588e27d21c9dbea16deb56d28c87` | **não executado** — dinâmico FreeBSD (PT_INTERP presente) |
+| linux-x32 | [luajit-2.1-compat55-linux-x32.tar.gz](https://www.dropbox.com/scl/fi/2yykix7p1jpyx6zbt0eun/luajit-2.1-compat55-linux-x32.tar.gz?rlkey=mdx3klnejonyhhikvt0dcn3e3&dl=0) | 1420651 | `2cd3e4a234f5c843ff786b7a8c0f387e2210a61abe782f194b6914d65c0fc247` | **não executado** — kernel do host sem ABI x32 (execução direta: ENOEXEC); sem qemu-x32 |
+
+Totais atualizados: 30 alvos tentados nesta série de turnos (21 da fila + 9 builds novos; 12 triplas adicionais nem chegaram a build por falta de libc no Zig), **20 compilados e guardados no Dropbox**, 8 executados (nenhum dos 5 novos), 10 falhos de compilação somando os dois turnos de build (6 + 4). Nenhum fonte alterado.
