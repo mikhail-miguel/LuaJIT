@@ -1,10 +1,10 @@
 -- Keep the numbers in README.md reconciled with the generated matrix.
 --
 -- WHY THIS EXISTS
---   The front page of the project states a compatibility degree and a set of
+--   The front page of the project states a release highlight and a set of
 --   counts. Both are *outputs*: the counts come from `make inventory`
 --   (test/tools/inventory.lua, which runs the probes against the built binary)
---   and the degree comes from the title of the most recent release notes. A
+--   and the highlight comes from the title of the most recent release notes. A
 --   hand-written number in a README is a number nobody recomputes, and it goes
 --   stale the first time a stage adds a check — the same argument as DEBT-044
 --   for the matrix itself, applied one file further out.
@@ -139,7 +139,7 @@ if #problems > 0 then
 end
 
 ------------------------------------------------------------------------------
--- 2. The declared degree comes from the most recent release notes.
+-- 2. The release highlight comes from the most recent release notes.
 ------------------------------------------------------------------------------
 
 local function version_key(v)
@@ -171,7 +171,7 @@ if not title then
   io.stderr:write("readme: " .. notes_path .. " has no title line\n")
   os.exit(1)
 end
-local tag, degree = title:match("^(LuaJIT 2%.1 compat55%-%d+%.%d+%.%d+): (.+)$")
+local tag, highlight = title:match("^(LuaJIT 2%.1 compat55%-%d+%.%d+%.%d+): (.+)$")
 if not tag then
   io.stderr:write("readme: release title is not in the three-block form: " .. title .. "\n")
   os.exit(1)
@@ -184,7 +184,7 @@ end
 local out = {}
 local function emit(s) out[#out + 1] = s end
 
-emit("| versão-alvo | OK | partial | absent | verificações |")
+emit("| versão-alvo | OK | parcial | ausente | verificações |")
 emit("|-------------|----|---------|--------|--------------|")
 for _, ver in ipairs(version_order) do
   local v = per_version[ver]
@@ -194,9 +194,8 @@ emit(string.format("| **total** | **%d** | **%d** | **%d** | **%d** |", t_ok, t_
 local stats = table.concat(out, "\n")
 
 local degree_block = string.format(
-  "Última release: **[`v2.1-compat55-%s`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-%s)** — " ..
-  "título publicado: “%s”.\nGrau declarado ali: **%s**.",
-  newest_version, newest_version, title, degree)
+  "**[Baixar %s](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-%s)** · %s",
+  newest_version, newest_version, highlight)
 
 if print_only then
   print(stats)
