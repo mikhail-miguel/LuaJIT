@@ -1,54 +1,113 @@
 # LuaJIT 2.1 · compat55
 
-**Use recursos do Lua moderno em aplicações que dependem do LuaJIT.**
+**Lua moderno para quem quer continuar usando LuaJIT.**
 
-Este fork independente mantém o modelo de execução do Lua 5.1 e acrescenta recursos selecionados do Lua 5.2 ao 5.5. Você pode manter módulos que usam `setfenv`, chamar bibliotecas C pela FFI e adotar ambientes lexicais em um script por vez.
+Escreva scripts com divisão inteira, texto UTF-8 e variáveis constantes. Mantenha os módulos Lua 5.1 que usam `setfenv` e `loadstring`. Na mesma aplicação, chame bibliotecas C pela FFI e deixe o compilador JIT transformar os caminhos mais executados em código de máquina.
 
 <!-- grau:start -->
 **[Baixar 0.0.34](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)** · binários para 15 combinações de sistema e arquitetura
 <!-- grau:end -->
 
-[Escolher um pacote](docs/releases/compat55-0.0.34.md) · [Consultar compatibilidade](docs/compat/matrix.md) · [Compilar](docs/build.md) · [Histórico de versões](docs/releases/README.md)
+[Meu primeiro script](docs/primeiros-passos.md) · [Guia avançado](docs/guia-avancado.md) · [Comparar recursos](#comparativo) · [Histórico de versões](docs/releases/README.md)
 
-## Uma regra, dois contratos
+## Experimente em um minuto
 
-Imagine um serviço que cobra por lote. A regra é a mesma para todos os clientes. O tamanho do lote varia por contrato.
+Você tem 125 jogadores e 32 vagas por partida. Quantas partidas precisa abrir?
 
 ```lua
-local regra = "return (itens + lote - 1) // lote"
-local env = { itens = 125, lote = 50 }
-local calcular = assert(load(regra, "=lotes", "tE", env))
+local jogadores = 125
+local vagas <const> = 32
+local partidas = (jogadores + vagas - 1) // vagas
 
-assert(calcular() == 3)  -- 125 itens em lotes de 50
-env.lote = 25
-assert(calcular() == 5)  -- a mesma função lê o novo tamanho
+print(partidas)  -- 4
+print(jogadores - (partidas - 1) * vagas)  -- 29 na última partida
 ```
 
-A fórmula arredonda a quantidade de lotes para cima usando a divisão inteira `//`. Com o modificador `E`, a função busca `itens` e `lote` na tabela que recebeu como `_ENV`. Você compila a regra uma vez e pode mudar os dados sem recompilá-la. Os demais scripts continuam com o ambiente do Lua 5.1.
+Salve como `partidas.lua` ao lado do executável. Rode `./luajit partidas.lua` no Linux ou BSD e `.\luajit.exe partidas.lua` no PowerShell. Troque 125 por 128 e depois por 129. Um jogador a mais abre a quinta partida.
 
-## O que muda na prática
+[Escolha o pacote para Linux, Windows, FreeBSD ou OpenBSD](docs/releases/compat55-0.0.34.md) ou [siga o tutorial completo](docs/primeiros-passos.md).
 
-| Se você precisa de… | Pode usar | Antes de migrar |
-|---|---|---|
-| Scripts com ambientes separados | `load` com `"tE"` e `_ENV` lexical | Guarde o fonte. `string.dump` recusa essas funções e suas filhas. |
-| Dados binários e texto | `string.pack`, `string.unpack` e `utf8` | O tipo numérico padrão não representa todos os inteiros de 64 bits. |
-| Liberação de recursos ao sair do escopo | `<close>` e `__close` | O fechamento não admite `yield`. Laços com `<close>` podem ficar no interpretador. |
-| Finalização de tabelas | `__gc` habilitado por padrão | A coleta é incremental. Use `<close>` quando o momento da liberação importar. |
-| Declarações explícitas | `<const>` e `global` contextual | Ao contrário do Lua 5.5.1, o fork permite inicializar um global já existente. |
+## O que você ganha
 
-## Experimente
+| Para… | Use |
+|---|---|
+| Migrar uma aplicação aos poucos | Ative `_ENV` lexical só nos scripts que precisam dele. Os demais mantêm o ambiente do Lua 5.1. |
+| Trabalhar com arquivos e protocolos | Conte pontos de código com `utf8` e leia ou grave registros binários com `string.unpack` e `string.pack`. |
+| Controlar a vida de um recurso | Execute `__close` ao sair do escopo com `<close>`. Associe finalizadores `__gc` a tabelas. |
+| Organizar scripts maiores | Declare constantes com `<const>`, escolha globais explícitos com `global` e capture até 120 variáveis externas por função. |
+| Manipular coleções | Reserve espaço com `table.create`. Carregue `table.clone`, `table.nkeys`, `table.isempty` e `table.isarray` com `require`. |
+| Integrar Lua e C | Use a API C ou a FFI, inclusive divisão inteira entre valores `cdata`. Inspecione o bytecode com `-bl` e `-bL`. |
 
-[Baixe um binário](https://github.com/mikhail-miguel/LuaJIT/releases/latest) para Linux, Windows, FreeBSD ou OpenBSD. Confira [quais pacotes foram executados e como verificar o download](docs/releases/compat55-0.0.34.md). No diretório do executável, rode no Linux ou BSD:
+## Uma regra, dois ambientes
+
+Um jogo pode oferecer a mesma regra de pontuação em dois modos. O código é compartilhado. Cada modo fornece seus próprios dados.
+
+```lua
+local regra = "return pontos * bonus"
+local normal = { pontos = 40, bonus = 1 }
+local evento = { pontos = 40, bonus = 2 }
+
+local a = assert(load(regra, "=normal", "tE", normal))
+local b = assert(load(regra, "=evento", "tE", evento))
+assert(a() == 40 and b() == 80)
+
+evento.bonus = 3
+assert(a() == 40 and b() == 120)
+```
+
+O modificador `E` faz cada função consultar sua própria tabela `_ENV`. Mudar o bônus do evento não exige recompilar a regra nem alterar uma variável global da aplicação.
+
+## Comparativo
+
+Cada coluna descreve a distribuição padrão. As versões de Lua são as implementações de referência sem opções de compatibilidade retroativa. A coluna LuaJIT usa a revisão `b82d612`. **Parcial** indica diferenças de comportamento explicadas [ao fim da página](#limites-de-compatibilidade).
+
+| Recurso | compat55 | LuaJIT 2.1 | Lua 5.1 | 5.2 | 5.3 | 5.4 | 5.5 |
+|---|---|---|---|---|---|---|---|
+| JIT e FFI integrados | Sim¹ | Sim¹ | Não | Não | Não | Não | Não |
+| `setfenv` e `getfenv` | Sim | Sim | Sim | Não | Não | Não | Não |
+| `_ENV` lexical | Por script | Não | Não | Sim | Sim | Sim | Sim |
+| `__gc` em tabelas | Sim | Não | Não | Sim | Sim | Sim | Sim |
+| Biblioteca de bits | `bit` | `bit` | Não | `bit32` | Não² | Não | Não |
+| Operadores bit a bit | Parcial | 32 bits | Não | Não | Sim | Sim | Sim |
+| Divisão inteira `//` | Sim | Não | Não | Não | Sim | Sim | Sim |
+| Subtipo inteiro de 64 bits³ | Não | Não | Não | Não | Sim | Sim | Sim |
+| Biblioteca `utf8` | Sim | Não | Não | Não | Sim | Sim | Sim |
+| `string.pack` e `string.unpack` | Sim | Não | Não | Não | Sim | Sim | Sim |
+| `table.move` | Sim | Sim | Não | Não | Sim | Sim | Sim |
+| `<const>` e `<close>` | Sim | Não | Não | Não | Não | Sim | Sim |
+| `coroutine.close` | Parcial | Não | Não | Não | Não | Sim | Sim |
+| Coletor geracional | Não | Não | Não | Experimental | Não | Sim | Sim |
+| Declaração `global` | Parcial | Não | Não | Não | Não | Não | Sim |
+| `table.create` | Sim | Não | Não | Não | Não | Não | Sim |
+| `table.clone`, `nkeys`, `isempty`, `isarray` | Módulos | Não | Não | Não | Não | Não | Não |
+| Upvalues por função | 120 | 60 | 60 | 255 | 255 | 255 | 255 |
+
+¹ A disponibilidade depende da arquitetura e da compilação. Consulte o [guia avançado](docs/guia-avancado.md).
+
+² Lua 5.3 pode oferecer `bit32` em compilações com compatibilidade 5.2.
+
+³ Considera Lua de referência com inteiros de 64 bits. No LuaJIT, a FFI oferece `int64_t` e `uint64_t` como `cdata`.
+
+## Por dentro da VM
+
+O compat55 é um fork independente do [LuaJIT 2.1 de Mike Pall](https://luajit.org/). A base é a revisão [`b82d612`](https://github.com/LuaJIT/LuaJIT/commit/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180). O projeto mantém o compilador de traços, acrescenta instruções à VM e inclui portes para RISC-V 64, LoongArch64 e s390x.
+
+O [guia avançado](docs/guia-avancado.md) acompanha uma operação do bytecode ao traço compilado, mostra como comparar os resultados com o interpretador e indica onde investigar diferenças de ABI. Consulte também a [arquitetura](docs/architecture.md), as [interfaces](docs/interfaces.md) e o [inventário de alterações](docs/audit/divergence-manifest.json).
+
+### Compilar e testar no Linux
 
 ```sh
-./luajit -e 'print(jit.version, jit.os, jit.arch, 125 // 50)'
+git clone --branch v2.1-compat55 https://github.com/mikhail-miguel/LuaJIT.git
+cd LuaJIT
+make -j"$(nproc)"
+make test
 ```
 
-No PowerShell, use `.\luajit.exe` no lugar de `./luajit`. O último valor impresso deve ser `2`.
+A suíte exercita o JIT ligado e desligado nos alvos com compilador. `make compat` acrescenta sondas de API e ABI e verifica os números publicados. [Instruções de compilação](docs/build.md) · [Resultados do CI](https://github.com/mikhail-miguel/LuaJIT/actions)
 
-## Compatibilidade por versão
+## Compatibilidade medida
 
-Cada linha conta os recursos que a [matriz de compatibilidade](docs/compat/matrix.md) verifica naquela versão. Uma aprovação vale para o caso testado. As quatro verificações de Lua 5.1, por exemplo, não representam toda a linguagem.
+A [matriz completa](docs/compat/matrix.md) identifica cada comportamento testado. Os totais contam verificações, sem estimar a porcentagem de programas compatíveis.
 
 <!-- matriz:start -->
 | versão-alvo | OK | parcial | ausente | verificações |
@@ -61,19 +120,12 @@ Cada linha conta os recursos que a [matriz de compatibilidade](docs/compat/matri
 | **total** | **63** | **6** | **20** | **89** |
 <!-- matriz:end -->
 
-Consulte as [diferenças de semântica](docs/semantics.md) e os [desvios documentados](docs/audit/pending.md) antes de migrar. O bytecode deste fork tem formato próprio. Recompile a partir do fonte.
+## Limites de compatibilidade
 
-## Compilar e testar no Linux
+* **Números.** Acima de 2⁵³, nem todo inteiro é representável em `double`. Os operadores bit a bit sobre números seguem regras de 32 bits. `math.random(0)` não oferece os 64 bits da referência.
+* **Ambientes e bytecode.** `string.dump` recusa funções e closures filhas compiladas com `E`. Esse modo também recusa entrada binária. O bytecode do fork tem formato próprio. Guarde o fonte.
+* **Recursos e corrotinas.** Laços com `<close>` podem ficar no interpretador. O fechamento não admite `yield`. Em `coroutine.close`, o método roda na thread que solicita o fechamento.
+* **Coleta e API C.** O coletor continua incremental mesmo quando se solicita o modo geracional. A API não oferece todos os valores de usuário por userdata do Lua 5.4 nem os parâmetros de coleta do 5.5.
+* **Lua 5.5.** Uma declaração `global` pode sobrescrever um valor existente. A restrição de escrita na variável de controle do `for` exige `LUAJIT_ENABLE_LUA55COMPAT`.
 
-```sh
-git clone --branch v2.1-compat55 https://github.com/mikhail-miguel/LuaJIT.git
-cd LuaJIT
-make -j"$(nproc)"
-make test
-```
-
-`make test` executa a suíte com o JIT ligado e desligado. `make compat` também verifica a matriz, a documentação e as sondas de compatibilidade. Veja os [pré-requisitos de compilação](docs/build.md) e os [resultados do CI](https://github.com/mikhail-miguel/LuaJIT/actions).
-
-## Origem e licença
-
-Baseado no [LuaJIT 2.1](https://luajit.org/) de Mike Pall, revisão [`b82d612`](https://github.com/LuaJIT/LuaJIT/commit/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180). [Licença MIT](COPYRIGHT) · [README original](README) · [Alterações do fork](docs/audit/divergence-manifest.json)
+[Desvios conhecidos](docs/audit/pending.md) · [Decisões técnicas](docs/compat/04-decisions.md) · [Licença MIT](COPYRIGHT) · [README original](README)
