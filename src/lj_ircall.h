@@ -368,4 +368,14 @@ extern float fp64_l2f(int64_t a);
 extern float fp64_ul2f(uint64_t a);
 #endif
 
+#if LJ_TARGET_ARM && LJ_ABI_EABI && LJ_SOFTFP
+/* compiler-rt may omit libgcc's AEABI comparison helpers; lj_aeabi.S supplies
+** them. The VM and the JIT rely on the callee setting APSR.
+*/
+extern void lj_aeabi_cdcmple(double a, double b);
+extern void lj_aeabi_cdcmpeq(double a, double b);
+#define __aeabi_cdcmple lj_aeabi_cdcmple
+#define __aeabi_cdcmpeq lj_aeabi_cdcmpeq
+#endif
+
 #endif

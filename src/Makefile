@@ -523,7 +523,7 @@ HOST_O= $(MINILUA_O) $(BUILDVM_O)
 HOST_T= $(MINILUA_T) $(BUILDVM_T)
 
 LJVM_S= lj_vm.S
-LJVM_O= lj_vm.o
+LJVM_O= lj_vm.o lj_aeabi.o
 LJVM_BOUT= $(LJVM_S)
 LJVM_MODE= elfasm
 
