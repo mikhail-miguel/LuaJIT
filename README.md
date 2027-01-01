@@ -2,9 +2,9 @@
 
 **A versão de Lua mais compatível entre versões, mantendo inclusive os recursos declarados obsoletos, sem quebrar o código antigo e com cada recurso testado um a um.**
 
-**Para quem está chegando:** é o LuaJIT de sempre, rápido como ele já era, só que agora entende também quase tudo do Lua novo, das versões 5.2 a 5.5, sem quebrar o código antigo da 5.1. Roda no Linux e no Windows.
+**Para quem está chegando:** é o LuaJIT de sempre, rápido como ele já era, só que agora entende também quase tudo do Lua novo, das versões 5.2 a 5.5, sem quebrar o código antigo da 5.1. Binários prontos para Linux, Windows, FreeBSD e OpenBSD, em 15 combinações de sistema e arquitetura.
 
-**Para especialistas:** fork aditivo sobre a série rolling 2.1, sem remover legado: `_ENV` lexical opt-in pelo modificador `E`; `__gc` em tabelas ligado por padrão; `__len`, `__pairs` e `__ipairs`; divisão inteira gravável no JIT e entre `cdata`; `utf8`, `string.pack` e `string.unpack`; `const` e `close`, com `__close` fora do recorder; `global` contextual e modo estrito. Matriz de 89 verificações: 63 OK, 6 parciais e 20 ausentes; inteiros de 64 bits como subtipo, ausentes. Suíte de 892 testes, com 882 aprovados. Windows com MSVC e MinGW, nove arquiteturas e PPC zerado.
+**Para especialistas:** fork sobre a série rolling 2.1, sem remover legado: `_ENV` lexical opt-in pelo modificador `E`; `__gc` em tabelas ligado por padrão; `__len`, `__pairs` e `__ipairs`; divisão inteira gravável no JIT e entre `cdata`; `utf8`, `string.pack` e `string.unpack`; `const` e `close`, com `__close` fora do recorder; `global` contextual e modo estrito. Matriz de 89 verificações: 63 OK, 6 parciais e 20 ausentes; inteiros de 64 bits como subtipo, ausentes. Suíte de 892 testes, com 882 aprovados. Windows com MSVC e MinGW, 15 pacotes binários em 4 sistemas e PPC zerado.
 
 ---
 
@@ -16,7 +16,7 @@ Neste README, as palavras têm sempre o mesmo sentido. "OK" quer dizer que a ver
 
 ## `_ENV` lexical, quando você precisar
 
-A release 0.0.33 permite compilar um chunk com `_ENV` lexical usando o modificador `E` no modo `tE`. Isso é opt-in, isto é, só acontece quando você pede: o modo padrão continua preservando o comportamento do Lua 5.1.
+A release atual permite compilar um chunk com `_ENV` lexical usando o modificador `E` no modo `tE`. Isso é opt-in, isto é, só acontece quando você pede: o modo padrão continua preservando o comportamento do Lua 5.1.
 
 ```lua
 local env = { x = 42 }
@@ -30,7 +30,7 @@ Funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>` com `__clo
 
 ## Teste agora
 
-A última release é a [`v2.1-compat55-0.0.33`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.33). A publicação traz binários para Linux x86-64 e Windows x86-64 (MSVC e MinGW/UCRT64), o código-fonte, um pacote Debian amd64 e as somas de verificação. Use `SHA256SUMS.txt` e `SHA256SUMS-windows.txt` para conferir os downloads. Baixe, rode o seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a chance é rodar mais rápido sem reescrita. A branch padrão, `v2.1-compat55`, carrega o estado vigente do projeto.
+A última release é a [`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34), com 23 anexos: 15 pacotes binários da matriz Zig 0.17.1, Linux em 9 arquiteturas, Windows em 3, FreeBSD em 2 e OpenBSD em 1, mais código-fonte, pacote Debian amd64, Windows MSVC e MinGW x86-64 e somas de verificação. Use `SHA256SUMS.txt`, `SHA256SUMS-windows.txt` e `SHA256SUMS-matriz-zig.txt` para conferir os downloads. Baixe, rode o seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a chance é rodar mais rápido sem reescrita. A branch padrão, `v2.1-compat55`, carrega o estado vigente do projeto.
 
 ## Para quem serve
 
@@ -39,7 +39,7 @@ Quem hoje roda Lua 5.4 ou 5.5 interpretado, em jogos, ferramentas, scripts embar
 ## Compatibilidade medida, não prometida
 
 <!-- grau:start -->
-Última release: **[`v2.1-compat55-0.0.33`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.33)** — título publicado: “LuaJIT 2.1 compat55-0.0.33: compatibilidade parcial com Lua 5.5”.
+Última release: **[`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)**, binários da matriz de compilação cruzada Zig 0.17.1.
 
 | versão-alvo | grau |
 |---|---|
@@ -110,7 +110,7 @@ Em relação ao LuaJIT original, este fork difere em 335 caminhos, registrados u
 
 ## Validação
 
-A suíte roda com o JIT ligado e desligado, e os números publicados são conferidos contra o binário compilado. Na branch padrão, são 892 testes, 882 aprovados e 10 pulos, em Linux e Windows, com nove arquiteturas executadas sob emulação. Uma auditoria diferencial contra Lua 5.2.4, 5.3.6, 5.4.9 e 5.5.1, com manifesto de divergências verificado contra o diff real, está em [`docs/audit/`](docs/audit/): cada desvio conhecido é corrigido, documentado ou fixado por teste, sem desvio silencioso. A compatibilidade é parcial: consulte a matriz e as limitações abaixo antes de migrar o seu código.
+A suíte roda com o JIT ligado e desligado, e os números publicados são conferidos contra o binário compilado. Na branch padrão, são 892 testes, 882 aprovados e 10 pulos, em Linux e Windows, com 8 alvos executados, 5 com suíte completa verde. Uma auditoria diferencial contra Lua 5.2.4, 5.3.6, 5.4.9 e 5.5.1, com manifesto de divergências verificado contra o diff real, está em [`docs/audit/`](docs/audit/): cada desvio conhecido é corrigido, documentado ou fixado por teste, sem desvio silencioso. A compatibilidade é parcial: consulte a matriz e as limitações abaixo antes de migrar o seu código.
 
 ## Limitações conhecidas
 
