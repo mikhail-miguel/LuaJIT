@@ -1,60 +1,58 @@
-# LuaJIT 2.1 compatível incrementalmente com Lua 5.1 a 5.5
+# LuaJIT 2.1 · compat55
 
-**A versão de Lua mais compatível entre versões, mantendo inclusive os recursos declarados obsoletos, sem quebrar o código antigo e com cada recurso testado um a um.**
+**Use recursos do Lua moderno em aplicações que dependem do LuaJIT.**
 
-**Para quem está chegando:** é o LuaJIT de sempre, rápido como ele já era, só que agora entende também a maior parte do Lua novo, das versões 5.2 a 5.5, sem quebrar o código antigo da 5.1. Binários prontos para Linux, Windows, FreeBSD e OpenBSD, em 15 combinações de sistema e arquitetura.
-
-**Para especialistas:** fork sobre a série rolling 2.1, sem remover legado: `_ENV` lexical opt-in pelo modificador `E`; `__gc` em tabelas ligado por padrão; `__len`, `__pairs` e `__ipairs`; divisão inteira gravável no JIT e entre `cdata`; `utf8`, `string.pack` e `string.unpack`; `const` e `close`, com `__close` fora do recorder; `global` contextual e modo estrito. Matriz de 89 verificações: 63 OK, 6 parciais e 20 ausentes; inteiros de 64 bits como subtipo, ausentes. Suíte de 892 testes, com 882 aprovados. Windows com MSVC e MinGW, 15 pacotes binários em 4 sistemas e PPC zerado.
-
----
-
-## O que é
-
-Este fork parte do LuaJIT 2.1 e acrescenta, de forma incremental, a compatibilidade com Lua 5.1, 5.2, 5.3, 5.4 e 5.5, sem retirar os recursos antigos que as versões novas do Lua declararam obsoletos ou removeram. Código de Lua 5.1 a 5.5 roda com compilação just-in-time nos laços quentes, e o código 5.1 que já existia continua rodando, porque nenhum recurso obsoleto é removido sem uma incompatibilidade concreta e provada. Dito de forma simples: o Lua novo quebra parte do código antigo, e o LuaJIT original não aceita parte do código novo; este fork é a ponte entre os dois.
-
-## `_ENV` lexical, quando você precisar
-
-A release atual permite compilar um chunk com `_ENV` lexical usando o modificador `E` no modo `tE`. Isso é opt-in, isto é, só acontece quando você pede: o modo padrão continua preservando o comportamento do Lua 5.1.
-
-```lua
-local env = { x = 42 }
-local f = assert(load("return x", "=exemplo", "tE", env))
-assert(f() == 42)
-```
-
-O ambiente que você informa passa a ser a upvalue `_ENV` lexical do chunk. O `setfenv` continua agindo somente no ambiente do Lua 5.1 e não sincroniza essa upvalue lexical; são dois mecanismos distintos, e um não atualiza o outro.
-
-Funcionam, entre outros: divisão inteira `//`, `<const>` e `<close>` com `__close`, `__gc` em tabelas ligado por padrão, `utf8`, `string.pack` e `string.unpack`, `bit32`, `global` com modo estrito, `table.create`, `table.move`, `coroutine.close`, `warn`, metatabela `__len`, `__pairs` e `__ipairs`, e as extensões que o ecossistema já usa, `table.clone`, `table.isempty`, `table.nkeys`, `table.isarray`, `thread.exdata`, `jit.prngstate` e `lua_hashstring`, com o limite de upvalues dobrado, de 60 para 120. E continuam funcionando `setfenv`, `loadstring`, `math.mod`, `table.getn` e `math.fmod` como alias.
-
-## Teste agora
-
-A última release é a [`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34), com 23 anexos: 15 pacotes binários, Linux em 9 arquiteturas, Windows em 3, FreeBSD em 2 e OpenBSD em 1, mais código-fonte, pacote Debian amd64, Windows MSVC e MinGW x86-64 e somas de verificação. Use `SHA256SUMS.txt`, `SHA256SUMS-windows.txt` para conferir os downloads. Baixe, rode o seu código e meça: se ele usa recursos de Lua 5.2 a 5.5, a chance é rodar mais rápido sem reescrita. A branch padrão, `v2.1-compat55`, carrega o estado vigente do projeto.
-
-## Para quem serve
-
-Quem hoje roda Lua 5.4 ou 5.5 interpretado, em jogos, ferramentas, scripts embarcados e automação, ganha compilação just-in-time sem precisar reescrever o código para 5.1. Quem já usa LuaJIT em produção ganha a superfície nova sem trocar de máquina virtual, as extensões reunidas numa árvore só e correções de defeito do original. Quem mantém código antigo e código novo ao mesmo tempo ganha um interpretador só para os dois.
-
-## Compatibilidade medida, não prometida
+Este fork independente mantém o modelo de execução do Lua 5.1 e acrescenta recursos selecionados do Lua 5.2 ao 5.5. Você pode manter módulos que usam `setfenv`, chamar bibliotecas C pela FFI e adotar ambientes lexicais em um script por vez.
 
 <!-- grau:start -->
-Última release: **[`v2.1-compat55-0.0.34`](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)**.
-
-| versão-alvo | grau |
-|---|---|
-| Lua 5.1 | completo |
-| Lua 5.2 | quase completo |
-| Lua 5.3 | parcial |
-| Lua 5.4 | parcial |
-| Lua 5.5 | parcial |
+**[Baixar 0.0.34](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)** · binários para 15 combinações de sistema e arquitetura
 <!-- grau:end -->
 
-O grau acima resume, versão por versão, o quanto este fork já cobre de cada Lua. Ele não é uma promessa: é o resultado das verificações abaixo, feitas uma a uma.
+[Escolher um pacote](docs/releases/compat55-0.0.34.md) · [Consultar compatibilidade](docs/compat/matrix.md) · [Compilar](docs/build.md) · [Histórico de versões](docs/releases/README.md)
 
-São 89 verificações contra os interpretadores de referência de cada versão, agrupadas pela versão que cada uma mira. A lista item por item está em [`docs/compat/matrix.md`](docs/compat/matrix.md).
+## Uma regra, dois contratos
+
+Imagine um serviço que cobra por lote. A regra é a mesma para todos os clientes. O tamanho do lote varia por contrato.
+
+```lua
+local regra = "return (itens + lote - 1) // lote"
+local env = { itens = 125, lote = 50 }
+local calcular = assert(load(regra, "=lotes", "tE", env))
+
+assert(calcular() == 3)  -- 125 itens em lotes de 50
+env.lote = 25
+assert(calcular() == 5)  -- a mesma função lê o novo tamanho
+```
+
+A fórmula arredonda a quantidade de lotes para cima usando a divisão inteira `//`. Com o modificador `E`, a função busca `itens` e `lote` na tabela que recebeu como `_ENV`. Você compila a regra uma vez e pode mudar os dados sem recompilá-la. Os demais scripts continuam com o ambiente do Lua 5.1.
+
+## O que muda na prática
+
+| Se você precisa de… | Pode usar | Antes de migrar |
+|---|---|---|
+| Scripts com ambientes separados | `load` com `"tE"` e `_ENV` lexical | Guarde o fonte. `string.dump` recusa essas funções e suas filhas. |
+| Dados binários e texto | `string.pack`, `string.unpack` e `utf8` | O tipo numérico padrão não representa todos os inteiros de 64 bits. |
+| Liberação de recursos ao sair do escopo | `<close>` e `__close` | O fechamento não admite `yield`. Laços com `<close>` podem ficar no interpretador. |
+| Finalização de tabelas | `__gc` habilitado por padrão | A coleta é incremental. Use `<close>` quando o momento da liberação importar. |
+| Declarações explícitas | `<const>` e `global` contextual | Ao contrário do Lua 5.5.1, o fork permite inicializar um global já existente. |
+
+## Experimente
+
+[Baixe um binário](https://github.com/mikhail-miguel/LuaJIT/releases/latest) para Linux, Windows, FreeBSD ou OpenBSD. Confira [quais pacotes foram executados e como verificar o download](docs/releases/compat55-0.0.34.md). No diretório do executável, rode no Linux ou BSD:
+
+```sh
+./luajit -e 'print(jit.version, jit.os, jit.arch, 125 // 50)'
+```
+
+No PowerShell, use `.\luajit.exe` no lugar de `./luajit`. O último valor impresso deve ser `2`.
+
+## Compatibilidade por versão
+
+Cada linha conta os recursos que a [matriz de compatibilidade](docs/compat/matrix.md) verifica naquela versão. Uma aprovação vale para o caso testado. As quatro verificações de Lua 5.1, por exemplo, não representam toda a linguagem.
 
 <!-- matriz:start -->
 | versão-alvo | OK | parcial | ausente | verificações |
-|---|---:|---:|---:|---:|
+|-------------|----|---------|--------|--------------|
 | Lua 5.1 | 4 | 0 | 0 | 4 |
 | Lua 5.2 | 34 | 1 | 10 | 45 |
 | Lua 5.3 | 12 | 2 | 7 | 21 |
@@ -63,78 +61,19 @@ São 89 verificações contra os interpretadores de referência de cada versão,
 | **total** | **63** | **6** | **20** | **89** |
 <!-- matriz:end -->
 
-## Comparação
+Consulte as [diferenças de semântica](docs/semantics.md) e os [desvios documentados](docs/audit/pending.md) antes de migrar. O bytecode deste fork tem formato próprio. Recompile a partir do fonte.
 
-A tabela abaixo compara, recurso a recurso, o LuaJIT original 2.1, cada versão do Lua de referência e este fork. "Sim" quer dizer que o recurso existe; "não", que não existe; e as observações na coluna deste fork dizem exatamente onde ele ainda é parcial.
-
-| recurso | LuaJIT original 2.1 | Lua 5.1 | Lua 5.2 | Lua 5.3 | Lua 5.4 | Lua 5.5 | este fork |
-|---|---|---|---|---|---|---|---|
-| base da linguagem | 5.1 | sim | sim | sim | sim | sim | 5.1 preservada |
-| compilação just-in-time | sim | não | não | não | não | não | sim |
-| FFI | sim | não | não | não | não | não | sim |
-| `bit` e `bit32` | `bit` | não | `bit32` | não | não | não | os dois |
-| divisão inteira `//` | não | não | não | sim | sim | sim | sim |
-| operadores bit a bit | não | não | não | sim | sim | sim | parcial, sem semântica inteiro de 64 bits |
-| inteiros de 64 bits | só via FFI | não | não | sim | sim | sim | só via FFI |
-| `utf8` | não | não | não | sim | sim | sim | sim |
-| `string.pack` e `string.unpack` | não | não | não | sim | sim | sim | sim |
-| `<const>` e `<close>` | não | não | não | não | sim | sim | sim |
-| `__gc` em tabelas | não | não | sim | sim | sim | sim | sim |
-| `global` e modo estrito | não | não | não | não | não | sim | sim, sem checagem de nil em execução |
-| `table.create` | não | não | não | não | não | não | sim |
-| `table.clone`, `isempty`, `nkeys`, `isarray` | não | não | não | não | não | não | sim, extensão de fork |
-| `table.move` | não | não | não | sim | sim | sim | sim |
-| coletor geracional | não | não | não | não | sim | sim | aceito, responde incremental |
-| `_ENV` | não | não | sim | sim | sim | sim | parcial, opt-in por chunk via `tE`; dump lexical e entrada binária com `E` recusados |
-| limite de upvalues | 60 | 60 | 60 | 60 | 60 | 60 | 120 |
-
-## O que funciona
-
-Metatabela `__len`, `__pairs` e `__ipairs`, `__gc` em tabelas, `bit32`, `table.pack`, `table.unpack` e `ipairs` honrando `__index`, `coroutine.isyieldable` e `coroutine.close`, `string.rep` com separador, `string.gsub` com tabela e função, valores de `string.pack` e `string.unpack` e `string.packsize`, divisão inteira como bytecode próprio gravável no JIT e entre cdata, `math.type`, `math.tointeger`, `math.ult`, `math.random` inteiro, `table.move`, `<const>` e `<close>` com `__close`, `warn`, `__name` no `tostring`, `global` contextual com modo estrito por chunk, `global *` e `global ^`, cadeia de `__call` até 15 níveis e `_ENV` lexical opt-in por chunk (`tE`, com a limitação de bytecode descrita abaixo). A superfície legada foi restaurada: `math.mod` com `math.fmod` como alias, `string.gfind` e `table.getn`. Extensões de fork: `table.clone`, `table.isempty`, `table.nkeys`, `table.isarray`, `thread.exdata`, `thread.exdata2`, `jit.prngstate`, `lua_hashstring` e listagem de bytecode com constantes e linhas.
-
-## As 335 alterações em relação ao LuaJIT original
-
-Em relação ao LuaJIT original, este fork difere em 335 caminhos, registrados um a um no manifesto em [`docs/audit/divergence-manifest.json`](docs/audit/divergence-manifest.json). Como a lista completa é longa demais para caber bem neste README, ela está em arquivo próprio, agrupada pela categoria que o manifesto atribui a cada alteração: [a lista completa das 335 alterações](docs/alteracoes-em-relacao-ao-luajit-original.md). O resumo por categoria é este:
-
-| categoria | alterações |
-|---|---:|
-| build | 36 |
-| correção de defeito | 30 |
-| documentação | 73 |
-| infraestrutura de teste | 156 |
-| recurso de compatibilidade | 40 |
-| **total** | **335** |
-
-
-## Validação
-
-A suíte roda com o JIT ligado e desligado, e os números publicados são conferidos contra o binário compilado. Na branch padrão, são 892 testes, 882 aprovados e 10 pulos, em Linux e Windows, com 8 alvos executados, 5 com suíte completa verde. Uma auditoria diferencial contra Lua 5.2.4, 5.3.6, 5.4.9 e 5.5.1, com manifesto de divergências verificado contra o diff real, está em [`docs/audit/`](docs/audit/): cada desvio conhecido é corrigido, documentado ou fixado por teste, sem desvio silencioso. A compatibilidade é parcial: consulte a matriz e as limitações abaixo antes de migrar o seu código.
-
-## Limitações conhecidas
-
-Não é Lua 5.5 completo, e isso é declarado sem esconder. Para código que não toca nestes pontos, a compatibilidade é efetiva; para código que toca, o desvio é conhecido antes da migração.
-
-- inteiros de 64 bits como subtipo próprio não existem, operadores bit a bit da 5.3 sem a semântica inteira completa e valores acima de 2 elevado a 53 arredondando;
-- chunks compilados com `tE` usam `_ENV` lexical; o modo padrão continua com ambiente 5.1. `string.dump` recusa com `nil, erro` para o chunk e todas as suas funções, inclusive com depuração removida, e a entrada binária com `E` também é recusada. `setfenv` não sincroniza a upvalue lexical `_ENV`; consulte o [contrato de carregamento](docs/semantics.md#ambiente-lexical-por-chunk);
-- coletor geracional aceito no chamado, respondendo sempre incremental;
-- `global` sem a checagem de nil em execução da referência;
-- `__istailcall` não suportado;
-- `charpattern` do `utf8` sem o byte NUL;
-- `math.random(0)` com 53 bits em vez de 64;
-- `__close` sem `yield` no fim de escopo e função com `<close>` no interpretador;
-- valores de usuário com múltiplos valores associados da API C da 5.4 e parâmetros do coletor da 5.5 ausentes.
-
-O que restringe código válido fica atrás de flag desligada: hoje `LUAJIT_ENABLE_LUA55COMPAT`, que aplica a regra da 5.5 de a variável de controle do `for` ser somente leitura. A build padrão aceita tudo o que aceitava antes.
-
-## Compilar e testar
+## Compilar e testar no Linux
 
 ```sh
-make -j"$(nproc)"  # build
-make test           # suíte completa, JIT ligado e desligado
-make compat         # suíte, matriz e conferência dos números publicados
-make asan           # build com AddressSanitizer e suíte
+git clone --branch v2.1-compat55 https://github.com/mikhail-miguel/LuaJIT.git
+cd LuaJIT
+make -j"$(nproc)"
+make test
 ```
 
-## Licença
+`make test` executa a suíte com o JIT ligado e desligado. `make compat` também verifica a matriz, a documentação e as sondas de compatibilidade. Veja os [pré-requisitos de compilação](docs/build.md) e os [resultados do CI](https://github.com/mikhail-miguel/LuaJIT/actions).
 
-LuaJIT 2.1, Copyright (C) 2005-2026 Mike Pall, licença MIT, ver [`COPYRIGHT`](COPYRIGHT). O texto original do upstream está em [`README`](README), sem extensão, e a documentação em [`doc/luajit.html`](doc/luajit.html). Este `README.md` é a página deste fork.
+## Origem e licença
+
+Baseado no [LuaJIT 2.1](https://luajit.org/) de Mike Pall, revisão [`b82d612`](https://github.com/LuaJIT/LuaJIT/commit/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180). [Licença MIT](COPYRIGHT) · [README original](README) · [Alterações do fork](docs/audit/divergence-manifest.json)
