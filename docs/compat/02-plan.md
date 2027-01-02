@@ -138,6 +138,23 @@ LuaJIT 2.1 existente e exige mexer em `lj_carith`, `lj_meta_bitop`,
 `lj_record` e `lj_opt_narrow`; depende de decisão de compatibilidade (ver
 pendências). Por isso a etapa está **parcial**.
 
+**Decisão do usuário (rodada seguinte).** Os itens pendentes da etapa 4 vão
+atrás de uma flag 5.3 (padrão 2.1 preservado). Escopo real, medido no código:
+
+* `lj_meta_bitop` (`src/lj_meta.c`) já cobre cdata int64; o caminho de número
+  usa `lj_vm_tobit` e não chama metamétodo (`__band` etc.).
+* Os caminhos rápidos dos `vm_*.dasc` (BAND/BOR/BXOR/SHL/SHR/SAR/BNOT) convertem
+  float com `lj_vm_tobit` e nunca passam pelo erro de fração: a flag precisa
+  desviar esses opcodes para o helper nas sete arquiteturas.
+* `lj_record`/`lj_opt_narrow` gravam bit a bit em 32 bits: sob a flag o
+  gravador tem de abortar ou guardar o tipo (64 bits não cabem em `double`
+  exato acima de 2^53).
+
+Divisão proposta: 4a flag + helper (erro em float fracionário, `__band` etc.,
+interpretador; JIT aborta bitop sob flag); 4b gravação no JIT; 4c inteiros de 64
+bits (representação: cdata int64 ou limite declarado). Cada subetapa com
+`make test` JIT ligado/desligado e matriz regenerada.
+
 ## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2) — **concluída**
 
 **Escopo.** `warn` (com controle `@on`/`@off`), `coroutine.close`,
