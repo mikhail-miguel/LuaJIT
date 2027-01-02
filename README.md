@@ -69,11 +69,11 @@ agrupadas pela versão que cada uma mira. A lista item por item está em
 | versão-alvo | OK | partial | absent | verificações |
 |-------------|----|---------|--------|--------------|
 | Lua 5.1 | 4 | 0 | 0 | 4 |
-| Lua 5.2 | 34 | 1 | 10 | 45 |
-| Lua 5.3 | 11 | 3 | 7 | 21 |
+| Lua 5.2 | 43 | 1 | 1 | 45 |
+| Lua 5.3 | 13 | 3 | 5 | 21 |
 | Lua 5.4 | 10 | 2 | 2 | 14 |
 | Lua 5.5 | 3 | 1 | 1 | 5 |
-| **total** | **62** | **7** | **20** | **89** |
+| **total** | **73** | **7** | **9** | **89** |
 <!-- matriz:end -->
 
 ## Comparação

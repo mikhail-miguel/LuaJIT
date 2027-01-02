@@ -359,13 +359,21 @@ asan:
 	ASAN_OPTIONS=detect_leaks=0 $(LUAJIT_TEST) test/run.lua
 	ASAN_OPTIONS=detect_leaks=0 $(MAKE) tabgcprobe TABGC_ORACLE_LDFLAGS="-fsanitize=address"
 
+# C API 5.2/5.3 additive surface (plan stage 8): C tests against libluajit.a,
+# run with the JIT on and off. Output: TAP on stdout.
+capitest: $(INSTALL_DEP)
+	$(CC) $(XCFLAGS) -Wall -I src -O2 -o capi52 test/api/capi52.c src/libluajit.a -lm -ldl
+	./capi52 on
+	./capi52 off
+	rm -f capi52
+
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe
+compat: test inventory docscheck debtcheck runnertest capitest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest capitest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe coverage bench compat deb asan
 
 ##############################################################################

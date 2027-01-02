@@ -370,6 +370,20 @@ LUA_API int lua_isyieldable (lua_State *L);
 ** of the stack of L. */
 LUA_API int lua_resetthread (lua_State *L);
 
+/* Etapa 8 (plano compat): C API 5.2/5.3 aditiva, implementada sobre a API 5.1. */
+#define LUA_OPEQ	0
+#define LUA_OPLT	1
+#define LUA_OPLE	2
+LUA_API size_t lua_rawlen (lua_State *L, int idx);
+LUA_API int lua_absindex (lua_State *L, int idx);
+LUA_API int lua_compare (lua_State *L, int idx1, int idx2, int op);
+LUA_API void lua_rotate (lua_State *L, int idx, int n);
+LUA_API void lua_geti (lua_State *L, int idx, lua_Integer n);
+LUA_API void lua_seti (lua_State *L, int idx, lua_Integer n);
+LUA_API int lua_isinteger (lua_State *L, int idx);
+#define lua_pushglobaltable(L) \
+  ((void)lua_pushvalue(L, LUA_GLOBALSINDEX))
+
 
 struct lua_Debug {
   int event;

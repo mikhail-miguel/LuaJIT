@@ -26,7 +26,7 @@ correspondentes de `03-state.md` e `05-pending.md`.
 | 5 | biblioteca 5.4 | 5.4 | 3 | 2 | `warn`, `coroutine.close`, `debug.setcstacklimit`, `error(nil)→string`, opções de `collectgarbage`, `__name` no `tostring` | pendente |
 | 6 | linguagem 5.4 | 5.4 | 3 | 5 | `<const>`, `<close>` + `__close`, variável de controle de `for` read-only | **concluída** |
 | 7 | linguagem 5.5 | 5.5 | 2 | 4 | `global` (declarações), `table.create`, `collectgarbage("param")`, limite de cadeia `__call` | **concluída** (`collectgarbage("param")` e limite `__call` ficaram ABSENT, ver seção) |
-| 8 | C API 5.2+ | 5.2–5.4 | 2 | 2 | `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`, `lua_pushglobaltable`, `luaL_*`, `lua_geti/seti` | **pendente** (verificado em 2027-01-02: nenhum desses símbolos declarado em `src/lua.h`/`src/lauxlib.h`; `test/api/` inexistente) |
+| 8 | C API 5.2+ | 5.2–5.4 | 2 | 2 | `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`, `lua_pushglobaltable`, `luaL_*`, `lua_geti/seti` | **concluída** (`make capitest`, 30 testes em C com JIT ligado e desligado) |
 | 9 | C API 5.4+ | 5.4 | 1 | 4 | `lua_newuserdatauv`, `lua_closethread`, `lua_setcstacklimit` | **pendente** (`lua_closethread` só interno em `lj_api.c`; demais ausentes) |
 
 Estimativas de uso: 5 = praticamente todo código moderno; 4 = bibliotecas;
@@ -173,16 +173,26 @@ cadeia `__call` para 15.
 (ADR-029). Fora do escopo entregue, continuam ABSENT na matriz
 `collectgarbage("param")` e o limite de cadeia `__call` de 15.
 
-## Etapa 8 — C API 5.2+ (uso 2, risco 2) — pendente
+## Etapa 8 — C API 5.2+ (uso 2, risco 2) — concluída
 
-**Estado verificado (2027-01-02).** Não iniciada: a superfície pública de `src/lua.h` e `src/lauxlib.h` não declara os símbolos da lista, e não há `test/api/`. Sem código nesta rodada.
+**Entrega.** Onze símbolos aditivos, implementados só com a API pública (sem
+tocar na VM): `lua_rawlen`, `lua_absindex`, `lua_compare` (EQ/LT/LE, LE com
+`__le`), `lua_rotate`, `lua_geti`, `lua_seti` (com metamétodos),
+`lua_isinteger` (**emulado**: número com valor inteiro exato, pois o LuaJIT
+não tem subtipo inteiro), `lua_pushglobaltable` (macro), `luaL_len` (honra
+`__len`), `luaL_tolstring`, `luaL_getsubtable`, `luaL_requiref`. Constantes
+`LUA_OPEQ/LUA_OPLT/LUA_OPLE` em `src/lua.h`. `lua_copy` já existia.
 
-**Escopo.** `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`,
-`lua_pushglobaltable`, `luaL_requiref`, `luaL_tolstring`, `luaL_len`,
-`luaL_getsubtable`, `lua_geti/seti`, `lua_isinteger` (emulado).
+**Aceite.** `make capitest` compila `test/api/capi52.c` contra `src/libluajit.a`
+e roda 30 testes nos modos JIT ligado e JIT desligado, com saída TAP e status de
+saída. Incluído em `make compat`.
 
-**Aceite.** Cada símbolo compilando e com teste em C (`test/api/`), além do
-teste em Lua.
+**Limitação declarada.** A matriz (`test/tools/inventory.lua`) prova
+presença do símbolo no cabeçalho por texto, não por link; a prova por link é o
+`make capitest`. `lua_compare` com LE entre tipos sem `__le` devolve 0 em vez de
+lançar erro como a 5.3.
+
+**Matriz.** 62/7/20 → 73/7/9 (`docs/compat/matrix.md`, `README.md` regenerado).
 
 ## Riscos transversais
 

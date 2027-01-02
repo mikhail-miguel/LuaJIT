@@ -399,3 +399,90 @@ LUA_API lua_State *lua_newstate(lua_Alloc f, void *ud)
 
 #endif
 
+
+/* ---- Etapa 8 (plano compat): luaL_* 5.2/5.3 aditivas. ---- */
+
+LUALIB_API lua_Integer luaL_len(lua_State *L, int idx)
+{
+  lua_Integer l;
+  int isnum;
+  idx = lua_absindex(L, idx);
+  if (luaL_getmetafield(L, idx, "__len")) {
+    lua_pushvalue(L, idx);
+    lua_call(L, 1, 1);
+  } else {
+    lua_pushinteger(L, (lua_Integer)lua_objlen(L, idx));
+  }
+  l = lua_tointegerx(L, -1, &isnum);
+  if (!isnum)
+    luaL_error(L, "object length is not an integer");
+  lua_pop(L, 1);
+  return l;
+}
+
+LUALIB_API const char *luaL_tolstring(lua_State *L, int idx, size_t *len)
+{
+  idx = lua_absindex(L, idx);
+  if (luaL_getmetafield(L, idx, "__tostring")) {
+    lua_pushvalue(L, idx);
+    lua_call(L, 1, 1);
+    if (!lua_isstring(L, -1))
+      luaL_error(L, "'__tostring' must return a string");
+  } else {
+    switch (lua_type(L, idx)) {
+    case LUA_TNUMBER:
+    case LUA_TSTRING:
+      lua_pushvalue(L, idx);
+      break;
+    case LUA_TBOOLEAN:
+      lua_pushstring(L, lua_toboolean(L, idx) ? "true" : "false");
+      break;
+    case LUA_TNIL:
+      lua_pushliteral(L, "nil");
+      break;
+    default: {
+      int hasname = luaL_getmetafield(L, idx, "__name");
+      const char *kind = (hasname && lua_type(L, -1) == LUA_TSTRING) ?
+			 lua_tostring(L, -1) : luaL_typename(L, idx);
+      lua_pushfstring(L, "%s: %p", kind, lua_topointer(L, idx));
+      if (hasname)
+	lua_remove(L, -2);  /* drop the __name value */
+      break;
+    }
+    }
+  }
+  return lua_tolstring(L, -1, len);
+}
+
+LUALIB_API int luaL_getsubtable(lua_State *L, int idx, const char *fname)
+{
+  idx = lua_absindex(L, idx);
+  lua_getfield(L, idx, fname);
+  if (lua_istable(L, -1))
+    return 1;
+  lua_pop(L, 1);
+  lua_createtable(L, 0, 0);
+  lua_pushvalue(L, -1);
+  lua_setfield(L, idx, fname);
+  return 0;
+}
+
+LUALIB_API void luaL_requiref(lua_State *L, const char *modname,
+			      lua_CFunction openf, int glb)
+{
+  luaL_getsubtable(L, LUA_REGISTRYINDEX, "_LOADED");   /* [loaded] */
+  lua_getfield(L, -1, modname);                         /* [loaded, mod] */
+  if (!lua_toboolean(L, -1)) {
+    lua_pop(L, 1);
+    lua_pushcfunction(L, openf);
+    lua_pushstring(L, modname);
+    lua_call(L, 1, 1);                                  /* [loaded, mod] */
+    lua_pushvalue(L, -1);
+    lua_setfield(L, -3, modname);                       /* loaded[modname] = mod */
+  }
+  lua_replace(L, -2);                                   /* [mod] */
+  if (glb) {
+    lua_pushvalue(L, -1);
+    lua_setfield(L, LUA_GLOBALSINDEX, modname);
+  }
+}

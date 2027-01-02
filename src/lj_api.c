@@ -1423,3 +1423,103 @@ LUA_API uint32_t lua_hash(const char *str, uint32_t len)
   return h;
 }
 
+
+/* ---- Etapa 8 (plano compat): C API 5.2/5.3 aditiva. Só API pública. ---- */
+
+LUA_API size_t lua_rawlen(lua_State *L, int idx)
+{
+  return lua_objlen(L, idx);
+}
+
+LUA_API int lua_absindex(lua_State *L, int idx)
+{
+  return (idx > 0 || idx <= LUA_REGISTRYINDEX) ? idx : lua_gettop(L) + idx + 1;
+}
+
+LUA_API int lua_compare(lua_State *L, int idx1, int idx2, int op)
+{
+  int res = 0;
+  idx1 = lua_absindex(L, idx1);
+  idx2 = lua_absindex(L, idx2);
+  if (lua_isnone(L, idx1) || lua_isnone(L, idx2))
+    return 0;
+  if (op == LUA_OPEQ) {
+    return lua_equal(L, idx1, idx2);
+  } else if (op == LUA_OPLT) {
+    return lua_lessthan(L, idx1, idx2);
+  } else if (op == LUA_OPLE) {
+    int t1 = lua_type(L, idx1), t2 = lua_type(L, idx2);
+    if (t1 == LUA_TNUMBER && t2 == LUA_TNUMBER) {
+      /* Direct comparison: !(b < a) is wrong for NaN. */
+      return lua_tonumber(L, idx1) <= lua_tonumber(L, idx2);
+    }
+    if (t1 == LUA_TSTRING && t2 == LUA_TSTRING)
+      return lua_equal(L, idx1, idx2) || lua_lessthan(L, idx1, idx2);
+    {
+      /* Other types: __le of the first operand, then of the second. */
+      int i;
+      for (i = 0; i < 2; i++) {
+        int a = i == 0 ? idx1 : idx2;
+        if (lua_getmetatable(L, a)) {
+          lua_pushstring(L, "__le");
+          lua_rawget(L, -2);
+          if (!lua_isnil(L, -1)) {
+            lua_pushvalue(L, idx1);
+            lua_pushvalue(L, idx2);
+            lua_call(L, 2, 1);
+            res = lua_toboolean(L, -1);
+            lua_pop(L, 2);
+            return res;
+          }
+          lua_pop(L, 2);
+        }
+      }
+    }
+    if (lua_equal(L, idx1, idx2))
+      return 1;
+    return lua_lessthan(L, idx1, idx2) ? 1 : 0;
+  }
+  return 0;
+}
+
+LUA_API void lua_rotate(lua_State *L, int idx, int n)
+{
+  int top, m, k, i;
+  idx = lua_absindex(L, idx);
+  top = lua_gettop(L);
+  m = top - idx + 1;          /* number of elements in the segment */
+  if (m <= 0)
+    return;
+  k = ((n % m) + m) % m;      /* positive n rotates towards the top */
+  for (i = 0; i < k; i++)
+    lua_insert(L, idx);        /* moves the top element to idx: right rotation by 1 */
+}
+
+LUA_API void lua_geti(lua_State *L, int idx, lua_Integer n)
+{
+  idx = lua_absindex(L, idx);
+  lua_pushinteger(L, n);
+  lua_gettable(L, idx);
+}
+
+LUA_API void lua_seti(lua_State *L, int idx, lua_Integer n)
+{
+  idx = lua_absindex(L, idx);
+  lua_pushinteger(L, n);
+  lua_pushvalue(L, -2);
+  lua_settable(L, idx);
+  lua_pop(L, 1);               /* removes the value */
+}
+
+/* Emulado: LuaJIT não tem subtipo inteiro; conta como inteiro o número com
+** valor exato representável em lua_Integer. */
+LUA_API int lua_isinteger(lua_State *L, int idx)
+{
+  if (lua_type(L, idx) != LUA_TNUMBER)
+    return 0;
+  {
+    lua_Number d = lua_tonumber(L, idx);
+    lua_Integer i = (lua_Integer)d;
+    return (lua_Number)i == d;
+  }
+}
