@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T02:00:33Z",
+  "generated_at": "2027-01-02T02:23:26Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -531,6 +531,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ecd56cffac171d8ed5015c67d1f4a6c593722f44",
         "6864502dd36a0fd317fae9239329f2c6229b36a4",
         "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "a132059878a972170ffc0fc85203fe0f3540947d",
@@ -541,7 +542,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: release 0.0.35: prepara notas e documentação. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra ciclo contínuo de compatibilidade. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/architecture.md",
@@ -736,6 +737,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ecd56cffac171d8ed5015c67d1f4a6c593722f44",
         "0b7ceaf443709b9dde0f9a772ed4cd8cc638a215",
         "72f66fbfe83c0d014439c4561f08236bee7eb48a",
         "6864502dd36a0fd317fae9239329f2c6229b36a4",
@@ -760,7 +762,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza manifesto após publicação 0.0.35. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra ciclo contínuo de compatibilidade. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -1053,6 +1055,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ecd56cffac171d8ed5015c67d1f4a6c593722f44",
         "6e109d9cf25769867159a64467e006bd1ecc4091",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "df0ea15509d35a4ab1d12c7091b766968979bd06",
@@ -1068,13 +1071,15 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza plano continuo de desenvolvimento. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra ciclo contínuo de compatibilidade. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/03-state.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "a972110ab13faddaaf32fc9eecdbfce9fe1d625e",
+        "ecd56cffac171d8ed5015c67d1f4a6c593722f44",
         "27780d0fc62953c4cbe14c2e81bc646fad7370f2",
         "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "0bfb4ab21145e40973adeee5d64f2bd038fbd4dd",
@@ -1181,7 +1186,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: registra publicação da release 0.0.35. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra validacao ASan do ciclo compat. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/04-decisions.md",
@@ -1421,18 +1426,20 @@
       "status": "A",
       "category": "documentação",
       "commits": [
-        "HEAD"
+        "a972110ab13faddaaf32fc9eecdbfce9fe1d625e",
+        "ecd56cffac171d8ed5015c67d1f4a6c593722f44"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra validacao ASan do ciclo compat. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/README.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ecd56cffac171d8ed5015c67d1f4a6c593722f44",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "ab9cba60c43ec969f6c12713b510ea27eeb6e414",
         "af46c7db09f4bb3212c535fbd2b7609357341d7c",
@@ -1449,7 +1456,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra ciclo contínuo de compatibilidade. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/baseline.txt",
