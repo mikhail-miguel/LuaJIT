@@ -174,6 +174,20 @@ typedef struct StrPackState {
 /* Native endianness of the build machine: byte 0 is 1 on little endian. */
 static const union { int probe; char first; } strpack_native = { 1 };
 
+/* Copy "size" bytes from "src" to "dest", reversing them when the requested
+** endianness differs from the native one. Byte-wise, so it also works for
+** unaligned destinations and for IEEE 754 float/double bit patterns.
+*/
+static void strpack_copywithendian(char *dest, const char *src, int size, int islittle)
+{
+  int i;
+  if (islittle == strpack_native.first)
+    memcpy(dest, src, (size_t)size);
+  else
+    for (i = 0; i < size; i++)
+      dest[i] = src[size - 1 - i];
+}
+
 static int strpack_isdigit(int c)
 {
   return c >= '0' && c <= '9';
@@ -320,14 +334,16 @@ int lj_str_pack(lua_State *L)
     }
     case STRPACK_FLOAT: {
       float value = (float)luaL_checknumber(L, argument);
-      memcpy(chunk + written, &value, sizeof(value));
+      strpack_copywithendian(chunk + written, (const char *)&value, size,
+                            packstate.islittle);
       written += size;
       break;
     }
     case STRPACK_NUMBER:
     case STRPACK_DOUBLE: {
       double value = luaL_checknumber(L, argument);
-      memcpy(chunk + written, &value, sizeof(value));
+      strpack_copywithendian(chunk + written, (const char *)&value, size,
+                            packstate.islittle);
       written += size;
       break;
     }
@@ -488,14 +504,16 @@ int lj_str_unpack(lua_State *L)
       break;
     case STRPACK_FLOAT: {
       float value;
-      memcpy(&value, data + position, sizeof(value));
+      strpack_copywithendian((char *)&value, data + position, size,
+                            packstate.islittle);
       lua_pushnumber(L, (lua_Number)value);
       break;
     }
     case STRPACK_NUMBER:
     case STRPACK_DOUBLE: {
       double value;
-      memcpy(&value, data + position, sizeof(value));
+      strpack_copywithendian((char *)&value, data + position, size,
+                            packstate.islittle);
       lua_pushnumber(L, (lua_Number)value);
       break;
     }
