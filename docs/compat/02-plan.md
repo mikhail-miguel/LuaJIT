@@ -27,7 +27,7 @@ correspondentes de `03-state.md` e `05-pending.md`.
 | 6 | linguagem 5.4 | 5.4 | 3 | 5 | `<const>`, `<close>` + `__close`, variável de controle de `for` read-only | **concluída** |
 | 7 | linguagem 5.5 | 5.5 | 2 | 4 | `global` (declarações), `table.create`, `collectgarbage("param")`, limite de cadeia `__call` | **concluída** (`collectgarbage("param")` e limite `__call` ficaram ABSENT, ver seção) |
 | 8 | C API 5.2+ | 5.2–5.4 | 2 | 2 | `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`, `lua_pushglobaltable`, `luaL_*`, `lua_geti/seti` | **concluída** (`make capitest`, 30 testes em C com JIT ligado e desligado) |
-| 9 | C API 5.4+ | 5.4 | 1 | 4 | `lua_newuserdatauv`, `lua_closethread`, `lua_setcstacklimit` | **pendente** (`lua_closethread` só interno em `lj_api.c`; demais ausentes) |
+| 9 | C API 5.4+ | 5.4 | 1 | 4 | `lua_newuserdatauv`, `lua_closethread`, `lua_setcstacklimit` | **concluída** (`nuvalue > 1` declarado como erro; `make capitest`) |
 
 Estimativas de uso: 5 = praticamente todo código moderno; 4 = bibliotecas;
 3 = código de aplicação com recursos avançados; 2 = embedders e tooling;
@@ -193,6 +193,16 @@ presença do símbolo no cabeçalho por texto, não por link; a prova por link �
 lançar erro como a 5.3.
 
 **Matriz.** 62/7/20 → 73/7/9 (`docs/compat/matrix.md`, `README.md` regenerado).
+
+## Etapa 9 — C API 5.4+ (uso 1, risco 4) — concluída
+
+**Entrega.** `lua_newuserdatauv(L, sz, nuvalue)` (nuvalue 0 ou 1; nuvalue > 1 lança
+erro, porque o LuaJIT tem um único uservalue por userdata — limitação declarada),
+`lua_setcstacklimit` (responde 200 e ignora o argumento, como a referência 5.4.3+),
+`lua_closethread(L, from)` (`from` ignorado, delega a `lua_resetthread`).
+
+**Aceite.** `make capitest`: 35 testes por modo (JIT ligado e desligado), incluindo
+o erro declarado para `nuvalue = 2` e `lua_closethread` num thread novo.
 
 ## Riscos transversais
 

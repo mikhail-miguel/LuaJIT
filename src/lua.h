@@ -384,6 +384,12 @@ LUA_API int lua_isinteger (lua_State *L, int idx);
 #define lua_pushglobaltable(L) \
   ((void)lua_pushvalue(L, LUA_GLOBALSINDEX))
 
+/* Etapa 8, parte 2: C API 5.4 aditiva. LuaJIT tem um único uservalue por
+** userdata: nuvalue > 1 gera erro (limitação declarada). */
+LUA_API void *lua_newuserdatauv (lua_State *L, size_t sz, int nuvalue);
+LUA_API int lua_setcstacklimit (lua_State *L, unsigned int limit);
+LUA_API int lua_closethread (lua_State *L, lua_State *from);
+
 
 struct lua_Debug {
   int event;

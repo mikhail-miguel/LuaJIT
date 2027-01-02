@@ -45,6 +45,13 @@ static int le_mm(lua_State *L)
   return 1;
 }
 
+/* lua_newuserdatauv com nuvalue > 1 tem de lançar erro (limitação declarada). */
+static int udata_two_uv(lua_State *L)
+{
+  lua_newuserdatauv(L, 8, 2);
+  return 1;
+}
+
 static int run(lua_State *L, const char *code)
 {
   return luaL_dostring(L, code) == 0;
@@ -165,6 +172,25 @@ int main(int argc, char **argv)
   lua_getglobal(L, "_G");
   check(lua_rawequal(L, 1, 2), "lua_pushglobaltable == _G");
   lua_settop(L, 0);
+
+  /* API 5.4 */
+  {
+    void *p = lua_newuserdatauv(L, 16, 1);
+    check(p != NULL && lua_rawlen(L, -1) == 16, "lua_newuserdatauv(16, 1) tem tamanho 16");
+    lua_settop(L, 0);
+    lua_newuserdatauv(L, 4, 0);
+    check(lua_type(L, -1) == LUA_TUSERDATA, "lua_newuserdatauv(4, 0) é userdata");
+    lua_settop(L, 0);
+    lua_pushcfunction(L, udata_two_uv);
+    check(lua_pcall(L, 0, 1, 0) != 0, "lua_newuserdatauv(nuvalue=2) lança erro declarado");
+    lua_settop(L, 0);
+    check(lua_setcstacklimit(L, 10) == 200, "lua_setcstacklimit responde 200");
+    {
+      lua_State *T = lua_newthread(L);
+      check(lua_closethread(T, NULL) == LUA_OK, "lua_closethread(thread novo, NULL) == LUA_OK");
+      lua_settop(L, 0);
+    }
+  }
 
   (void)top; (void)index_fn;
   printf("1..%d\n", n);

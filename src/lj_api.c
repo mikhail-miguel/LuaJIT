@@ -1523,3 +1523,28 @@ LUA_API int lua_isinteger(lua_State *L, int idx)
     return (lua_Number)i == d;
   }
 }
+
+/* ---- Etapa 8, parte 2: C API 5.4 aditiva. ---- */
+
+LUA_API void *lua_newuserdatauv(lua_State *L, size_t size, int nuvalue)
+{
+  if (nuvalue > 1) {
+    lua_pushliteral(L, "lua_newuserdatauv: LuaJIT supports one user value (nuvalue <= 1)");
+    lua_error(L);
+  }
+  return lua_newuserdata(L, size);
+}
+
+/* Como a referência 5.4.3+: aceita o argumento e responde 200, sem usá-lo. */
+LUA_API int lua_setcstacklimit(lua_State *L, unsigned int limit)
+{
+  (void)L; (void)limit;
+  return 200;
+}
+
+/* lua_closethread(L, from) da 5.4.6: `from` é ignorado, como em lua_resetthread. */
+LUA_API int lua_closethread(lua_State *L, lua_State *from)
+{
+  (void)from;
+  return lua_resetthread(L);
+}

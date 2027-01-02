@@ -71,9 +71,9 @@ agrupadas pela versão que cada uma mira. A lista item por item está em
 | Lua 5.1 | 4 | 0 | 0 | 4 |
 | Lua 5.2 | 43 | 1 | 1 | 45 |
 | Lua 5.3 | 13 | 3 | 5 | 21 |
-| Lua 5.4 | 10 | 2 | 2 | 14 |
+| Lua 5.4 | 11 | 2 | 1 | 14 |
 | Lua 5.5 | 3 | 1 | 1 | 5 |
-| **total** | **73** | **7** | **9** | **89** |
+| **total** | **74** | **7** | **8** | **89** |
 <!-- matriz:end -->
 
 ## Comparação
