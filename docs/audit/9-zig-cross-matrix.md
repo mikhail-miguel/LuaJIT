@@ -184,3 +184,15 @@ Fonte compilada: ponta da canônica `v2.1-compat55` = `15078b228deb146334d3ec7d2
 | wasi-wasm32 | `wasm32-wasi` | FALHA — `lj_arch.h:81 Architecture not supported` (inalterado) — SHA256 do pacote no Dropbox (antigo): `-` |
 
 Síntese vs. pedidos ao Construtor (caixa `/Projects/luajit/compiling/`+`builder/`, carimbo 2027-01-01-09-44-01): #001/#008 resolvidos (`lj_aeabi.S`), #009 resolvido na fonte (plain), #002 atendido na forma (b) (`lj_arch.h:382` declaração explícita). **Regressão nova**: Windows ×3 duplicam símbolos entre `lj_vm.o` e `lj_aeabi.o` (263 no log de x86_64) — correção é do Construtor; pacotes Windows antigos seguem no Dropbox até novo build verde. #010/#011 (unwind s390x/mips64) e #012 (smoke isdigit) não reexecutados neste turno (sem QEMU reobtido): binários novos guardados como **não executados** nesses alvos. Nenhum fonte alterado pelo Compilador.
+
+## 10. Binários Windows recompilados com contorno de build (2027-01-02)
+
+Sem correção de fonte pelo Compilador e sem novo lote do Construtor (canônica segue em `15078b228deb146334d3ec7d206f01eab5376191`). Fato: o build Windows plain falha com 263 `duplicate symbol` (`lj_vm_asm_begin`: `lj_vm.o` × `lj_aeabi.o`; `src/Makefile:526` inclui `lj_aeabi.o` incondicionalmente em `LJVM_O`, e no modo PE (`LJVM_MODE=peobj`) o objeto `lj_aeabi.o` sai contendo os símbolos da VM — causa-raiz é do Construtor). Contorno só de build, sem tocar fonte: variável de make `LJVM_O="lj_vm.o"` (os helpers de `lj_aeabi.S` são ARM 32-bit soft-float, guardados por `__arm__ && __ARM_EABI__ && __SOFTFP__`, irrelevantes aos três alvos Windows). Comandos (cwd `/tmp/buildsrc`, Zig 0.17.1): `make -j2 CC="zig cc -target x86_64-windows-gnu" HOST_CC=gcc TARGET_SYS=Windows TARGET_STRIP=: LJVM_O="lj_vm.o"` e análogos (`x86-windows-gnu` com HOST_CC 32 bits; `aarch64-windows-gnu` com HOST_CC=gcc). Resultado `EXIT=0` nos três; pacotes zip determinísticos (1980-01-01, `luajit.exe` 0755 + `LICENSE.txt` 0644), **não executados** (sem host Windows/Wine). Sobrescritos no Dropbox; `SHA256SUMS.txt` do conjunto atualizado (2348 B, 22 entradas, SHA256 `98290bb7c64d72bfc92355f9ed656ff0cf59e00c9ec2fab75c881a276d945d4b`).
+
+| alvo | exe (bytes; SHA256) | pacote zip (bytes; SHA256) |
+|---|---|---|
+| windows-x86_64 (`x86_64-windows-gnu`) | 228864 B; `7f5ab5e5fa9f95779190b396b08cf744f555a1c320144cc7fb7cefc729f4997c` | 118520 B; `d32c81ce846a72a500f6780eb855d960668ac41a48dde4e5f1f0b6f189174716` |
+| windows-i386 (`x86-windows-gnu`) | 283136 B; `fc12610702258abad28250e0ba9ca1920f6694db65773071e7baa83e6d6bd7e0` | 143283 B; `113f4dd57a990d5e4c44a023eb902d1b1edafd935adc99fd52f7df3cc84de8c7` |
+| windows-aarch64 (`aarch64-windows-gnu`) | 196608 B; `13d212adee755acec334c562eb2746083a6ea7ff9a7779bb70b5b003217f8fef` | 102103 B; `f9feed7e883eedc0c2fd4e8020e7384d2a221b00b7976fa918284f268e416f8d` |
+
+Total no Dropbox: **22 pacotes** (3 Windows agora do lote `15078b22` via contorno). A remoção do `lj_aeabi.o` incondicional no modo PE continua pedido ao Construtor (build plain deve voltar a passar sem `LJVM_O`).
