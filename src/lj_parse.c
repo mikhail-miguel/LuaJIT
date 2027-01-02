@@ -891,6 +891,10 @@ static int foldarith(BinOpr opr, ExpDesc *e1, ExpDesc *e2)
 /* Try constant-folding of bit operators. */
 static int foldbitop(BinOpr opr, ExpDesc *e1, ExpDesc *e2)
 {
+#if LJ_53BITOPS
+  UNUSED(opr); UNUSED(e1); UNUSED(e2);
+  return 0;  /* Folding would truncate silently; the VM checks at run time. */
+#else
   if (expr_isnumk_nojump(e1) && expr_isnumk_nojump(e2)) {
     int32_t k1 = expr_bitV(e1), k2 = expr_bitV(e2);
     switch (opr) {
@@ -906,6 +910,7 @@ static int foldbitop(BinOpr opr, ExpDesc *e1, ExpDesc *e2)
     return 1;
   }
   return 0;
+#endif
 }
 
 /* Emit arithmetic operator. */

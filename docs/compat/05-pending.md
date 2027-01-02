@@ -236,3 +236,16 @@ Fica **fora**, declarado na §6 do inventário: módulos internos do Tarantool
 (`memprof`, `sysprof`, métricas), CMake do WohlSoft, multithreading do
 `LuaJITMT`, redesenho do RaptorJIT, `moonjit` (arquivado), ofuscador, a sintaxe
 própria do MAD e os espelhos sem patch (`corsix`, `fsfod`, `linux-on-ibm-z`).
+
+## Etapa 4a: bit a bit 5.3 atrás de `LUAJIT_ENABLE_LUA53BITOPS`
+
+* **Só x64.** Os dez `vm_*.dasc` restantes ainda truncam em silêncio; a flag em
+  outra arquitetura para com `#error` em `lj_arch.h`. Cada arquitetura entra
+  com o mesmo padrão do `ins_bitop` do x64 e fica marcada como "não verificada
+  em hardware" até ter prova.
+* **Não é 64 bits (4c).** Os valores continuam em int32; fora dessa faixa há
+  erro explícito.
+* **Gravação no JIT (4b).** Com a flag, o gravador aborta bitops. Laços com
+  bitops não compilam nesse modo.
+* Nenhum item desta etapa é alterado na matriz padrão (ela sonda o build sem
+  flag).

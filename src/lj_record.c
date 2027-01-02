@@ -2527,6 +2527,9 @@ void lj_record_ins(jit_State *J)
   /* -- Bit operators ----------------------------------------------------- */
 
   case BC_BNOT:
+#if LJ_53BITOPS
+    lj_trace_err_info(J, LJ_TRERR_NYIBC);  /* Stage 4a: no JIT for 5.3 bitops yet. */
+#endif
 #if LJ_HASFFI
     if (tref_iscdata(rc)) {
       rc = recff_bit64_bitop(J, rc, 0, rcv, NULL, IR_BNOT);
@@ -2538,6 +2541,9 @@ void lj_record_ins(jit_State *J)
     break;
 
   case BC_BAND: case BC_BOR: case BC_BXOR:
+#if LJ_53BITOPS
+    lj_trace_err_info(J, LJ_TRERR_NYIBC);  /* Stage 4a: no JIT for 5.3 bitops yet. */
+#endif
 #if LJ_HASFFI
     if (tref_iscdata(rb) || tref_iscdata(rc)) {
       rc = recff_bit64_bitop(J, rb, rc, rbv, rcv, (int)op - (int)BC_BAND + (int)IR_BAND);
@@ -2551,6 +2557,9 @@ void lj_record_ins(jit_State *J)
     break;
 
   case BC_BSHL: case BC_BSHR: case BC_BSAR:
+#if LJ_53BITOPS
+    lj_trace_err_info(J, LJ_TRERR_NYIBC);  /* Stage 4a: no JIT for 5.3 bitops yet. */
+#endif
 #if LJ_HASFFI
     {
       TRef xrb = rb, xrc = rc;

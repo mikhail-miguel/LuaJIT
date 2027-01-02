@@ -33,6 +33,8 @@ ERRDEF(SETLOOP,	"loop in settable")
 ERRDEF(OPCALL,	"call")
 ERRDEF(OPINDEX,	"index")
 ERRDEF(OPARITH,	"perform arithmetic on")
+ERRDEF(BITNOINT,	"number has no integer representation")
+ERRDEF(BITRANGE,	"bitwise operand outside the 32-bit range (64-bit is stage 4c)")
 ERRDEF(OPCAT,	"concatenate")
 ERRDEF(OPLEN,	"get length of")
 

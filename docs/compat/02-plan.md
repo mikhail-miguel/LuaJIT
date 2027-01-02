@@ -95,7 +95,7 @@ protocolos binários).
 suíte oficial do Lua adaptados para `test/cases/53_utf8.lua` e
 `test/cases/53_pack.lua`. Erros e mensagens equivalentes ao original.
 
-## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **parcial**
+## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **parcial** (4a-x64 entregue; 4b e 4c pendentes)
 
 **Escopo.** Operador `//`, metamétodo `__idiv`, `math.type`,
 `math.tointeger`, `math.ult`, `math.maxinteger`/`mininteger`
@@ -154,6 +154,19 @@ Divisão proposta: 4a flag + helper (erro em float fracionário, `__band` etc.,
 interpretador; JIT aborta bitop sob flag); 4b gravação no JIT; 4c inteiros de 64
 bits (representação: cdata int64 ou limite declarado). Cada subetapa com
 `make test` JIT ligado/desligado e matriz regenerada.
+
+**Etapa 4a-x64 (entregue).** Flag `LUAJIT_ENABLE_LUA53BITOPS` (`LJ_53BITOPS`,
+padrão desligado; em outra arquitetura o `lj_arch.h` para com `#error`).
+Com a flag, x64: o caminho rápido de `ins_bitop` em `vm_x64.dasc` salta para
+`vmeta_bitop` (`-D BITOPS53` vem do `src/Makefile`); `lj_meta_bitop` aplica
+fração como erro (`LUA53` "number has no integer representation"), faixa int32
+como erro explícito e despacha `__band/__bor/__bxor/__shl/__shr/__bnot`; a
+constante não é dobrada em tempo de compilação; o gravador aborta bitops
+(NYIBC). Prova: `test/cases/53_bitops.lua`, 7 casos; `make test` com a flag
+880 casos, 0 falha; sem a flag 858 passam e 22 são pulados (os 12 do modo
+estrito). Limitações declaradas: 32 bits (4c), shifts por >= 32 continuam
+mascarados, mensagem de tipo errado é a do 2.1, `bit.*` inalterada, demais
+arquiteturas não compilam com a flag (ver `05-pending.md`).
 
 ## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2) — **concluída**
 

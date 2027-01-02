@@ -574,6 +574,8 @@ enum {
   ** opcodes; lj_meta_arith() handles this one explicitly.
   */ \
   _(idiv) \
+  /* Lua 5.3 bitwise metamethods (stage 4a); only used with LJ_53BITOPS. */ \
+  _(band) _(bor) _(bxor) _(shl) _(shr) _(bnot) \
   /* Lua 5.4 to-be-closed variables. Appended last for the same reason as */ \
   /* idiv: the fast metamethods above must keep their negative-cache slots. */ \
   _(close)

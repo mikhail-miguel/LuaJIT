@@ -5630,6 +5630,18 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Registro datado do resultado das etapas 8 e 9."
+    },
+    {
+      "path": "test/cases/53_bitops.lua",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não rastreada",
+      "probe": "make test (com e sem LUAJIT_ENABLE_LUA53BITOPS)",
+      "risk": "baixo",
+      "justification": "Testes da etapa 4a: operadores bit a bit da 5.3 com a flag, e o comportamento 2.1 sem ela."
     }
   ]
 }

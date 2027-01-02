@@ -3576,6 +3576,10 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  mov RB, RA
     |  movzx RAd, RCL	// Really src2 (C).
     |  movzx RCd, RCH	// Really src1 (B).
+    |.if BITOPS53
+    |  // Stage 4a: 5.3 rules (fraction error, metamethods) are in lj_meta_bitop.
+    |  jmp ->vmeta_bitop
+    |.else
     |.if DUALNUM
     |  mov RA, [BASE+RA*8]
     |  mov RC, [BASE+RC*8]
@@ -3605,6 +3609,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |.endif
     |  cvtsi2sd xmm0, RCd
     |  movsd qword [BASE+RB*8], xmm0
+    |.endif
     |.endif
     |  ins_next
     |.endmacro

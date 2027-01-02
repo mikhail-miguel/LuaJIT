@@ -892,6 +892,24 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 #define LJ_55COMPAT		0
 #endif
 
+/* LJ_53BITOPS  Lua 5.3 bitwise operators, stage 4a (docs/compat/02-plan.md).
+**             Opt-in via LUAJIT_ENABLE_LUA53BITOPS, off by default (the 2.1
+**             behaviour is kept). With it: a number operand with a fraction
+**             raises an error instead of being truncated, operands that are
+**             tables/userdata dispatch __band/__bor/__bxor/__shl/__shr/__bnot,
+**             constant folding of bit operators is off, and the JIT aborts
+**             traces that record bit operators. Values stay 32-bit (stage 4c
+**             makes them 64-bit). Only x64 has the VM side (stage 4a-x64).
+*/
+#ifdef LUAJIT_ENABLE_LUA53BITOPS
+#define LJ_53BITOPS	1
+#if !LJ_TARGET_X64
+#error "LUAJIT_ENABLE_LUA53BITOPS: stage 4a is implemented for x64 only"
+#endif
+#else
+#define LJ_53BITOPS	0
+#endif
+
 /* LJ_TABGC  __gc on tables, with one allocation holding weak registrations
 ** and a reverse-order pending stack. Enabled by default (owner decision,
 ** DEBT-033/DEBT-078); compile with LUAJIT_DISABLE_TABGC to restore the

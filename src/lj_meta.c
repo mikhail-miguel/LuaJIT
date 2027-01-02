@@ -247,9 +247,68 @@ TValue *lj_meta_arith(lua_State *L, TValue *ra, cTValue *rb, cTValue *rc,
   }
 }
 
-/* Helper for bit operators. No bitop metamethods in v2.1. */
+#if LJ_53BITOPS
+/* Stage 4a: Lua 5.3 bitwise semantics on the 32-bit VM (docs/compat/02-plan.md).
+** Operands that are tables or userdata go to the __band-style metamethods,
+** numbers must be integral and inside int32 (a fraction is an error, not a
+** silent truncation). Strings and cdata keep the 2.1 path below.
+*/
+static int bitop_plain(cTValue *o)
+{
+  return tvisnumber(o) || tvisstr(o) || tviscdata(o);
+}
+
+static int bitop_mm(lua_State *L, TValue *ra, cTValue *rb, cTValue *rc, MMS mm)
+{
+  cTValue *tm = lj_meta_lookup(L, rb, mm);
+  BCReg ra_i;
+  TValue *top;
+  if (tvisnil(tm)) tm = lj_meta_lookup(L, rc, mm);
+  if (tvisnil(tm)) return 0;
+  ra_i = (BCReg)(ra - L->base);  /* The stack may move during the call. */
+  top = curr_funcisL(L) ? curr_topL(L) : L->top;
+  copyTV(L, top, tm);
+  if (LJ_FR2) setnilV(top+1);
+  copyTV(L, top+1+LJ_FR2, rb);
+  copyTV(L, top+2+LJ_FR2, rc);
+  L->top = top+3+LJ_FR2;
+  lj_vm_call(L, top+1+LJ_FR2, 1+1);  /* Two arguments, one result. */
+  copyTV(L, L->base+ra_i, top);
+  L->top = top;
+  return 1;
+}
+
+static void bitop_check_int(lua_State *L, cTValue *o)
+{
+  double n;
+  if (tvisint(o)) return;
+  if (!tvisnum(o)) return;
+  n = numV(o);
+  if (!(n >= -2147483648.0 && n <= 2147483647.0)) lj_err_msg(L, LJ_ERR_BITRANGE);
+  if (n != (double)(int32_t)n) lj_err_msg(L, LJ_ERR_BITNOINT);
+}
+
+static int bitop_dispatch53(lua_State *L, TValue *ra, cTValue *rb, cTValue *rc, BCReg op)
+{
+  int unary = (op == BC_BNOT);
+  MMS mm = op == BC_BAND ? MM_band : op == BC_BOR ? MM_bor :
+	   op == BC_BXOR ? MM_bxor : op == BC_BSHL ? MM_shl :
+	   op == BC_BNOT ? MM_bnot : MM_shr;
+  if (!bitop_plain(rb) || (!unary && !bitop_plain(rc))) {
+    if (bitop_mm(L, ra, rb, unary ? rb : rc, mm)) return 1;
+  }
+  bitop_check_int(L, rb);
+  if (!unary) bitop_check_int(L, rc);
+  return 0;
+}
+#endif
+
+/* Helper for bit operators. Stage 4a adds the 5.3 rules under LJ_53BITOPS. */
 void lj_meta_bitop(lua_State *L, TValue *ra, cTValue *rb, cTValue *rc, BCReg op)
 {
+#if LJ_53BITOPS
+  if (bitop_dispatch53(L, ra, rb, rc, op)) return;
+#endif
 #if LJ_HASFFI
   CTypeID id = 0, id_ignore = 0;
   uint64_t b = lj_carith_checkbit64(L, rb, &id);
