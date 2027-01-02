@@ -1,6 +1,6 @@
-    # As 340 alterações em relação ao LuaJIT original
+    # As 343 alterações em relação ao LuaJIT original
 
-Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 340 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (74), infraestrutura de teste (160) e recurso de compatibilidade (40); 36 + 30 + 74 + 160 + 40 = 340.
+Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 343 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (74), infraestrutura de teste (161) e recurso de compatibilidade (42); 36 + 30 + 74 + 161 + 42 = 343.
 
 - [build] `.github/workflows/release.yml` — status A
     - [build] `.github/workflows/windows-release.yml` — status A
@@ -220,6 +220,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [infraestrutura de teste] `test/tabgc/tabgc-close.c` — status A
     - [infraestrutura de teste] `test/tabgc/tabgc.lua` — status A
     - [infraestrutura de teste] `test/tools/audit/api_copy.c` — status A
+    - [infraestrutura de teste] `test/tools/audit/api_aux52.c` — status A
     - [infraestrutura de teste] `test/tools/audit/api_52extras.c` — status A
     - [infraestrutura de teste] `test/tools/audit/api_integer.c` — status A
     - [infraestrutura de teste] `test/tools/audit/api_rawlen.c` — status A
@@ -303,6 +304,8 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [infraestrutura de teste] `tools/docs/readme.lua` — status A
     - [infraestrutura de teste] `tools/docs/releases.lua` — status A
     - [recurso de compatibilidade] `src/lib_base.c` — status M
+    - [recurso de compatibilidade] `src/lauxlib.h` — status M
+    - [recurso de compatibilidade] `src/lib_aux.c` — status M
     - [recurso de compatibilidade] `src/lib_debug.c` — status M
     - [recurso de compatibilidade] `src/lib_init.c` — status M
     - [recurso de compatibilidade] `src/lib_io.c` — status M

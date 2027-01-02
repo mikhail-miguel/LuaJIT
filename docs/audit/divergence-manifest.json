@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T00:19:42Z",
+  "generated_at": "2027-01-02T01:07:39Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -364,6 +364,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d",
         "ea7927000e10b85771ff370a43dc19303a64999c",
@@ -401,13 +402,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- Makefile",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "README.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "bb8053f0f08ae16ab133da3690a80900e9a49b48",
         "08af55502a4646ca3c6e16234cb7e75abc609e01",
         "a4d7da0ee83d779b6e6497557db05c80f2a9cbb8",
@@ -461,7 +463,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: README focado, sem ferramenta de compilacao cruzada. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -510,12 +512,13 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "373d5111a3e470b1bed93b39675bc91d607d072d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: lista 335. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/architecture.md",
@@ -681,6 +684,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "a1e9c0676bda2c3658b59f10c7760cc102982071",
         "ede858ab1af28e335c960a9616c5b75d5e86bf10",
         "1377d62ca0984b434312b78296f99a6ee7b17f85",
@@ -695,7 +699,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: regenera manifesto de 335 entradas. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -1361,6 +1365,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "bcffb868e4d5d40e2b7137abe9b570411f73d64b",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "9c0d3197d50f030cab1f94cc32f5a0882e086359",
@@ -1388,13 +1393,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: utf8: align docs/compat/baseline.txt with NUL-aware matching. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/matrix.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "8b172800e2ce45daafc9d91b42521c0346bad9fb",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "8422b6f1013ab655c8c960150fe375fc8dfb5271",
@@ -1427,7 +1433,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: utf8: align docs/compat/matrix.md with NUL-aware matching. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/interfaces.md",
@@ -2331,10 +2337,35 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
     },
     {
+      "path": "src/lauxlib.h",
+      "status": "M",
+      "category": "recurso de compatibilidade",
+      "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
+      ],
+      "origin": "não rastreada",
+      "probe": "make -s compat; git log --full-history -- src/lauxlib.h",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "src/lib_aux.c",
+      "status": "M",
+      "category": "recurso de compatibilidade",
+      "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
+      ],
+      "origin": "não rastreada",
+      "probe": "make -s compat; git log --full-history -- src/lib_aux.c",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "src/lib_base.c",
       "status": "M",
       "category": "recurso de compatibilidade",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "0db229499e4e80b2595b4bf3bec88efbfa7f5801",
         "9e317fc9b3e6e1259ac4ba049a03392095daef20",
@@ -2353,7 +2384,7 @@
       "origin": "openresty/luajit2 c844a613; openresty/luajit2 341aded9",
       "probe": "make -s compat; git log --full-history -- src/lib_base.c",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
     },
     {
       "path": "src/lib_debug.c",
@@ -2550,6 +2581,7 @@
       "status": "M",
       "category": "recurso de compatibilidade",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "d6fbbaf91236fc6dc7f452f1acef0541e8e6dcf3",
         "4c741bb2c201e8e41f3d103948c11715c05e5929",
@@ -2560,7 +2592,7 @@
       "origin": "openresty/luajit2 c844a613; openresty/luajit2 341aded9",
       "probe": "make -s compat; git log --full-history -- src/lj_api.c",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Origem extraída de mensagens/docs explícitos."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Origem extraída de mensagens/docs explícitos."
     },
     {
       "path": "src/lj_arch.h",
@@ -3470,6 +3502,7 @@
       "status": "M",
       "category": "recurso de compatibilidade",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "9a6dbdd6d5aca6c4ccb63dbaa103993e8fb3a7f5",
         "6157a7ace48d7e1d03202273e2913a1358ad82bd",
@@ -3478,7 +3511,7 @@
       "origin": "openresty/luajit2 c844a613; openresty/luajit2 341aded9",
       "probe": "make -s compat; git log --full-history -- src/lua.h",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
     },
     {
       "path": "src/luajit-gdb.py",
@@ -4054,12 +4087,12 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/cases/55_global.lua",
@@ -4647,12 +4680,24 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "test/tools/audit/api_aux52.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/api_copy.c",
@@ -4672,24 +4717,24 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/api_rawlen.c",
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/contracts.lua",
@@ -5057,6 +5102,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "12174b145759c1c6f90dde06c5eb09f1fd2e70cf",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
         "8422b6f1013ab655c8c960150fe375fc8dfb5271",
@@ -5088,7 +5134,7 @@
       "origin": "não rastreada",
       "probe": "src/luajit test/tools/inventory.lua; make docscheck",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: utf8: align test/tools/inventory.lua with NUL-aware matching. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/loongarch64/vmcheck.sh",
