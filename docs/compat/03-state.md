@@ -19,6 +19,17 @@ Atualizado ao fim de cada etapa, junto com o commit correspondente.
 | referências publicadas | `refs/heads/v2.1` = **`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`** (intocada); `refs/heads/v2.1-compat55` = **`f68a0ca6f6604530e9f775dbfd42f051d72178f0`** (branch padrão, intocada nesta rodada; PR #7 não mergeado); `refs/tags/v2.1-compat55` = **`ed8bed159539142beb7ad1c299e389b2ae3f1cf6`** (intocada); `refs/tags/v2.1-compat55-0.0.33` = **`f68a0ca6f6604530e9f775dbfd42f051d72178f0`**; a tag `v2.1-compat55-0.0.31` continua em `ed8bed1` |
 | próximo passo | a fila do dono: **decisões de semântica** — DEBT-051, DEBT-065 e DEBT-066. Nenhum débito executável aberto; a ferramenta de minificação espera liberação do dono. Conferir `git ls-remote --symref origin HEAD` e `gh api repos/mikhail-miguel/LuaJIT` para manter `v2.1-compat55` como default branch (ADR-062) |
 
+## Atualização posterior — release 0.0.35
+
+A release `v2.1-compat55-0.0.35` foi publicada no commit
+`72f66fbfe83c0d014439c4561f08236bee7eb48a`; o workflow `53230244618`
+concluiu com `success`. Os quatro anexos publicados e seus tamanhos estão no
+[índice de releases](../releases/README.md). O gate local passou com 906
+execuções (896 aprovadas, 10 puladas, nenhuma falha) e a matriz ficou em 73 OK,
+9 parciais e 7 ausentes, em 89 verificações. `v2.1` continua em
+`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`; a tag da release aponta para o
+mesmo commit registrado acima.
+
 ## Etapa 12 — dívida executável restante (concluída)
 
 A etapa 9 fechou o que era barato e a 10/11 o que mudava comportamento. Esta
