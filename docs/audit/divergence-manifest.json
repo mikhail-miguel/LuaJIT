@@ -5636,7 +5636,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
-        "HEAD"
+        "b82f687b5f2ba9da960ec87dd9314676f6de5f9c"
       ],
       "origin": "não rastreada",
       "probe": "make test (com e sem LUAJIT_ENABLE_LUA53BITOPS)",
