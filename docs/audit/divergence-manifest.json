@@ -5545,6 +5545,31 @@
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "src/lj_aeabi.S",
+      "status": "A",
+      "category": "correção de defeito",
+      "commits": [
+        "5eaeeea2947afc6f9164d81fe1b66170fddf77d4"
+      ],
+      "origin": "não rastreada",
+      "probe": "make -s test; arm-linux-musleabi: make cruzado BUILD_RC=0 e test/run.lua sob qemu-arm-static 854/818/0/36",
+      "risk": "alto",
+      "justification": "Helpers __aeabi_cdcmple/__aeabi_cdcmpeq que definem APSR e preservam r0-r3 para a VM ARM (defeito #008). Sem origem de porte inferida."
+    },
+    {
+      "path": "docs/builder/REGISTRO-LOTE.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "c4e17cf85ab0362374f084f0262a6b2389c65540",
+        "c15e401cea5d330423b3fd4f785258be06e78a04"
+      ],
+      "origin": "não rastreada",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Registro versionado do lote do Construtor (12 pedidos), com estado, causa, arquivo:linha, commit e comando de prova."
     }
   ]
 }

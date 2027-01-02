@@ -24,10 +24,10 @@ correspondentes de `03-state.md` e `05-pending.md`.
 | 3 | bibliotecas 5.3 isoladas | 5.3 | 5 | 2 | `utf8` completa, `string.pack/unpack/packsize`, `math.random` inteiro | **concluída** (`utf8` na Etapa 3, `string.pack` e `math.random` na 3b) |
 | 4 | aritmética 5.3 | 5.3 | 5 | 4 | `//`, `__idiv`, `math.type/tointeger/ult/maxinteger/mininteger`, bit a bit sem truncar em silêncio | pendente |
 | 5 | biblioteca 5.4 | 5.4 | 3 | 2 | `warn`, `coroutine.close`, `debug.setcstacklimit`, `error(nil)→string`, opções de `collectgarbage`, `__name` no `tostring` | pendente |
-| 6 | linguagem 5.4 | 5.4 | 3 | 5 | `<const>`, `<close>` + `__close`, variável de controle de `for` read-only | pendente |
-| 7 | linguagem 5.5 | 5.5 | 2 | 4 | `global` (declarações), `table.create`, `collectgarbage("param")`, limite de cadeia `__call` | pendente |
-| 8 | C API 5.2+ | 5.2–5.4 | 2 | 2 | `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`, `lua_pushglobaltable`, `luaL_*`, `lua_geti/seti` | pendente |
-| 9 | C API 5.4+ | 5.4 | 1 | 4 | `lua_newuserdatauv`, `lua_closethread`, `lua_setcstacklimit` | pendente |
+| 6 | linguagem 5.4 | 5.4 | 3 | 5 | `<const>`, `<close>` + `__close`, variável de controle de `for` read-only | **concluída** |
+| 7 | linguagem 5.5 | 5.5 | 2 | 4 | `global` (declarações), `table.create`, `collectgarbage("param")`, limite de cadeia `__call` | **concluída** (`collectgarbage("param")` e limite `__call` ficaram ABSENT, ver seção) |
+| 8 | C API 5.2+ | 5.2–5.4 | 2 | 2 | `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`, `lua_pushglobaltable`, `luaL_*`, `lua_geti/seti` | **pendente** (verificado em 2027-01-02: nenhum desses símbolos declarado em `src/lua.h`/`src/lauxlib.h`; `test/api/` inexistente) |
+| 9 | C API 5.4+ | 5.4 | 1 | 4 | `lua_newuserdatauv`, `lua_closethread`, `lua_setcstacklimit` | **pendente** (`lua_closethread` só interno em `lj_api.c`; demais ausentes) |
 
 Estimativas de uso: 5 = praticamente todo código moderno; 4 = bibliotecas;
 3 = código de aplicação com recursos avançados; 2 = embedders e tooling;
@@ -173,7 +173,9 @@ cadeia `__call` para 15.
 (ADR-029). Fora do escopo entregue, continuam ABSENT na matriz
 `collectgarbage("param")` e o limite de cadeia `__call` de 15.
 
-## Etapa 8 — C API 5.2+ (uso 2, risco 2)
+## Etapa 8 — C API 5.2+ (uso 2, risco 2) — pendente
+
+**Estado verificado (2027-01-02).** Não iniciada: a superfície pública de `src/lua.h` e `src/lauxlib.h` não declara os símbolos da lista, e não há `test/api/`. Sem código nesta rodada.
 
 **Escopo.** `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`,
 `lua_pushglobaltable`, `luaL_requiref`, `luaL_tolstring`, `luaL_len`,
