@@ -5570,6 +5570,54 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Registro versionado do lote do Construtor (12 pedidos), com estado, causa, arquivo:linha, commit e comando de prova."
+    },
+    {
+      "path": "src/lauxlib.h",
+      "status": "M",
+      "category": "recurso de compatibilidade",
+      "commits": [
+        "3f9049b06b836a680ca1c04ccb80a708649cfa6a"
+      ],
+      "origin": "não rastreada",
+      "probe": "make capitest; make inventory",
+      "risk": "médio",
+      "justification": "Declarações aditivas da C API 5.2/5.3 (luaL_len, luaL_tolstring, luaL_getsubtable, luaL_requiref). Sem origem de porte inferida."
+    },
+    {
+      "path": "src/lib_aux.c",
+      "status": "M",
+      "category": "recurso de compatibilidade",
+      "commits": [
+        "3f9049b06b836a680ca1c04ccb80a708649cfa6a"
+      ],
+      "origin": "não rastreada",
+      "probe": "make capitest",
+      "risk": "médio",
+      "justification": "Implementação de luaL_len, luaL_tolstring, luaL_getsubtable e luaL_requiref sobre a API pública."
+    },
+    {
+      "path": "test/api/capi52.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "3f9049b06b836a680ca1c04ccb80a708649cfa6a"
+      ],
+      "origin": "não rastreada",
+      "probe": "make capitest",
+      "risk": "baixo",
+      "justification": "Teste C da API 5.2/5.3 aditiva, com JIT ligado e desligado, alvo make capitest."
+    },
+    {
+      "path": "docs/compat/resultado-rodada-2027-01-02-08-48-34.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "e48486ecd8222ec60fa9f8163141cd919babb1d5"
+      ],
+      "origin": "não rastreada",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Registro do resultado da rodada de compatibilidade."
     }
   ]
 }
