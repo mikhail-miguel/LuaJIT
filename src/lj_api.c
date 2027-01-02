@@ -171,6 +171,30 @@ LUA_API void lua_remove(lua_State *L, int idx)
   L->top--;
 }
 
+static void rotate_reverse(lua_State *L, TValue *a, TValue *b)
+{
+  while (a < b) {
+    TValue tmp;
+    copyTV(L, &tmp, a);
+    copyTV(L, a, b);
+    copyTV(L, b, &tmp);
+    a++; b--;
+  }
+}
+
+LUA_API void lua_rotate(lua_State *L, int idx, int n)
+{
+  TValue *p = index2adr_stack(L, idx);
+  ptrdiff_t len = L->top - p;
+  if (len < 2) return;
+  n %= (int)len;
+  if (n < 0) n += (int)len;
+  if (n == 0) return;
+  rotate_reverse(L, p, p + n - 1);
+  rotate_reverse(L, p + n, L->top - 1);
+  rotate_reverse(L, p, L->top - 1);
+}
+
 LUA_API void lua_insert(lua_State *L, int idx)
 {
   TValue *q, *p = index2adr_stack(L, idx);
@@ -214,6 +238,12 @@ LUA_API void lua_copy(lua_State *L, int fromidx, int toidx)
 LUA_API void lua_pushvalue(lua_State *L, int idx)
 {
   copyTV(L, L->top, index2adr(L, idx));
+  incr_top(L);
+}
+
+LUA_API void lua_pushglobaltable(lua_State *L)
+{
+  settabV(L, L->top, tabref(L->env));
   incr_top(L);
 }
 
@@ -273,6 +303,20 @@ LUA_API int lua_isnumber(lua_State *L, int idx)
   return (tvisnumber(o) || (tvisstr(o) && lj_strscan_number(strV(o), &tmp)));
 }
 
+LUA_API int lua_isinteger(lua_State *L, int idx)
+{
+  cTValue *o = index2adr(L, idx);
+  if (tvisint(o)) return 1;
+  if (tvisnum(o)) {
+    lua_Number n = numV(o);
+    if (n >= -(lua_Number)9007199254740991.0 &&
+        n <= (lua_Number)9007199254740991.0 &&
+        n == (lua_Number)(lua_Integer)n)
+      return 1;
+  }
+  return 0;
+}
+
 LUA_API int lua_isstring(lua_State *L, int idx)
 {
   cTValue *o = index2adr(L, idx);
@@ -290,6 +334,23 @@ LUA_API int lua_rawequal(lua_State *L, int idx1, int idx2)
   cTValue *o1 = index2adr(L, idx1);
   cTValue *o2 = index2adr(L, idx2);
   return (o1 == niltv(L) || o2 == niltv(L)) ? 0 : lj_obj_equal(o1, o2);
+}
+
+LUA_API int lua_absindex(lua_State *L, int idx)
+{
+  if (idx > 0 || idx <= LUA_REGISTRYINDEX) return idx;
+  return (int)((L->top - L->base) + idx + 1);
+}
+
+LUA_API int lua_compare(lua_State *L, int idx1, int idx2, int op)
+{
+  if (op == 0) return lua_equal(L, idx1, idx2);
+  if (op == 1) return lua_lessthan(L, idx1, idx2);
+  if (op == 2) {
+    if (lua_equal(L, idx1, idx2)) return 1;
+    return lua_lessthan(L, idx1, idx2);
+  }
+  return 0;
 }
 
 LUA_API int lua_equal(lua_State *L, int idx1, int idx2)
@@ -417,6 +478,32 @@ LUA_API lua_Integer lua_tointeger(lua_State *L, int idx)
     n = numV(&tmp);
   }
   return lj_num2int_type(n, lua_Integer);
+}
+
+LUA_API void lua_len(lua_State *L, int idx)
+{
+  idx = lua_absindex(L, idx);
+  int tt = lua_type(L, idx);
+  if (tt == LUA_TSTRING) {
+    size_t len = lua_rawlen(L, idx);
+    lua_pushinteger(L, (lua_Integer)len);
+  } else if (tt == LUA_TTABLE) {
+    if (lua_getmetatable(L, idx)) {
+      lua_getfield(L, -1, "__len");
+      if (lua_isfunction(L, -1)) {
+        lua_remove(L, -2);
+        lua_pushvalue(L, idx);
+        lua_call(L, 1, 1);
+      } else {
+        lua_pop(L, 2);
+        lua_pushinteger(L, (lua_Integer)lua_rawlen(L, idx));
+      }
+    } else {
+      lua_pushinteger(L, (lua_Integer)lua_rawlen(L, idx));
+    }
+  } else {
+    lj_err_optype(L, index2adr_check(L, idx), LJ_ERR_OPLEN);
+  }
 }
 
 LUA_API lua_Integer lua_tointegerx(lua_State *L, int idx, int *ok)
@@ -840,6 +927,38 @@ LUA_API void lua_rawgeti(lua_State *L, int idx, int n)
   incr_top(L);
 }
 
+LUA_API int lua_geti(lua_State *L, int idx, lua_Integer n)
+{
+  if (idx < 0 && idx > LUA_REGISTRYINDEX)
+    idx = (int)((L->top - L->base) + idx + 1);
+  lua_pushinteger(L, n);
+  lua_gettable(L, idx);
+  return lua_type(L, -1);
+}
+
+LUA_API void lua_seti(lua_State *L, int idx, lua_Integer n)
+{
+  if (idx < 0 && idx > LUA_REGISTRYINDEX)
+    idx = (int)((L->top - L->base) + idx + 1);
+  TValue key;
+  TValue value;
+  TValue *o;
+  cTValue *t = index2adr_check(L, idx);
+  setintptrV(&key, n);
+  copyTV(L, &value, L->top-1);
+  o = lj_meta_tset(L, t, &key);
+  if (o) {
+    copyTV(L, o, L->top-1);
+    L->top--;
+  } else {
+    TValue *base = L->top;
+    copyTV(L, base+2, &value);
+    L->top = base+3;
+    lj_vm_call(L, base, 0+1);
+    L->top -= 3+LJ_FR2;
+  }
+}
+
 LUA_API int lua_getmetatable(lua_State *L, int idx)
 {
   cTValue *o = index2adr(L, idx);
@@ -867,6 +986,18 @@ LUALIB_API int luaL_getmetafield(lua_State *L, int idx, const char *field)
     }
     L->top--;
   }
+  return 0;
+}
+
+LUA_API size_t lua_rawlen(lua_State *L, int idx)
+{
+  TValue *o = index2adr(L, idx);
+  if (tvisstr(o))
+    return strV(o)->len;
+  else if (tvistab(o))
+    return (size_t)lj_tab_len(tabV(o));
+  else if (tvisudata(o))
+    return udataV(o)->len;
   return 0;
 }
 

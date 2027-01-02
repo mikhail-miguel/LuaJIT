@@ -541,7 +541,37 @@ LJLIB_CF(collectgarbage)
   }
 #endif
   opt = lj_lib_checkopt(L, 1, LUA_GCCOLLECT,  /* ORDER LUA_GC* */
-    "\4stop\7restart\7collect\5count\1\377\4step\10setpause\12setstepmul\1\377\11isrunning");
+    "\4stop\7restart\7collect\5count\1\377\4step\10setpause\12setstepmul\1\377\11isrunning\5param");
+  if (opt == 10) {  /* Lua 5.5: collectgarbage("param", name[, value]) */
+    GCstr *paramstr = lj_lib_checkstr(L, 2);
+    const char *pname = strdata(paramstr);
+    MSize plen = paramstr->len;
+    int param = -1;
+    if (plen == 8 && memcmp(pname, "minormul", 8) == 0) param = 0;
+    else if (plen == 10 && memcmp(pname, "majorminor", 10) == 0) param = 1;
+    else if (plen == 10 && memcmp(pname, "minormajor", 10) == 0) param = 2;
+    else if (plen == 5 && memcmp(pname, "pause", 5) == 0) param = 3;
+    else if (plen == 7 && memcmp(pname, "stepmul", 7) == 0) param = 4;
+    else if (plen == 8 && memcmp(pname, "stepsize", 8) == 0) param = 5;
+    else lj_err_argv(L, 2, LJ_ERR_INVOPTM, pname);
+    int32_t value = lj_lib_optint(L, 3, -1);
+    if (param == 3) {  /* pause */
+      MSize old = G(L)->gc.pause;
+      if (value >= 0) G(L)->gc.pause = (MSize)value;
+      setintV(L->top, (int32_t)old);
+    } else if (param == 4) {  /* stepmul */
+      MSize old = G(L)->gc.stepmul;
+      if (value >= 0) G(L)->gc.stepmul = (MSize)value;
+      setintV(L->top, (int32_t)old);
+    } else {
+      /* This LuaJIT collector has no generational minor/major parameters or
+      ** separate step-size parameter. Keep the names accepted and report -1,
+      ** like an unsupported API parameter. */
+      setintV(L->top, -1);
+    }
+    L->top++;
+    return 1;
+  }
   data = lj_lib_optint(L, 2, 0);
   if (opt == LUA_GCCOUNT) {
     setnumV(L->top, (lua_Number)G(L)->gc.total/1024.0);

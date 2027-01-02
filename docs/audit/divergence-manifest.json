@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2026-12-31T10:54:34Z",
+  "generated_at": "2027-01-02T00:19:42Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -408,6 +408,10 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "bb8053f0f08ae16ab133da3690a80900e9a49b48",
+        "08af55502a4646ca3c6e16234cb7e75abc609e01",
+        "a4d7da0ee83d779b6e6497557db05c80f2a9cbb8",
+        "a64358bdf29eae11e4c578e6d31a13af11ab5d3b",
         "e5b6c78830c551730c8df696a5ca10e1c1e38b72",
         "1687ee6ce24d5665c5c3a6f3e3a78a89893686fc",
         "686d59cfc90304d1acfcf79c0d353a4fadd286c9",
@@ -457,7 +461,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: utf8: align README.md with NUL-aware matching. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: README focado, sem ferramenta de compilacao cruzada. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -500,6 +504,18 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/alteracoes-em-relacao-ao-luajit-original.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "373d5111a3e470b1bed93b39675bc91d607d072d"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: lista 335. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/architecture.md",
@@ -665,6 +681,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "a1e9c0676bda2c3658b59f10c7760cc102982071",
         "ede858ab1af28e335c960a9616c5b75d5e86bf10",
         "1377d62ca0984b434312b78296f99a6ee7b17f85",
         "9c76d18803edeea8db1a6f1756e9f1ba2636ce8c",
@@ -678,7 +695,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: rastreia sonda de arredondamento no manifesto. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: audit: regenera manifesto de 335 entradas. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -4033,6 +4050,18 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "test/cases/55_gcparam.lua",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "test/cases/55_global.lua",
       "status": "A",
       "category": "infraestrutura de teste",
@@ -4614,6 +4643,18 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "test/tools/audit/api_52extras.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "test/tools/audit/api_copy.c",
       "status": "A",
       "category": "infraestrutura de teste",
@@ -4625,6 +4666,30 @@
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
       "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "test/tools/audit/api_integer.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "test/tools/audit/api_rawlen.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/audit/contracts.lua",

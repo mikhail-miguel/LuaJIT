@@ -637,7 +637,27 @@ add("5.5", "table", "low", "LUA55-TABLE-CREATE", "table.create()", function()
   return base and errs and true or "partial"
 end)
 add("5.5", "base", "low", "LUA55-GC-PARAM", "collectgarbage('param') (5.5 parameter API)", function()
-  return pcall(collectgarbage, "param", "minormul")
+  local oldpause = collectgarbage("param", "pause")
+  local oldstepmul = collectgarbage("param", "stepmul")
+  if type(oldpause) ~= "number" or type(oldstepmul) ~= "number" then return false end
+  collectgarbage("param", "pause", 123)
+  collectgarbage("param", "stepmul", 234)
+  local pauseok = collectgarbage("param", "pause") == 123
+  local stepok = collectgarbage("param", "stepmul") == 234
+  collectgarbage("param", "pause", oldpause)
+  collectgarbage("param", "stepmul", oldstepmul)
+  local names = {"minormul", "majorminor", "minormajor", "pause", "stepmul", "stepsize"}
+  for _, name in ipairs(names) do
+    if type(collectgarbage("param", name)) ~= "number" then return false end
+  end
+  if not (pauseok and stepok) then return false end
+  if collectgarbage("param", "minormul") == -1
+      and collectgarbage("param", "majorminor") == -1
+      and collectgarbage("param", "minormajor") == -1
+      and collectgarbage("param", "stepsize") == -1 then
+    return "partial"
+  end
+  return false
 end)
 
 ------------------------------------------------------ Legacy 5.1 surface
@@ -699,7 +719,10 @@ for _, capi_item in ipairs(capi) do
     local text = hdr:read("*a") .. (aux and aux:read("*a") or "")
     hdr:close() if aux then aux:close() end
     local base = symbol:match("([%w_]+)$")
-    if text:find(base, 1, true) then return true end
+    if text:find(base, 1, true) then
+      if name == "LUA53API-ISINTEGER" then return "partial" end
+      return true
+    end
     return false
   end)
 end

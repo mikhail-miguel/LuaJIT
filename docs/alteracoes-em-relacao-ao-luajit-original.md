@@ -1,6 +1,6 @@
-    # As 335 alterações em relação ao LuaJIT original
+    # As 340 alterações em relação ao LuaJIT original
 
-Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 335 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (73), infraestrutura de teste (156) e recurso de compatibilidade (40); 36 + 30 + 73 + 156 + 40 = 335.
+Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 340 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (74), infraestrutura de teste (160) e recurso de compatibilidade (40); 36 + 30 + 74 + 160 + 40 = 340.
 
 - [build] `.github/workflows/release.yml` — status A
     - [build] `.github/workflows/windows-release.yml` — status A
@@ -100,6 +100,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [documentação] `docs/compat/baseline.txt` — status A
     - [documentação] `docs/compat/matrix.md` — status A
     - [documentação] `docs/compat/README.md` — status A
+    - [documentação] `docs/alteracoes-em-relacao-ao-luajit-original.md` — status A
     - [documentação] `docs/interfaces.md` — status A
     - [documentação] `docs/inventory/forks.md` — status A
     - [documentação] `docs/operations.md` — status A
@@ -177,6 +178,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [infraestrutura de teste] `test/cases/54_tbc.lua` — status A
     - [infraestrutura de teste] `test/cases/55_callchain.lua` — status A
     - [infraestrutura de teste] `test/cases/55_global.lua` — status A
+    - [infraestrutura de teste] `test/cases/55_gcparam.lua` — status A
     - [infraestrutura de teste] `test/cases/55_table_create.lua` — status A
     - [infraestrutura de teste] `test/cases/audit_contracts.lua` — status A
     - [infraestrutura de teste] `test/cases/ext_bclist.lua` — status A
@@ -218,6 +220,9 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [infraestrutura de teste] `test/tabgc/tabgc-close.c` — status A
     - [infraestrutura de teste] `test/tabgc/tabgc.lua` — status A
     - [infraestrutura de teste] `test/tools/audit/api_copy.c` — status A
+    - [infraestrutura de teste] `test/tools/audit/api_52extras.c` — status A
+    - [infraestrutura de teste] `test/tools/audit/api_integer.c` — status A
+    - [infraestrutura de teste] `test/tools/audit/api_rawlen.c` — status A
     - [infraestrutura de teste] `test/tools/audit/contracts.lua` — status A
     - [infraestrutura de teste] `test/tools/audit/decisions.lua` — status A
     - [infraestrutura de teste] `test/tools/audit/freshness_probe.lua` — status A
