@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T01:10:24Z",
+  "generated_at": "2027-01-02T01:13:35Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -364,6 +364,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "8b66035a32f1bba936deb938ba8575360a7b35d9",
         "4c58937fa4e81b1d9fb97abadf1d1e1e63037e3d",
@@ -402,13 +403,14 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make -s compat; git log --full-history -- Makefile",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "README.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "bb8053f0f08ae16ab133da3690a80900e9a49b48",
@@ -464,7 +466,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: reconcile Lua compatibility audit. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -513,6 +515,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "373d5111a3e470b1bed93b39675bc91d607d072d"
@@ -520,7 +523,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: reconcile Lua compatibility audit. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/architecture.md",
@@ -686,6 +689,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "f9ffca76f8666f247e067c4c747bf0d5c7340095",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "a1e9c0676bda2c3658b59f10c7760cc102982071",
@@ -702,7 +706,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: reconcile Lua compatibility audit. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: refresh final divergence manifest. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -1403,6 +1407,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "8b172800e2ce45daafc9d91b42521c0346bad9fb",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
@@ -1436,7 +1441,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/interfaces.md",
@@ -2584,6 +2589,7 @@
       "status": "M",
       "category": "recurso de compatibilidade",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "d6fbbaf91236fc6dc7f452f1acef0541e8e6dcf3",
@@ -2595,7 +2601,7 @@
       "origin": "openresty/luajit2 c844a613; openresty/luajit2 341aded9",
       "probe": "make -s compat; git log --full-history -- src/lj_api.c",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Origem extraída de mensagens/docs explícitos."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Origem extraída de mensagens/docs explícitos."
     },
     {
       "path": "src/lj_arch.h",
@@ -3505,6 +3511,7 @@
       "status": "M",
       "category": "recurso de compatibilidade",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "9a6dbdd6d5aca6c4ccb63dbaa103993e8fb3a7f5",
@@ -3514,7 +3521,7 @@
       "origin": "openresty/luajit2 c844a613; openresty/luajit2 341aded9",
       "probe": "make -s compat; git log --full-history -- src/lua.h",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
     },
     {
       "path": "src/luajit-gdb.py",
@@ -4740,6 +4747,18 @@
       "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "test/tools/audit/api_userdatauv.c",
+      "status": "A",
+      "category": "infraestrutura de teste",
+      "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d"
+      ],
+      "origin": "não rastreada",
+      "probe": "src/luajit test/run.lua; make -s compat",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "test/tools/audit/contracts.lua",
       "status": "A",
       "category": "infraestrutura de teste",
@@ -5105,6 +5124,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "a132059878a972170ffc0fc85203fe0f3540947d",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "12174b145759c1c6f90dde06c5eb09f1fd2e70cf",
         "f3d3182ad1a12538d3c342dc951b38824ade9852",
@@ -5137,7 +5157,7 @@
       "origin": "não rastreada",
       "probe": "src/luajit test/tools/inventory.lua; make docscheck",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/loongarch64/vmcheck.sh",
