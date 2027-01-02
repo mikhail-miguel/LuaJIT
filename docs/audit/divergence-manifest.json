@@ -5618,6 +5618,18 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Registro do resultado da rodada de compatibilidade."
+    },
+    {
+      "path": "docs/compat/resultado-rodada-2027-01-02-08-58-52.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "33a7dac09ff258cf17771057fd5cc98e117302a2"
+      ],
+      "origin": "não rastreada",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Registro datado do resultado das etapas 8 e 9."
     }
   ]
 }
