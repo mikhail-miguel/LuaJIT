@@ -1,10 +1,155 @@
-# Releases
+# LuaJIT compat55 · Histórico de versões
 
-Cada etapa do plano ([`../compat/02-plan.md`](../compat/02-plan.md)) que termina
-**concluída e validada** vira uma release no GitHub, com binário, código-fonte e
-notas. Este diretório é o índice versionado dessas releases: as mesmas notas
-que vão para o GitHub ficam aqui, para o estado ficar auditável sem depender da
-interface do GitHub.
+[Baixar a versão atual](https://github.com/mikhail-miguel/LuaJIT/releases/latest) · [Escolher um pacote](compat55-0.0.34.md) · [Verificar compatibilidade](../compat/matrix.md)
+
+## Distribuição e integração
+
+### [0.0.34](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34) · Binários para quatro sistemas
+
+Escolha entre 15 combinações de sistema e arquitetura. A [matriz de distribuição](compat55-0.0.34.md) identifica os 11 pacotes que passaram na suíte e os quatro apenas compilados.
+
+### [0.0.33](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.33) · Ambientes lexicais por script
+
+Passe `"tE"` a `load` para ativar `_ENV` em um trecho sem alterar os demais. Mantenha o fonte dessas funções, pois o dump lexical é recusado.
+
+### [0.0.32](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.32) · Windows x86-64
+
+Escolha entre [MSVC e MinGW-w64](compat55-0.0.32.md). Os dois pacotes foram validados separadamente.
+
+### [0.0.31](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.31) · Finalizadores de tabelas por padrão
+
+Tabelas com `__gc` passam a participar da finalização. Para manter o comportamento anterior, compile com `LUAJIT_DISABLE_TABGC`.
+
+### [0.0.30](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.30) · Fechamento e FFI em MIPS
+
+Corrige o uso de `<close>` em MIPS e MIPS64 e o retorno de estruturas com dois doubles na ABI O32/FPXX.
+
+
+## Arquiteturas e correções de execução
+
+### [0.0.29](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.29) · Otimização de laços no JIT
+
+Corrige em `loop_unroll()` a origem da instrução inválida observada em ARM64 no caso #1562.
+
+### [0.0.28](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.28) · LoongArch64
+
+O novo backend permite executar código Lua com compilação JIT em LA64 com ABI LP64D.
+
+### [0.0.27](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.27) · Estruturas grandes na FFI
+
+Corrige corrupção de dados ao passar estruturas por referência em ARM64, Windows x64, PPC, RISC-V 64 e s390x.
+
+### [0.0.26](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.26) · Resultados de laços em ARM64
+
+Corrige a alocação de registradores no caso #1564, reproduzido em um laço com 14 inteiros locais.
+
+### [0.0.25](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.25) · s390x
+
+O interpretador chega ao s390x de 64 bits, em ordem de bytes big-endian. A FFI permite chamadas para C, sem callbacks para Lua.
+
+### [0.0.24](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.24) · RISC-V de 64 bits
+
+O porte para RV64GC com ABI LP64D inclui a validação da convenção de chamadas da FFI.
+
+### [0.0.23](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.23) · Quatro correções de resultado
+
+Corrige quadrados em código compilado, deslocamentos em ARM32 e PPC, leituras de unions e leituras de memória ao redor de chamadas C.
+
+
+## Ferramentas e bibliotecas
+
+### [0.0.22](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.22) · Inspeção no GDB
+
+Use `src/luajit-gdb.py` para examinar o estado da VM em compilações com símbolos de depuração.
+
+### [0.0.21](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.21) · Dados por thread
+
+Associe dois campos de dados a cada thread por `thread.exdata`, `thread.exdata2` ou pelas funções equivalentes da API C.
+
+### [0.0.20](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.20) · Hash pela API C
+
+Aplicações nativas ganham `lua_hashstring()` e `lua_hash()`. A interface Lua permanece igual.
+
+### [0.0.19](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.19) · Estado do gerador pseudoaleatório
+
+Leia e restaure o estado do gerador com `jit.prngstate()` para reproduzir sequências em testes.
+
+### [0.0.18](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.18) · Bytecode com linhas de origem
+
+Use `-bl` para inspecionar constantes e `-bL` para relacionar cada instrução à linha correspondente do fonte.
+
+### [0.0.17](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.17) · Identificação de arrays
+
+A extensão `table.isarray()` permite consultar se uma tabela tem a estrutura de um array.
+
+### [0.0.16](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.16) · Contagem de chaves
+
+Use `table.nkeys()` para contar chaves e `table.isempty()` para verificar se a tabela está vazia.
+
+### [0.0.15](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.15) · Cópia de tabelas
+
+Crie uma cópia superficial com `table.clone()`. Os objetos aninhados continuam compartilhados.
+
+### [0.0.14](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.14) · Closures maiores e reinicialização de threads
+
+O limite de upvalues sobe de 60 para 120. A API C ganha `lua_resetthread` e o JIT corrige o sinal do zero em arredondamentos.
+
+### [0.0.13](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.13) · Diagnóstico de builds
+
+Os logs de cada job ficam disponíveis como artefatos para investigar falhas de compilação e teste.
+
+### [0.0.12](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.12) · Publicação reproduzível
+
+A segunda publicação automática confirma o procedimento e registra os artefatos da versão anterior. A VM permanece igual.
+
+### [0.0.11](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.11) · Automação de releases
+
+O processo passa a publicar as notas versionadas automaticamente. O gerador de `libdef` e a suíte recebem ajustes.
+
+
+## Primeiras versões
+
+### [0.0.10](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.10) · Valores associados a userdata
+
+A API de uservalue aceita valores de qualquer tipo. A informação de depuração `istailcall` continua indisponível.
+
+### [0.0.9](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.9) · Divisão de cdata e metatabelas
+
+Use `//` com cdata. `table.unpack` e `ipairs` passam a consultar `__index`. Cadeias de `__call` admitem até 15 níveis.
+
+### [0.0.8](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.8) · Estabilidade de laços com fechamento
+
+Corrige a queda do processo em laços quentes com `<close>` e JIT habilitado. O fechamento continua no interpretador.
+
+### [compat-7](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-7) · Declarações globais
+
+Introduz `global` contextual e `table.create`. A restrição de escrita na variável de controle do `for` exige uma opção de compilação.
+
+### [compat-6d](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-6d) · Formato próprio de bytecode
+
+O identificador de versão muda. Recompile os scripts a partir do fonte antes de substituir os binários anteriores.
+
+### [compat-6b](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-6b) · ARM, ARM64 e PPC
+
+Atualiza os backends para as instruções introduzidas nas etapas anteriores, sem acrescentar sintaxe.
+
+### [compat-6](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-6) · Tempo de vida de variáveis
+
+Use `<const>` para impedir reatribuições e `<close>` para liberar recursos ao sair do escopo.
+
+### [compat-5](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-5) · Bibliotecas do Lua 5.4
+
+Adiciona avisos com `warn`, fechamento de corrotinas com `coroutine.close` e suporte a `__name`.
+
+### [compat-4](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-4) · Divisão inteira
+
+O operador `//` e o metamétodo `__idiv` permitem expressar divisão com arredondamento para baixo.
+
+### [compat-3b](https://github.com/mikhail-miguel/LuaJIT/releases/tag/compat-3b) · Primeira versão pública
+
+O projeto parte do LuaJIT 2.1 e incorpora recursos de bibliotecas e metatabelas do Lua 5.2.
+
+## Registro técnico de publicação
 
 Regra (ADR-015): a release só sai depois de
 
@@ -49,7 +194,9 @@ Regra (ADR-015): a release só sai depois de
 | `compat55-0.0.29` | 0 a 34 | `v2.1-compat55-0.0.29` | `dc64382` | [`compat55-0.0.29.md`](compat55-0.0.29.md) |
 | `compat55-0.0.30` | 0 a 36 | `v2.1-compat55-0.0.30` | `e7fb993` | [`compat55-0.0.30.md`](compat55-0.0.30.md) |
 | `compat55-0.0.31` | 0 a 37 | `v2.1-compat55-0.0.31` | `ed8bed1` | [`compat55-0.0.31.md`](compat55-0.0.31.md) |
+| `compat55-0.0.32` | — | `v2.1-compat55-0.0.32` | `2ad5930` | [`compat55-0.0.32.md`](compat55-0.0.32.md) |
 | `compat55-0.0.33` | — | `v2.1-compat55-0.0.33` | `f68a0ca` | [`compat55-0.0.33.md`](compat55-0.0.33.md) |
+| `compat55-0.0.34` | — | `v2.1-compat55-0.0.34` | `c426e52` | [`compat55-0.0.34.md`](compat55-0.0.34.md) |
 
 
 ## Publicação automática (a partir da 0.0.11)

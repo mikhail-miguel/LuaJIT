@@ -791,6 +791,8 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "afcf963b88a7fe5fcf55ce771af97d935a0be9ed",
+        "897f77dfe0f15846a0639d73cbeff739fdeb805d",
         "44df0f02b331e2debdfb0830b3f91fa5b999ee94",
         "3583f83a5d4998add2a17c6109cc53ede2198abd",
         "9f80ce29072f8c7af3fb7f59b70013df3c3f7408",
@@ -804,7 +806,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: audit: regenera pending.md. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza a contagem com os dois guias. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/technical-debt.md",
@@ -1444,6 +1446,18 @@
       "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "docs/guia-avancado.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "64bfefdb06c5dced0e2ed466afe4748e11ddec16"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: acompanha bytecode, IR e contratos de integração com exemplos. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "docs/interfaces.md",
       "status": "A",
       "category": "documentação",
@@ -1517,10 +1531,23 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "docs/primeiros-passos.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "3fa5a72e51e0fc23a119817b06b0a390b3edf42f"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: ensina LuaJIT com um jogo de dados e cálculo de probabilidades. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "docs/releases/README.md",
       "status": "A",
       "category": "documentação",
       "commits": [
+        "7845836177830d96d199d9657c0957b4b7582708",
         "686d59cfc90304d1acfcf79c0d353a4fadd286c9",
         "4f9e25a51334c958f1206dad55670d7d33645e9a",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
@@ -1587,7 +1614,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: release 0.0.33: registra publicacao e verificacao. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: apresenta as 34 versões por mudança e impacto. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/releases/compat-3b.md",
@@ -1981,6 +2008,21 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "docs/releases/compat55-0.0.32.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "9b68caedd4448d7ada9a2f1af052be8575cddc3a",
+        "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
+        "252db15c4699ab88934e69f35514ad4850dde23b",
+        "c8e535e7cccaee850e15343f6275e53626ebce57"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "alto",
+      "justification": "Commit mais recente no histórico do caminho: docs: orienta a escolha entre MSVC e MinGW na 0.0.32. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "docs/releases/compat55-0.0.33.md",
       "status": "A",
       "category": "documentação",
@@ -1992,6 +2034,18 @@
       "probe": "make docscheck",
       "risk": "alto",
       "justification": "Commit mais recente no histórico do caminho: release 0.0.33: registra publicacao e verificacao. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/releases/compat55-0.0.34.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "899b7a152706aca0102ceab1d318a4f65af3784a"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "alto",
+      "justification": "Commit mais recente no histórico do caminho: docs: distingue pacotes, validação e somas da 0.0.34. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/releases/compat55-0.0.8.md",
@@ -2024,13 +2078,14 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "00f51ec0bb6c1d7fa6755271991bacc0a9ca8717",
         "1dc5616a950b7936a6f2032d090d085c02eb02e1",
         "86d0aa732e1da45eb06372795671cc82b45564d5"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: docs: finaliza notas da próxima versão. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: prioriza migração e comportamento nas próximas notas. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/semantics.md",
@@ -5859,13 +5914,14 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "ce9e31cfbbda3325bad3504aa0242297f504ff34",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "4e87784a4925a0bb8027c3ac5f71abec6c8f8cf8"
       ],
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: gera a chamada de download a partir do título da versão. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "tools/docs/releases.lua",
