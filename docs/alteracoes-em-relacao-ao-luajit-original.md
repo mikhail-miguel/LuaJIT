@@ -1,6 +1,6 @@
-    # As 343 alterações em relação ao LuaJIT original
+    # As 344 alterações em relação ao LuaJIT original
 
-Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 343 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (74), infraestrutura de teste (161) e recurso de compatibilidade (42); 36 + 30 + 74 + 161 + 42 = 343.
+Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 344 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (74), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 30 + 74 + 162 + 42 = 344.
 
 - [build] `.github/workflows/release.yml` — status A
     - [build] `.github/workflows/windows-release.yml` — status A
@@ -224,6 +224,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [infraestrutura de teste] `test/tools/audit/api_52extras.c` — status A
     - [infraestrutura de teste] `test/tools/audit/api_integer.c` — status A
     - [infraestrutura de teste] `test/tools/audit/api_rawlen.c` — status A
+    - [infraestrutura de teste] `test/tools/audit/api_userdatauv.c` — status A
     - [infraestrutura de teste] `test/tools/audit/contracts.lua` — status A
     - [infraestrutura de teste] `test/tools/audit/decisions.lua` — status A
     - [infraestrutura de teste] `test/tools/audit/freshness_probe.lua` — status A

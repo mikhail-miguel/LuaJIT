@@ -721,6 +721,7 @@ for _, capi_item in ipairs(capi) do
     local base = symbol:match("([%w_]+)$")
     if text:find(base, 1, true) then
       if name == "LUA53API-ISINTEGER" then return "partial" end
+      if name == "LUA54API-UDUV" then return "partial" end
       return true
     end
     return false

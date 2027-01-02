@@ -378,6 +378,11 @@ LUA_API lua_Integer lua_tointegerx (lua_State *L, int idx, int *isnum);
 
 /* From Lua 5.3. */
 LUA_API int lua_isyieldable (lua_State *L);
+/* Lua 5.4 C API: one user value is represented by this LuaJIT fork.
+** Additional user-value slots remain unsupported. */
+LUA_API void *lua_newuserdatauv (lua_State *L, size_t sz, int nuv);
+LUA_API int lua_getiuservalue (lua_State *L, int idx, int n);
+LUA_API int lua_setiuservalue (lua_State *L, int idx, int n);
 /* Lua 5.4 C API: close the pending to-be-closed variables of a thread and
 ** reset it. Returns LUA_OK or an error status, with the error object on top
 ** of the stack of L. */

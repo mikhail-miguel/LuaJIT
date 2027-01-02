@@ -852,6 +852,40 @@ LUA_API void *lua_newuserdata(lua_State *L, size_t size)
   return uddata(ud);
 }
 
+LUA_API void *lua_newuserdatauv(lua_State *L, size_t size, int nuv)
+{
+  UNUSED(nuv);
+  return lua_newuserdata(L, size);
+}
+
+LUA_API int lua_getiuservalue(lua_State *L, int idx, int n)
+{
+  cTValue *o = index2adr_check(L, idx);
+  if (!tvisudata(o))
+    return LUA_TNONE;
+  if (n != 1) {
+    setnilV(L->top);
+    incr_top(L);
+    return LUA_TNIL;
+  }
+  copyTV(L, L->top, &udataV(o)->uv);
+  incr_top(L);
+  return lua_type(L, -1);
+}
+
+LUA_API int lua_setiuservalue(lua_State *L, int idx, int n)
+{
+  cTValue *o = index2adr_check(L, idx);
+  if (!tvisudata(o) || n != 1)
+    return 0;
+  lj_checkapi_slot(1);
+  GCudata *ud = udataV(o);
+  copyTV(L, &ud->uv, L->top-1);
+  lj_gc_barrier(L, ud, &ud->uv);
+  lua_pop(L, 1);
+  return 1;
+}
+
 LUA_API void lua_concat(lua_State *L, int n)
 {
   lj_checkapi_slot(n);

@@ -51,9 +51,9 @@ São 89 verificações contra os interpretadores de referência de cada versão,
 | Lua 5.1 | 4 | 0 | 0 | 4 |
 | Lua 5.2 | 43 | 1 | 1 | 45 |
 | Lua 5.3 | 13 | 3 | 5 | 21 |
-| Lua 5.4 | 10 | 2 | 2 | 14 |
+| Lua 5.4 | 10 | 3 | 1 | 14 |
 | Lua 5.5 | 3 | 2 | 0 | 5 |
-| **total** | **73** | **8** | **8** | **89** |
+| **total** | **73** | **9** | **7** | **89** |
 <!-- matriz:end -->
 
 ## Comparação
@@ -85,18 +85,18 @@ A tabela abaixo compara, recurso a recurso, o LuaJIT original 2.1, cada versão 
 
 Metatabela `__len`, `__pairs` e `__ipairs`, `__gc` em tabelas, `bit32`, `table.pack`, `table.unpack` e `ipairs` honrando `__index`, `coroutine.isyieldable` e `coroutine.close`, `string.rep` com separador, `string.gsub` com tabela e função, valores de `string.pack` e `string.unpack` e `string.packsize`, divisão inteira como bytecode próprio gravável no JIT e entre cdata, `math.type`, `math.tointeger`, `math.ult`, `math.random` inteiro, `table.move`, `<const>` e `<close>` com `__close`, `warn`, `__name` no `tostring`, `global` contextual com modo estrito por chunk, `global *` e `global ^`, cadeia de `__call` até 15 níveis e `_ENV` lexical opt-in por chunk (`tE`, com a limitação de bytecode descrita abaixo). A superfície legada foi restaurada: `math.mod` com `math.fmod` como alias, `string.gfind` e `table.getn`. Extensões de fork: `table.clone`, `table.isempty`, `table.nkeys`, `table.isarray`, `thread.exdata`, `thread.exdata2`, `jit.prngstate`, `lua_hashstring` e listagem de bytecode com constantes e linhas.
 
-## As 343 alterações em relação ao LuaJIT original
+## As 344 alterações em relação ao LuaJIT original
 
-Em relação ao LuaJIT original, este fork difere em 343 caminhos, registrados um a um no manifesto em [`docs/audit/divergence-manifest.json`](docs/audit/divergence-manifest.json). Como a lista completa é longa demais para caber bem neste README, ela está em arquivo próprio, agrupada pela categoria que o manifesto atribui a cada alteração: [a lista completa das 343 alterações](docs/alteracoes-em-relacao-ao-luajit-original.md). O resumo por categoria é este:
+Em relação ao LuaJIT original, este fork difere em 344 caminhos, registrados um a um no manifesto em [`docs/audit/divergence-manifest.json`](docs/audit/divergence-manifest.json). Como a lista completa é longa demais para caber bem neste README, ela está em arquivo próprio, agrupada pela categoria que o manifesto atribui a cada alteração: [a lista completa das 344 alterações](docs/alteracoes-em-relacao-ao-luajit-original.md). O resumo por categoria é este:
 
 | categoria | alterações |
 |---|---:|
 | build | 36 |
 | correção de defeito | 30 |
 | documentação | 74 |
-| infraestrutura de teste | 161 |
+| infraestrutura de teste | 162 |
 | recurso de compatibilidade | 42 |
-| **total** | **343** |
+| **total** | **344** |
 
 
 ## Validação

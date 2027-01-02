@@ -338,6 +338,11 @@ aux52probe: $(INSTALL_DEP)
 	$(CC) $(XCFLAGS) -I src -O2 -o "$$tmp/aux52" test/tools/audit/api_aux52.c src/libluajit.a -lm -ldl && \
 	"$$tmp/aux52"
 
+userdatauvprobe: $(INSTALL_DEP)
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; \
+	$(CC) $(XCFLAGS) -I src -O2 -o "$$tmp/userdatauv" test/tools/audit/api_userdatauv.c src/libluajit.a -lm -ldl && \
+	"$$tmp/userdatauv"
+
 # DEBT-080: close every VM after accepted and rejected source. The default
 # allocator can hide leaks from LSan, so the C oracle counts allocations.
 gdeclprobe: $(INSTALL_DEP)
@@ -386,11 +391,11 @@ asan:
 
 # Full gate: behaviour must be correct, the matrix must be up to date *and* the
 # front page must still agree with it.
-compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe copyprobe rawlenprobe integerprobe api52probe aux52probe
+compat: test inventory docscheck debtcheck runnertest upstream ffiabi smoke vstackro num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe copyprobe rawlenprobe integerprobe api52probe aux52probe userdatauvprobe
 
 clean:
 	$(MAKE) -C src clean
 
-.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe copyprobe rawlenprobe integerprobe api52probe aux52probe coverage bench compat deb asan
+.PHONY: all install amalg clean test inventory docscheck debtcheck runnertest gdbtest upstream upstream-gate ffiabi smoke vstackro idivprobe tbcprobe pairprobe gcuvprobe num2int rv64vm s390xvm la64vm tabgcprobe gdeclprobe copyprobe rawlenprobe integerprobe api52probe aux52probe userdatauvprobe coverage bench compat deb asan
 
 ##############################################################################
