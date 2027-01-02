@@ -43,6 +43,10 @@ Lua 5.1 — 4/4 OK; Lua 5.2 — 43 OK, 1 parcial, 1 ausente; Lua 5.3 — 13 OK,
 3 OK, 2 parciais. Totais: **73 OK, 9 parciais e 7 ausentes**. O estado por
 recurso e a evidência executável estão em [`matrix.md`](matrix.md),
 [`baseline.txt`](baseline.txt) e [`../audit/technical-debt.md`](../audit/technical-debt.md).
+A última rodada validada, após a release 0.0.35, está registrada em
+[`12-ciclo-continuo-0.0.35.md`](12-ciclo-continuo-0.0.35.md): 73 OK, 9 parciais,
+7 ausentes, sem débito executável aberto e sem otimização aceita sem ganho
+reprodutível.
 
 ### 1. Encontrar, reproduzir e corrigir bugs
 

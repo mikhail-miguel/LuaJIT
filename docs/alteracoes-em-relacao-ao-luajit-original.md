@@ -1,6 +1,6 @@
-    # As 354 alterações em relação ao LuaJIT original
+    # As 355 alterações em relação ao LuaJIT original
 
-Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 354 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (31), documentação (83), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 31 + 83 + 162 + 42 = 354.
+    Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 355 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (31), documentação (84), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 31 + 84 + 162 + 42 = 355.
 
 - [build] `.github/workflows/release.yml` — status A
     - [build] `.github/workflows/windows-release.yml` — status A
@@ -103,6 +103,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [documentação] `docs/compat/09-riscv64-port.md` — status A
     - [documentação] `docs/compat/10-s390x-port.md` — status A
     - [documentação] `docs/compat/11-loongarch64-port.md` — status A
+    - [documentação] `docs/compat/12-ciclo-continuo-0.0.35.md` — status A
     - [documentação] `docs/compat/baseline.txt` — status A
     - [documentação] `docs/compat/matrix.md` — status A
     - [documentação] `docs/compat/README.md` — status A

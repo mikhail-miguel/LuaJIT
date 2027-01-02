@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T01:36:47Z",
+  "generated_at": "2027-01-02T02:00:33Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -736,6 +736,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "0b7ceaf443709b9dde0f9a772ed4cd8cc638a215",
         "72f66fbfe83c0d014439c4561f08236bee7eb48a",
         "6864502dd36a0fd317fae9239329f2c6229b36a4",
         "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
@@ -759,7 +760,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: atualiza proveniência do manifesto para 0.0.35. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza manifesto após publicação 0.0.35. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -1052,6 +1053,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "6e109d9cf25769867159a64467e006bd1ecc4091",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "df0ea15509d35a4ab1d12c7091b766968979bd06",
         "b09d785cec1a4dc1328372d89299d125b708fbb8",
@@ -1066,7 +1068,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza plano continuo de desenvolvimento. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/03-state.md",
@@ -1413,6 +1415,18 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/compat/12-ciclo-continuo-0.0.35.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/README.md",

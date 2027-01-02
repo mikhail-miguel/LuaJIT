@@ -30,6 +30,17 @@ execuções (896 aprovadas, 10 puladas, nenhuma falha) e a matriz ficou em 73 OK
 `b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`; a tag da release aponta para o
 mesmo commit registrado acima.
 
+## Ciclo contínuo após a release 0.0.35
+
+A rodada está detalhada em
+[`12-ciclo-continuo-0.0.35.md`](12-ciclo-continuo-0.0.35.md). `make -s compat`
+passou com 906 execuções (896 aprovadas, 10 puladas, nenhuma falha); o teste
+dedicado de `string.pack/unpack` passou 42/42 nos dois modos de JIT. A matriz
+regenerada permaneceu em 89 verificações (73 OK, 9 parciais, 7 ausentes), com
+hashes idênticos à linha de base. O candidato de otimização de endianness foi
+descartado por não demonstrar ganho reprodutível; os únicos débitos abertos
+continuam sendo DEBT-051, DEBT-065 e DEBT-066, todos dependentes de decisão.
+
 ## Etapa 12 — dívida executável restante (concluída)
 
 A etapa 9 fechou o que era barato e a 10/11 o que mudava comportamento. Esta

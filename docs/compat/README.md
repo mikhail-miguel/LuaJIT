@@ -15,6 +15,7 @@ depender de ferramentas externas.
 | [`01-inventory.md`](01-inventory.md) | inventário completo do que falta para 5.2, 5.3, 5.4 e 5.5, com uso e risco estimados |
 | [`02-plan.md`](02-plan.md) | plano por etapas, ordenado por uso × risco, com critérios de aceite |
 | [`03-state.md`](03-state.md) | estado atual: etapas concluídas, testes, números do binário |
+| [`12-ciclo-continuo-0.0.35.md`](12-ciclo-continuo-0.0.35.md) | relatório da rodada contínua após a release 0.0.35: matriz, gates, medição e decisões pendentes |
 | [`04-decisions.md`](04-decisions.md) | decisões de arquitetura (ADRs) e o raciocínio por trás delas |
 | [`05-pending.md`](05-pending.md) | fila curta da próxima etapa e riscos abertos (a lista completa de débitos está em [`../audit/technical-debt.md`](../audit/technical-debt.md)) |
 | [`06-style.md`](06-style.md) | diretrizes de documentação e estilo de código, com a tabela de onde já foram aplicadas e onde ainda faltam |
