@@ -186,16 +186,22 @@ jobs:
       matrix:
         include:
           - flag: LUAJIT_DISABLE_LUA52LIB
-            skipped: 70
+            skipped: 86
           - flag: LUAJIT_DISABLE_LUA52META
-            skipped: 64
+            skipped: 80
           - flag: LUAJIT_DISABLE_LUA54LIB
-            skipped: 44
+            skipped: 60
           - flag: LUAJIT_ENABLE_LUA55COMPAT
-            skipped: 12
+            skipped: 28
           - flag: LUAJIT_DISABLE_TABGC
-            skipped: 10
+            skipped: 26
             skip_reason: "__gc on tables is disabled in this build"
+          # Stage 4a (LJ_53BITOPS): the 8 cases of test/cases/53_bitops.lua that
+          # need the flag are the only ones it changes; the 10 left are the
+          # arm64 and __gc ones that every build skips.
+          - flag: LUAJIT_ENABLE_LUA53BITOPS
+            skipped: 10
+            skip_reason: "o defeito é do back-end arm64"
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4

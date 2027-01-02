@@ -45,10 +45,11 @@ achar que o binário mudou.
 |------|--------|----------------|
 | `XCFLAGS=-DLUAJIT_ENABLE_GC64` | `GCRef` de 64 bits, frames com `LJ_FR2` | **não** no CI; medido à mão: 450/450 na 6d, 460/460 com os cinco casos de conflito, 480/480 com os casos de `global`, 498/498 com `table.create`, 504/504 na `compat-7` e **524/524** na `compat55-0.0.8` e 528/528 na `0.0.9` |
 | `-DLUAJIT_ENABLE_LUA52COMPAT` (`LJ_52`) | liga as mudanças de comportamento 5.2 (metatabela, `os.execute`, comparação) | não |
-| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **70 pulados**, 0 falhas |
-| `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **64 pulados**, 0 falhas |
-| `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | sim, job `flags`: **44 pulados**, 0 falhas |
-| `-DLUAJIT_ENABLE_LUA55COMPAT` (`LJ_55COMPAT`) | **acrescenta** uma restrição da 5.5: a variável de controle do `for` fica somente leitura (só a primeira), então `i = i + 2` no corpo deixa de compilar | sim, job `flags`: **12 pulados**, 0 falhas — o caso que atribui à variável de controle, nas duas passagens de JIT, mais os quatro do caso do arm64 (que pula em qualquer alvo que não seja arm64) |
+| `-DLUAJIT_DISABLE_LUA52LIB` | remove `rawlen`, `table.pack`/`unpack`, `package.searchers`, `coroutine.running` com 2 resultados, `debug.get/setuservalue` | sim, job `flags`: **86 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA52META` | remove `__len`/`__pairs`/`__ipairs` em tabela | sim, job `flags`: **80 pulados**, 0 falhas |
+| `-DLUAJIT_DISABLE_LUA54LIB` | remove `warn`, `coroutine.close`, `debug.setcstacklimit`, modos de `collectgarbage`, `__name` | sim, job `flags`: **60 pulados**, 0 falhas |
+| `-DLUAJIT_ENABLE_LUA55COMPAT` (`LJ_55COMPAT`) | **acrescenta** uma restrição da 5.5: a variável de controle do `for` fica somente leitura (só a primeira), então `i = i + 2` no corpo deixa de compilar | sim, job `flags`: **28 pulados**, 0 falhas — o caso que atribui à variável de controle, nas duas passagens de JIT, mais os quatro do caso do arm64 (que pula em qualquer alvo que não seja arm64) |
+| `-DLUAJIT_ENABLE_LUA53BITOPS` (`LJ_53BITOPS`, etapa 4a/4b) | regras 5.3 de bit a bit: fração e valor fora de int32 são erro, `__band` etc. despacham, o JIT grava com guardas; **só x64** (outra arquitetura dá `#error`) | sim, job `flags`: **10 pulados** (os 8 casos de `53_bitops.lua` rodam; os 10 pulados são os de arm64 e `__gc`), 0 falhas |
 | `-DLUAJIT_DISABLE_JIT` | sem compilador de traço | não (a suíte testa `jit.off()` em tempo de execução, o que é diferente) |
 | `-DLUAJIT_DISABLE_FFI` | sem FFI | não |
 | `-DLUAJIT_NUMMODE=0/1/2` | `LJ_DUALNUM`/modelo de número | indiretamente: arm/arm64/ppc são `LJ_DUALNUM` e rodam no CI |

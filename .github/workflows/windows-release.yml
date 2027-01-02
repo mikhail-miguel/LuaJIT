@@ -105,7 +105,7 @@ jobs:
       - name: Run all 50 cases in both JIT modes
         shell: pwsh
         run: |
-          pwsh -NoProfile -File test/tools/windows/run.ps1 -ExpectedTests 866
+          pwsh -NoProfile -File test/tools/windows/run.ps1 -ExpectedTests 884
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package the MSVC x86-64 zip
         shell: pwsh
@@ -169,7 +169,7 @@ jobs:
       - name: Run all 50 cases in both JIT modes
         shell: pwsh
         run: |
-          pwsh -NoProfile -File test/tools/windows/run.ps1 -ExpectedTests 866
+          pwsh -NoProfile -File test/tools/windows/run.ps1 -ExpectedTests 884
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package the MinGW x86-64 zip
         shell: pwsh

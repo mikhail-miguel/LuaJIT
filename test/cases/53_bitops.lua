@@ -12,6 +12,7 @@
 local H = require "harness"
 
 local strict = not pcall(function() return 1.5 | 0 end)
+local NOT_SET = {reason = "LUAJIT_ENABLE_LUA53BITOPS not set"}
 
 H.test("2.1 bitops keep silent truncation without the 5.3 flag", function()
   if strict then return end
@@ -22,11 +23,11 @@ end)
 H.test_if(strict, "5.3 bitops reject a fraction", function()
   H.err(function() return 1.5 | 0 end, "no integer representation")
   H.err(function() local x = 0.25 return x ~ 1 end, "no integer representation")
-end)
+end, NOT_SET)
 
 H.test_if(strict, "5.3 bitops reject integers outside int32 (stage 4a limit)", function()
   H.err(function() return 2^40 | 0 end, "32%-bit range")
-end)
+end, NOT_SET)
 
 H.test_if(strict, "5.3 bitops keep the integer results", function()
   H.eq(3, 7 & 3)
@@ -35,7 +36,7 @@ H.test_if(strict, "5.3 bitops keep the integer results", function()
   H.eq(16, 1 << 4)
   H.eq(16, 256 >> 4)
   H.eq(-6, ~5)
-end)
+end, NOT_SET)
 
 H.test_if(strict, "5.3 bitops dispatch to __band/__bor/__bxor/__shl/__shr/__bnot", function()
   local log = {}
@@ -52,7 +53,7 @@ H.test_if(strict, "5.3 bitops dispatch to __band/__bor/__bxor/__shl/__shr/__bnot
   H.eq("__shr", t >> 1)
   H.eq("__bnot", ~t)
   H.eq(7, #log)
-end)
+end, NOT_SET)
 
 H.test_if(strict, "5.3 bitops metamethod result survives a hot loop (JIT on and off)", function()
   local mt = {__band = function(a, b) return 41 end}
@@ -63,11 +64,11 @@ H.test_if(strict, "5.3 bitops metamethod result survives a hot loop (JIT on and 
     s = s + (t & i)
   end
   H.eq(200 * 41 + 300, s)
-end)
+end, NOT_SET)
 
 H.test_if(strict, "5.3 bitops with a table and no metamethod still error", function()
   H.err(function() return {} | 1 end, "arithmetic")
-end)
+end, NOT_SET)
 
 -- Stage 4b: the hot loop is recorded by the JIT (when it is on), and the trace
 -- must raise the same error at the fraction as the interpreter does.
@@ -84,7 +85,7 @@ H.test_if(strict, "5.3 bitops in a hot loop: the fraction still raises (JIT on a
   for _ = 1, 100 do sum(300, false) end
   H.eq(300, sum(200, false))
   H.err(function() return sum(300, true) end, "no integer representation")
-end)
+end, NOT_SET)
 
 H.test_if(strict, "5.3 bitops constant fraction raises in a compiled loop", function()
   local function f(n)
@@ -93,4 +94,4 @@ H.test_if(strict, "5.3 bitops constant fraction raises in a compiled loop", func
     return s
   end
   H.err(function() return f(300) end, "no integer representation")
-end)
+end, NOT_SET)
