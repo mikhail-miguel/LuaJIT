@@ -77,7 +77,8 @@ void lj_mcode_sync(void *start, void *end)
   */
   __builtin___clear_cache((char *)start, (char *)end);
 #elif defined(__GNUC__) || defined(__clang__)
-  __clear_cache(start, end);
+  /* __clear_cache() is not declared by every libc (e.g. musl via Zig); the builtin is always available. */
+  __builtin___clear_cache((char *)start, (char *)end);
 #else
 #error "Missing builtin to flush instruction cache"
 #endif

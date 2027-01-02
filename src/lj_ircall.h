@@ -345,7 +345,13 @@ extern double lj_vm_sfmax(double a, double b);
 #endif
 
 #if LJ_HASFFI && LJ_NEED_FP64 && !(LJ_TARGET_ARM && LJ_SOFTFP)
-#if defined(__GNUC__) || defined(__clang__)
+#if LJ_TARGET_ARM && defined(__ARM_EABI__)
+/* ARM EABI runtimes (e.g. compiler-rt) export the __aeabi_* helpers. */
+#define fp64_l2d __aeabi_l2d
+#define fp64_ul2d __aeabi_ul2d
+#define fp64_l2f __aeabi_l2f
+#define fp64_ul2f __aeabi_ul2f
+#elif defined(__GNUC__) || defined(__clang__)
 #define fp64_l2d __floatdidf
 #define fp64_ul2d __floatundidf
 #define fp64_l2f __floatdisf
@@ -360,6 +366,16 @@ extern double fp64_l2d(int64_t a);
 extern double fp64_ul2d(uint64_t a);
 extern float fp64_l2f(int64_t a);
 extern float fp64_ul2f(uint64_t a);
+#endif
+
+#if LJ_TARGET_ARM && LJ_ABI_EABI && LJ_SOFTFP
+/* compiler-rt may omit libgcc's AEABI comparison helpers; lj_aeabi.S supplies
+** them. The VM and the JIT rely on the callee setting APSR.
+*/
+extern void lj_aeabi_cdcmple(double a, double b);
+extern void lj_aeabi_cdcmpeq(double a, double b);
+#define __aeabi_cdcmple lj_aeabi_cdcmple
+#define __aeabi_cdcmpeq lj_aeabi_cdcmpeq
 #endif
 
 #endif

@@ -1718,7 +1718,7 @@ static void build_subroutines(BuildCtx *ctx)
   |  checktp CARG4, LJ_TISNUM
   |  bhs >7
   |6:
-  |  bl extern __aeabi_cdcmple
+  |  bl extern lj_aeabi_cdcmple
   |   add RA, RA, #8
   |  mov..fcond CARG1, CARG3
   |  mov..fcond CARG2, CARG4
@@ -2844,7 +2844,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  bl extern __aeabi_i2d
     |  ldrd CARG34, [RC]		// Restore second operand.
     |5:  // CARG12 and CARG34 are numbers.
-    |  bl extern __aeabi_cdcmple
+    |  bl extern lj_aeabi_cdcmple
     |  // To preserve NaN semantics GE/GT branch on unordered, but LT/LE don't.
     if (op == BC_ISLT) {
       |  sublo PC, RA, #0x20000
@@ -3030,7 +3030,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  bl extern __aeabi_i2d
     |  ldrd CARG34, [RC]		// Restore other operand.
     |5:  // CARG12 and CARG34 are numbers.
-    |  bl extern __aeabi_cdcmpeq
+    |  bl extern lj_aeabi_cdcmpeq
     if (vk) {
       |  subeq PC, RA, #0x20000
     } else {
@@ -4597,7 +4597,7 @@ static void build_ins(BuildCtx *ctx, BCOp op, int defop)
     |  vcmplt.f64 d1, d0
     |  vmrs
     |.else
-    |  bl extern __aeabi_cdcmple
+    |  bl extern lj_aeabi_cdcmple
     |.endif
     if (vk) {
       |.if FPU
