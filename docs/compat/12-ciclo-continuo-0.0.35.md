@@ -33,6 +33,13 @@ LoongArch64 também passaram. Não houve execução local de QEMU nem comparaç�
 com binários de referência Lua 5.2–5.5; portanto, esta rodada não comprova a
 execução desses alvos, que dependem dos gates de arquitetura/CI existentes.
 
+`make -s asan` também passou: compilação com AddressSanitizer, sonda `gdecl`
+(36 estados, nenhuma falha), suíte completa (906 execuções, 896 aprovadas,
+10 pulos, nenhuma falha), dois testes adicionais (2/2) e sonda `tabgc` com
+1000 finalizações de `lua_close` e a ordem esperada de finalização de userdata
+e tabelas. Não foram reportados erros do ASan. A build ASan foi substituída por
+uma build normal após a validação.
+
 ## Medição de desempenho
 
 Ambiente: Linux x86-64, GCC 13.3.0, LuaJIT 2.1.1798854571. A carga específica

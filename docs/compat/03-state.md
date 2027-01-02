@@ -40,6 +40,9 @@ regenerada permaneceu em 89 verificações (73 OK, 9 parciais, 7 ausentes), com
 hashes idênticos à linha de base. O candidato de otimização de endianness foi
 descartado por não demonstrar ganho reprodutível; os únicos débitos abertos
 continuam sendo DEBT-051, DEBT-065 e DEBT-066, todos dependentes de decisão.
+`make -s asan` também passou: suíte 906/896/0 falhas/10 pulos, sonda `gdecl`
+36 estados sem falha, duas sondas adicionais aprovadas e `tabgc` com 1000
+finalizações verificadas.
 
 ## Etapa 12 — dívida executável restante (concluída)
 
