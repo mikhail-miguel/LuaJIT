@@ -22,8 +22,8 @@ correspondentes de `03-state.md` e `05-pending.md`.
 | 1 | aditivos da 5.2 | 5.2 | 5 | 1 | `rawlen`, `table.pack/unpack`, `package.searchers`, `coroutine.running`, `debug.getuservalue`, `%q` numérico | **concluída** |
 | 2 | metatabela da 5.2 | 5.2 | 4 | 3 | `__len` em tabelas, `__pairs`/`__ipairs` | **concluída** (parcial: `ipairs`/`__index` e `__gc` ficaram para depois) |
 | 3 | bibliotecas 5.3 isoladas | 5.3 | 5 | 2 | `utf8` completa, `string.pack/unpack/packsize`, `math.random` inteiro | **concluída** (`utf8` na Etapa 3, `string.pack` e `math.random` na 3b) |
-| 4 | aritmética 5.3 | 5.3 | 5 | 4 | `//`, `__idiv`, `math.type/tointeger/ult/maxinteger/mininteger`, bit a bit sem truncar em silêncio | pendente |
-| 5 | biblioteca 5.4 | 5.4 | 3 | 2 | `warn`, `coroutine.close`, `debug.setcstacklimit`, `error(nil)→string`, opções de `collectgarbage`, `__name` no `tostring` | pendente |
+| 4 | aritmética 5.3 | 5.3 | 5 | 4 | `//`, `__idiv`, `math.type/tointeger/ult/maxinteger/mininteger`, bit a bit sem truncar em silêncio | **parcial** (`//`, `__idiv`, `math.type/tointeger/ult` entregues; bit a bit de 64 bits, erro em float fracionário, `__band` e `maxinteger` ficaram ABSENT/decisão, ver seção) |
+| 5 | biblioteca 5.4 | 5.4 | 3 | 2 | `warn`, `coroutine.close`, `debug.setcstacklimit`, `error(nil)→string`, opções de `collectgarbage`, `__name` no `tostring` | **concluída** (`test/cases/54_lib.lua`; `error(nil)` mantido, ver seção) |
 | 6 | linguagem 5.4 | 5.4 | 3 | 5 | `<const>`, `<close>` + `__close`, variável de controle de `for` read-only | **concluída** |
 | 7 | linguagem 5.5 | 5.5 | 2 | 4 | `global` (declarações), `table.create`, `collectgarbage("param")`, limite de cadeia `__call` | **concluída** (`collectgarbage("param")` e limite `__call` ficaram ABSENT, ver seção) |
 | 8 | C API 5.2+ | 5.2–5.4 | 2 | 2 | `lua_rawlen`, `lua_compare`, `lua_rotate`, `lua_absindex`, `lua_pushglobaltable`, `luaL_*`, `lua_geti/seti` | **concluída** (`make capitest`, 30 testes em C com JIT ligado e desligado) |
@@ -95,7 +95,7 @@ protocolos binários).
 suíte oficial do Lua adaptados para `test/cases/53_utf8.lua` e
 `test/cases/53_pack.lua`. Erros e mensagens equivalentes ao original.
 
-## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **concluída**
+## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **parcial**
 
 **Escopo.** Operador `//`, metamétodo `__idiv`, `math.type`,
 `math.tointeger`, `math.ult`, `math.maxinteger`/`mininteger`
@@ -127,6 +127,16 @@ ou seja, o laço quente continua compilado (ADR-016).
 inteiro máximo seria mentira útil pela metade (a referência usa `2^63-1`) e
 qualquer código que compare com esses valores passaria a tomar decisões
 erradas. Ficou registrado em `05-pending.md` com o motivo.
+
+**Correção de registro (esta rodada).** A seção abaixo dizia "concluída", mas a
+entrega não cobre o escopo inteiro. Verificado com `src/luajit`: os operadores
+`& | ~ << >>` existem, porém são aritmética de 32 bits (`-1 >> 1` dá
+`2147483647`, `1 << 70` dá `64`), e float fracionário é convertido em silêncio
+(`1.5 | 0` dá `2`). Por isso `LUA53-BITOPS-64`, `LUA53-BITOPS-MM` e
+`LUA53-BITOPS-ERR` seguem ABSENT. Fechar isso muda o significado de código
+LuaJIT 2.1 existente e exige mexer em `lj_carith`, `lj_meta_bitop`,
+`lj_record` e `lj_opt_narrow`; depende de decisão de compatibilidade (ver
+pendências). Por isso a etapa está **parcial**.
 
 ## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2) — **concluída**
 
