@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T01:33:37Z",
+  "generated_at": "2027-01-02T01:36:47Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -736,6 +736,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "72f66fbfe83c0d014439c4561f08236bee7eb48a",
         "6864502dd36a0fd317fae9239329f2c6229b36a4",
         "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "822b9db0ee2297c61b13a5c14ed867f2d5934644",
@@ -758,7 +759,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: release 0.0.35: prepara notas e documentação. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: atualiza proveniência do manifesto para 0.0.35. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -1072,6 +1073,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "27780d0fc62953c4cbe14c2e81bc646fad7370f2",
         "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "0bfb4ab21145e40973adeee5d64f2bd038fbd4dd",
         "cb469cda40799186cd91ab13cc6f151a975301f4",
@@ -1177,7 +1179,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: finalizar sincronizacao das branches. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra publicação da release 0.0.35. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/04-decisions.md",
@@ -1615,6 +1617,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "27780d0fc62953c4cbe14c2e81bc646fad7370f2",
         "6864502dd36a0fd317fae9239329f2c6229b36a4",
         "7845836177830d96d199d9657c0957b4b7582708",
         "686d59cfc90304d1acfcf79c0d353a4fadd286c9",
@@ -1683,7 +1686,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: release 0.0.35: prepara notas e documentação. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: registra publicação da release 0.0.35. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/releases/compat-3b.md",
