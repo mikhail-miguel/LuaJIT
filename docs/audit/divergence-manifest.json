@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T01:07:39Z",
+  "generated_at": "2027-01-02T01:10:24Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -409,6 +409,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "bb8053f0f08ae16ab133da3690a80900e9a49b48",
         "08af55502a4646ca3c6e16234cb7e75abc609e01",
@@ -463,7 +464,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: reconcile Lua compatibility audit. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -512,13 +513,14 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "373d5111a3e470b1bed93b39675bc91d607d072d"
       ],
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: reconcile Lua compatibility audit. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/architecture.md",
@@ -684,6 +686,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "a1e9c0676bda2c3658b59f10c7760cc102982071",
         "ede858ab1af28e335c960a9616c5b75d5e86bf10",
@@ -699,7 +702,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: reconcile Lua compatibility audit. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
