@@ -245,7 +245,8 @@ própria do MAD e os espelhos sem patch (`corsix`, `fsfod`, `linux-on-ibm-z`).
   em hardware" até ter prova.
 * **Não é 64 bits (4c).** Os valores continuam em int32; fora dessa faixa há
   erro explícito.
-* **Gravação no JIT (4b).** Com a flag, o gravador aborta bitops. Laços com
-  bitops não compilam nesse modo.
+* **Gravação no JIT (4b, entregue).** O gravador emite guardas de fração e de
+  faixa int32 e deixa o side-exit levar ao erro do interpretador. Constante com
+  fração ou fora de int32 aborta o trace.
 * Nenhum item desta etapa é alterado na matriz padrão (ela sonda o build sem
   flag).

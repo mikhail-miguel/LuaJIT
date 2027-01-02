@@ -95,7 +95,7 @@ protocolos binários).
 suíte oficial do Lua adaptados para `test/cases/53_utf8.lua` e
 `test/cases/53_pack.lua`. Erros e mensagens equivalentes ao original.
 
-## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **parcial** (4a-x64 entregue; 4b e 4c pendentes)
+## Etapa 4 — Aritmética 5.3 (uso 5, risco 4) — **parcial** (4a-x64 e 4b-x64 entregues; 4c pendente)
 
 **Escopo.** Operador `//`, metamétodo `__idiv`, `math.type`,
 `math.tointeger`, `math.ult`, `math.maxinteger`/`mininteger`
@@ -162,11 +162,18 @@ Com a flag, x64: o caminho rápido de `ins_bitop` em `vm_x64.dasc` salta para
 fração como erro (`LUA53` "number has no integer representation"), faixa int32
 como erro explícito e despacha `__band/__bor/__bxor/__shl/__shr/__bnot`; a
 constante não é dobrada em tempo de compilação; o gravador aborta bitops
-(NYIBC). Prova: `test/cases/53_bitops.lua`, 7 casos; `make test` com a flag
+(NYIBC) nesta entrega (a gravação com guardas entrou na 4b, abaixo). Prova: `test/cases/53_bitops.lua`, 7 casos; `make test` com a flag
 880 casos, 0 falha; sem a flag 858 passam e 22 são pulados (os 12 do modo
 estrito). Limitações declaradas: 32 bits (4c), shifts por >= 32 continuam
 mascarados, mensagem de tipo errado é a do 2.1, `bit.*` inalterada, demais
 arquiteturas não compilam com a flag (ver `05-pending.md`).
+
+**Etapa 4b (entregue, x64).** `rec_bit53_guard` em `lj_record.c`: para cada
+operando numérico, guarda `x == floor(x)` e `-2^31 <= x <= 2^31-1` (side-exit);
+operando não numérico ou constante fora de int32 aborta o trace. Prova:
+`test/cases/53_bitops.lua`, casos de laço quente com fração no fim e com
+constante fracionária; `make test` com a flag 884 casos, 874 passam, 0 falha.
+Laço `for` com `&` compila (`jit.v`: `TRACE 1 loop`).
 
 ## Etapa 5 — Biblioteca 5.4 (uso 3, risco 2) — **concluída**
 

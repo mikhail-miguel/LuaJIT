@@ -897,8 +897,9 @@ extern void *LJ_WIN_LOADLIBA(const char *path);
 **             behaviour is kept). With it: a number operand with a fraction
 **             raises an error instead of being truncated, operands that are
 **             tables/userdata dispatch __band/__bor/__bxor/__shl/__shr/__bnot,
-**             constant folding of bit operators is off, and the JIT aborts
-**             traces that record bit operators. Values stay 32-bit (stage 4c
+**             constant folding of bit operators is off, and the JIT records
+**             bit operators with guards that side-exit on a fraction or a value
+**             outside int32 (the interpreter then raises the error). Values stay 32-bit (stage 4c
 **             makes them 64-bit). Only x64 has the VM side (stage 4a-x64).
 */
 #ifdef LUAJIT_ENABLE_LUA53BITOPS

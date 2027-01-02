@@ -2218,6 +2218,33 @@ static void rec_comp_fixup(jit_State *J, const BCIns *pc, int cond)
 }
 
 /* Record the next bytecode instruction (_before_ it's executed). */
+/* Stage 4b: the 5.3 rules of a bit operand (LJ_53BITOPS). The interpreter
+** raises an error for a fraction or a value outside int32; the trace must do
+** the same or leave the trace. Each number operand gets guards that side-exit
+** when the value is not integral or not in int32, and the interpreter then
+** runs the instruction and raises the error. Operands that are not numbers
+** (tables, strings) are not recorded: the trace is aborted.
+*/
+#if LJ_53BITOPS
+static void rec_bit53_guard(jit_State *J, TRef *tr, cTValue *v)
+{
+  TRef fl;
+  if (!tvisnumber(v)) lj_trace_err_info(J, LJ_TRERR_NYIBC);
+  if (tref_isint(*tr)) return;
+  if (!tref_isnum(*tr)) lj_trace_err_info(J, LJ_TRERR_NYIBC);
+  if (tref_isk(*tr)) {  /* A constant with no int32 value always errors: leave. */
+    double n = numV(v);
+    if (!(n >= -2147483648.0 && n <= 2147483647.0 && n == (double)(int32_t)n))
+      lj_trace_err_info(J, LJ_TRERR_NYIBC);
+    return;
+  }
+  fl = emitir(IRTN(IR_FPMATH), *tr, IRFPM_FLOOR);
+  emitir(IRTG(IR_EQ, IRT_NUM), *tr, fl);  /* Fraction: exit. */
+  emitir(IRTG(IR_GE, IRT_NUM), *tr, lj_ir_knum(J, -2147483648.0));
+  emitir(IRTG(IR_LE, IRT_NUM), *tr, lj_ir_knum(J, 2147483647.0));
+}
+#endif
+
 void lj_record_ins(jit_State *J)
 {
   cTValue *lbase;
@@ -2527,23 +2554,20 @@ void lj_record_ins(jit_State *J)
   /* -- Bit operators ----------------------------------------------------- */
 
   case BC_BNOT:
-#if LJ_53BITOPS
-    lj_trace_err_info(J, LJ_TRERR_NYIBC);  /* Stage 4a: no JIT for 5.3 bitops yet. */
-#endif
 #if LJ_HASFFI
     if (tref_iscdata(rc)) {
       rc = recff_bit64_bitop(J, rc, 0, rcv, NULL, IR_BNOT);
       break;
     }
 #endif
+#if LJ_53BITOPS
+    rec_bit53_guard(J, &rc, rcv);
+#endif
     rc = lj_opt_narrow_tobit(J, rc);
     rc = emitir(IRTI(IR_BNOT), rc, 0);
     break;
 
   case BC_BAND: case BC_BOR: case BC_BXOR:
-#if LJ_53BITOPS
-    lj_trace_err_info(J, LJ_TRERR_NYIBC);  /* Stage 4a: no JIT for 5.3 bitops yet. */
-#endif
 #if LJ_HASFFI
     if (tref_iscdata(rb) || tref_iscdata(rc)) {
       rc = recff_bit64_bitop(J, rb, rc, rbv, rcv, (int)op - (int)BC_BAND + (int)IR_BAND);
@@ -2551,15 +2575,16 @@ void lj_record_ins(jit_State *J)
     }
 #endif
   recbit:
+#if LJ_53BITOPS
+    rec_bit53_guard(J, &rb, rbv);
+    rec_bit53_guard(J, &rc, rcv);
+#endif
     rb = lj_opt_narrow_tobit(J, rb);
     rc = lj_opt_narrow_tobit(J, rc);
     rc = emitir(IRTI((int)op - (int)BC_BAND + (int)IR_BAND), rb, rc);
     break;
 
   case BC_BSHL: case BC_BSHR: case BC_BSAR:
-#if LJ_53BITOPS
-    lj_trace_err_info(J, LJ_TRERR_NYIBC);  /* Stage 4a: no JIT for 5.3 bitops yet. */
-#endif
 #if LJ_HASFFI
     {
       TRef xrb = rb, xrc = rc;
@@ -2569,6 +2594,10 @@ void lj_record_ins(jit_State *J)
       }
       rc = xrc;  /* Shift amount may have been converted. */
     }
+#endif
+#if LJ_53BITOPS
+    rec_bit53_guard(J, &rb, rbv);
+    rec_bit53_guard(J, &rc, rcv);
 #endif
     rb = lj_opt_narrow_tobit(J, rb);
     rc = lj_opt_narrow_tobit(J, rc);

@@ -68,3 +68,29 @@ end)
 H.test_if(strict, "5.3 bitops with a table and no metamethod still error", function()
   H.err(function() return {} | 1 end, "arithmetic")
 end)
+
+-- Stage 4b: the hot loop is recorded by the JIT (when it is on), and the trace
+-- must raise the same error at the fraction as the interpreter does.
+H.test_if(strict, "5.3 bitops in a hot loop: the fraction still raises (JIT on and off)", function()
+  local function sum(n, frac)
+    local s = 0
+    for i = 1, n do
+      local x = i
+      if frac and i == n then x = 0.5 end
+      s = s + (x & 3)
+    end
+    return s
+  end
+  for _ = 1, 100 do sum(300, false) end
+  H.eq(300, sum(200, false))
+  H.err(function() return sum(300, true) end, "no integer representation")
+end)
+
+H.test_if(strict, "5.3 bitops constant fraction raises in a compiled loop", function()
+  local function f(n)
+    local s = 0
+    for i = 1, n do s = s + (i & 1) + (1.5 | 0) end
+    return s
+  end
+  H.err(function() return f(300) end, "no integer representation")
+end)
