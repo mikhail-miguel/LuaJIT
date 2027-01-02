@@ -5,7 +5,7 @@
 Escreva scripts com divisão inteira, texto UTF-8 e variáveis constantes. Mantenha os módulos Lua 5.1 que usam `setfenv` e `loadstring`. Na mesma aplicação, chame bibliotecas C pela FFI e deixe o compilador JIT transformar os caminhos mais executados em código de máquina.
 
 <!-- grau:start -->
-**[Baixar 0.0.34](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.34)** · binários para 15 combinações de sistema e arquitetura
+**[Baixar 0.0.35](https://github.com/mikhail-miguel/LuaJIT/releases/tag/v2.1-compat55-0.0.35)** · compatibilidade parcial com Lua 5.5
 <!-- grau:end -->
 
 [Meu primeiro script](docs/primeiros-passos.md) · [Guia avançado](docs/guia-avancado.md) · [Comparar recursos](#comparativo) · [Histórico de versões](docs/releases/README.md)
@@ -153,23 +153,23 @@ A [matriz completa](docs/compat/matrix.md) identifica cada comportamento testado
 
 Metatabela `__len`, `__pairs` e `__ipairs`, `__gc` em tabelas, `bit32`, `table.pack`, `table.unpack` e `ipairs` honrando `__index`, `coroutine.isyieldable` e `coroutine.close`, `string.rep` com separador, `string.gsub` com tabela e função, valores de `string.pack` e `string.unpack` e `string.packsize`, divisão inteira como bytecode próprio gravável no JIT e entre cdata, `math.type`, `math.tointeger`, `math.ult`, `math.random` inteiro, `table.move`, `<const>` e `<close>` com `__close`, `warn`, `__name` no `tostring`, `global` contextual com modo estrito por chunk, `global *` e `global ^`, cadeia de `__call` até 15 níveis e `_ENV` lexical opt-in por chunk (`tE`, com a limitação de bytecode descrita abaixo). A superfície legada foi restaurada: `math.mod` com `math.fmod` como alias, `string.gfind` e `table.getn`. Extensões de fork: `table.clone`, `table.isempty`, `table.nkeys`, `table.isarray`, `thread.exdata`, `thread.exdata2`, `jit.prngstate`, `lua_hashstring` e listagem de bytecode com constantes e linhas.
 
-## As 353 alterações em relação ao LuaJIT original
+## As 354 alterações em relação ao LuaJIT original
 
-Em relação ao LuaJIT original, este fork difere em 353 caminhos, registrados um a um no manifesto em [`docs/audit/divergence-manifest.json`](docs/audit/divergence-manifest.json). Como a lista completa é longa demais para caber bem neste README, ela está em arquivo próprio, agrupada pela categoria que o manifesto atribui a cada alteração: [a lista completa das 353 alterações](docs/alteracoes-em-relacao-ao-luajit-original.md). O resumo por categoria é este:
+Em relação ao LuaJIT original, este fork difere em 354 caminhos, registrados um a um no manifesto em [`docs/audit/divergence-manifest.json`](docs/audit/divergence-manifest.json). Como a lista completa é longa demais para caber bem neste README, ela está em arquivo próprio, agrupada pela categoria que o manifesto atribui a cada alteração: [a lista completa das 354 alterações](docs/alteracoes-em-relacao-ao-luajit-original.md). O resumo por categoria é este:
 
 | categoria | alterações |
 |---|---:|
 | build | 36 |
 | correção de defeito | 31 |
-| documentação | 82 |
+| documentação | 83 |
 | infraestrutura de teste | 162 |
 | recurso de compatibilidade | 42 |
-| **total** | **353** |
+| **total** | **354** |
 
 
 ## Validação
 
-A suíte roda com o JIT ligado e desligado, e os números publicados são conferidos contra o binário compilado. Na branch padrão, são 892 testes, 882 aprovados e 10 pulos, em Linux e Windows, com 8 alvos executados, 5 com suíte completa verde. Uma auditoria diferencial contra Lua 5.2.4, 5.3.6, 5.4.9 e 5.5.1, com manifesto de divergências verificado contra o diff real, está em [`docs/audit/`](docs/audit/): cada desvio conhecido é corrigido, documentado ou fixado por teste, sem desvio silencioso. A compatibilidade é parcial: consulte a matriz e as limitações abaixo antes de migrar o seu código.
+A suíte roda com o JIT ligado e desligado, e os números publicados são conferidos contra o binário compilado. O gate `make compat` desta revisão executou 906 casos: 896 aprovados, 10 pulados e nenhuma falha. Uma auditoria diferencial contra Lua 5.2.4, 5.3.6, 5.4.9 e 5.5.1, com manifesto de divergências verificado contra o diff real, está em [`docs/audit/`](docs/audit/): cada desvio conhecido é corrigido, documentado ou fixado por teste, sem desvio silencioso. A compatibilidade é parcial: consulte a matriz e as limitações abaixo antes de migrar o seu código.
 
 ## Limitações conhecidas
 

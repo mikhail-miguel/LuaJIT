@@ -1,6 +1,6 @@
-    # As 353 alterações em relação ao LuaJIT original
+    # As 354 alterações em relação ao LuaJIT original
 
-Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 353 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (31), documentação (82), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 31 + 82 + 162 + 42 = 353.
+Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 354 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (31), documentação (83), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 31 + 83 + 162 + 42 = 354.
 
 - [build] `.github/workflows/release.yml` — status A
     - [build] `.github/workflows/windows-release.yml` — status A
@@ -91,6 +91,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [documentação] `docs/audit/pending.md` — status A
     - [documentação] `docs/audit/technical-debt.md` — status A
     - [documentação] `docs/build.md` — status A
+    - [documentação] `docs/guia-avancado.md` — status A
     - [documentação] `docs/compat/01-inventory.md` — status A
     - [documentação] `docs/compat/02-plan.md` — status A
     - [documentação] `docs/compat/03-state.md` — status A
@@ -110,6 +111,7 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [documentação] `docs/inventory/forks.md` — status A
     - [documentação] `docs/operations.md` — status A
     - [documentação] `docs/README.md` — status A
+    - [documentação] `docs/primeiros-passos.md` — status A
     - [documentação] `docs/releases/compat-3b.md` — status A
     - [documentação] `docs/releases/compat-4.md` — status A
     - [documentação] `docs/releases/compat-5.md` — status A
@@ -139,7 +141,10 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [documentação] `docs/releases/compat55-0.0.29.md` — status A
     - [documentação] `docs/releases/compat55-0.0.30.md` — status A
     - [documentação] `docs/releases/compat55-0.0.31.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.32.md` — status A
     - [documentação] `docs/releases/compat55-0.0.33.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.34.md` — status A
+    - [documentação] `docs/releases/compat55-0.0.35.md` — status A
     - [documentação] `docs/releases/compat55-0.0.8.md` — status A
     - [documentação] `docs/releases/compat55-0.0.9.md` — status A
     - [documentação] `docs/releases/next.md` — status A

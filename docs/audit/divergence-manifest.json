@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T01:21:13Z",
+  "generated_at": "2027-01-02T01:31:11Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -422,6 +422,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "a132059878a972170ffc0fc85203fe0f3540947d",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
@@ -480,7 +481,7 @@
       "origin": "não rastreada",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: finalizar sincronizacao das branches. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/README.md",
@@ -529,6 +530,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "a132059878a972170ffc0fc85203fe0f3540947d",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
@@ -537,7 +539,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: add partial Lua 5.4 userdatauv API. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: finalizar sincronizacao das branches. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/architecture.md",
@@ -732,6 +734,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "822b9db0ee2297c61b13a5c14ed867f2d5934644",
         "f9ffca76f8666f247e067c4c747bf0d5c7340095",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
@@ -752,7 +755,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: refresh Lua 5.4 compatibility manifest. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: finalizar sincronizacao das branches. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -1066,6 +1069,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "0bfb4ab21145e40973adeee5d64f2bd038fbd4dd",
         "cb469cda40799186cd91ab13cc6f151a975301f4",
         "0d3a34ff82f61fadd9fbcfb8519ae18d91130e37",
@@ -1170,7 +1174,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: reconcilia os três débitos de decisão. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: finalizar sincronizacao das branches. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/04-decisions.md",
@@ -1560,6 +1564,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "35b4cec1f8873b77dde1c6a692f09204a35bf4c9",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "b20148c526707ab71cb848603e5766df4ddbd152",
         "235685b3318d13bd460a54fc71621f9b4cc5af57",
@@ -1588,7 +1593,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: finalizar sincronizacao das branches. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/primeiros-passos.md",
@@ -2106,6 +2111,18 @@
       "probe": "make docscheck",
       "risk": "alto",
       "justification": "Commit mais recente no histórico do caminho: docs: distingue pacotes, validação e somas da 0.0.34. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/releases/compat55-0.0.35.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "HEAD"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "alto",
+      "justification": "Arquivo novo desta auditoria; HEAD é marcador simbólico, não um commit histórico. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/releases/compat55-0.0.8.md",
