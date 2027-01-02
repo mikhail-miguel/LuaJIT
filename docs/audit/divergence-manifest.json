@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "base": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
-  "generated_at": "2027-01-02T01:13:35Z",
+  "generated_at": "2027-01-02T01:21:13Z",
   "methodology": [
     "Diff real: git diff --name-status --no-renames -z BASE, acrescido de arquivos não rastreados não ignorados.",
     "Commits: git log --full-history --no-merges BASE..HEAD -- PATH; HEAD é marcador simbólico somente para arquivos novos desta auditoria.",
@@ -360,6 +360,18 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: mudança isolada sem efeito funcional direto. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": ".kilo/plans/1798846104693-string-pack-endianness-fdn.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "e690a06d4915d93f343a6013d45565ab6ff7cee4"
+      ],
+      "origin": "não rastreada",
+      "probe": "make -s compat",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: chore: add .kilo directory. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "Makefile",
       "status": "M",
       "category": "build",
@@ -413,6 +425,8 @@
         "a132059878a972170ffc0fc85203fe0f3540947d",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
+        "80cb522bd0846a668464ca5f211481b6f1cc9af0",
+        "4b1a39cc21c40fcc89da62624dfde039d6d65a68",
         "bb8053f0f08ae16ab133da3690a80900e9a49b48",
         "08af55502a4646ca3c6e16234cb7e75abc609e01",
         "a4d7da0ee83d779b6e6497557db05c80f2a9cbb8",
@@ -565,6 +579,18 @@
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
+      "path": "docs/audit/10-ambiente-compiladores.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "08fddce7316df33aefb248ea41cf8835aedc6a1d"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: registro de ambiente e compiladores para retomada após reinício. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "docs/audit/6c-report.md",
       "status": "A",
       "category": "documentação",
@@ -621,6 +647,23 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/audit/9-zig-cross-matrix.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "2594e8fa330b763091b04ef4fe8f9ef28b18e635",
+        "0bae3ba7c18acd14309a1b0227ce430b3c064f94",
+        "904522759ba3e9dca842f4aaf23ed72f557f87cc",
+        "c426e52068f828ea43ab5aa1edb555ca9f6775d5",
+        "de7c8ab542a55a383104518524609459618f2741",
+        "bcd1a691f138f77d64f3ac578c3b8cef8d18eda5"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs: +5 alvos novos compilados (NetBSD/OpenBSD/FreeBSD/x32) e pacotes no Dropbox. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/compat-matrix-triage.md",
@@ -689,9 +732,12 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "822b9db0ee2297c61b13a5c14ed867f2d5934644",
         "f9ffca76f8666f247e067c4c747bf0d5c7340095",
         "2646ccd4efff9e8f3b6e4ab64044d3304bfe9790",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
+        "f3248fa080d48b5c478ce0fe543beec40509226d",
+        "1d1d916c76cedff60293176bc5af3bfcba18f053",
         "a1e9c0676bda2c3658b59f10c7760cc102982071",
         "ede858ab1af28e335c960a9616c5b75d5e86bf10",
         "1377d62ca0984b434312b78296f99a6ee7b17f85",
@@ -706,7 +752,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "python3 tools/docs/divergence.py; make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: docs: refresh final divergence manifest. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: refresh Lua 5.4 compatibility manifest. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/audit/divergence-results.json",
@@ -943,6 +989,19 @@
       "probe": "make docscheck",
       "risk": "baixo",
       "justification": "Commit mais recente no histórico do caminho: test: exercise Lua 5.2-5.5 contracts, document deviations and TBC snapshot invariants. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+    },
+    {
+      "path": "docs/builder/REGISTRO-LOTE.md",
+      "status": "A",
+      "category": "documentação",
+      "commits": [
+        "c4e17cf85ab0362374f084f0262a6b2389c65540",
+        "c15e401cea5d330423b3fd4f785258be06e78a04"
+      ],
+      "origin": "não aplicável (sem porte de código)",
+      "probe": "make docscheck",
+      "risk": "baixo",
+      "justification": "Commit mais recente no histórico do caminho: docs(builder): registry of builder batch (12 orders). Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/01-inventory.md",
@@ -1374,6 +1433,7 @@
       "status": "A",
       "category": "documentação",
       "commits": [
+        "15a3e3c72ecf2ae0d2b9f9216802204aafaf7aa7",
         "ba77c797d31727e32fa77b8c3e04f6956ee353e2",
         "bcffb868e4d5d40e2b7137abe9b570411f73d64b",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
@@ -1402,7 +1462,7 @@
       "origin": "não aplicável (sem porte de código)",
       "probe": "make docscheck",
       "risk": "baixo",
-      "justification": "Commit mais recente no histórico do caminho: compat: expand Lua 5.2 and 5.5 C API coverage. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: docs: update Lua 5.4 baseline. Risco baixo: somente documentação; conflito limitado ao texto compartilhado. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "docs/compat/matrix.md",
@@ -2248,6 +2308,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "5eaeeea2947afc6f9164d81fe1b66170fddf77d4",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "66ba05cbd3f2404b51a2be801b07af5026ef7799",
         "8d4e2459a10b055c9a8ff033ab6074b2a32f8794",
@@ -2259,7 +2320,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/Makefile",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(arm): provide AEABI cdcmple/cdcmpeq helpers that set APSR. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/Makefile.dep",
@@ -2295,6 +2356,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "18e3e40c8ba99c667c6b98345981ad01a0dc866b",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "66ba05cbd3f2404b51a2be801b07af5026ef7799",
         "e978a61ea9cd7cfbe54ee2fcf5cf5bc9b5b3625a",
@@ -2303,7 +2365,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/host/buildvm_asm.c",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(s390x): emit .short instead of GNU-only .hword in generated asm. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/host/buildvm_lib.c",
@@ -2567,6 +2629,7 @@
       "status": "A",
       "category": "recurso de compatibilidade",
       "commits": [
+        "6ce93a5e948074a00f49ffcbac42b78ac5b26e2f",
         "5fddbbb30879841daa25e6fa14f4d36b40414c12",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "fabb4bd7f89f7211ed96b29dabcd952ea999f4cb",
@@ -2577,7 +2640,7 @@
       "origin": "Lua 5.4.9 (fonte oficial; commit de porte não rastreado)",
       "probe": "make -s compat; git log --full-history -- src/lib_strpack.c",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: windows: corrige build MSVC e MinGW. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
+      "justification": "Commit mais recente no histórico do caminho: fix(string.pack): respeitar endianness em f, d e n. Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
     },
     {
       "path": "src/lib_strpack.h",
@@ -2627,6 +2690,18 @@
       "justification": "Commit mais recente no histórico do caminho: fix(utf8): match NUL with %z in charpattern (DEBT-013). Risco médio: código ou automation com possível efeito em builds e testes. Origem extraída de mensagens/docs explícitos."
     },
     {
+      "path": "src/lj_aeabi.S",
+      "status": "A",
+      "category": "correção de defeito",
+      "commits": [
+        "5eaeeea2947afc6f9164d81fe1b66170fddf77d4"
+      ],
+      "origin": "não rastreada",
+      "probe": "make -s compat; git log --full-history -- src/lj_aeabi.S",
+      "risk": "médio",
+      "justification": "Commit mais recente no histórico do caminho: fix(arm): provide AEABI cdcmple/cdcmpeq helpers that set APSR. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+    },
+    {
       "path": "src/lj_alloc.c",
       "status": "M",
       "category": "correção de defeito",
@@ -2663,6 +2738,7 @@
       "status": "M",
       "category": "recurso de compatibilidade",
       "commits": [
+        "c15e401cea5d330423b3fd4f785258be06e78a04",
         "9b0f70bff2c80264c9a26c53833e5edba2500ded",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "af977403466882ce8edd40c8920519820ee01e61",
@@ -2683,7 +2759,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/lj_arch.h",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: windows: usa log2 nativo e restaura igualdade exata. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(ppc64): declare 64-bit PowerPC unsupported with a precise #error. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/lj_asm.c",
@@ -3089,6 +3165,8 @@
       "status": "M",
       "category": "correção de defeito",
       "commits": [
+        "5eaeeea2947afc6f9164d81fe1b66170fddf77d4",
+        "803a7b5c1bcf5bd501bc3cb288472c45a5dae1fb",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "2a312273568089c4ef6e40b83835448a7e074ada",
         "891070a5c728eadfdf6e085b9ce939896122fa9c",
@@ -3098,7 +3176,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/lj_ircall.h",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(arm): provide AEABI cdcmple/cdcmpeq helpers that set APSR. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/lj_jit.h",
@@ -3189,6 +3267,7 @@
       "status": "M",
       "category": "correção de defeito",
       "commits": [
+        "1473fb28ca81ceb51b235cd930dce4a2eef26fc1",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "66ba05cbd3f2404b51a2be801b07af5026ef7799",
         "674dcdb7a08bb8417ee58824caf6bfff1a0ef954"
@@ -3196,7 +3275,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/lj_mcode.c",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(mcode): use __builtin___clear_cache on GCC/clang builds. Risco médio: código ou automation com possível efeito em builds e testes. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/lj_meta.c",
@@ -3640,6 +3719,7 @@
       "status": "M",
       "category": "build",
       "commits": [
+        "5eaeeea2947afc6f9164d81fe1b66170fddf77d4",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "2ebf607238eb29086f79c167ae1642bc085d06c7",
         "1172b4b32dd685d7232fd7dd5fab15a9ba267466",
@@ -3654,7 +3734,7 @@
       "origin": "não rastreada",
       "probe": "make -s compat; git log --full-history -- src/vm_arm.dasc",
       "risk": "alto",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(arm): provide AEABI cdcmple/cdcmpeq helpers that set APSR. Risco alto: camada central de VM/build ou publicação; conflito pode quebrar ABI, bytecode ou artefatos. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "src/vm_arm64.dasc",
@@ -4062,6 +4142,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "6ce93a5e948074a00f49ffcbac42b78ac5b26e2f",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "41121801a9ccd69089a387579fb2909934d10507",
         "4c741bb2c201e8e41f3d103948c11715c05e5929",
@@ -4071,7 +4152,7 @@
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: fix(string.pack): respeitar endianness em f, d e n. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/cases/53_utf8.lua",
@@ -5610,6 +5691,7 @@
       "status": "A",
       "category": "infraestrutura de teste",
       "commits": [
+        "bf02ff450e7c4870e137b1be971def72ff52750e",
         "097c5a1ba7b6b98580a7a706e39a6e35226637cd",
         "42b3b15ec01eb453341f5b136330b4cf0ac86ddc",
         "897d1606bcf9260b8c88bc945f4675c25781acf4"
@@ -5617,7 +5699,7 @@
       "origin": "não rastreada",
       "probe": "src/luajit test/run.lua; make -s compat",
       "risk": "médio",
-      "justification": "Commit mais recente no histórico do caminho: Implement opt-in lexical _ENV. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
+      "justification": "Commit mais recente no histórico do caminho: test(smoke): SKIP ffi libc step when a static libc exports no symbols. Risco médio: sonda ou gate pode mascarar regressão ou alterar a contagem. Nenhuma origem de porte foi inferida."
     },
     {
       "path": "test/tools/tab/num2int.lua",

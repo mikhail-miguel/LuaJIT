@@ -255,6 +255,7 @@ alvo de compatibilidade (ADR-031):
 |--------|-------|-------|
 | `v2.1` | base herdada do LuaJIT 2.1 | **intocada**: sem commit, sem merge, sem reescrita. É o termo de comparação do fork |
 | `v2.1-compat55` | referência pública do projeto | mesmo commit da área de trabalho, atualizada a cada etapa ou correção **publicada**; deve ser a branch padrão do repositório |
+| branches `arena/*`, `docs/*`, `docs-*` e `kilo/*` | desenvolvimento temporário | mesclar em `v2.1-compat55`; não mesclar em `v2.1` |
 | `arena/021ad84a-luajit` | área de trabalho da sessão | onde os commits nascem; o nome é fixo porque a plataforma amarra a escrita a ele |
 
 Conferir as três de uma vez:
@@ -269,6 +270,30 @@ Atualizar a referência pública ao fechar uma etapa ou correção publicada:
 
 ```sh
 git push origin HEAD:v2.1-compat55            # fast-forward, mesmo commit
+```
+
+### Sincronização das branches de desenvolvimento
+
+Confirme o hash original antes de sincronizar:
+
+```sh
+git rev-parse origin/v2.1
+# b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
+```
+
+Atualize todas as refs remotas, liste as branches e mescle no worktree de
+`v2.1-compat55`. Em conflitos, prevalece a versão mais recente da compat55;
+arquivos exclusivos entram quando não substituem código ou documentação já mais
+nova. Não use `--force`, rebase ou reset em `v2.1`.
+
+```sh
+git fetch origin --prune --tags '+refs/heads/*:refs/remotes/origin/*'
+git branch -r --list 'origin/*'
+git switch v2.1-compat55
+git merge --no-ff -X ours <branch-remota>
+git diff --check
+make compat
+git push origin v2.1-compat55
 ```
 
 Bases e alvos futuros seguem o padrão: `v2.2-compat55` (base 2.2 do LuaJIT, alvo

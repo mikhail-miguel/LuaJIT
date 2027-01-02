@@ -1,6 +1,6 @@
-    # As 344 alterações em relação ao LuaJIT original
+    # As 353 alterações em relação ao LuaJIT original
 
-Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 344 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (30), documentação (74), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 30 + 74 + 162 + 42 = 344.
+Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.json`](audit/divergence-manifest.json), que registra, um a um, os 353 caminhos que diferem da base original do LuaJIT (`b82d612fe6d4d9901e63cb9fb9d7ddd201b03180`). Cada item abaixo é uma entrada do manifesto, com a categoria que o manifesto lhe atribui e o seu status: `A` para caminho adicionado, `M` para caminho modificado e `D` para caminho removido. Os itens estão agrupados por categoria, nesta ordem: build (36), correção de defeito (31), documentação (82), infraestrutura de teste (162) e recurso de compatibilidade (42); 36 + 31 + 82 + 162 + 42 = 353.
 
 - [build] `.github/workflows/release.yml` — status A
     - [build] `.github/workflows/windows-release.yml` — status A
@@ -68,6 +68,11 @@ Esta lista foi gerada a partir do manifesto em [`docs/audit/divergence-manifest.
     - [correção de defeito] `src/lj_target.h` — status M
     - [correção de defeito] `src/lj_trace.c` — status M
     - [correção de defeito] `src/luajit.c` — status M
+    - [correção de defeito] `src/lj_aeabi.S` — status A
+    - [documentação] `.kilo/plans/1798846104693-string-pack-endianness-fdn.md` — status A
+    - [documentação] `docs/audit/9-zig-cross-matrix.md` — status A
+    - [documentação] `docs/audit/10-ambiente-compiladores.md` — status A
+    - [documentação] `docs/builder/REGISTRO-LOTE.md` — status A
     - [documentação] `docs/architecture.md` — status A
     - [documentação] `docs/audit/6c-report.md` — status A
     - [documentação] `docs/audit/6d-report.md` — status A
